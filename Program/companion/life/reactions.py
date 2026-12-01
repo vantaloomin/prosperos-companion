@@ -2,8 +2,8 @@
 
 Only four things count, each one the app can tell happened without guessing: the user telling someone a secret in
 a group chat, an agreed plan with a date passing with no message from the user that day, the user chatting on the
-companion's birthday or a first-talk anniversary without mentioning it, and the user adding someone to a group with
-"show everything". Each is a choice in the odds tables (`user:*`): how likely it is to sting comes only from an
+companion's birthday or a first-talk anniversary without it coming up between them (`talked_about`), and the user
+adding someone to a group with "show everything". Each is a choice in the odds tables (`user:*`): how likely it is to sting comes only from an
 emotional trait the user built into the character whose name speaks to it (`MINDS`), so without one she lets it go.
 A sting leaves a mood mark for a few days that the chat context tells her as "you", so she can bring it up once in
 her own words; it never cools closeness. Odds show only in "Why it went this way" and out-of-character answers.
@@ -28,7 +28,12 @@ MINDS = {
     'user:forgot_occasion': r'forg[eo]t|birthday|anniversar|sentimental|sensitive|need|attention|neglect|sulk',
     'user:showed_everything': r'priva|guarded|secret|trust|shy|parano',
 }
-MENTIONS = re.compile(r"\b(?:birthday|bday|b-day|anniversary)\b", re.IGNORECASE)
+MENTIONS = r'birthday|bday|b-day|anniversary'
+# A first-talk milestone is also said by how long it has been ("happy one month!", "a hundred days already") or by
+# what it marks ("since we first talked"): nobody calls a month an anniversary.
+FIRST_TALK = (r'monthiversary|since we (?:first )?(?:met|talked|spoke|started)|first (?:met|talked|texted|spoke)|'
+              r'started talking')
+SPANS = {'month': r'months?', 'days': r'(?:100|hundred) days', 'year': r'years?'}
 LOOK_BACK = 3  # Days back the daily check looks for a plan or an occasion that passed.
 
 
@@ -92,6 +97,7 @@ def daily(connection, companion: dict, now) -> int:
     """Plans and occasions from the last few days that passed without a word from the user. Returns how many."""
     timezone = zone(settings(connection)['user_timezone'])
     today = now.astimezone(timezone).date()
+    take_back(connection, companion, today, timezone)
     found = 0
     for day in (today - timedelta(days=offset) for offset in range(1, LOOK_BACK + 1)):
         said = user_messages(connection, companion['active_timeline_id'], day, timezone)
@@ -105,7 +111,7 @@ def daily(connection, companion: dict, now) -> int:
                                          shown=f"over the plan ({plan['subject']}) passing without a word")
                 found += 1
         what = occasion_on(connection, companion, day, timezone)
-        if what and said and not any(MENTIONS.search(text) for text in said):
+        if what and said and not talked_about(connection, companion, what, day, timezone):
             react(connection, companion, 'user:forgot_occasion', f"occasion:{companion['active_timeline_id']}:{day.isoformat()}",
                   {'occasion': what, 'occasion_shown': occasion_shown(what)}, day.isoformat(), now)
             rough_patches().consider(connection, companion, 'forgot_occasion',
@@ -117,12 +123,80 @@ def daily(connection, companion: dict, now) -> int:
 
 
 def user_messages(connection, timeline_id: str, day: date, timezone) -> list[str]:
+    return [row['text'] for row in chat_lines(connection, timeline_id, day, timezone) if row['role'] == 'user']
+
+
+def chat_lines(connection, timeline_id: str, day: date, timezone) -> list[dict]:
+    """The chat that local day, in order: {role, text, opener}, `opener` the reason a first text of theirs was sent."""
     # An old chat brought in (companion/imports/chats.py) is history, never something said that day.
-    rows = many(connection, "SELECT text, created_at FROM messages WHERE timeline_id=? AND role='user' "
-                "AND status='complete' AND import_id IS NULL AND created_at>=? AND created_at<?",
+    rows = many(connection, "SELECT m.role, m.text, m.created_at, o.trigger_key AS opener FROM messages m "
+                "LEFT JOIN openers o ON o.message_id=m.id WHERE m.timeline_id=? AND m.status='complete' "
+                'AND m.import_id IS NULL AND m.created_at>=? AND m.created_at<? ORDER BY m.seq',
                 (timeline_id, stamp(local_start(day - timedelta(days=1), timezone)),
                  stamp(local_start(day + timedelta(days=2), timezone))))
-    return [row['text'] for row in rows if parse(row['created_at']).astimezone(timezone).date() == day]
+    return [row for row in rows if parse(row['created_at']).astimezone(timezone).date() == day]
+
+
+def story_lines(connection, companion: dict, day: date, timezone) -> list[list[dict]]:
+    """What the two said face to face in the Story that local day (companion/story_visits.py), a list for each time
+    together."""
+    from companion import story_visits  # Imported here: the Story reads the life modules.
+    visits = many(connection, 'SELECT * FROM story_visits WHERE timeline_id=? AND companion_id=? AND last_at>=? AND '
+                  'started_at<? ORDER BY started_at', (companion['active_timeline_id'], companion['id'],
+                                                      stamp(local_start(day, timezone)),
+                                                      stamp(local_start(day + timedelta(days=1), timezone))))
+    return [[{'role': 'user' if line['role'] == 'user' else 'companion', 'text': line['text'], 'opener': None}
+             for line in story_visits.lines_of(connection, visit)] for visit in visits]
+
+
+def mentions(what: str) -> re.Pattern:
+    """The words that bring the occasion up: its name, or for a first-talk milestone how long it has been."""
+    words = MENTIONS
+    if what != 'your birthday':
+        words += f"|{FIRST_TALK}|{next(span for unit, span in SPANS.items() if unit in what)}"
+    return re.compile(rf'\b(?:{words})\b', re.IGNORECASE)
+
+
+def talked_about(connection, companion: dict, what: str, day: date, timezone) -> bool:
+    """Whether the occasion came up between them that day, in the chat or face to face in the Story: the user said
+    it, or the companion did (in their own words, or as their first text about it: companion/life/openers.py) and the
+    user wrote back. What the user wrote back is not judged: the app can't tell "aw, already?" from a shrug without
+    guessing, and it was the companion's first text about a month of talking that used to roll "you never mentioned
+    it" against whoever answered without the word "anniversary"."""
+    words = mentions(what)
+    kind = 'own_birthday' if what == 'your birthday' else 'anniversary'
+    opener = f'occasion:{kind}:{day.isoformat()}'
+    return any(came_up(lines, words, opener) for lines in (
+        chat_lines(connection, companion['active_timeline_id'], day, timezone),
+        *story_lines(connection, companion, day, timezone)))
+
+
+def came_up(lines: list[dict], words: re.Pattern, opener: str) -> bool:
+    raised = False
+    for line in lines:
+        said = bool(words.search(line['text']))
+        if line['role'] == 'user' and (said or raised):
+            return True
+        raised = raised or said or line['opener'] == opener
+    return False
+
+
+def take_back(connection, companion: dict, today: date, timezone) -> int:
+    """Occasions already counted as unmentioned that came up after all, going by `talked_about`: until v1.5.4 only
+    "birthday" or "anniversary" in the user's own lines counted, so answering their "it's been a month" still rolled a
+    sting and a rough patch. The outcome goes with its marks and the rough patch it rolled, unless the user has had a
+    hand in either (changed how it went on Today, apologised, made it up). Returns how many went."""
+    gone = 0
+    for row in many(connection, "SELECT id, subject, decided_on FROM consequences WHERE timeline_id=? AND "
+                    "choice='user:forgot_occasion' AND picked_by='dice' AND decided_on>=?",
+                    (companion['active_timeline_id'], (today - timedelta(days=RECENT_DAYS)).isoformat())):
+        day = date.fromisoformat(row['decided_on'])
+        what = occasion_on(connection, companion, day, timezone)
+        if what and talked_about(connection, companion, what, day, timezone) and rough_patches().take_back(
+                connection, row['subject']):
+            consequences.remove(connection, row['id'])
+            gone += 1
+    return gone
 
 
 def local_start(day: date, timezone):

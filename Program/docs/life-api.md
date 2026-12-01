@@ -737,8 +737,12 @@ Changing how it went redoes the marks from that day. The note lists what an outc
 `companion/life/reactions.py` puts four things the user does through the engine, only ones the app can tell
 happened without guessing: telling someone a secret in a group chat that was kept from them (each companion who
 held it from the start reacts), an agreed plan with a sure date passing with no message from the user that day,
-chatting on the companion's birthday or a first-talk anniversary without mentioning it, and adding someone to a
-group with "show everything" (members who had spoken there react). Each is a `user:*` choice: whether it stings
+chatting on the companion's birthday or a first-talk anniversary without it coming up between them, and adding
+someone to a group with "show everything" (members who had spoken there react). The day came up when the user
+said it ("birthday", "anniversary", or for a first-talk milestone how long it has been: "one month", "since we
+met"), or when the companion did, in their own words or as their first text about it, and the user wrote back, in
+the chat or face to face in the Story; an outcome rolled before that counted is taken back on the next daily pass
+unless the user changed it, apologised or made it up. Each is a `user:*` choice: whether it stings
 comes only from an emotional trait the user built into the character whose name speaks to it (`minds`, 0 to 3
 from its intensity; without one the companion lets it go, about 33%, 50% or 60% for mild, moderate or strong).
 A sting leaves a mood mark for a few days whose `told` line goes into the chat context's "How you are taking

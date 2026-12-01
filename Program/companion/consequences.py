@@ -296,6 +296,12 @@ def clear_marks(connection, consequence_id: str):
     connection.execute('DELETE FROM marks WHERE consequence_id=?', (consequence_id,))
 
 
+def remove(connection, consequence_id: str):
+    """An outcome that should never have been rolled (what it was about did not happen) goes, with its marks."""
+    clear_marks(connection, consequence_id)
+    connection.execute('DELETE FROM consequences WHERE id=?', (consequence_id,))
+
+
 def marks_of(connection, consequence_id: str) -> list[dict]:
     """The marks an outcome left, for "Why it went this way": {kind, amount, note, until, ripple, holder}."""
     return [{'kind': row['kind'], 'amount': row['amount'], 'note': row['note'], 'until': row['ends_on'],
