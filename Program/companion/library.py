@@ -238,10 +238,9 @@ def by_meaning(connection, semantic: dict | None, rows: list[dict]) -> list[str]
     texts = {row['id']: passage_text(row) for row in rows}
     stored = many(connection, 'SELECT passage_id, digest, vector FROM library_vectors WHERE model=?',
                   (semantic['model'],))
-    scored = [(score, row['passage_id']) for row in stored if row['passage_id'] in texts
-              and vectors.digest(texts[row['passage_id']]) == row['digest']
-              and (score := vectors.cosine(semantic['vector'], vectors.unpack(row['vector']))) >= MEANING_FLOOR]
-    return [identity for _score, identity in sorted(scored, key=lambda item: (-item[0], item[1]))[:CANDIDATES]]
+    current = [(row['passage_id'], row['vector']) for row in stored if row['passage_id'] in texts
+               and vectors.digest(texts[row['passage_id']]) == row['digest']]
+    return vectors.closest(semantic['vector'], current, MEANING_FLOOR, CANDIDATES)
 
 
 def everyday(word: str) -> bool:
