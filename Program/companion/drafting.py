@@ -138,15 +138,16 @@ def age_value(text: str) -> int | None:
     return next((age for stem, age in DECADES.items() if stem in text), None)
 
 
-def names_text(data: dict | None, seed: str, age: str = '') -> str:
-    """Names drawn from what people of their age and city were actually called, for the model to choose from."""
-    data, wanted = data or NO_CITY, age_value(age)
+def names_text(data: dict | None, seed: str, age: str = '', words: str = '') -> str:
+    """Names drawn from what people of their age and city were actually called, for the model to choose from: no two
+    alike or a letter apart, and none a name the user's `words` already give someone (naming.Taken)."""
+    data, wanted, taken = data or NO_CITY, age_value(age), naming.Taken(seen=words)
     ages = [wanted + offset for offset in (-3, 0, 2, -1, 3, 1, -2, 0)] if wanted else [26, 31, 36, 41, 46, 51, 56, 29]
-    names = {generators.name(data, seed=f'{seed}-{index}', age=max(18, value))['full']: value
+    names = {generators.name(data, seed=f'{seed}-{index}', age=max(18, value), taken=taken)['full']: value
              for index, value in enumerate(ages)}
     listed = ', '.join(names) if wanted else ', '.join(f'{full} (about {value})' for full, value in names.items())
     others = ', '.join(dict.fromkeys(
-        generators.name(data, seed=f'{seed}-other-{index}', age=max(18, (wanted or 38) + offset))['given']
+        generators.name(data, seed=f'{seed}-other-{index}', age=max(18, (wanted or 38) + offset), taken=taken)['given']
         for index, offset in enumerate((28, 26, -2, 3, -5, 30))))
     return ('Unless the user named them, choose one of these names, which people their age commonly have where '
             f'they live: {listed}. For family and friends their background mentions, use ordinary given names '
@@ -514,7 +515,7 @@ async def draft(state, body, sliders: dict | None = None) -> dict:
     shaped = Draft(body, data, offered, seed, sliders)
     system = fill(template('character-draft.md', state.database), rules=template('character-rules.md', state.database),
                   picks=picks_text(body),
-                  city=city_text(data), careers=careers_text(offered), names=names_text(data, seed, body.age),
+                  city=city_text(data), careers=careers_text(offered), names=names_text(data, seed, body.age, f'{body.name} {body.idea}'),
                   emotional=EDGES if edges_allowed(body) else NO_EDGES, perception=personality_brief(shaped.sliders))
     return await ask(state, config, system, DRAFT_TOKENS, shaped)
 

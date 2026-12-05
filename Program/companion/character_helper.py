@@ -79,7 +79,7 @@ async def split(state, body) -> dict:
     system = drafting.fill(
         drafting.template('character-split.md', state.database),
         rules=drafting.template('character-rules.md', state.database),
-        city=drafting.city_text(data), careers=drafting.careers_text(offered), names=drafting.names_text(data, seed),
+        city=drafting.city_text(data), careers=drafting.careers_text(offered), names=drafting.names_text(data, seed, words=body.text),
         emotional=drafting.EDGES if drafting.edges_allowed(request) else drafting.NO_EDGES,
         # Last, so braces in the user's own text are never read as placeholders.
         pasted=body.text)
