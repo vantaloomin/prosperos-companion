@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **No second Maria:** the names a companion is handed for someone new (a new coworker, a neighbor) could repeat a
+  name already in their life, or sit one letter from it, so a new Marla turned up beside their sister Maria. Those
+  names now steer clear of the companion's own name, the people in their circle, anyone their sheet names and anyone
+  named in the conversation so far. The names a quick-start draft chooses from do the same with what you typed.
 - **Comment on posts:** "Talk about this" under a post looked like it would let you comment, but it sent a chat
   message. Posts now have a Comment button: your comment goes under the post, and whoever posted answers you there,
   your companion on their own posts and a friend on theirs, once they would have seen it (sooner or later by
