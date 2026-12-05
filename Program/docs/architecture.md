@@ -184,6 +184,12 @@ edited text never matches an old vector. Deleting a memory, correcting it or red
 deletes its vectors; excluded memories and their source messages never enter the pool, so their
 vectors are never ranked. The receipt records whether semantic recall took part.
 
+Ranking is plain Python with no vector database (`vectors.closest`, also used for library passages). A quick
+score at C speed (`math.sumprod`, with each stored vector's length kept in memory by a fingerprint of its bytes)
+finds every vector that could still make the cut, and only those are scored and ordered by `vectors.cosine`, so
+the list is exactly what scoring every vector gives. About 17 microseconds a vector on a slow machine: a third of
+a second at 20,000 vectors.
+
 ### Looking back
 
 `memory/look_back.py` (They can ask to remember more). When the user's message points at the past ("remember when",

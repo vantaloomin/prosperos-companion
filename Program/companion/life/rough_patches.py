@@ -269,6 +269,24 @@ def consider(connection, companion: dict, cause: str, subject: str, about: str, 
     return one(connection, 'SELECT * FROM rough_patches WHERE id=?', (row_id,))
 
 
+def take_back(connection, subject: str) -> bool:
+    """What it was rolled over turns out not to have happened (companion/life/reactions.py `take_back`): the rough
+    patch goes with its roll, open or not, unless the user has had a hand in it (changed it on Today, apologised,
+    made it up or let it go), which stays as it went. Returns whether nothing is left of it."""
+    row = optional(connection, 'SELECT * FROM rough_patches WHERE subject=?', (subject,))
+    if row is None:
+        return True
+    roll = row['consequence_id'] and optional(connection, 'SELECT picked_by FROM consequences WHERE id=?',
+                                              (row['consequence_id'],))
+    if row['apologised_at'] or row['gesture_at'] or (row['mended_by'] or 'calm') != 'calm' or (
+            roll and roll['picked_by'] != 'dice'):
+        return False
+    if roll:
+        consequences.remove(connection, row['consequence_id'])
+    connection.execute('DELETE FROM rough_patches WHERE id=?', (row['id'],))
+    return True
+
+
 def seeing_someone(connection, companion: dict, other: str, now: datetime, subject: str | None = None) -> dict | None:
     """They found out you're seeing someone else once you two are exclusive (Next steps decides that, and calls
     this). Never on an easy life."""

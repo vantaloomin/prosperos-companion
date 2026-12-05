@@ -11,6 +11,7 @@ from test_story_pursuit import PROFILE, someone
 from test_together import mira
 
 from companion import story_pursuit
+from companion.database import decode, encode
 from companion.memory.context import NOTE_CLOSE
 
 
@@ -213,55 +214,112 @@ def test_a_companions_line_reworded_is_what_they_said(client, barkeep, provider)
         [row['id'] for row in sent['replies']]
 
 
-# Undo on Another reply ------------------------------------------------------------------------------------
+# Every telling kept, and the pager -------------------------------------------------------------------------
+
+def page(client, version):
+    return client.post('/api/story/retry/version', json={'version': version})
+
 
 def undo(client):
-    return client.post('/api/story/retry/undo')
+    """One telling back, as the pager's Previous does."""
+    line = [row for row in ok(client.get('/api/story'))['messages'] if row['role'] == 'user'][-1]
+    return page(client, line['version'] - 1)
 
 
-def test_another_reply_can_be_undone_once_until_the_next_line(client, clock, provider):
+def exchange(found):
+    """The latest line and its replies in a story read again, as sending answers with them."""
+    line = [row for row in found['messages'] if row['role'] == 'user'][-1]
+    replies = [row for row in found['messages'] if row['reply_to'] == line['id']]
+    return {'message': line, 'reply': replies[0], 'replies': replies}
+
+
+def retell(client, provider, text):
+    provider.replies = [[Chunk(text), Chunk('', 'stop')]]
+    return ok(client.post('/api/story/retry'))
+
+
+def test_every_telling_is_kept_to_page_through_until_the_next_line(client, clock, provider):
     connect(client)
     provider.replies = [[Chunk('A man waves you over.'), Chunk('', 'stop')]]
     sent = say(client, 'Mh.. good evening...', 'story-0001')
-    assert sent['message']['undo'] is False and undo(client).status_code == 409
-    provider.replies = [[Chunk('The server nods toward the garden.'), Chunk('', 'stop')]]
-    retold = ok(client.post('/api/story/retry'))
-    assert retold['message']['undo'] is True and 'told_before' not in retold['message']
-    assert ok(client.get('/api/story'))['messages'][0]['undo'] is True
+    assert (sent['message']['versions'], sent['message']['version']) == (1, 0) and page(client, 1).status_code == 409
+    retold = retell(client, provider, 'The server nods toward the garden.')
+    assert (retold['message']['versions'], retold['message']['version']) == (2, 1)
+    assert 'told_before' not in retold['message']
+    assert 'told_before' not in ok(client.get('/api/story'))['messages'][0]
     # The reply told before is back as it was, in place of the one told since, and nothing is written.
     asked = len(provider.requests)
-    back = ok(undo(client))
-    assert back['reply']['id'] == sent['reply']['id'] and back['message']['undo'] is False
+    back = exchange(ok(page(client, 0)))
+    assert back['reply']['id'] == sent['reply']['id'] and (back['message']['versions'], back['message']['version']) == (2, 0)
     assert lines(client) == [('user', 'Mh.. good evening...'), ('narrator', 'A man waves you over.')]
-    assert len(provider.requests) == asked and undo(client).status_code == 409
-    # One step back: of two retellings, Undo brings back the one before the last.
-    for text in ('The kettle sings.', 'Rain starts.'):
-        provider.replies = [[Chunk(text), Chunk('', 'stop')]]
-        ok(client.post('/api/story/retry'))
-    assert ok(undo(client))['reply']['text'] == 'The kettle sings.'
-    # Once the next line is sent there is nothing to undo; nor after the line is said differently.
-    provider.replies = [[Chunk('Rain starts.'), Chunk('', 'stop')]]
-    ok(client.post('/api/story/retry'))
+    # And forward again to the one told since, which was kept too.
+    assert exchange(ok(page(client, 1)))['reply']['id'] == retold['reply']['id']
+    assert lines(client) == [('user', 'Mh.. good evening...'), ('narrator', 'The server nods toward the garden.')]
+    assert len(provider.requests) == asked and page(client, 2).status_code == 409
+    # Paging to the one already showing changes nothing.
+    assert exchange(ok(page(client, 1)))['message']['version'] == 1
+    # Told again from the first one, the new telling is the last of them, and all four can be paged to.
+    ok(page(client, 0))
+    assert retell(client, provider, 'The kettle sings.')['message']['version'] == 2
+    assert retell(client, provider, 'Rain starts.')['message']['versions'] == 4
+    told = ['A man waves you over.', 'The server nods toward the garden.', 'The kettle sings.', 'Rain starts.']
+    for place in (1, 3, 0, 2):
+        assert exchange(ok(page(client, place)))['reply']['text'] == told[place]
+    # The favourite stays: the story goes on from the one showing, and the others go with the next line.
+    provider.replies = [[Chunk('He pours.'), Chunk('', 'stop')]]
+    say(client, 'I sit down.', 'story-0002')
+    assert lines(client)[:2] == [('user', 'Mh.. good evening...'), ('narrator', 'The kettle sings.')]
+    assert provider.requests[-1]['messages'][-2]['content'] == 'The kettle sings.'
+    assert page(client, 1).status_code == 409
+    assert all(row['versions'] == 1 for row in ok(client.get('/api/story'))['messages'])
+
+
+def test_the_tellings_go_when_the_line_is_said_differently_or_the_story_goes_elsewhere(client, clock, provider):
+    connect(client)
+    provider.replies = [[Chunk('A man waves you over.'), Chunk('', 'stop')]]
+    sent = say(client, 'Mh.. good evening...', 'story-0001')
+    retell(client, provider, 'Rain starts.')
     provider.replies = [[Chunk('He nods.'), Chunk('', 'stop')]]
     edited = ok(edit(client, sent['message']['id'], 'Good evening.'))
-    assert edited['message']['undo'] is False and undo(client).status_code == 409
-    ok(client.post('/api/story/retry'))
-    say(client, 'I sit down.', 'story-0002')
-    assert undo(client).status_code == 409
-    assert all(row['undo'] is False for row in ok(client.get('/api/story'))['messages'])
+    assert edited['message']['versions'] == 1 and page(client, 1).status_code == 409
+    retell(client, provider, 'The kettle sings.')
+    scene = ok(client.get('/api/story'))['scene']
+    elsewhere = next(place for place in scene['places'] if place['id'] != scene['place']['id'])
+    ok(client.put('/api/story/scene', json={'city_id': scene['city']['id'], 'place_id': elsewhere['id']}))
+    assert page(client, 0).status_code == 409
+    assert lines(client)[1] == ('narrator', 'The kettle sings.')
 
 
-def test_a_retelling_that_failed_can_be_undone(client, clock, provider):
+def test_a_reply_kept_for_undo_before_the_pager_is_the_first_telling(client, clock, provider):
+    """A story from 1.5.1-1.5.3 holds the one reply Undo could bring back as it was taken; it pages like any other."""
+    connect(client)
+    provider.replies = [[Chunk('A man waves you over.'), Chunk('', 'stop')]]
+    sent = say(client, 'Mh.. good evening...', 'story-0001')
+    retell(client, provider, 'Rain starts.')
+    with client.app.state.database.connect(write=True) as connection:
+        held = decode(connection.execute('SELECT told_before FROM story_messages WHERE id=?',
+                                         (sent['message']['id'],)).fetchone()['told_before'])
+        connection.execute('UPDATE story_messages SET told_before=? WHERE id=?',
+                           (encode(held['tellings'][0]), sent['message']['id']))
+    line = ok(client.get('/api/story'))['messages'][0]
+    assert (line['versions'], line['version']) == (2, 1)
+    assert exchange(ok(page(client, 0)))['reply']['id'] == sent['reply']['id']
+    assert exchange(ok(page(client, 1)))['reply']['text'] == 'Rain starts.'
+
+
+def test_a_retelling_that_failed_is_paged_away_from_and_not_kept(client, clock, provider):
     connect(client)
     provider.replies = [[Chunk('A man waves you over.'), Chunk('', 'stop')]]
     say(client, 'Mh.. good evening...', 'story-0001')
     provider.replies = [[Chunk('', 'stop')]]
     assert ok(client.post('/api/story/retry'))['reply']['status'] == 'failed'
-    assert ok(undo(client))['reply']['text'] == 'A man waves you over.'
+    back = exchange(ok(undo(client)))
+    # The telling that never came is not kept to page to.
+    assert back['reply']['text'] == 'A man waves you over.' and back['message']['versions'] == 1
     assert lines(client) == [('user', 'Mh.. good evening...'), ('narrator', 'A man waves you over.')]
 
 
-def test_undo_brings_back_who_the_old_reply_introduced(client, clock, provider):
+def test_paging_back_brings_back_who_the_old_reply_introduced(client, clock, provider):
     make(client, 'Warm and curious.')
     connect(client)
     place, people = busy_place(client, clock)
@@ -281,7 +339,7 @@ def test_undo_brings_back_who_the_old_reply_introduced(client, clock, provider):
     assert ok(client.get('/api/story'))['people'] == []
 
 
-def test_undo_brings_back_a_yes(client, clock, provider):
+def test_paging_back_brings_back_a_yes(client, clock, provider):
     make(client, 'Warm and curious.')
     connect(client)
     ok(client.put('/api/dating/profile', json=PROFILE))
@@ -293,20 +351,20 @@ def test_undo_brings_back_a_yes(client, clock, provider):
     assert ok(client.post('/api/story/retry'))['reply']['status'] == 'failed'
     with client.app.state.database.connect() as connection:
         assert not story_pursuit.matched(connection, sheet['key'])
-    back = ok(undo(client))
+    back = exchange(ok(undo(client)))
     assert [row['text'] for row in back['replies']] == [row['text'] for row in asked['replies']]
     with client.app.state.database.connect() as connection:
         assert story_pursuit.matched(connection, sheet['key'])
 
 
-def test_undo_brings_back_what_a_companion_said_about_themselves(client, barkeep, provider):
+def test_paging_brings_back_what_a_companion_said_about_themselves(client, barkeep, provider):
     at_work(client)
     script(provider, 'The bar hums quietly.', 'Mira wipes the bar. "My cousin Theo came by."')
     sent = say(client, '"How was your weekend, Mira?"', 'again-0001')
     script(provider, 'The jukebox clicks over.', 'Mira shrugs. "My brother Sol called."')
     ok(client.post('/api/story/retry'))
     assert ('cousin', 'Theo') not in self_facts(client) and ('brother', 'Sol') in self_facts(client)
-    back = ok(undo(client))
+    back = exchange(ok(undo(client)))
     assert [row['id'] for row in back['replies']] == [row['id'] for row in sent['replies']]
     assert ('cousin', 'Theo') in self_facts(client) and ('brother', 'Sol') not in self_facts(client)
 

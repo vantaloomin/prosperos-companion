@@ -195,6 +195,12 @@ export function againLabel(messages: StoryMessage[], line: StoryMessage): 'Try a
   return !replies.length || replies.some((reply) => reply.status === 'failed') ? 'Try again' : 'Another reply'
 }
 
+/** The pager beside Another reply: which telling of the latest reply is in the story, from 0, and how many there
+ * have been (companion/story_again.py). Null while there is only the one. */
+export function tellings(line: StoryMessage): [number, number] | null {
+  return (line.versions ?? 1) > 1 ? [line.version ?? 0, line.versions ?? 1] : null
+}
+
 /** Beside Another reply, while the newest exchange holds a reply the service stopped at the "Longest reply" limit
  * (companion/story_cut.py; the reply itself was trimmed to its last full sentence). The words that lead up to
  * "longest reply limit", which links to its setting. It names whose reply it was unless that is the one read last. */

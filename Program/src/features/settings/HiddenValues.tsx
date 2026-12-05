@@ -49,7 +49,7 @@ export function HiddenValues({ name }: { name: string }) {
         tip="On the Character page: how much laundry, dishes and clutter there is, and the numbers behind how they look lately (days since a haircut, how deep a tan is), and each pet's health out of 100 and how long its kind usually lives, and vacation days used and pay since they started. In a group chat's people panel, how long a guest stays: how close they are to staying for good and how many replies they have left. Off: you only see it in words." />
       {settings.data?.adult_side && (
         <SwitchRow label="Show townsfolk's adult side" checked={flag('show_adult_side')} onChange={(checked) => void save({ show_adult_side: checked })}
-          tip="Around town on Today: who each person is drawn to, how adventurous they are and what they're into. Off: you only learn who someone is drawn to once your companion knows them well." />
+          tip="Around town on Today: a Show button on each person for who they're drawn to, how adventurous they are and what they're into. Folded until you open it. Off: you only learn who someone is drawn to once your companion knows them well." />
       )}
       </div>
       {error && <Notice tone="error">{error}</Notice>}

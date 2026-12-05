@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-- **No second Maria:** the names a companion is handed for someone new (a new coworker, a neighbor) could repeat a
-  name already in their life, or sit one letter from it, so a new Marla turned up beside their sister Maria. Those
-  names now steer clear of the companion's own name, the people in their circle, anyone their sheet names and anyone
-  named in the conversation so far. The names a quick-start draft chooses from do the same with what you typed.
 - **Comment on posts:** "Talk about this" under a post looked like it would let you comment, but it sent a chat
   message. Posts now have a Comment button: your comment goes under the post, and whoever posted answers you there,
   your companion on their own posts and a friend on theirs, once they would have seen it (sooner or later by
@@ -79,6 +75,29 @@
 - **Duplicate a model profile:** each profile in Settings > Models has a Duplicate button that copies
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
+
+## v1.5.4 (2026-12-05)
+
+- **Story keeps every reroll (#672):** every telling of the replies to the latest line is kept until the next line is
+  sent or the line is edited (`story_messages.told_before`: the tellings not in the story and the place of the one
+  that is). A pager in the row under the newest reply ("2 of 3") replaces Undo, and the story goes on from the telling
+  showing. `story_again.tell_again` / `choose`; `POST /api/story/retry/version {version}` replaces `/retry/undo`. Only
+  the telling in the story has done anything. A 1.5.1-1.5.3 story holding one reply for Undo reads it as the first of
+  two.
+- **A day that came up between them is not "you never mentioned it" (#668):** `reactions.talked_about` counts a
+  birthday, anniversary or first-talk milestone as mentioned when the user said it ("one month", "a hundred days",
+  "since we met") or the companion did and the user wrote back, in chat or in that day's Story visits. The old check
+  read only "birthday" / "anniversary" in the user's lines. `reactions.take_back` removes wrong outcomes of the last
+  30 days and the rough patch they rolled, unless the user changed, apologised for or made up the outcome.
+- **Recall by meaning about four times faster, same list (#669):** `memory/vectors.closest` gives every stored vector
+  a quick score (`math.sumprod`, lengths kept in process) and runs the exact `cosine` only on those near the cut, so
+  the list and its order are unchanged. 1,251 vectors: 110 ms to 28 ms; 20,000: 1,778 ms to 341 ms. No new dependency.
+- **No second Maria (#670):** `generators.name(..., taken=)` with `naming.Taken`. The names a companion is handed for
+  someone new avoid the companion's own name, their circle, their sheet and the conversation in context, the same or
+  one letter apart; a quick-start draft's name choices avoid the user's words. Without `taken` a seed's name is
+  unchanged, so nobody in an existing world is renamed.
+- **Around town (#671):** with Hidden values > "Show townsfolk's adult side" on, the line is behind a per-person
+  Show / Hide button, folded each time the row opens. The intro names the companion once.
 
 ## v1.5.3 (2026-11-27)
 

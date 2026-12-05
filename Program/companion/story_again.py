@@ -1,9 +1,8 @@
 """Telling it again in the Story (docs/story.md, "Another reply and changing your line").
 
-The story has one course: there are no timelines here, as a chat has, and no earlier versions to page back to. So
-the replies to the user's latest line can be told again (Another reply), and the line itself can be said differently
-and answered anew (Edit), only while nothing has come after them. What the replies told before had done is taken
-back where rules did it:
+The story has one course: there are no timelines here, as a chat has. So the replies to the user's latest line can
+be told again (Another reply), and the line itself can be said differently and answered anew (Edit), only while
+nothing has come after them. What the replies told before had done is taken back where rules did it:
 
 - nobody in the scene learned anything from them (companion/story_secrets.py `unsay`);
 - the people met in them are as they were before: someone first named there is a stranger again, and the
@@ -14,8 +13,11 @@ back where rules did it:
 How a companion felt about the old words stays felt, and so does a relationship step they settled: those were
 theirs, not the telling's.
 
-Another reply can be undone once (Undo, `put_back`), until the next line is sent: the replies told before are kept
-on the user's line with what they had done (`told_before`), and come back in place of the ones told since.
+Every telling of the latest reply is kept until the next line is sent, so that a few can be tried and the favourite
+kept (the pager under the reply, `choose`): the ones not in the story are held on the user's line with what they
+had done (`told_before`), and the one paged to comes back in place of the one that was there. Only one of them is
+ever in the story, and only it has done anything. The story goes on from the one showing when the next line is sent,
+and the others go.
 
 A reply's own wording can also be changed in place (Edit on the narrator's reply or a companion's line), at any
 point of the story: the story goes on from the new words, as every later reply reads them. What the old wording
@@ -26,9 +28,9 @@ from companion import story_cast, story_chapters, story_people, story_private, s
 from companion.database import decode, encode, many, optional
 
 PEOPLE = ('city_id', 'name', 'first_met_at', 'last_met_at', 'last_day', 'meetings', 'notes')
-HELD = ('self_facts', 'news_holders', 'dating_swipes')  # Rows the replies left, kept whole for Undo.
+HELD = ('self_facts', 'news_holders', 'dating_swipes')  # Rows the replies left, kept whole with their telling.
 MOVED_ON = 'The story has gone on since then.'
-NO_UNDO = 'There is no earlier reply to bring back.'
+NO_VERSION = 'That reply is no longer kept.'
 LATEST_ONLY = 'Only your latest line can be changed, and only until the story goes on.'
 
 
@@ -107,25 +109,66 @@ def touched(rows: list[dict]) -> list[str]:
     return sorted({key for row in rows if row['met_before'] for key in decode(row['met_before'])})
 
 
-# Undo on Another reply ------------------------------------------------------------------------------------
+# Every telling of the latest reply ------------------------------------------------------------------------
 
-def hold(connection, user: dict, taken: dict | None) -> None:
-    """The replies just taken back are kept on the user's line, so that Another reply can be undone. One step back:
-    what was kept before goes."""
-    connection.execute('UPDATE story_messages SET told_before=? WHERE id=?', (taken and encode(taken), user['id']))
+def tellings(user: dict) -> tuple[list[dict | None], int]:
+    """The tellings of the replies to the line, in the order they were told, and the place of the one in the story
+    now. That one's place holds None: its rows are the story's; the others are kept as `take_back` gave them."""
+    held = decode(user['told_before']) if user.get('told_before') else None
+    if not held:
+        return [None], 0
+    if 'rows' in held:  # Kept before 1.5.4, when one reply was held for Undo: it was told first.
+        return [held, None], 1
+    return held['tellings'], held['now']
+
+
+def save(connection, user: dict, found: list[dict | None], now: int) -> None:
+    kept = encode({'tellings': found, 'now': now}) if len(found) > 1 else None
+    connection.execute('UPDATE story_messages SET told_before=? WHERE id=?', (kept, user['id']))
+
+
+def whole(taken: dict | None) -> bool:
+    """Whether a telling taken back is one to keep: something of it was written."""
+    return bool(taken) and any(row['status'] == 'complete' for row in taken['rows'])
+
+
+def tell_again(connection, user: dict, timestamp: str) -> None:
+    """Another reply: the replies in the story are taken back and kept, and a new telling takes the last place. One
+    of which nothing was written is not kept: its place is told again."""
+    found, now = tellings(user)
+    taken = take_back(connection, user, timestamp)
+    if whole(taken):
+        found[now] = taken
+        found.append(None)
+        now = len(found) - 1
+    save(connection, user, found, now)
 
 
 def let_go(connection) -> None:
-    """The story goes on (a new line, or the latest one said differently): nothing is kept to undo."""
+    """The story goes on (a new line, or the latest one said differently) from the telling in it: the others go."""
     connection.execute('UPDATE story_messages SET told_before=NULL WHERE told_before IS NOT NULL')
 
 
-def put_back(connection, user: dict, timestamp: str) -> None:
-    """Undo: the replies told since go as on a retelling, and the ones kept on the line are back as they were, with
-    what they had done: the people met in them, a yes, what a companion said about themselves, and what they let
-    the others in the scene learn."""
-    held = decode(user['told_before'])
-    take_back(connection, user, timestamp)
+def choose(connection, user: dict, place: int, timestamp: str) -> None:
+    """The pager: the telling at `place` is back in the story as it was, with what it had done (the people met in
+    it, a yes, what a companion said about themselves, what it let the others in the scene learn), and the one that
+    was there is taken back as on a retelling and kept in its own place. Nothing is written. A telling that failed
+    is not kept once it is paged away from."""
+    found, now = tellings(user)
+    if place == now:
+        return
+    taken = take_back(connection, user, timestamp)
+    held, found[place] = found[place], None
+    if whole(taken):
+        found[now] = taken
+    else:
+        del found[now]
+        place -= place > now
+    put_back(connection, held)
+    save(connection, user, found, place)
+
+
+def put_back(connection, held: dict) -> None:
     seq = optional(connection, 'SELECT COALESCE(MAX(seq), 0) AS seq FROM story_messages')['seq']
     for place, row in enumerate(held['rows'], start=1):
         insert(connection, 'story_messages', {**row, 'seq': seq + place})
@@ -137,7 +180,6 @@ def put_back(connection, user: dict, timestamp: str) -> None:
     marks = ', '.join('?' for _ in ids)
     connection.execute(f'UPDATE knowledge_holders SET ended_at=NULL WHERE ended_at=? AND message_id IN ({marks})',
                        (held['at'], *ids))
-    hold(connection, user, None)
 
 
 def insert(connection, table: str, row: dict) -> None:
@@ -150,8 +192,8 @@ def insert(connection, table: str, row: dict) -> None:
 
 def reword(connection, user: dict, text: str, view: dict, now, timestamp: str) -> dict:
     """The user's line with new words, read as a new line is: what the old words gave away is taken back, and the
-    companions in the scene hear the new ones (companion/story_visits.py `said_again`). An earlier reply kept for Undo
-    answered the old words, and goes."""
+    companions in the scene hear the new ones (companion/story_visits.py `said_again`). The other tellings kept
+    answered the old words, and go."""
     story_secrets.unsay(connection, [user['id']], timestamp)
     let_go(connection)
     connection.execute('UPDATE story_messages SET text=? WHERE id=?', (text, user['id']))
@@ -200,7 +242,8 @@ def respoken(connection, line: dict, view: dict, timestamp: str) -> None:
 
 
 def shown(row: dict) -> dict:
-    """A story line as the API gives it: without what is kept for a retelling, and with whether Another reply on it
-    can be undone (`undo`)."""
+    """A story line as the API gives it: without what is kept for a retelling, and on the user's line with how many
+    tellings its replies have had (`versions`) and which one is in the story, from 0 (`version`)."""
+    found, now = tellings(row)
     return {**{key: value for key, value in row.items() if key not in ('met_before', 'told_before')},
-            'undo': bool(row.get('told_before')), 'cut': bool(row.get('cut'))}
+            'versions': len(found), 'version': now, 'cut': bool(row.get('cut'))}

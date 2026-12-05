@@ -5,6 +5,7 @@ redacted text never matches an old vector. Deleting a memory or redacting a mess
 vectors; excluded owners never enter the pool, so their vectors are never ranked.
 """
 import hashlib
+import heapq
 import math
 from array import array
 
@@ -13,6 +14,11 @@ from companion.database import many
 
 INDEX_BATCH = 32
 MIN_SIMILARITY = 0.2
+FLOAT_BYTES = array('f').itemsize
+# How far the quick score may sit from `cosine`. Rounding puts them about 1e-12 apart at a few thousand dimensions.
+MARGIN = 1e-9
+NORMS_KEPT = 100_000
+_NORMS: dict[bytes, float] = {}
 
 
 def digest(text: str) -> str:
@@ -90,6 +96,48 @@ def current_text(connection, kind, owner_id) -> str | None:
     return pictures.described(connection, rows)[0]['text'] if rows else None
 
 
+def norm(blob: bytes) -> float:
+    """Length of a stored vector. Kept by a fingerprint of its bytes, so each is worked out once while the app runs."""
+    mark = hashlib.sha256(blob).digest()
+    found = _NORMS.get(mark)
+    if found is None:
+        if len(_NORMS) >= NORMS_KEPT:
+            _NORMS.clear()
+        values = memoryview(blob).cast('f')
+        found = _NORMS[mark] = math.sqrt(math.sumprod(values, values))
+    return found
+
+
+def quick(query_vector, query_norm: float, blob: bytes) -> float | None:
+    """Cosine at C speed, within MARGIN of `cosine`. None where only `cosine` can say: another size, no length."""
+    if len(blob) != len(query_vector) * FLOAT_BYTES:
+        return None
+    scale = query_norm * norm(blob)
+    if not (math.isfinite(scale) and scale > 0):
+        return None
+    score = math.sumprod(query_vector, memoryview(blob).cast('f')) / scale
+    return score if math.isfinite(score) else None
+
+
+def closest(query_vector, stored: list[tuple[str, bytes]], floor: float, limit: int) -> list[str]:
+    """Keys of `stored` (key, packed vector) by cosine similarity to the query, best first, at or above `floor`.
+
+    Gives exactly what scoring every vector with `cosine` gives, without doing so (a long world has thousands on
+    every reply): a quick score finds every vector that could still make the cut, and `cosine` scores and orders
+    only those. A vector `cosine` would let in sits within MARGIN of its quick score, so none is passed over.
+    """
+    query_norm = math.sqrt(math.sumprod(query_vector, query_vector))
+    near = [quick(query_vector, query_norm, blob) for _key, blob in stored]
+    sure = [score for score in near if score is not None]
+    cut = floor - MARGIN
+    if 0 < limit <= len(sure):
+        cut = max(cut, heapq.nlargest(limit, sure)[-1] - MARGIN)
+    scored = [(score, key) for (key, blob), guess in zip(stored, near) if guess is None or guess >= cut
+              for score in [cosine(query_vector, unpack(blob))] if score >= floor]
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [key for _score, key in scored[:limit]]
+
+
 def rank(connection, model: str, query_vector, owners: dict[str, str], limit: int) -> list[str]:
     """Owner keys (`memory:<id>`, `message:<id>` or `storyline:<id>`) by similarity, best first, above a floor.
 
@@ -97,13 +145,10 @@ def rank(connection, model: str, query_vector, owners: dict[str, str], limit: in
     """
     if not owners or not query_vector:
         return []
-    rows = many(connection, 'SELECT owner_kind, owner_id, digest, vector FROM memory_vectors WHERE model=?', (model,))
-    scored = []
-    for row in rows:
-        key = f"{row['owner_kind']}:{row['owner_id']}"
-        if key in owners and digest(owners[key]) == row['digest']:
-            score = cosine(query_vector, unpack(row['vector']))
-            if score >= MIN_SIMILARITY:
-                scored.append((score, key))
-    scored.sort(key=lambda item: (-item[0], item[1]))
-    return [key for _score, key in scored[:limit]]
+    stored = []
+    for kind, owner_id, stamp, blob in connection.execute(
+            'SELECT owner_kind, owner_id, digest, vector FROM memory_vectors WHERE model=?', (model,)):
+        key = f'{kind}:{owner_id}'
+        if key in owners and digest(owners[key]) == stamp:
+            stored.append((key, blob))
+    return closest(query_vector, stored, MIN_SIMILARITY, limit)
