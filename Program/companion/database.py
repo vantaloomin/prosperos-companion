@@ -485,7 +485,8 @@ ADDED_COLUMNS = (
     # Telling the Story's latest reply again (companion/story_again.py): on the narrator's reply, how the people it
     # changed were before it (JSON), so a retelling starts from there. Only the latest reply holds any.
     ('story_messages', 'met_before', 'TEXT'),
-    # On the user's latest line: the replies Another reply took back, with what they had done (JSON), for one Undo.
+    # On the user's latest line: the tellings of its replies that are not in the story, each with what it had done,
+    # and the place of the one that is (JSON; companion/story_again.py), for the pager under the reply.
     ('story_messages', 'told_before', 'TEXT'),
     # On the user's line, when it was for one person alone (companion/story_private.py `kept`): who, so a companion
     # it was not for is not told of it in their chat either. NULL is a line said in the open.

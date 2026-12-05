@@ -224,6 +224,9 @@ a.button { color: inherit; text-decoration: none; }
 .story-user { margin: 0 0 20px auto; max-width: 85%; padding: 10px 14px; border-radius: 12px; background: var(--accent-tint); white-space: pre-wrap; overflow-wrap: anywhere; width: fit-content; }
 /* Under the newest reply: Another reply and Edit your line, as under a chat's (.turn-actions). */
 .story-actions { margin: -8px 0 20px; }
+/* Every telling of the newest reply, paged through as a chat reply's versions are: first in the row, its first arrow
+   in line with the text above. */
+.story-actions .pager { margin-left: -8px; font-size: 0.8125rem; }
 /* A failed reply's notice has no space of its own under it. */
 .story-log .notice + .story-actions { margin-top: 6px; }
 /* A reply cut short at the reply limit: a quiet line before the buttons, on the row's own baseline. */
@@ -370,6 +373,8 @@ a.button { color: inherit; text-decoration: none; }
   .conversation-notice { padding: 0 12px 8px; }
   .story-header, .story-log, .story-opening, .story-notice, .story-footer { padding-left: 16px; padding-right: 16px; }
   .story-actions .text-button { min-height: 44px; }
+  .story-actions .pager .icon-button { width: 44px; height: 44px; }
+  .story-actions .pager { margin-left: -14px; }
   /* On a phone the line has the row to itself, above the buttons. */
   .story-cut { flex-basis: 100%; }
   /* Once the story is scrolled down, the header folds to the place and the people count; at the top it is whole again. */

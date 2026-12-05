@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, aroundText, chapterWhen, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, toldAgain, whereText, writingText, openingPlace, planText } from '../../src/features/story/storyText.ts'
+import { againLabel, aroundText, chapterWhen, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, tellings, toldAgain, whereText, writingText, openingPlace, planText } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -193,6 +193,13 @@ test('only the latest line can be told again or changed, until the story goes on
   assert.deepEqual(toldAgain(failed, failed[2], 'new').map((item: { text: string }) => item.text), ['u1', 'n1', 'new'])
   // Once the story has gone somewhere else, the line is part of what happened.
   assert.equal(latestLine([...told, row('s', 'scene')]), null)
+})
+
+test('the pager shows once the latest reply has been told more than once', () => {
+  const line = (versions?: number, version?: number) => ({ id: 'u', role: 'user', versions, version }) as never
+  assert.equal(tellings(line()), null)
+  assert.equal(tellings(line(1, 0)), null)
+  assert.deepEqual(tellings(line(3, 1)), [1, 3])
 })
 
 test('a reply cut short at the reply limit says so beside Another reply, naming whose unless it is the last', () => {

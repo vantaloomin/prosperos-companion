@@ -2057,8 +2057,9 @@ export interface StoryMessage {
   crisis_help?: boolean
   /** A line the app said for the user to start a plan's scene: never shown. */
   hidden?: number
-  /** On the user's line: Another reply on it can be undone (companion/story_again.py). */
-  undo?: boolean
+  /** On the user's latest line: how many tellings its replies have had (Another reply), and which one is in the
+   * story now, from 0 (companion/story_again.py). */
+  versions?: number; version?: number
   /** A reply the service stopped at the reply limit, trimmed to its last full sentence (companion/story_cut.py). */
   cut?: boolean
   /** Which chapter the line is in, from 1, and when it was written on its city's clock, with no offset

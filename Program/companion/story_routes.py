@@ -86,9 +86,13 @@ async def retry(request: Request):
     return await story.retry(request.app.state)
 
 
-@router.post('/retry/undo')
-def undo(request: Request):
-    return story.undo(request.app.state.database)
+class StoryVersion(Input):
+    version: int = Field(ge=0, le=10000)
+
+
+@router.post('/retry/version')
+def choose(request: Request, body: StoryVersion):
+    return story.choose(request.app.state.database, body.version)
 
 
 @router.post('/chapter')
