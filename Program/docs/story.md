@@ -110,7 +110,9 @@ story. After Another reply, a **pager** in the same row ("2 of 3", as on a chat 
 far: the one paged to is back in the story as it was, with what it had done, in place of the one that was there,
 and nothing is written. So a few can be tried and the favourite kept: the story goes on from the one showing when
 the next line is sent, and the others go then, or when the line is edited. A telling that failed is not kept once
-it is paged away from. (`story_messages.told_before` on the user's line holds the tellings that are not in the
+it is paged away from. After paging, a telling that fits between the header and the row stays at the end of
+the page, so the pager is where it was; a longer one opens at its first line, just under the header
+(`usePagedScroll`). (`story_messages.told_before` on the user's line holds the tellings that are not in the
 story, each as `take_back` gave it, and the place of the one that is; `tell_again`, `choose`. A story from
 1.5.1-1.5.3 holds there the one reply its Undo could bring back; it reads as the first of two.) What the old replies had done is taken back where rules did it: nobody in the scene learned
 anything from them, someone first named in them is a stranger again and the sentences kept about anyone go

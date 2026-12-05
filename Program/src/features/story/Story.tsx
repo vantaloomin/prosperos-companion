@@ -15,7 +15,7 @@ import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
 import { ChapterHeading, LineTime, StoryFooter } from './StoryChapters'
-import { useStoryScroll } from './useStoryScroll'
+import { usePagedScroll, useStoryScroll } from './useStoryScroll'
 import { CityOptions } from '../world/CityOptions'
 import { AuthorsNote } from '../conversation/AuthorsNote'
 import { fitAfterSend, setFolded, useMessageBox } from '../conversation/messageBox'
@@ -220,8 +220,9 @@ function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUn
   const end = useRef<HTMLDivElement>(null)
   const line = busy ? null : latestLine(messages)
   // Again once the replies are all in: Another reply and Edit your line show under them then. And when another
-  // telling is paged to, so the pager stays where it was however long that one is.
-  useStoryScroll(end, messages.length, pending ?? `${next?.number ?? ''}:${line ? `answered ${line.version ?? 0}` : ''}`)
+  // telling is paged to, so the pager stays where it was; one too long to fit then opens at its first line.
+  useStoryScroll(end, messages.length, pending ?? `${next?.number ?? ''}:${line ? `answered ${line.version}` : ''}`)
+  usePagedScroll(end, line)
   return (
     <div className="story-log" aria-live="polite" onScroll={(event) => onScrolled(event.currentTarget.scrollTop, event.currentTarget.scrollHeight - event.currentTarget.clientHeight)}>
       <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} />
@@ -258,7 +259,7 @@ function LatestActions({ messages, line, onAgain, onPage, onEdit, onModels }: Pi
       {told && (
         <span className="pager" role="group" aria-label="Reply versions">
           <PageButton label="Previous version" step={-1} disabled={told[0] === 0} onPage={(step) => onPage(told[0] + step)}><ChevronLeft aria-hidden="true" /></PageButton>
-          <span>{told[0] + 1} of {told[1]}</span>
+          <span><span className="visually-hidden">Telling </span>{told[0] + 1} of {told[1]}</span>
           <PageButton label="Next version" step={1} disabled={told[0] === told[1] - 1} onPage={(step) => onPage(told[0] + step)}><ChevronRight aria-hidden="true" /></PageButton>
         </span>
       )}
@@ -331,7 +332,7 @@ function StoryReply({ message, look, onEdit }: { message: StoryMessage; look?: C
   const said = message.role === 'companion'
   const parts = message.text.split(/\n{2,}/).map((part, index) => <p key={index}>{part}</p>)
   return (
-    <div className={`story-reply ${said ? `story-said${look ? ' their-name' : ''}` : 'story-narration'}${sheet.pressing ? ' pressing' : ''}`} style={look} title={when} {...sheet.press}>
+    <div className={`story-reply ${said ? `story-said${look ? ' their-name' : ''}` : 'story-narration'}${sheet.pressing ? ' pressing' : ''}`} style={look} title={when} data-answers={message.reply_to ?? undefined} {...sheet.press}>
       {said && <p className="story-speaker">{message.name}</p>}
       {parts}
       <span className="story-tools"><button type="button" className="text-button" onClick={() => onEdit(message)}><Pencil aria-hidden="true" />Edit<span className="visually-hidden"> {said ? `${message.name}'s line` : "the narrator's reply"}</span></button></span>
