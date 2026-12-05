@@ -5,6 +5,8 @@ from companion.world import added_places, changes, custom, generators, naming
 # Ages spread across adulthood, so a name fits whoever the companion mentions.
 AGES = (24, 29, 34, 41, 48, 57, 66)
 SUFFIXES = {'jr', 'sr', 'ii', 'iii', 'iv'}
+# The parts of a character sheet that name people (companion/life/named.py reads the same ones).
+SHEET = ('identity', 'background', 'routine', 'personality', 'location')
 
 
 def city_for(connection, definition: dict) -> dict:
@@ -20,11 +22,14 @@ def surname(full: str) -> str:
     return words[-1] if len(words) > 1 else ''
 
 
-def context_line(connection, version: dict, timeline_id: str) -> tuple[str, str]:
-    data = city_for(connection, version['definition'])
-    taken = {version['definition'].get('name', '')}
+def context_line(connection, version: dict, timeline_id: str, known=(), seen: str = '') -> tuple[str, str]:
+    """Names for someone new, none of them a name the story has (naming.Taken): the companion's own, the people
+    `known` to them, and anyone their sheet or the conversation so far (`seen`) names. A newcomer called Maria beside
+    their sister Maria, or Marla, would read as her."""
+    data, definition = city_for(connection, version['definition']), version['definition']
+    sheet = ' '.join(str(definition.get(key) or '') for key in SHEET)
+    taken = naming.Taken([definition.get('name', ''), *known], f'{sheet}\n{seen}')
     names = [generators.name(data, seed=f'newcomer:{timeline_id}:{index}', age=age,
-                             avoid=[surname(version['definition'].get('name', ''))])
+                             avoid=[surname(definition.get('name', ''))], taken=taken)
              for index, age in enumerate(AGES)]
-    listed = [f"{item['full']} (about {age})" for item, age in zip(names, AGES) if item['full'] not in taken]
-    return 'newcomers', '- ' + ', '.join(listed)
+    return 'newcomers', '- ' + ', '.join(f"{item['full']} (about {age})" for item, age in zip(names, AGES))

@@ -1171,7 +1171,9 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     offer_daily(packet, connection, version, now)
     people.offer(packet, connection, companion, groups['people'], groups['boundaries'], now, since)
     offer_life(packet, connection, companion, now)
-    packet.offer('newcomers', *newcomers.context_line(connection, version, timeline_id))
+    packet.offer('newcomers', *newcomers.context_line(
+        connection, version, timeline_id, known=[row['name'] for row in circle.people(connection, timeline_id)],
+        seen='\n'.join(message['text'] or '' for message in recent)))
     latest = next((message for message in reversed(recent) if message['role'] == 'user'), None)
     before = next((message['text'] for message in reversed(recent) if message['role'] == 'companion'
                    and latest and message['seq'] < latest['seq']), '')
