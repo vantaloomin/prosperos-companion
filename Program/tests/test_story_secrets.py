@@ -219,6 +219,6 @@ def test_undoing_another_reply_brings_back_what_it_let_slip(client, scene, provi
     ok(client.post('/api/story/retry'))
     assert knows(client, secret['id']) == {'Mira': 'origin'}
     # Undo (companion/story_again.py `put_back`): the slip was made after all, and the story says so again.
-    ok(client.post('/api/story/retry/undo'))
+    ok(client.post('/api/story/retry/version', json={'version': 0}))
     assert knows(client, secret['id']) == {'Mira': 'origin', 'Sam': 'slip'}
     assert story_lines(client) == told

@@ -338,11 +338,11 @@ def add(connection, now: str, role: str, text: str, where: dict, **extra) -> dic
 
 def messages(connection, limit: int = HISTORY_LIMIT) -> list[dict]:
     rows = many(connection, 'SELECT id, seq, role, text, client_id, reply_to, status, error, city_id, place_id, '
-                'created_at, speaker, name, hidden, cut, told_before IS NOT NULL AS undo FROM story_messages '
+                'created_at, speaker, name, hidden, cut, told_before FROM story_messages '
                 'ORDER BY seq DESC LIMIT ?', (limit,))
     # The app's crisis note under a user's line that sounds like self-harm (companion/safety.py).
-    return [{**row, 'undo': bool(row['undo']), 'cut': bool(row['cut']),
-             'crisis_help': row['role'] == 'user' and safety.crisis(row['text'])} for row in reversed(rows)]
+    return [{**story_again.shown(row), 'crisis_help': row['role'] == 'user' and safety.crisis(row['text'])}
+            for row in reversed(rows)]
 
 
 def story(database) -> dict:
@@ -706,7 +706,7 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
         if user is None:
             where, view = scene_row(connection), scene(connection, database.clock.now())
             story_cast.sync(connection, add, view['companions'], database.now(), where)
-            story_again.let_go(connection)  # The story goes on: Another reply can no longer be undone.
+            story_again.let_go(connection)  # The story goes on from the reply showing: the other tellings go.
             user = add(connection, database.now(), 'user', text, where, client_id=client_id, hidden=hidden)
             story_private.mark(connection, user, view)  # Who a whisper was for stays on the line.
             # Time with a companion counts (companion/story_visits.py): read before anyone answers the line.
@@ -754,8 +754,9 @@ async def begin(state, client_id: str) -> dict:
 
 async def retry(state) -> dict:
     """Try again what failed in the replies to the user's latest message, keeping what was written; with nothing
-    failed, tell the whole reply again (Another reply): the one told before goes, and what it had done is taken
-    back (companion/story_again.py). Not once the story has gone on, somewhere else say."""
+    failed, tell the whole reply again (Another reply): the one told before leaves the story, what it had done is
+    taken back, and it is kept to page back to (companion/story_again.py). Not once the story has gone on, somewhere
+    else say."""
     with state.database.connect(write=True) as connection:
         user = story_again.latest(connection)
         require(user is not None, 'There is nothing to retell yet.', 409)
@@ -763,21 +764,21 @@ async def retry(state) -> dict:
                                     (user['id'],)).rowcount
         if not failed:
             require(story_again.at_the_end(connection, user), story_again.MOVED_ON, 409)
-            story_again.hold(connection, user, story_again.take_back(connection, user, state.database.now()))
+            story_again.tell_again(connection, user, state.database.now())
             user = story_again.latest(connection)
     return exchange(user, await answer(state, user))
 
 
-def undo(database) -> dict:
-    """Undo on Another reply: the reply that was there before is back in place of the one told since, with what it
-    had done (companion/story_again.py `put_back`). One step back, and only until the next line is sent."""
+def choose(database, version: int) -> dict:
+    """The pager under the newest reply: the telling at `version` (from 0) is the one in the story, back as it was
+    with what it had done, and the story goes on from it (companion/story_again.py `choose`). Nothing is written.
+    Only until the next line is sent."""
     with database.connect(write=True) as connection:
         user = story_again.latest(connection)
-        require(user is not None and user['told_before'] is not None, story_again.NO_UNDO, 409)
+        require(user is not None and 0 <= version < len(story_again.tellings(user)[0]), story_again.NO_VERSION, 409)
         require(story_again.at_the_end(connection, user), story_again.MOVED_ON, 409)
-        story_again.put_back(connection, user, database.now())
-        found = many(connection, 'SELECT * FROM story_messages WHERE reply_to=? ORDER BY seq', (user['id'],))
-        return exchange(story_again.latest(connection), found)
+        story_again.choose(connection, user, version, database.now())
+    return story(database)
 
 
 async def edit(state, message_id: str, text: str) -> dict:

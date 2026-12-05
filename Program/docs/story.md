@@ -104,11 +104,15 @@ Under the story's newest reply, as under a chat's (`companion/story_again.py`, `
   says **Try again** when a reply failed or never came, and then writes only what is missing.
 - **Edit your line** changes the user's latest line; the replies are then written again from the new words.
 
-A story has one course: it has no timelines and no earlier versions to page back to, as a chat has. So the replies
-told before are replaced, and both are offered only on the latest line, until the story goes on (going somewhere
-else puts the story past it). After Another reply, **Undo** in the same row brings back the replies that were there
-before, with what they had done, in place of the ones told since. It is one step back, and it goes once the next
-line is sent or the line is edited (`story_messages.told_before` on the user's line holds them; `put_back`). What the old replies had done is taken back where rules did it: nobody in the scene learned
+A story has one course: it has no timelines, as a chat has. So both are offered only on the latest line, until
+the story goes on (going somewhere else puts the story past it), and only one telling of the reply is ever in the
+story. After Another reply, a **pager** in the same row ("2 of 3", as on a chat reply) goes through every telling so
+far: the one paged to is back in the story as it was, with what it had done, in place of the one that was there,
+and nothing is written. So a few can be tried and the favourite kept: the story goes on from the one showing when
+the next line is sent, and the others go then, or when the line is edited. A telling that failed is not kept once
+it is paged away from. (`story_messages.told_before` on the user's line holds the tellings that are not in the
+story, each as `take_back` gave it, and the place of the one that is; `tell_again`, `choose`. A story from
+1.5.1-1.5.3 holds there the one reply its Undo could bring back; it reads as the first of two.) What the old replies had done is taken back where rules did it: nobody in the scene learned
 anything from them, someone first named in them is a stranger again and the sentences kept about anyone go
 (`story_messages.met_before` on the narrator's reply holds how those people were before it), a yes to being asked
 out is unsaid and their rules answer again, and what a companion said about themselves in them is off the record.
@@ -139,7 +143,7 @@ without it the narrator wrote the companion's words in 50 of 85 replies, with it
 | `POST /api/story/plan` `{outing_id}` | Plays a plan under way as a scene: moves the story to where the plan is ([Playing a plan](#playing-a-plan)). 404 for an unknown outing, 409 when it is not under way or is somewhere the story cannot go. |
 | `POST /api/story/begin` `{client_id}` | Starts the scene with a companion who is here, with no line from the user: saves a hidden user line ("I turn to Mira.") once per `client_id` and returns what `POST /api/story/messages` does. It turns to the companion whose plan is played here, else the first companion in the scene. 409 with no companion here. `POST /api/story/plan/begin` is the same call under its old name. |
 | `POST /api/story/retry` | Writes again what failed in the replies to the latest user line; with nothing failed, tells them all again in their place ([Another reply and Edit](#another-reply-and-edit)). 409 once the story has gone on. |
-| `POST /api/story/retry/undo` | Undo on Another reply: the replies told before are back in place of the ones told since, returning what `POST /api/story/messages` does. Nothing is written. 409 with nothing to bring back, or once the story has gone on. A user's line carries `undo: true` while it can be. |
+| `POST /api/story/retry/version` `{version}` | The pager on Another reply: the telling at `version` (from 0) is back in the story in place of the one that was there, returning what `GET /api/story` does. Nothing is written; the one already showing changes nothing. 409 for a telling that is not kept, or once the story has gone on. The user's latest line carries `versions` (how many tellings) and `version` (the one in the story). |
 | `PUT /api/story/messages/{id}` `{text}` | Edit. On the user's latest line: says it differently and answers it anew, returning what `POST /api/story/messages` does; 409 for an earlier line, or once the story has gone on. On the narrator's reply or a companion's line, anywhere in the story: the new wording in place, returning `{message}`. 409 for any other line, 404 for one that is gone. |
 | `POST /api/story/chapter` | Starts a new chapter: the next line begins it. Nothing is cleared. 409 with nothing in the story yet. Returns what `GET /api/story` does. |
 | `DELETE /api/story/chapter` | Takes back a chapter the user started, while nothing has been said in it. |

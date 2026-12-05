@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Home, Map as MapIcon, MapPin, Pencil, RotateCcw, Send, Undo2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Pencil, RotateCcw, Send } from 'lucide-react'
 import { api, newId } from '../../api'
 import type { View } from '../../companion'
 import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryScene } from '../../types'
@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, toldAgain, whereText, writingText } from './storyText'
+import { againLabel, aroundText, chapterWhen, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, toldAgain, tellings, whereText, writingText } from './storyText'
 import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
@@ -22,6 +22,7 @@ import { fitAfterSend, setFolded, useMessageBox } from '../conversation/messageB
 import { MessageBox } from '../conversation/MessageBoxControls'
 import { useGroupLookStyles } from '../conversation/useTheirLook'
 import { useMessageSheet, type Action } from '../conversation/useMessageSheet'
+import { PageButton } from '../conversation/TurnView'
 
 const STORY_KEY = ['story']
 /** While a sent line waits, the story is read again this often: the narrator's reply shows before a companion's. */
@@ -84,8 +85,13 @@ export function Story({ go }: { go: (view: View) => void }) {
     update({ ...story.data, messages: toldAgain(story.data.messages, line, text) })
     return run({ text: '', clientId: line.client_id ?? '' }, () => text ? api(`/story/messages/${line.id}`, { text }, 'PUT') : api('/story/retry', {}))
   }
-  /** Undo on Another reply: the reply that was there before is back, with what it had done. Nothing is written. */
-  const undo = () => run(null, () => api('/story/retry/undo', {}))
+  /** The pager under the newest reply: another telling of it is the one in the story, back as it was. Nothing is
+   * written and nothing waits, so the row stays where it is and the arrows keep the keyboard's place. */
+  const page = async (version: number) => {
+    setError('')
+    try { update(await api<StoryData>('/story/retry/version', { version })) }
+    catch (failure) { setError(failed(failure)); await client.invalidateQueries({ queryKey: STORY_KEY }) }
+  }
   /** The narrator's reply or a companion's line in the user's wording, in place: nothing is written again, and the
    * page stays where it is, since the line may be far up the story. */
   const reword = async (line: StoryMessage, text: string) => {
@@ -122,7 +128,7 @@ export function Story({ go }: { go: (view: View) => void }) {
       <Opening at="top" story={story.data} busy={busy} onStart={() => void start()} />
       <StoryLog messages={story.data.messages} pending={pending} companions={story.data.scene.companions} lookFor={lookFor}
         chapters={story.data.chapters} next={pending ? null : story.data.next_chapter} onUndo={() => void chapter('DELETE')}
-        onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onUndoReply={() => void undo()} onEdit={(line) => { if (!busy) setEditing(line) }} onModels={() => go('settings/models')} />
+        onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onModels={() => go('settings/models')} />
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
       {error && <div className="story-notice"><Notice tone="error">{error}</Notice></div>}
       <StoryComposer busy={busy} onSend={(text) => void send(text)} />
@@ -204,21 +210,22 @@ interface LogProps {
   lookFor: (companionId: string | null) => CSSProperties | undefined; onScrolled: (top: number, room: number) => void
   /** The chapters the lines are in, and the one waiting for its first line (companion/story_chapters.py). */
   chapters: StoryChapter[]; next: StoryChapter | null; onUndo: () => void  // `next` is null while a line is being answered.
-  /** Under the newest reply (companion/story_again.py): told again, the one before brought back, a line edited. */
-  busy: boolean; onAgain: (line: StoryMessage) => void; onUndoReply: () => void; onEdit: (line: StoryMessage) => void
+  /** Under the newest reply (companion/story_again.py): told again, another telling paged to, a line edited. */
+  busy: boolean; onAgain: (line: StoryMessage) => void; onPage: (version: number) => void; onEdit: (line: StoryMessage) => void
   /** Opens Settings > Models, where "Longest reply" is, from the note on a reply that was cut short. */
   onModels: () => void
 }
 
-function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, onScrolled, busy, onAgain, onUndoReply, onEdit, onModels }: LogProps) {
+function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, onScrolled, busy, onAgain, onPage, onEdit, onModels }: LogProps) {
   const end = useRef<HTMLDivElement>(null)
   const line = busy ? null : latestLine(messages)
-  // Again once the replies are all in: Another reply and Edit your line show under them then.
-  useStoryScroll(end, messages.length, pending ?? `${next?.number ?? ''}:${line ? 'answered' : ''}`)
+  // Again once the replies are all in: Another reply and Edit your line show under them then. And when another
+  // telling is paged to, so the pager stays where it was however long that one is.
+  useStoryScroll(end, messages.length, pending ?? `${next?.number ?? ''}:${line ? `answered ${line.version ?? 0}` : ''}`)
   return (
     <div className="story-log" aria-live="polite" onScroll={(event) => onScrolled(event.currentTarget.scrollTop, event.currentTarget.scrollHeight - event.currentTarget.clientHeight)}>
       <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} />
-      {line && <LatestActions messages={messages} line={line} onAgain={onAgain} onUndo={onUndoReply} onEdit={onEdit} onModels={onModels} />}
+      {line && <LatestActions messages={messages} line={line} onAgain={onAgain} onPage={onPage} onEdit={onEdit} onModels={onModels} />}
       {next && <ChapterHeading chapter={next} onUndo={onUndo} />}
       {pending && <Writing messages={messages} pending={pending} companions={companions} />}
       <div ref={end} />
@@ -236,18 +243,26 @@ function Writing({ messages, pending, companions }: { messages: StoryMessage[]; 
 /** Under the story's newest reply, as under a chat's: the reply told again in its place (Try again when one failed or
  * never came), and the line it answers said differently. A story has one course, so only the latest line has them,
  * and only until the story goes on. A line the app said to start a plan's scene is not the user's to change. After
- * Another reply, Undo brings back the reply that was there, until the next line is sent. A reply the service cut
+ * Another reply, the pager goes through every telling so far, as a chat reply's does, and the one showing is the
+ * one the story goes on from when the next line is sent. A reply the service cut
  * short at the reply limit says so here, before the buttons, and only while it is the newest (Iris, 1.5.2): nothing
  * failed, so it is a quiet line, and the reply above already ends on a full sentence. */
-function LatestActions({ messages, line, onAgain, onUndo, onEdit, onModels }: Pick<LogProps, 'messages' | 'onAgain' | 'onEdit' | 'onModels'> & { line: StoryMessage; onUndo: () => void }) {
+function LatestActions({ messages, line, onAgain, onPage, onEdit, onModels }: Pick<LogProps, 'messages' | 'onAgain' | 'onPage' | 'onEdit' | 'onModels'> & { line: StoryMessage }) {
   const cut = cutShort(messages, line)
+  const told = tellings(line)
   // Pressing one must not take the cursor out of the message box: on a phone the tab bar comes back when it does,
   // everything moves up under the finger, and the tap lands on nothing.
   return (
     <div className="turn-actions story-actions" onMouseDown={(event) => event.preventDefault()}>
       {cut && <p className="subtle story-cut">{cut} <a className="text-button inline" href="#settings/models" onClick={(event) => { event.preventDefault(); onModels() }}>longest reply limit</a></p>}
+      {told && (
+        <span className="pager" role="group" aria-label="Reply versions">
+          <PageButton label="Previous version" step={-1} disabled={told[0] === 0} onPage={(step) => onPage(told[0] + step)}><ChevronLeft aria-hidden="true" /></PageButton>
+          <span>{told[0] + 1} of {told[1]}</span>
+          <PageButton label="Next version" step={1} disabled={told[0] === told[1] - 1} onPage={(step) => onPage(told[0] + step)}><ChevronRight aria-hidden="true" /></PageButton>
+        </span>
+      )}
       <button type="button" className="text-button" onClick={() => onAgain(line)}><RotateCcw aria-hidden="true" />{againLabel(messages, line)}</button>
-      {line.undo && <button type="button" className="text-button" onClick={onUndo}><Undo2 aria-hidden="true" />Undo<span className="visually-hidden">: bring back the reply before</span></button>}
       {!line.hidden && <button type="button" className="text-button" onClick={() => onEdit(line)}><Pencil aria-hidden="true" />Edit your line</button>}
     </div>
   )
