@@ -8,7 +8,7 @@ import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { useStartWith, useSwitchBack } from '../character/useSwitchBack'
 import { stageText } from '../memories/pairText'
-import { townFirstLook, townLeft, townMet, townNow, townRole } from './townText'
+import { adultSideText, townFirstLook, townLeft, townMet, townNow, townRole } from './townText'
 import { BecomeThem } from './BecomeThem'
 import { PetLines } from '../pets/PetLines'
 import { PersonalitySliderList, PersonalitySummary } from '../character/PersonalityFields'
@@ -69,15 +69,20 @@ function ComesAcross({ person }: { person: Townsperson }) {
   return <p>{person.comes_across}{person.says_they_are ? ` Once said they're ${person.says_they_are}.` : ''}</p>
 }
 
-/** With Settings > Realism > Adult side of life on: all of it when Hidden values shows it, else only who they're
- * drawn to, once the companion knows them well. */
+/** With Settings > Realism > Adult side of life on, the list says on its own only what the companion has learned: who
+ * they're drawn to, once the companion knows them well. All of it (Settings > Hidden values) stays folded behind Show
+ * for each person, so nobody's is on view just because their row is open. */
 function AdultSide({ person }: { person: Townsperson }) {
-  const side = person.adult_side
-  if (side) {
-    const into = side.interest_labels.length ? ` Into: ${side.interest_labels.join(', ').toLowerCase()}.` : ''
-    return <p className="subtle"><span className="adult-side-label">Adult side ·</span> {side.orientation.charAt(0).toUpperCase()}{side.orientation.slice(1)}; {side.level_label.toLowerCase()}, {side.drive_label.toLowerCase()} drive.{into}</p>
-  }
-  return person.orientation ? <p className="subtle"><span className="adult-side-label">Adult side ·</span> Seems to be {person.orientation}.</p> : null
+  const [shown, setShown] = useState(false)
+  const all = person.adult_side ?? null
+  const text = adultSideText(person, shown)
+  if (!text && !all) return null
+  return (
+    <p className="subtle adult-side-line">
+      <span className="adult-side-label">Adult side{text ? ' ·' : ''}</span>{text ? ` ${text}` : ''}
+      {all && <button type="button" className="text-button" aria-expanded={shown} aria-label={`${shown ? 'Hide' : 'Show'} ${person.name}'s adult side`} onClick={() => setShown((value) => !value)}>{shown ? 'Hide' : 'Show'}</button>}
+    </p>
+  )
 }
 
 /** Their personality in short; Edit opens the same sliders as the character form, saved as they move. */
