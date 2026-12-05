@@ -7,6 +7,7 @@ import type { PersonalitySliders, PersonalityView, PetView, Townsperson, Townspe
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { useStartWith, useSwitchBack } from '../character/useSwitchBack'
+import { firstName } from '../character/panelText'
 import { stageText } from '../memories/pairText'
 import { adultSideText, townFirstLook, townLeft, townMet, townNow, townRole } from './townText'
 import { BecomeThem } from './BecomeThem'
@@ -20,7 +21,7 @@ export function Townsfolk({ name, go }: { name: string; go: (view: View) => void
   return (
     <section className="today-section" aria-labelledby="townsfolk-heading">
       <h2 id="townsfolk-heading">Around town</h2>
-      <p className="subtle">People {name} keeps running into. {name} learns a little more each time.</p>
+      <p className="subtle">People {firstName(name)} keeps running into. They learn a little more each time.</p>
       <ul className="network-list">
         {known.data.map((person) => <TownItem key={person.key} person={person} go={go} />)}
       </ul>
@@ -80,7 +81,7 @@ function AdultSide({ person }: { person: Townsperson }) {
   return (
     <p className="subtle adult-side-line">
       <span className="adult-side-label">Adult side{text ? ' ·' : ''}</span>{text ? ` ${text}` : ''}
-      {all && <button type="button" className="text-button" aria-expanded={shown} aria-label={`${shown ? 'Hide' : 'Show'} ${person.name}'s adult side`} onClick={() => setShown((value) => !value)}>{shown ? 'Hide' : 'Show'}</button>}
+      {all && <button type="button" className="text-button inline" aria-expanded={shown} aria-label={`${shown ? 'Hide' : 'Show'} ${person.name}'s adult side`} onClick={() => setShown((value) => !value)}>{shown ? 'Hide' : 'Show'}</button>}
     </p>
   )
 }
