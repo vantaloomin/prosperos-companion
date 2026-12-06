@@ -4,13 +4,13 @@ import type { BackgroundMood, GroupMood } from '../../types'
 export const MOOD_LEVELS = [
   { label: 'Off', hint: 'Always even. Nothing colors their tone.' },
   { label: 'Light', hint: 'Mild moods that clear overnight.' },
-  { label: 'True to life', hint: 'Big things linger a night or two. Under the mood of the moment sits a slower one with a cause: a slammed week, a cold, a sunny spell.' },
+  { label: 'True to life', hint: 'Big things linger a night or two, over a slower mood with its own cause, like a hard week or a cold.' },
   { label: 'Deeply felt', hint: 'Moods linger a morning longer, and the slower one underneath sets in sooner.' },
 ]
 
 export const MOOD_TIP = 'The app decides every mood and its cause. Hidden values > Show how they\'re feeling puts both on Today. How much your words can upset them stays with Rough patches.'
 
-/** "Seems sad since Tuesday: Mira was laid off." A mood that began before today says since when (companion/moods.py `view`). */
+/** "Seems sad since Tuesday: they were laid off." A mood that began before today says since when (companion/moods.py `view`). */
 export function feelingText(feeling: GroupMood): string {
   if (feeling.feeling === 'calm') return ''
   const since = feeling.since ? ` since ${weekday(feeling.since)}` : ''

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BackgroundMood, GroupMood } from '../../src/types.ts'
 
-const mood = (over: Partial<GroupMood>): GroupMood => ({ feeling: 'sad', intensity: 2, text: 'Seems sad', reason: 'Mira was laid off', ignoring: null, ...over })
+const mood = (over: Partial<GroupMood>): GroupMood => ({ feeling: 'sad', intensity: 2, text: 'Seems sad', reason: 'they were laid off', ignoring: null, ...over })
 const under: BackgroundMood = { key: 'slammed', label: 'worn down', tone: 'low', reason: 'a slammed week at work' }
 
 test('a mood says why, and since when once it has lingered past its first day', async () => {
   const { feelingText } = await import('../../src/features/today/moodText.ts')
-  assert.equal(feelingText(mood({})), 'Seems sad: Mira was laid off.')
-  assert.equal(feelingText(mood({ since: '2026-10-06' })), 'Seems sad since Tuesday: Mira was laid off.')
+  assert.equal(feelingText(mood({})), 'Seems sad: they were laid off.')
+  assert.equal(feelingText(mood({ since: '2026-10-06' })), 'Seems sad since Tuesday: they were laid off.')
   assert.equal(feelingText(mood({ reason: null })), 'Seems sad.')
   assert.equal(feelingText(mood({ feeling: 'calm', text: 'Seems calm' })), '')
 })

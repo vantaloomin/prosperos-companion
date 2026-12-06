@@ -149,10 +149,17 @@ function Feeling({ data, name }: { data: TodayData; name: string }) {
   const occasions = useOccasions(data, name)
   return <>
     {text && <p className="subtle">{text}</p>}
-    {data.feeling && data.feeling.feeling !== 'calm' && <p className="subtle">{feelingText(data.feeling)}</p>}
-    {data.feeling?.background && <p className="subtle">{backgroundText(data.feeling.background, data.feeling.feeling === 'calm')}</p>}
+    <FeelingLines feeling={data.feeling} />
     {headerOccasions(occasions, name).map((item) => <p key={item.key} className="subtle">{item.text}</p>)}
   </>
+}
+
+/** How they feel and, straight under it, how they have been for days: one block (Iris, PR 677). */
+function FeelingLines({ feeling }: { feeling: TodayData['feeling'] }) {
+  if (!feeling) return null
+  const calm = feeling.feeling === 'calm'
+  const lines = [calm ? '' : feelingText(feeling), backgroundText(feeling.background, calm)].filter(Boolean)
+  return lines.length ? <p className="subtle feeling-lines">{lines.map((line) => <span key={line}>{line}</span>)}</p> : null
 }
 
 /** The occasions for the header; while the scrapbook card shows, it carries the anniversary instead. */

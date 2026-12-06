@@ -133,8 +133,28 @@ def feeling(connection, companion: dict, now) -> dict:
     """How they feel right now and, under it, how they have been for days (companion/life/background_mood.py), each
     with its cause: a hidden value."""
     from companion.life import background_mood
-    return {**feelings.view(connection, f"companion:{companion['id']}", {feelings.USER: 'you'}, now),
+    shown = feelings.view(connection, f"companion:{companion['id']}", {feelings.USER: 'you'}, now)
+    return {**shown, 'reason': named_once(shown['reason'], feelings.first_of(companion)),
             'background': background_mood.view(connection, companion, now)}
+
+
+AGREE = {'was': 'were', 'is': 'are', 'has': 'have'}
+
+
+def named_once(reason: str | None, first: str) -> str | None:
+    """A cause as it reads on their own card, where their name is already above it: "Mira was laid off" becomes
+    "they were laid off" and "Mira's cat Bo died" becomes "their cat Bo died". Only a name that opens the cause is
+    swapped, and one before a verb that would no longer agree ("Mira misses…") is left as it is."""
+    if not reason or not first:
+        return reason
+    if reason.startswith(f"{first}'s "):
+        return f'their {reason[len(first) + 3:]}'
+    if not reason.startswith(f'{first} '):
+        return reason
+    verb, _, rest = reason[len(first) + 1:].partition(' ')
+    if verb not in AGREE and verb.endswith('s'):
+        return reason
+    return f'they {AGREE.get(verb, verb)} {rest}'.rstrip()
 
 
 def view(database) -> dict:

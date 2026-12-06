@@ -13,7 +13,7 @@ from test_moods import key, mood_of, set_mood
 from companion import moods
 from companion.clock import stamp
 from companion.database import identifier
-from companion.life import background_mood, lingering, work
+from companion.life import background_mood, lingering, today, work
 
 DAY = timedelta(days=1)
 
@@ -203,12 +203,21 @@ def test_kind_words_ease_a_lingering_mood_a_step_and_it_keeps_lingering(client, 
     assert shown(client, companion['id']) == ('sad', 1)
 
 
+@pytest.mark.parametrize(('reason', 'shown'), [
+    ('Mira was laid off', 'they were laid off'), ('Mira and Tom split up', 'they and Tom split up'),
+    ("Mira's cat Bo died", 'their cat Bo died'), ('Mira got home late', 'they got home late'),
+    ('Mira misses her sister', 'Mira misses her sister'), ('the breakup', 'the breakup'),
+    ('A row with Mira at work', 'A row with Mira at work'), (None, None)])
+def test_on_their_own_card_a_cause_names_them_once(reason, shown):
+    assert today.named_once(reason, 'Mira') == shown
+
+
 def test_today_says_since_when_only_from_the_next_day(client, companion, clock):
     show(client, show_moods=True)
     laid_off(client, companion, clock)
     began = today_of(client, clock).isoformat()
     feeling = client.get('/api/today').json()['feeling']
-    assert (feeling['text'], feeling['reason'], feeling['since']) == ('Seems really sad', 'Mira was laid off', None)
+    assert (feeling['text'], feeling['reason'], feeling['since']) == ('Seems really sad', 'they were laid off', None)
     clock.advance(DAY)
     feeling = client.get('/api/today').json()['feeling']
     assert (feeling['text'], feeling['since']) == ('Seems sad', began)
