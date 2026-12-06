@@ -85,6 +85,8 @@ def made(database, connection):
 
 def test_before_today_nobody_orders_takeout(client, monkeypatch):
     monkeypatch.setattr(body, 'state_on', lambda *_args: None)
+    # The wording is under test, not the odds: a seeded careful cook on a tight budget can go 60 nights without one.
+    monkeypatch.setattr(kitchen, 'RHYTHM', {skill: {'cook': 0.1, 'takeout': 0.8, 'simple': 0.1} for skill in range(4)})
     client.post('/api/companion', json={'name': 'Elowen', 'timezone': 'UTC', 'schedule': EVENINGS,
                                         'home_city': 'camelot', 'identity': 'An herbalist.'}).raise_for_status()
     reconcile(client)
