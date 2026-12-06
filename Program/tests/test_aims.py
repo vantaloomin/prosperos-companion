@@ -182,6 +182,16 @@ def test_an_aim_about_a_rank_waits_for_the_promotion(client, monkeypatch):
     assert row['details']['by'] == ['work'] and row['details']['done'] == ['work:promotion']
 
 
+def test_what_the_card_wants_keeps_its_kind_when_their_life_has_no_usual_way_there(client, monkeypatch):
+    home = [{'key': 'day', 'label': 'Free time', 'kind': 'leisure', 'start': '07:00', 'end': '23:00'}, WEEKDAYS[2]]
+    make(client, monkeypatch, 'Nell cooks. She wants to make sous chef.', schedule=home)
+    reconcile(client)
+    with connect(client, write=False) as connection:
+        row = aims.current(connection, require_current(connection)['active_timeline_id'])
+    assert (row['text'], row['source'], row['kind']) == ('making sous chef', 'written', 'work')
+    assert row['details']['done'] == [] and 'work' not in row['details']['by']
+
+
 def test_a_savings_goal_of_their_own_under_way_is_what_they_are_working_toward(client, monkeypatch):
     make(client, monkeypatch, 'Nell is a registered nurse in Baltimore.',
          money={'saving_for': 'a cello of her own', 'goal': 4000, 'goal_since': '2026-07-01'})

@@ -107,7 +107,7 @@ export function PaceSettings({ name }: { name: string }) {
         <SliderRow label="Their pastimes" levels={HOBBY_LEVELS} value={data.hobbies_realism} onChange={(hobbies_realism) => void save({ hobbies_realism })}
           tip="Pastimes from their interests, and ones you add, are never given up on their own." />
         <SliderRow label="What they're working toward" levels={AIM_LEVELS} value={data.aims_realism} onChange={(aims_realism) => void save({ aims_realism })}
-          tip="One long aim each, picked for them: what their card says they want comes first. It moves only when something that serves it really happens." />
+          tip="Each has one long aim, picked from what their Character page says they want. It moves only when something real helps it along." />
         <SliderRow label="Reading, watching, listening" levels={MEDIA_LEVELS} value={data.media_realism} onChange={(media_realism) => void save({ media_realism })} />
         <SwitchRow label="Let their days go off plan" checked={data.day_shifts} onChange={(value) => void save({ day_shifts: value })}
           tip="Now and then they run late, stay late, have plans fall through, have something come up or get a surprise visit. Rolled with fixed dice, so a day never changes after the fact. Off: every day goes as planned." />

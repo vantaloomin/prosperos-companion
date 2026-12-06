@@ -322,13 +322,16 @@ def written(who: Who, used: set[str]) -> dict | None:
     for text, label in wanted(who.definition):
         if text.casefold() in used:
             continue
+        kinds = []
         for kind, words, sources, serves, done, needs in WRITTEN:
             if not re.search(words, text, re.IGNORECASE):
                 continue
+            kinds.append(kind)
             entry = written_entry(who, text, kind, sources, serves, done, needs, label)
             if fits(entry, who):
                 return entry
-        entry = written_entry(who, text, 'people', ANY_SOURCE, (), (), {}, label)
+        # Nothing in their life fits the usual way there: it keeps its kind and moves by whatever can move it.
+        entry = written_entry(who, text, (kinds or ['people'])[0], ANY_SOURCE, (), (), {}, label)
         entry['by'] = usable(entry, who)
         if entry['by']:
             return entry
