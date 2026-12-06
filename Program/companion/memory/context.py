@@ -31,6 +31,7 @@ from companion.events import committed
 from companion.life import (
     agenda,
     ages,
+    aim_words,
     big_days,
     body,
     breakups,
@@ -230,6 +231,11 @@ HEADINGS = {
             # Hobbies that progress (companion/life/hobbies.py): changes when a milestone or a dry spell comes.
             'hobbies': 'Your pastimes (fictional, yours; when one comes up, keep to how far along you are and how '
                        'often you go, and never invent a big achievement that is not listed)',
+            # What they are working toward (companion/life/aim_words.py): changes when a step or a stage comes.
+            'aim': 'What you are working toward (fictional, yours: one long aim that takes months or years. It comes '
+                   'up when the talk touches it, the way anyone mentions what they want, and stays out of it '
+                   'otherwise. Keep to how far along you are, say so only when asked, and never invent a step that '
+                   'is not listed)',
             'circle': 'People in your life (fictional supporting characters, not the user)',
             # The other companions they know (companion/memory/pairs.py): changes when a stage does.
             'known_companions': 'People you know who also know the user (fictional, with their own lives; you know '
@@ -1022,7 +1028,8 @@ def offer_daily(packet, connection, version, now):
 
 def offer_kitchen_and_media(packet, connection, timeline_id, version, now):
     """Drawn about once a day: their kitchen (companion/life/kitchen.py) and what they are reading, watching and
-    listening to (companion/life/media.py), and their pastimes (companion/life/hobbies.py)."""
+    listening to (companion/life/media.py), their pastimes (companion/life/hobbies.py) and what they are working
+    toward (companion/life/aim_words.py)."""
     for identity, text in kitchen.context_lines(connection, timeline_id, version['definition'], None, now,
                                                 version['timezone']):
         packet.offer('kitchen', identity, text)
@@ -1032,6 +1039,8 @@ def offer_kitchen_and_media(packet, connection, timeline_id, version, now):
     for identity, text in hobbies.context_lines(connection, timeline_id, now, version['timezone'],
                                                 version['definition']):
         packet.offer('hobbies', identity, text)
+    for identity, text in aim_words.context_lines(connection, timeline_id, now, version['timezone']):
+        packet.offer('aim', identity, text)
 
 
 def offer_home(packet, connection, companion, today: str):
