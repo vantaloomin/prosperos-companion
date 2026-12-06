@@ -476,6 +476,23 @@ def test_interests_make_matching_activities_more_likely(monkeypatch):
     assert composer.leanings({'interests': ['art'], 'life_themes': ['learning to bake']}) == {'museum', 'home-cooking'}
 
 
+def test_a_lunch_break_only_falls_in_a_shift_that_runs_over_noon(monkeypatch):
+    """An evening shift took "a proper lunch break" and met a stranger there, and the companion talked of her all
+    evening (QonCat, 2026-12-06)."""
+    monkeypatch.setattr(composer, 'QUIET_SHARE', 0)
+    world = StaticWorld([])
+
+    def picks(start, end):
+        block = {'key': 'shift', 'label': 'Shift', 'kind': 'work', 'start': start, 'end': end}
+        return {composer.compose({'key': f'shift@{n}', 'local_date': '2026-12-06', 'block': block}, {'name': 'Sett'},
+                                 world, f'seed-{n}')['activity'] for n in range(200)}
+
+    assert 'lunch-out' in picks('09:00', '17:00')
+    assert 'lunch-out' in picks('12:00', '20:00')
+    for start, end in (('16:00', '00:30'), ('15:00', '23:00'), ('22:00', '06:00'), ('06:00', '11:30')):
+        assert 'lunch-out' not in picks(start, end), (start, end)
+
+
 def test_catch_up_work_leaves_the_event_loop_free_for_chat(app, life, clock, monkeypatch):
     """Database work and composition run on a worker thread, so a slow catch-up never stalls a streaming reply."""
     from companion.life import agenda
