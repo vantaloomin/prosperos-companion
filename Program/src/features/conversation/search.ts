@@ -28,7 +28,7 @@ function clip(text: string, length: number, keep: 'start' | 'end'): string {
 
 /** The turn a result belongs to: a user message is its own turn, a reply sits under the message it answers. */
 export function turnOf(result: SearchResult): string {
-  return result.role === 'user' || !result.reply_to ? result.id : result.reply_to
+  return result.role !== 'companion' || !result.reply_to ? result.id : result.reply_to
 }
 
 /**

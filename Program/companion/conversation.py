@@ -147,10 +147,11 @@ def history(database, before_seq=None, limit=100) -> dict:
         rows = many(connection, 'SELECT * FROM messages WHERE timeline_id=? AND seq<? AND superseded_at IS NULL '
                     'ORDER BY seq DESC LIMIT ?',
                     (companion['active_timeline_id'], before_seq or 2 ** 62, limit))
+        shown = out_moments.decorate(connection, companion['active_timeline_id'],
+                                     [message_view(row) for row in reversed(rows)])
         return {'timeline_id': companion['active_timeline_id'],
                 'messages': reply_versions.mark_first_texts(connection, voice_notes.decorate(
-                    connection, pictures.decorate(connection, photos.decorate(
-                        connection, [message_view(row) for row in reversed(rows)]))))}
+                    connection, pictures.decorate(connection, photos.decorate(connection, shown))))}
 
 
 SEARCH_LIMIT = 50
@@ -171,12 +172,19 @@ def search(database, query: str, limit=SEARCH_LIMIT) -> dict:
             "WHERE message.timeline_id=? AND message.redacted_at IS NULL AND message.text<>'' "
             "AND message.superseded_at IS NULL "
             "AND parent.redacted_at IS NULL ORDER BY message.seq DESC", (companion['active_timeline_id'],))
+        moments = out_moments.shown_with(connection, companion['active_timeline_id'])
         results = []
         for row in rows:
+            # A moment while they were out is part of the transcript: found under the message it followed
+            # (`role` 'moment'), ahead of that message since it came after it.
+            moment = moments.get(row['id'])
+            if moment and needle in moment['text'].casefold():
+                results.append({**dict(row), 'role': 'moment', 'text': moment['text']})
             if needle in row['text'].casefold():
                 results.append(dict(row))
-                if len(results) == limit:
-                    break
+            if len(results) >= limit:
+                break
+        results = results[:limit]
         return {'query': query.strip(), 'results': results, 'more': len(results) == limit}
 
 
@@ -261,7 +269,8 @@ class Conversation:
 
     def user_view(self, user) -> dict:
         with self.database.connect() as connection:
-            [view] = pictures.decorate(connection, [message_view(user)])
+            [view] = pictures.decorate(connection, out_moments.decorate(
+                connection, user['timeline_id'], [message_view(user)]))
             return view
 
     async def send(self, body, wait: bool = True) -> dict:

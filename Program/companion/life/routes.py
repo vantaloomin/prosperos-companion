@@ -42,6 +42,7 @@ from companion.life import (
     moving_in,
     network,
     onward,
+    out_moments,
     outings,
     parenthood,
     pets,
@@ -679,6 +680,29 @@ def read_outings(request: Request):
     with database.connect() as connection:
         companion, now = require_current(connection), database.clock.now()
         return {'outings': outings.listing(connection, companion, now), 'trips': trips.listing(connection, companion, now)}
+
+
+@router.post('/moments/{moment_id}/remove')
+def remove_moment(request: Request, moment_id: str):
+    """Take a moment out of the chat (the reply's menu, companion/life/out_moments.py): it no longer shows there or on
+    Today and is no longer told to the companion."""
+    database = db(request)
+    with database.connect(write=True) as connection:
+        companion = require_current(connection)
+        found = out_moments.remove(connection, companion['active_timeline_id'], moment_id, database.now())
+        require(found is not None, 'That moment is no longer in this chat.', 404)
+        return {'id': moment_id, 'removed': True}
+
+
+@router.post('/moments/{moment_id}/restore')
+def restore_moment(request: Request, moment_id: str):
+    """Undo of taking a moment out of the chat: it shows again and is told to the companion again."""
+    database = db(request)
+    with database.connect(write=True) as connection:
+        companion = require_current(connection)
+        found = out_moments.restore(connection, companion['active_timeline_id'], moment_id)
+        require(found is not None, 'That moment is no longer in this chat.', 404)
+        return {'id': moment_id, 'text': found['text'], 'removed': False}
 
 
 @router.get('/where')

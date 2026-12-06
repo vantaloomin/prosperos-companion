@@ -29,6 +29,32 @@ export function endsOlderHistory(turns: Turn[], index: number): boolean {
   return isImported(turns[index]) && (!next || !isImported(next))
 }
 
+/** The moment that followed the newest message of the user's (companion/life/out_moments.py), while that turn is
+ * still the newest: the Visual novel stage carries it as narration. */
+export function newestScene(turns: Turn[]): string | undefined {
+  return turns.at(-1)?.user?.moment?.text
+}
+
+/** Taking out the moment after a turn's message, offered on the reply to it once that reply is not being written. */
+export function sceneRemover(turn: Turn, busy: boolean, remove: (message: Message) => void): (() => void) | undefined {
+  const user = turn.user
+  return user?.moment && !busy ? () => remove(user) : undefined
+}
+
+/** What Undo needs after a moment is taken out: the message, its moment, and the answer that was showing when the
+ * companion is asked again without it (the newest message only). */
+export interface RemovedScene { messageId: string; moment: NonNullable<Message['moment']>; answer?: Message }
+
+/** The finished answer to a message that the conversation goes on from. */
+export function answerShown(messages: Message[], userId: string): Message | undefined {
+  return messages.find((message) => message.reply_to === userId && message.active && message.status === 'complete')
+}
+
+/** The answers to a message that are still being written. */
+export function answersBeingWritten(messages: Message[], userId: string): string[] {
+  return messages.filter((message) => message.reply_to === userId && message.status === 'streaming').map((message) => message.id)
+}
+
 /** The id of the newest loaded message the user sent (messages are in sequence order). */
 export function lastUserMessage(messages: Message[]): string | undefined {
   for (let index = messages.length - 1; index >= 0; index -= 1) if (messages[index].role === 'user') return messages[index].id

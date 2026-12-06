@@ -27,6 +27,7 @@ from companion.clock import parse, stamp, zone
 from companion.database import many, optional, settings
 from companion.errors import DomainError, require
 from companion.images import meme_pictures, photos, storage
+from companion.life import out_moments
 from companion.local_zone import valid
 from companion.voice import notes as voice_notes
 
@@ -97,6 +98,7 @@ def companion_entries(database, connection, timeline_id: str, name: str, now) ->
     made = photos.for_messages(connection, ids)
     voiced = voice_notes.for_messages(connection, ids)
     folder = pictures.folder_of(connection)
+    moments = out_moments.shown_with(connection, timeline_id)
     entries = []
     for row in rows:
         mine = row['role'] == 'user'
@@ -105,6 +107,8 @@ def companion_entries(database, connection, timeline_id: str, name: str, now) ->
             shown.append(chat_photo(database, connection, made[row['id']]))
         entries.append(Entry(YOU if mine else name, row['text'], parse(row['created_at']), mine,
                              row['id'] in voiced, [item for item in shown if item]))
+        if row['id'] in moments:  # What happened around them just then, as the chat shows it: a line with no speaker.
+            entries.append(Entry('', moments[row['id']]['text'], parse(row['created_at'])))
     return entries
 
 

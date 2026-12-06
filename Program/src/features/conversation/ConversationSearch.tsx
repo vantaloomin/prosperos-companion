@@ -50,11 +50,17 @@ function SearchBody({ query, search, name, onPick }: { query: string; search: Us
       <p className="subtle" role="status">{results.length === 0 ? 'Nothing matches that.' : `${results.length}${more ? '+' : ''} ${results.length === 1 ? 'match' : 'matches'}, newest first.`}</p>
       {results.length > 0 && (
         <ul>
-          {results.map((result) => <ResultItem key={result.id} result={result} query={query} name={name} onPick={onPick} />)}
+          {results.map((result) => <ResultItem key={`${result.id}:${result.role}`} result={result} query={query} name={name} onPick={onPick} />)}
         </ul>
       )}
     </div>
   )
+}
+
+/** Who a result is from. A moment while the two of them were out has no speaker: it is where they were. */
+function speakerOf(result: SearchResult, name: string): string {
+  if (result.role === 'moment') return 'Around you'
+  return result.role === 'user' ? 'You' : name
 }
 
 function ResultItem({ result, query, name, onPick }: { result: SearchResult; query: string; name: string; onPick: (result: SearchResult) => void }) {
@@ -63,7 +69,7 @@ function ResultItem({ result, query, name, onPick }: { result: SearchResult; que
   return (
     <li>
       <button type="button" className="search-result" onClick={() => onPick(result)}>
-        <span className="search-meta"><span className="speaker">{result.role === 'user' ? 'You' : name}</span><time dateTime={result.created_at}>{when}</time></span>
+        <span className="search-meta"><span className="speaker">{speakerOf(result, name)}</span><time dateTime={result.created_at}>{when}</time></span>
         <span className="search-snippet">{piece.before}{piece.match && <mark>{piece.match}</mark>}{piece.after}</span>
       </button>
     </li>

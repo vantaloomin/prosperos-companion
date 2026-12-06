@@ -22,6 +22,9 @@ export interface Message {
   completed_at: string | null
   /** For a message copied into an alternate timeline, the message it was first written as. */
   origin_id?: string | null
+  /** On a message of the user's while the two of them were together in person: the small moment the world dropped in
+   * right after it (companion/life/out_moments.py), shown as a scene line under the message. */
+  moment?: { id: string; text: string }
   /** A reply held while the companion was busy shows at this time (companion/life/pacing.py). */
   held_until?: string | null
   /** The holding text sent before this full reply ("in a meeting, give me a bit"), kept as its own message. */
@@ -113,7 +116,8 @@ export interface TimelineList { active_id: string; timelines: Timeline[]; stoppe
 
 export interface History { timeline_id: string; messages: Message[] }
 
-export interface SearchResult { id: string; seq: number; role: 'user' | 'companion'; text: string; status: Message['status']; reply_to: string | null; created_at: string }
+/** `role` 'moment': a moment while they were out, found under the user's message it followed (`id`). */
+export interface SearchResult { id: string; seq: number; role: 'user' | 'companion' | 'moment'; text: string; status: Message['status']; reply_to: string | null; created_at: string }
 export interface SearchResults { query: string; results: SearchResult[]; more: boolean }
 
 export interface SendResult {

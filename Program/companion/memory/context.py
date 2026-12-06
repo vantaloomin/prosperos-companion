@@ -59,6 +59,7 @@ from companion.life import (
     network,
     occasions,
     our_child,
+    out_moments,
     outings,
     own_plans,
     pacing,
@@ -1148,6 +1149,8 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     # and a companion never told they are at the user's place takes their own home, listed further up, for the room.
     offer_together(packet, connection, companion, now, recent, group)
     conversation = fit_conversation(packet, recent)
+    if group is None:  # A moment while they were out, after the user's words it followed (companion/life/out_moments.py).
+        conversation = out_moments.woven(connection, timeline_id, conversation)
     own_words.offer(packet, connection, timeline_id, version['definition'], messages, group)
     if mood := moods.active(connection, companion, now):
         packet.offer('relationship_mood', mood['id'], moods.mood_text(mood))

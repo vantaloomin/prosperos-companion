@@ -145,7 +145,8 @@ def scene_of(connection, companion: dict, now: datetime) -> dict | None:
 def dealt(connection, timeline_id: str, key: str | None = None, removed: bool = True) -> list[dict]:
     """The moments on this timeline, oldest first: those of one scene (`key`), or all. One the user removed still
     counts for the pacing, and is left out with `removed` False."""
-    rows = many(connection, 'SELECT moment.*, message.seq AS seq FROM outing_moments moment JOIN messages message ON '
+    rows = many(connection, 'SELECT moment.*, message.seq AS seq, message.id AS shown_id FROM outing_moments moment '
+                'JOIN messages message ON '
                 '(message.id=moment.message_id OR message.origin_id=moment.message_id) WHERE message.timeline_id=? '
                 'AND message.redacted_at IS NULL ORDER BY message.seq', (timeline_id,))
     return [view(row) for row in rows if (key is None or row['scene_key'] == key)
@@ -400,6 +401,64 @@ def shown(row: dict, timezone: str, odds: bool) -> dict:
     local = parse(row['created_at']).astimezone(zone(timezone))
     item = {'id': row['id'], 'text': row['text'], 'tone': row['tone'], 'at': row['created_at'], 'time': f'{local:%H:%M}'}
     return {**item, 'chance': row['chance'], 'odds': row['odds']} if odds else item
+
+
+# --- In chat -----------------------------------------------------------------------------------------------------
+# The wording that passed its A/B (2026-11-25, /mnt/project-files/companion-v16-ab/moments/report.md, arm L and H2):
+# in brackets after the user's words, the last thing read; afterwards the bare line stays with the message it followed.
+# Never as an italic line in the companion's own turn: they then write stage directions of their own.
+
+NOW = ("[Just then, where the two of you are: {moment} The user saw it too, and it is nobody's doing. React to it "
+       'once in your reply, in your own way, and still answer them. Nothing else happens: do not add what comes '
+       'next.]')
+KEPT = '[Just then, where the two of you are: {moment}]'
+
+
+def shown_with(connection, timeline_id: str) -> dict[str, dict]:
+    """The moments the chat shows on this timeline, by the id of the user's message each one followed."""
+    return {row['shown_id']: row for row in dealt(connection, timeline_id, removed=False)}
+
+
+def woven(connection, timeline_id: str, conversation: list[dict]) -> list[dict]:
+    """The turns of a reply's context with each moment after the user's words it followed. The one after the message
+    being answered is new and says how to take it; an earlier one is only kept, as something that happened."""
+    found = shown_with(connection, timeline_id) if any(row['role'] == 'user' for row in conversation) else {}
+    if not found:
+        return conversation
+    last = conversation[-1]['id']
+    result = []
+    for row in conversation:
+        moment = found.get(row['id']) if row['role'] == 'user' else None
+        line = (NOW if row['id'] == last else KEPT).format(moment=moment['told']) if moment else ''
+        result.append({**row, 'text': f"{row['text']}\n\n{line}"} if line else row)
+    return result
+
+
+def decorate(connection, timeline_id: str, messages: list[dict]) -> list[dict]:
+    """Message views with the moment that followed each of the user's messages (`moment`: {id, text}), for the chat's
+    scene line."""
+    if not any(message['role'] == 'user' for message in messages):
+        return messages
+    found = shown_with(connection, timeline_id)
+    return [{**message, 'moment': {'id': found[message['id']]['id'], 'text': found[message['id']]['text']}}
+            if message['id'] in found and message['role'] == 'user' else message for message in messages]
+
+
+def remove(connection, timeline_id: str, moment_id: str, timestamp: str) -> dict | None:
+    """The user takes a moment out of the chat (it was wrong for the scene). It no longer shows and is no longer told,
+    on every timeline that has the message; it still counts for the pacing, so another does not follow at once."""
+    row = next((item for item in dealt(connection, timeline_id) if item['id'] == moment_id), None)
+    if row and not row['removed_at']:
+        connection.execute('UPDATE outing_moments SET removed_at=? WHERE id=?', (timestamp, moment_id))
+    return row
+
+
+def restore(connection, timeline_id: str, moment_id: str) -> dict | None:
+    """Undo of `remove`: the moment is back in the chat as it was, and told again."""
+    row = next((item for item in dealt(connection, timeline_id) if item['id'] == moment_id), None)
+    if row and row['removed_at']:
+        connection.execute('UPDATE outing_moments SET removed_at=NULL WHERE id=?', (moment_id,))
+    return row
 
 
 def for_outing(connection, companion: dict, outing_id: str, odds: bool = False) -> list[dict]:
