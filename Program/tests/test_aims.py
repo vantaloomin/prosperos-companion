@@ -761,6 +761,9 @@ def test_dramatic_can_give_up_an_aim_that_is_stuck_but_never_their_own_words(cli
     reconcile(client)
     set_life(client, aims_realism=3)
     monkeypatch.setattr(aims, 'GIVE_UP', 1.0)
+    # Given up on the first monthly check after 120 days (day 120 to 150); a seeded short quiet of 30 days could
+    # pick the next aim by day 151, so the quiet here is long enough to still be on when we look.
+    monkeypatch.setattr(aims, 'QUIET_AFTER_GIVING_UP', (45, 45))
     aim = give(client, 'trusted-with-the-big-jobs', chosen=3)
     walk_to(client, clock, TODAY + timedelta(days=aims.STUCK_DAYS + 31))
     assert shown(client)['aim'] is None
