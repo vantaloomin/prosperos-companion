@@ -27,6 +27,7 @@ import { OutTogether, Trips } from './OutTogether'
 import { AwayNowAction, AwayRows } from './AwayTogether'
 import { useAwayTrips } from './useTogether'
 import { awayNowLine, type Trip } from './outingText'
+import { backgroundText, feelingText } from './moodText'
 import { AdminList, FOLD } from './AdminList'
 import { LittleThings } from './LittleThings'
 import { WordGetsAround } from './WordGetsAround'
@@ -148,7 +149,8 @@ function Feeling({ data, name }: { data: TodayData; name: string }) {
   const occasions = useOccasions(data, name)
   return <>
     {text && <p className="subtle">{text}</p>}
-    {data.feeling && data.feeling.feeling !== 'calm' && <p className="subtle">{data.feeling.text}{data.feeling.reason ? `: ${data.feeling.reason}` : ''}.</p>}
+    {data.feeling && data.feeling.feeling !== 'calm' && <p className="subtle">{feelingText(data.feeling)}</p>}
+    {data.feeling?.background && <p className="subtle">{backgroundText(data.feeling.background, data.feeling.feeling === 'calm')}</p>}
     {headerOccasions(occasions, name).map((item) => <p key={item.key} className="subtle">{item.text}</p>)}
   </>
 }

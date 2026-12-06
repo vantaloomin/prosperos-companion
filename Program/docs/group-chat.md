@@ -317,6 +317,24 @@ to 3 and, for some, who it's about. All rules, no model calls:
   words or more, not negated) makes them calm for the rest of the day ("you talked it through"). Said with a "not
   yet" ("we're okay, I just need a little time") it eases a step instead. A curt "It's fine." doesn't count.
 - **It fades** a step every three hours and resets overnight, their time.
+- **Big things linger** (1.6, Hit List #92; Their moods on true to life and up). A mood from something big holds
+  through its day, carries over a night or two and drops a step each morning: a secret coming out (kept on the mood
+  as `since`, the local day it began), and what `companion/life/lingering.py` reads from their life with nothing
+  stored: laid off (sad 3), promoted (happy 2), a breakup with the user (sad 3) or a falling-out (sad 2), a split
+  with someone they were seeing (sad 2, never a secret one), a beat that went badly in a dramatic or soap opera
+  storyline (sad 2, from the day after). Kind words still ease it a step, and it keeps lingering. Grief and losing
+  a pet keep their own rules. `feeling.since` in `GET /api/today` is the day it began, from the day after.
+- **Under it, a background mood with a cause** (`companion/life/background_mood.py`, nothing stored): the first of
+  these that holds, low ones first. A cold on its second day ("drained"; Today already says "under the weather" for the day itself); a slammed week from Wednesday
+  ("worn down"); two tired, hungover or worn out days in the last three ("run down"); money tight for three days
+  with payday three or more days off ("low and tight on money"); four to seven grey days running ("a bit flat");
+  then "in a good stretch": the day fortnightly pay came and the day after, three to six clear mild days running,
+  or a slow week from Wednesday. `GET /api/today` returns it as `feeling.background` (`key`, `label`, `tone`,
+  `reason`), with moods shown. It does not reach the chat prompt in this release step: its wording is the next one.
+- **Their moods** (Settings > Realism > In chat, `life_settings.moods_realism`): 0 off, always even, nothing is
+  kept or read; 1 light, as before 1.6 (mild moods that clear overnight, no background mood); 2 true to life, the
+  default; 3 deeply felt, where a lingering mood holds its first morning and the background mood sets in a day
+  sooner. A world from before 1.6 gets light on an easy life, deeply felt on a dramatic one, else true to life.
 - **Only a temper gets angry**: one the user wrote into their character ("hot-tempered", "short temper", "quick to
   anger"), or the temper flaw a townsperson came with. Anyone else is hurt instead, at most 2. There is no
   built-in anger.

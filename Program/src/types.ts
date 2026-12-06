@@ -602,6 +602,8 @@ export interface LifeSettings {
   politics_realism: number
   /** Storylines you are part of (companion/life/shared_storylines.py): 0 off, 1 now and then, 2 true to life, 3 often. */
   shared_storylines: number
+  /** Their moods (companion/moods.py): 0 off, 1 light, 2 true to life, 3 deeply felt. */
+  moods_realism: number
   /** Trolls and snark on posts (companion/life/social.py): 0 off, 1 rivals only, 2 snarky, 3 trolls. */
   trolls_realism: number
 }
@@ -830,8 +832,9 @@ export interface Today {
   paused_at: string | null
   clock_behind: boolean
   mood: AbsenceMood | null
-  /** How they feel right now (companion/moods.py); only with Hidden values > Show how they're feeling on. */
-  feeling?: GroupMood | null
+  /** How they feel right now (companion/moods.py) and how they have been underneath for days
+   * (companion/life/background_mood.py); only with Hidden values > Show how they're feeling on. */
+  feeling?: (GroupMood & { background?: BackgroundMood | null }) | null
   last_seen_at: string | null
   /** Their day where they live: its weather and tomorrow's (companion/world/skies.py; observed where looked up). */
   day: { date: string; body: BodyState | null; weather?: DayWeather | null; tomorrow?: DayWeather | null; temperature_unit?: TemperatureUnit }
@@ -2203,8 +2206,20 @@ export interface GroupMood {
   /** "Seems angry at Sally". */
   text: string
   reason: string | null
+  /** The local day a mood from something big began, when that was before today: it lingers a night or two. */
+  since?: string | null
   /** Who they aren't speaking to right now, by the chat's name for them. */
   ignoring: string | null
+}
+
+/** The slower mood under the mood of the moment, with its cause (companion/life/background_mood.py). */
+export interface BackgroundMood {
+  key: 'cold' | 'slammed' | 'run_down' | 'money' | 'grey' | 'payday' | 'sunny' | 'slow'
+  /** "worn down", "in a good stretch". */
+  label: string
+  tone: 'low' | 'good'
+  /** "a slammed week at work". */
+  reason: string
 }
 
 export interface GroupMessage {

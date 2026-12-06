@@ -129,6 +129,14 @@ def day(connection, timeline_id, local_date) -> dict:
             'birthdays': birthdays, 'temperature_unit': temperature.chosen(connection)}
 
 
+def feeling(connection, companion: dict, now) -> dict:
+    """How they feel right now and, under it, how they have been for days (companion/life/background_mood.py), each
+    with its cause: a hidden value."""
+    from companion.life import background_mood
+    return {**feelings.view(connection, f"companion:{companion['id']}", {feelings.USER: 'you'}, now),
+            'background': background_mood.view(connection, companion, now)}
+
+
 def view(database) -> dict:
     now = database.clock.now()
     with database.connect() as connection:
@@ -156,8 +164,7 @@ def view(database) -> dict:
             'limits': simulation.settings_view(life),
             # Hidden values: how they feel stays unseen unless the user turns it on (companion/moods.py).
             'mood': mood.active(connection, companion, now) if workspace['show_moods'] else None,
-            'feeling': feelings.view(connection, f"companion:{companion['id']}", {feelings.USER: 'you'}, now)
-            if workspace['show_moods'] else None,
+            'feeling': feeling(connection, companion, now) if workspace['show_moods'] else None,
             'day': day(connection, timeline_id, now.astimezone(zone(version['timezone'])).date().isoformat()),
             'occasions': occasions.occasions(connection, companion, now),
             # The pair's own children (companion/life/our_child.py): words only, no picture.
