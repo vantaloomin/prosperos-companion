@@ -28,6 +28,8 @@ import { useShowCityLink } from './features/world/useShowCity'
 import { useObserver } from './features/watch/useObserver'
 import { WatchBanner } from './features/watch/WatchBanner'
 import { inChat } from './features/watch/watchText'
+import { useResting } from './features/worlds/useResting'
+import { TabResting } from './features/worlds/TabResting'
 
 // Chat opens first, so it ships in the main bundle; every other view loads the first time it is opened.
 const Character = lazy(() => import('./features/character/Character').then((m) => ({ default: m.Character })))
@@ -90,6 +92,8 @@ export default function App() {
   // The dating app shows a download badge until the user has set it up (src/features/dating).
   const { installed: datingInstalled, app: datingApp } = useDatingStatus()
   const { watching, shown } = useWatchView(view)
+  const { resting, main } = useResting()
+  if (resting) return <div className="app-shell"><TabResting main={main} /></div>
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">Skip to content</a>

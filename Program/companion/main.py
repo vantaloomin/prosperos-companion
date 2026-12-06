@@ -1,6 +1,7 @@
 """FastAPI application. Middleware and error handlers follow prosperos-study server/main.py at bbcbde4."""
 import asyncio
 import logging
+import subprocess
 from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
@@ -22,6 +23,7 @@ from companion import (
     observer_routes,
     own_words_routes,
     story_routes,
+    tabs,
     text_models,
     troubleshoot,
     workspace,
@@ -39,6 +41,7 @@ from companion.errors import DomainError
 from companion.hardware import Hardware
 from companion.hardware_routes import router as hardware_router
 from companion.identity import APP_NAME, CLIENT_HEADER, VERSION, WORLD_HEADER
+from companion.identity import database_path as identity_database_path
 from companion.images import jobs as image_jobs
 from companion.images import routes as image_routes
 from companion.images.photos import ChatPhotos
@@ -116,6 +119,7 @@ async def stay_in_world(request: Request, call_next):
     (companion/database.py PINNED). A page opened in another world (a phone, when the PC switched) is told
     so instead of changing this one; it reloads into the world now open, named so it can say where (src/api.ts)."""
     database = request.app.state.database
+    request.app.state.touched = True  # A page is open here (companion/tabs.py).
     opened = request.headers.get(WORLD_HEADER)
     if opened and database.world and opened != database.world:
         data = worlds.load(database.root)
@@ -187,25 +191,32 @@ async def lifespan(app):
     lora_generation.recover(app.state.database)
     app.state.dating_photos.recover()
     app.state.persona_pictures.recover()
+    follower = app.state.database.follower
     tasks = [asyncio.create_task(app.state.life.run_forever()),
              asyncio.create_task(app.state.images.run_forever()),
-             asyncio.create_task(app.state.push.run_forever()),
              asyncio.create_task(auto_backup.run_forever(app.state))] if app.state.life_tasks else []
     if app.state.life_tasks:
-        # Built-in recall loads its model now, so the first reply does not wait for it; so does the built-in chat
-        # model while it does the chat job, and a confirmed download carries on.
+        # Built-in recall loads its model now, so the first reply does not wait for it.
         app.state.builtin_recall.kick()
+    if app.state.life_tasks and not follower:
+        # What happens once per PC stays with the copy the user launched (companion/tabs.py): phone notifications,
+        # a confirmed download carrying on, the built-in chat model loading while it does the chat job (the other
+        # tab's copy uses that one), and local programs the user asked to start with the Companion.
+        # The built-in voice is a big download, so it waits for the press in Settings > Models (docs/voice-notes.md).
+        tasks.append(asyncio.create_task(app.state.push.run_forever()))
         app.state.ready.recover()
         if uses_builtin(app.state.database):
             app.state.builtin_chat.kick()
-        # The built-in voice is a big download, so it waits for the press in Settings > Models (docs/voice-notes.md).
-        # Local programs the user asked to start with the Companion (off until turned on).
         tasks.append(asyncio.create_task(app.state.launcher.launch_all()))
     tasks.append(asyncio.create_task(keep_world(app)))
+    if follower:
+        tasks.append(asyncio.create_task(tabs.watch(app)))
     app.state.memory.kick()
-    await start_lan(app)
+    if not follower:
+        await start_lan(app)
     yield
     await app.state.lan.stop()
+    worlds.leave(app.state.database)
     world_locks.release(app.state.database.active)  # The world is free for the next copy that opens it.
     app.state.builtin_recall.shutdown()
     app.state.builtin_chat.shutdown()
@@ -218,10 +229,19 @@ def create_app(database_path: str | Path | None = None, *, clock=None, vault=Non
                life_tasks=True, world=None, embedder=None, image_adapters=None,
                context_transports=None, trainer_spawn=None, link_reader=None, push_transport=None,
                lora_maker=None, builtin_spawn=None, builtin_transport=None, hardware=None, voice_transport=None,
-               voice_runner=None, launcher=None) -> FastAPI:
+               voice_runner=None, launcher=None, follower=None, tab_spawn=None, tab_transport=None) -> FastAPI:
     app = FastAPI(title=APP_NAME, version=VERSION, lifespan=lifespan)
-    app.state.database = Database(database_path, clock)
-    worlds.start(app.state.database)  # The world the user was last in; the first run makes the first world.
+    # `follower` is the world a second copy of the app opens, for the user's other tab (companion/tabs.py).
+    follower = world_locks.FOLLOWER[0] if follower is None else follower
+    if follower:
+        home = Path(database_path or identity_database_path())
+        app.state.database = Database(worlds.follower_path(home, follower), clock, home=home)
+        worlds.start_follower(app.state.database, follower)
+    else:
+        app.state.database = Database(database_path, clock)
+        worlds.start(app.state.database)  # The world the user was last in; the first run makes the first world.
+    app.state.touched = True
+    app.state.tab_spawn, app.state.tab_transport, app.state.tab_process = tab_spawn or subprocess.Popen, tab_transport, None
     workspace.adopt_pc_timezone(app.state.database, local_zone.detect())
     app.state.vault = vault or SystemVault()
     world = observed_weather.ObservedWorld(world or CatalogWorld(app.state.database), app.state.database)
@@ -281,7 +301,7 @@ def create_app(database_path: str | Path | None = None, *, clock=None, vault=Non
     app.state.images.gpu_busy = lambda: app.state.training.active
     app.state.life_tasks = life_tasks
     # The LoRA creator is hidden unless switched on; profile pictures and an adopted adapter keep working.
-    app.state.lora_maker = lora_maker_enabled() if lora_maker is None else lora_maker
+    app.state.lora_maker = (lora_maker_enabled() if lora_maker is None else lora_maker) and not follower
     app.middleware('http')(stay_in_world)
     app.middleware('http')(guard_writes)
     # Outermost: only this PC, or a paired phone through Tailscale, gets further (companion/phone/access.py).

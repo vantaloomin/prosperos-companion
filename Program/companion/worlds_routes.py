@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
-from companion import back_when, persona_pictures, worlds
+from companion import back_when, persona_pictures, tabs, worlds
 from companion.models import (
     BackWhen,
     Become,
@@ -81,6 +81,13 @@ def delete_world(request: Request, world_id: str):
 async def switch_world(request: Request, world_id: str):
     """Runs on the event loop, so nothing else the app does starts halfway through the switch."""
     return worlds.switch(request.app.state, world_id)
+
+
+@router.post('/{world_id}/tab')
+async def open_in_other_tab(request: Request, world_id: str):
+    """Open a world in the user's other tab (companion/tabs.py): where that tab's copy of the app serves its
+    pages, started or moved there as needed. The tab this was asked from stays in its world."""
+    return await tabs.open_tab(request.app.state, world_id)
 
 
 @router.post('/{world_id}/pause')

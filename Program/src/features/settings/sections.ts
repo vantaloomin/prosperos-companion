@@ -10,6 +10,8 @@ export interface SettingsSection {
   heading: string
   title: string
   keywords: string
+  /** Not in the user's other tab (see `mainOnly` on a tab). */
+  mainOnly?: boolean
 }
 
 export interface SettingsTabInfo {
@@ -19,6 +21,9 @@ export interface SettingsTabInfo {
   withoutCompanion?: boolean
   /** Hidden on a paired phone: the Companion only allows it from the PC (companion/phone/access.py). */
   pcOnly?: boolean
+  /** Hidden in the user's other tab (two worlds open at once, companion/tabs.py): what it sets belongs to the whole
+   * app, and the copy behind the other tab takes it from the main one each time its world is opened. */
+  mainOnly?: boolean
   /** Listed last, under a line, for power users. */
   advanced?: boolean
   sections: SettingsSection[]
@@ -31,10 +36,10 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
       { heading: 'appearance-heading', title: 'Appearance', keywords: 'appearance chat style look feed bubbles texting community avatars retro im messenger visual novel portrait sounds period words era letters telephone old-fashioned' },
       { heading: 'activity-heading', title: 'Pause', keywords: 'pause resume stop freeze' },
       { heading: 'background-heading', title: 'Background activity', keywords: 'background running open simulation' },
-      { heading: 'updates-heading', title: 'Updates', keywords: 'update updates upgrade check for updates new version latest release download github about' },
+      { heading: 'updates-heading', title: 'Updates', mainOnly: true, keywords: 'update updates upgrade check for updates new version latest release download github about' },
     ],
   },  {
-    id: 'models', label: 'Models', withoutCompanion: true, sections: [
+    id: 'models', label: 'Models', withoutCompanion: true, mainOnly: true, sections: [
       { heading: 'hardware-heading', title: 'This computer', keywords: 'hardware graphics card gpu vram memory ram nvidia fit warning slow local' },
       { heading: 'models-heading', title: 'Models', keywords: 'model connection provider api key openai anthropic openrouter google local kobold codex profile chat life memory drafting recall temperature' },
       { heading: 'recall-profiles-heading', title: 'Recall', keywords: 'recall embedding embeddings semantic memory search ollama lm studio openai nomic qwen gemma profile' },
@@ -67,17 +72,17 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
       { heading: 'own-words-heading', title: 'Their own words', keywords: 'words wording phrases phrase repeat repeating repeats repetition ai-isms aiisms slop cliches cliche stock catchphrase catchphrases drop swap replace em dash dashes ban banned list caught keep dismiss' },
     ],
   },  {
-    id: 'pictures', label: 'Pictures', sections: [
+    id: 'pictures', label: 'Pictures', mainOnly: true, sections: [
       { heading: 'images-heading', title: 'Images', keywords: 'image pictures photos comfyui krea codex nsfw backend' },
     ],
   },  {
     id: 'devices', label: 'Devices', sections: [
       { heading: 'notifications-heading', title: 'Notifications', keywords: 'notifications alerts desktop quiet hours' },
-      { heading: 'phone-heading', title: 'Phone access', keywords: 'phone mobile tailscale network remote away pair qr code device home screen install wifi wi-fi lan local network' },
+      { heading: 'phone-heading', title: 'Phone access', mainOnly: true, keywords: 'phone mobile tailscale network remote away pair qr code device home screen install wifi wi-fi lan local network' },
     ],
   },
   {
-    id: 'data', label: 'Data', pcOnly: true, sections: [
+    id: 'data', label: 'Data', pcOnly: true, mainOnly: true, sections: [
       { heading: 'backup-heading', title: 'Backups', keywords: 'backup restore data export archive' },
       { heading: 'debug-heading', title: 'Debug time', keywords: 'debug test testing time travel jump skip ahead days fast forward speed accelerate spoof date clock' },
       { heading: 'model-calls-heading', title: 'Record model calls', keywords: 'log logs logging record recording full conversation conversations chats requests responses raw sent strange reply support troubleshoot look back second look recall' },
@@ -91,14 +96,15 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
     ],
   },]
 
-export function availableTabs(hasCompanion: boolean, onPhone = false): SettingsTabInfo[] {
-  return SETTINGS_TABS.filter((tab) => (hasCompanion || tab.withoutCompanion) && !(onPhone && tab.pcOnly))
+export function availableTabs(hasCompanion: boolean, onPhone = false, otherTab = false): SettingsTabInfo[] {
+  const tabs = SETTINGS_TABS.filter((tab) => (hasCompanion || tab.withoutCompanion) && !(onPhone && tab.pcOnly) && !(otherTab && tab.mainOnly))
+  return otherTab ? tabs.map((tab) => ({ ...tab, sections: tab.sections.filter((section) => !section.mainOnly) })) : tabs
 }
 
 /** The tab to show for a deep link: the one asked for (or the one an old tab moved into) when it is available, else
  * the first one. */
-export function pickTab(requested: string | undefined, hasCompanion: boolean, onPhone = false): SettingsTab {
-  const tabs = availableTabs(hasCompanion, onPhone)
+export function pickTab(requested: string | undefined, hasCompanion: boolean, onPhone = false, otherTab = false): SettingsTab {
+  const tabs = availableTabs(hasCompanion, onPhone, otherTab)
   const wanted = requested && (MOVED[requested] ?? requested)
   return (tabs.find((tab) => tab.id === wanted) ?? tabs[0]).id
 }
@@ -106,10 +112,10 @@ export function pickTab(requested: string | undefined, hasCompanion: boolean, on
 export interface SettingsMatch { tab: SettingsTabInfo; section: SettingsSection }
 
 /** Sections whose title, tab or keywords contain every word of the query. */
-export function searchSettings(query: string, hasCompanion: boolean, onPhone = false): SettingsMatch[] {
+export function searchSettings(query: string, hasCompanion: boolean, onPhone = false, otherTab = false): SettingsMatch[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
-  return availableTabs(hasCompanion, onPhone).flatMap((tab) => tab.sections
+  return availableTabs(hasCompanion, onPhone, otherTab).flatMap((tab) => tab.sections
     .filter((section) => {
       const text = `${section.title} ${tab.label} ${section.keywords}`.toLowerCase()
       return words.every((word) => text.includes(word))

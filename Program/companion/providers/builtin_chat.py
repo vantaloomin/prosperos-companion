@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+import httpx
+
 from companion.providers.builtin_recall import RUNTIME_TAG, RUNTIMES, BuiltinRecall, free_port, threads
 
 # Platform -> (asset, bytes, sha256). Checked by hand against the release on 2026-10-12.
@@ -106,6 +108,34 @@ class BuiltinChat(BuiltinRecall):
         if state.get('status') != 'ready' or not state.get('model_path') or not server:
             return None
         return server, state['model_path']
+
+    def running(self) -> bool:
+        """Whether this copy of the app has the server starting or up."""
+        return self.task is not None and (not self.task.done() or (
+            self.state == 'ready' and self.process is not None and self.process.poll() is None))
+
+    async def borrowed(self) -> int | None:
+        """The port where another running copy of the app already serves this chat model (the user's main tab's
+        copy, seen from their other tab's, companion/tabs.py), so the model is never loaded twice."""
+        wanted = self.wanted()
+        port = read_state(self.database.root).get('port')
+        if wanted is None or not isinstance(port, int) or port_free(port):
+            return None
+        try:
+            async with httpx.AsyncClient(transport=self.transport, timeout=2, trust_env=False) as client:
+                models = (await client.get(f'http://127.0.0.1:{port}/v1/models')).json()
+        except (httpx.HTTPError, ValueError):
+            return None
+        listed = models.get('data') if isinstance(models, dict) else None
+        names = {item.get('id') for item in listed if isinstance(item, dict)} if isinstance(listed, list) else set()
+        return port if Path(wanted[1]).stem in names else None
+
+    async def address(self) -> str:
+        if not self.running():
+            port = await self.borrowed()
+            if port:
+                return f'http://127.0.0.1:{port}/v1'
+        return await super().address()
 
     def choose_port(self) -> int:
         """The port saved at setup, so the profile's address keeps working; a new one only when another program

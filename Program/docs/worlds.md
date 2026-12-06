@@ -45,8 +45,8 @@ catch-up would double.
   and a heartbeat it writes again every 30 seconds (`main.keep_world`). Leaving the world, or closing the app,
   removes it.
 - `worlds.start` and `worlds.switch` take the lock before they open a world. A world another running copy holds is
-  refused with `409 world_held` and that copy's `address`, so the page can bring that window forward. The same
-  refusal stops a world open in another window from being deleted. `GET /api/worlds` lists each such world with
+  refused with `409 world_held` and that copy's `address`, so the page can bring that tab forward. The same
+  refusal stops a world open in the other tab from being deleted. `GET /api/worlds` lists each such world with
   `elsewhere: {address}`.
 - A lock is stale, and taken over quietly, when the process that wrote it is gone, or when its heartbeat is older
   than 90 seconds and it no longer answers `/api/health` at its port as the same copy (`copy`). A PC that slept
@@ -55,9 +55,35 @@ catch-up would double.
 - Launching the app again on another port while a copy holds the user's world opens that copy instead of starting
   a second one (`launch.already_open`).
 - `worlds.json` is the one list for every copy. Each change is read, made and written under a file lock
-  (`worlds.json.lock`, `worlds.changing`), so a world made in one window while another switches loses neither.
+  (`worlds.json.lock`, `worlds.changing`), so a world made in one tab while another switches loses neither.
   `active` is the world of the copy the user launched, which a fresh launch opens; the world a copy is in is
   `database.world` (`worlds.current`).
+
+## Two worlds open at once
+
+"Open in a new tab" on a world (Worlds, on the PC) keeps it open beside the one the user is in (`companion/tabs.py`,
+`src/features/worlds/tabs.ts`, v1.6). The words are "your main tab" and "your other tab"; never "window".
+
+- `POST /api/worlds/{id}/tab` starts a second copy of the app in that world: the same Python and data folder, a port
+  the system picks, no browser (`python -m companion.launch --follower --world <id> --port 0 --no-browser`). It
+  answers with the copy's `address` once that copy holds the world, and the page opens it in a new browser tab. The
+  tab it was pressed in stays where it is. Nothing is set up and no port is chosen.
+- Two tabs at most. With both open the button reads "Open in your other tab", and the copy asked tells the other one
+  to switch (`tabs.move`), so the other tab moves there and says so once in the chat. A world already open in the
+  other tab shows "· In your other tab" in the list and "Show that tab" in place of "Go there". A phone shows the
+  note and no buttons.
+- The second copy leaves to the main one what happens once per PC: the phone listener and phone notifications,
+  starting local programs, "Set it up for me", LoRA training and updates. It borrows the built-in chat model the main
+  copy already loaded (`providers/builtin_chat.py`), backs up only its own world, and writes its own log
+  (`logs/companion-other-tab.log`). `active` in `worlds.json` stays the main copy's world.
+- Settings follow the main tab: they are carried into the other tab's world each time it is opened, as on any switch
+  (`carry_settings`). In the other tab Settings has no Models, Pictures or Data, no Updates and no Phone access
+  (`mainOnly` in `src/features/settings/sections.ts`), and says where they are. A setting changed in the other tab
+  that every world shares lasts until that world is next opened.
+- The second copy never outlives its use. It stops when no page has asked it anything for ten minutes (its tab was
+  closed) or when the main copy is gone, so closing the app closes both; it notes when it left its world, like a
+  switch away. A page still open then says its world is resting, with the way back to the main tab
+  (`useResting`, `TabResting`).
 
 ## Defaults ("the world exists outside of User")
 

@@ -184,22 +184,57 @@ def reuse_open(address: str, no_browser, page='') -> int:
     return 0
 
 
-def serve(listener, url, port, no_browser, page='') -> int:
+def others_running() -> bool:
+    """Whether another copy of the app still holds any world in this data folder (the other tab's copy, which stops
+    within moments of the main one, companion/tabs.py)."""
+    from companion import world_locks, worlds
+    from companion.identity import database_path
+    home = database_path()
+    data = worlds.load(home.parent)
+    return bool(data) and any(world_locks.other(worlds.world_path(home, world)) for world in data['worlds'])
+
+
+def changes_waiting(archive) -> bool:
+    """Whether this start moves the data folder or restores a backup, which nothing else may have open."""
+    from companion import data_folder, restore
+    from companion.identity import database_path
+    workspace = database_path().parent
+    return bool(archive) or data_folder.pending(workspace) or restore.pending(workspace) is not None
+
+
+def clear_for_changes(archive=None, wait=20.0) -> bool:
+    """Before data moves or a backup is restored, the other tab's copy is given time to stop."""
+    if not changes_waiting(archive):
+        return True
+    deadline = time.monotonic() + wait
+    while others_running():
+        if time.monotonic() >= deadline:
+            print(f'Another copy of {APP_NAME} is still running. Close its browser tab, wait a moment, then retry.',
+                  flush=True)
+            return False
+        time.sleep(0.5)
+    return True
+
+
+def serve(listener, url, port, no_browser, page='', follower=None) -> int:
     import uvicorn
 
-    from companion import logs, world_locks
+    from companion import logs, tabs, world_locks
 
     # No request log: a URL can carry a search query. See companion/logs.py.
+    log_config = logs.config(name=tabs.LOG_NAME) if follower else logs.config()
     config = uvicorn.Config('companion.main:create_app', factory=True, host=HOST, port=port, access_log=False,
-                            timeout_graceful_shutdown=10, log_config=logs.config())
+                            timeout_graceful_shutdown=10, log_config=log_config)
     server = uvicorn.Server(config)
     # What this copy writes into the lock of the world it holds, and how it stops if that world is taken over.
     world_locks.PORT[0] = port
     world_locks.EXIT[0] = lambda: setattr(server, 'should_exit', True)
+    world_locks.FOLLOWER[0] = follower
     stopped = threading.Event()
     if not no_browser:
         threading.Thread(target=open_when_ready, args=(server, stopped, url + page), daemon=True).start()
-    print(f'{APP_NAME}: {url}\nKeep this window open while you use it. Press Ctrl+C to stop.', flush=True)
+    if not follower:
+        print(f'{APP_NAME}: {url}\nKeep this window open while you use it. Press Ctrl+C to stop.', flush=True)
     try:
         server.run(sockets=[listener])
         return 0 if server.started else 1
@@ -210,31 +245,63 @@ def serve(listener, url, port, no_browser, page='') -> int:
         listener.close()
 
 
-def main(argv=None) -> int:
+def built() -> bool:
+    return (ROOT / 'dist' / 'index.html').is_file()
+
+
+def serve_follower(world: str) -> int:
+    """The second copy of the app, started by the first for the user's other tab (companion/tabs.py): the world it
+    was asked to open, on a free port the system picks. It moves no data and restores nothing: those belong to the
+    copy the user launched."""
+    listener = reserve_port(0)
+    if listener is None:
+        print('No free port for the other tab.', flush=True)
+        return 1
+    with listener:
+        port = listener.getsockname()[1]
+        return serve(listener, f'http://{HOST}:{port}/', port, True, follower=world)
+
+
+def arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=DEFAULT_PORT)
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--draft', action='store_true', help="Open Prospero's Draft Table, the place builder.")
     parser.add_argument('--restore', type=Path, metavar='BACKUP',
                         help='Replace the world you are in with a backup (the current one is set aside), then exit.')
+    # How the app starts its own second copy for "Open in a new tab"; not for use by hand.
+    parser.add_argument('--follower', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--world', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if not 1024 <= args.port <= 65535:
+    if args.follower and not args.world:
+        parser.error('--follower needs --world.')
+    if not args.follower and not 1024 <= args.port <= 65535:
         parser.error('Choose a port between 1024 and 65535.')
-    archive = args.restore.resolve() if args.restore else None
+    return args
+
+
+def restore_now(archive: Path, port: int) -> int:
+    listener = reserve_port(port)
+    if listener is None:
+        print(f'Close {APP_NAME} before restoring a backup.', flush=True)
+        return 1
+    with listener:
+        return restore_backup(archive) if clear_for_changes(archive) else 1
+
+
+def main(argv=None) -> int:
+    args = arguments(argv)
     os.chdir(ROOT)
     url = f'http://{HOST}:{args.port}/'
     page = DRAFT_PAGE if args.draft else ''
-    if archive:
-        listener = reserve_port(args.port)
-        if listener is None:
-            print(f'Close {APP_NAME} before restoring a backup.', flush=True)
-            return 1
-        with listener:
-            return restore_backup(archive)
-    if not (ROOT / 'dist' / 'index.html').is_file():
+    if args.restore:
+        return restore_now(args.restore.resolve(), args.port)
+    if not built():
         installer = {'win32': 'install.bat', 'darwin': 'install.command'}.get(sys.platform, 'npm run build')
         print(f'The interface is not built. Run {installer} first.', flush=True)
         return 1
+    if args.follower:
+        return serve_follower(args.world)
     listener = reserve_port(args.port)
     if listener is None:
         return reuse(url, args.no_browser, page=page)
@@ -242,6 +309,8 @@ def main(argv=None) -> int:
         address = already_open()
         if address is not None:
             return reuse_open(address, args.no_browser, page)
+        if not clear_for_changes():
+            return 1
         move_chosen_data()
         restore_chosen_backup()
         if not prepare_workspace():

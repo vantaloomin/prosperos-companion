@@ -12,6 +12,7 @@ import { ConfirmDownload } from '../ready/ConfirmDownload'
 import { DownloadProgress } from '../ready/DownloadProgress'
 import { isActive, modelOf, offered, type ReadyView } from '../ready/readyText'
 import { useReady } from '../ready/useReady'
+import { useOtherTab } from '../worlds/useOtherTab'
 import { BackTo, FeelsLike } from './WorldArrival'
 import { arrivalLede, useArrival, type Arrival } from './arrivalText'
 import { useWatchActions } from '../watch/useObserver'
@@ -20,7 +21,9 @@ import { useWatchActions } from '../watch/useObserver'
 export function Welcome({ go }: { go: (view: View) => void }) {
   // Shares the Settings cache entry, so saving a model there ticks the first step here.
   const connection = useQuery({ queryKey: ['connection'], queryFn: () => api<{ connection: Connection | null }>('/connection').then((data) => data.connection) })
-  const remote = !!usePhoneStatus().data?.remote
+  // "Set it up for me" belongs to this computer and the app's main copy: not a phone's to start, nor the other tab's.
+  const otherTab = useOtherTab()
+  const remote = !!usePhoneStatus().data?.remote || otherTab
   const ready = useReady(!remote).data
   const setUp = setUpState(ready, !!(connection.isSuccess && connection.data), remote)
   const builtin = builtinName(ready)

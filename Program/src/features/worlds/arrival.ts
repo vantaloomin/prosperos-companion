@@ -10,8 +10,12 @@ export function arrive(name: string, companion: string | undefined) {
 
 /** Another tab or the phone moved to another world, and this page came along (useFollowWorld, src/api.ts). */
 export function followed(world?: string) {
-  const text = world ? `Now in ${world}. You switched worlds on another screen, so this one came too.`
-    : 'Now in the world you opened on another screen. This one came too.'
+  say(world ? `Now in ${world}. You switched worlds on another screen, so this one came too.`
+    : 'Now in the world you opened on another screen. This one came too.')
+}
+
+/** Any other line for the chat to show once (a tab moved to another world from the user's other tab, tabs.ts). */
+export function say(text: string) {
   try { sessionStorage.setItem(KEY, text) } catch { /* No line, nothing lost. */ }
 }
 

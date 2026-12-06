@@ -26,7 +26,9 @@ import { LocalPrograms } from './models/LocalPrograms'
 import { ModelSettings } from './models/ModelSettings'
 import { usePhoneStatus } from '../phone/phoneAccess'
 import { NextStep } from './NextStep'
-import { availableTabs, pickTab, searchSettings, type SettingsMatch, type SettingsTab } from './sections'
+import { useOtherTab } from '../worlds/useOtherTab'
+import { SETTINGS_LINE } from '../worlds/tabsText'
+import { SETTINGS_TABS, availableTabs, pickTab, searchSettings, type SettingsMatch, type SettingsTab } from './sections'
 
 interface Props {
   companion: Companion | null
@@ -46,6 +48,7 @@ interface Props {
  */
 export function Settings({ companion, tab, onTab, onHome, onCreate }: Props) {
   const onPhone = !!usePhoneStatus().data?.remote
+  const otherTab = useOtherTab()
   const small = usePhone()
   const landing = useLanding()
   // Realism keeps some sections on pages of their own; the open one titles the page and is where back goes first.
@@ -56,31 +59,32 @@ export function Settings({ companion, tab, onTab, onHome, onCreate }: Props) {
     onTab(match.tab.id)
     landing(match.section.heading)
   }
-  const search = <SettingsSearch hasCompanion={!!companion} onPhone={onPhone} onPick={land} />
-  const next = !companion && onCreate ? <NextStep onCreate={onCreate} /> : null
+  const search = <SettingsSearch hasCompanion={!!companion} onPhone={onPhone} otherTab={otherTab} onPick={land} />
+  // In the other tab, where the settings that are missing here are (Iris): one quiet line, no box.
+  const next = <>{!companion && onCreate && !otherTab && <NextStep onCreate={onCreate} />}{otherTab && <p className="subtle settings-main-tab">{SETTINGS_LINE}</p>}</>
   if (small && !tab) {
     return (
       <section className="page settings settings-home">
         <header className="page-header"><h1>Settings</h1></header>
         {next}{search}
-        <SettingsList hasCompanion={!!companion} onPhone={onPhone} onTab={openTab} />
+        <SettingsList hasCompanion={!!companion} onPhone={onPhone} otherTab={otherTab} onTab={openTab} />
       </section>
     )
   }
-  const current = pickTab(tab, !!companion, onPhone)
-  return <SettingsPanel {...{ companion, current, small, onPhone, next, search, sub, setSub, onHome }} onTab={openTab}
+  const current = pickTab(tab, !!companion, onPhone, otherTab)
+  return <SettingsPanel {...{ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onHome }} onTab={openTab}
     onReviewed={() => { onTab('memory'); landing('memory-heading') }} />
 }
 
 interface PanelProps {
-  companion: Companion | null; current: SettingsTab; small: boolean; onPhone: boolean; next: ReactNode; search: ReactNode
+  companion: Companion | null; current: SettingsTab; small: boolean; onPhone: boolean; otherTab: boolean; next: ReactNode; search: ReactNode
   sub: string | null; setSub: (sub: string | null) => void; onTab: (tab: SettingsTab) => void; onHome?: () => void; onReviewed: () => void
 }
 
 /** An open group: its title and way back, the groups beside it on a wide window, and its settings. */
-function SettingsPanel({ companion, current, small, onPhone, next, search, sub, setSub, onTab, onHome, onReviewed }: PanelProps) {
+function SettingsPanel({ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onTab, onHome, onReviewed }: PanelProps) {
   const page = openPage(current, sub)
-  const head = <PanelHead small={small} label={tabLabel(current, !!companion, onPhone)} page={page} onBack={page ? () => setSub(null) : onHome} />
+  const head = <PanelHead small={small} label={tabLabel(current)} page={page} onBack={page ? () => setSub(null) : onHome} />
   const labelledBy = small ? (page?.heading ?? 'settings-tab-phone') : `settings-tab-${current}`
   return (
     <section className="page settings">
@@ -90,11 +94,11 @@ function SettingsPanel({ companion, current, small, onPhone, next, search, sub, 
       <div className="settings-layout">
         {!small && <nav className="settings-nav" aria-label="Settings groups">
           {search}
-          <SettingsTabs current={current} hasCompanion={!!companion} onPhone={onPhone} onTab={onTab} />
+          <SettingsTabs current={current} hasCompanion={!!companion} onPhone={onPhone} otherTab={otherTab} onTab={onTab} />
         </nav>}
         <div className="settings-panel" role="tabpanel" id={`settings-panel-${current}`} aria-labelledby={labelledBy}>
           {!small && head}
-          <TabContent tab={current} companion={companion} pages={{ sub, open: setSub }} />
+          <TabContent tab={current} companion={companion} otherTab={otherTab} pages={{ sub, open: setSub }} />
         </div>
       </div>
     </section>
@@ -106,8 +110,8 @@ function openPage(tab: SettingsTab, sub: string | null) {
   return sub ? SUB_PAGES[tab]?.[sub] ?? null : null
 }
 
-function tabLabel(tab: SettingsTab, hasCompanion: boolean, onPhone: boolean): string {
-  return availableTabs(hasCompanion, onPhone).find((item) => item.id === tab)?.label ?? 'Settings'
+function tabLabel(tab: SettingsTab): string {
+  return SETTINGS_TABS.find((item) => item.id === tab)?.label ?? 'Settings'
 }
 
 interface PanelHeadProps { small: boolean; label: string; page: { title: string; tip: string; heading: string } | null; onBack?: () => void }
@@ -130,8 +134,8 @@ function PanelHead({ small, label, page, onBack }: PanelHeadProps) {
 }
 
 /** A phone's Settings: every group as a row that opens it, Advanced last under a line. */
-function SettingsList({ hasCompanion, onPhone, onTab }: { hasCompanion: boolean; onPhone: boolean; onTab: (tab: SettingsTab) => void }) {
-  const tabs = availableTabs(hasCompanion, onPhone)
+function SettingsList({ hasCompanion, onPhone, otherTab, onTab }: { hasCompanion: boolean; onPhone: boolean; otherTab: boolean; onTab: (tab: SettingsTab) => void }) {
+  const tabs = availableTabs(hasCompanion, onPhone, otherTab)
   const row = (item: (typeof tabs)[number]) => (
     <button key={item.id} type="button" className="setting-row settings-group-row" onClick={() => onTab(item.id)}>
       <span className="setting-row-label">{item.label}</span><ChevronRight aria-hidden="true" />
@@ -163,18 +167,18 @@ function useLanding() {
   }
 }
 
-function TabContent({ tab, companion, pages }: { tab: SettingsTab; companion: Companion | null; pages: { sub: string | null; open: (sub: string) => void } }) {
+function TabContent({ tab, companion, otherTab, pages }: { tab: SettingsTab; companion: Companion | null; otherTab: boolean; pages: { sub: string | null; open: (sub: string) => void } }) {
   const name = companion?.version.name ?? ''
   // Built-in recall reads and runs files on the PC, so a phone does not show it (companion/phone/access.py).
   const remote = !!usePhoneStatus().data?.remote
   const content: Record<SettingsTab, ReactNode> = {
-    general: <GeneralSettings />,
+    general: <GeneralSettings otherTab={otherTab} />,
     models: <>{!remote && <HardwareCheck />}<ModelSettings />{!remote && <LocalPrograms />}{!remote && <BuiltinRecall />}<VoiceSettings /></>,
     world: <WorldPage name={name} sub={pages.sub as WorldSub | null} open={pages.open} />,
     realism: <RealismPage name={name} sub={pages.sub as RealismSub | null} open={pages.open} />,
     memory: <><MemorySettings /><OwnWords name={name} /></>,
     pictures: <ImageSettings />,
-    devices: <><NotificationSettings /><PhoneSettings /></>,
+    devices: <><NotificationSettings />{!otherTab && <PhoneSettings />}</>,
     data: <>{!remote && <DataFolder />}<Backups /><DebugSettings name={name} />{!remote && <><ModelCalls /><TownsfolkMix /><DebugMatches /></>}</>,
     advanced: <PromptSettings />,
   }
@@ -184,8 +188,8 @@ function TabContent({ tab, companion, pages }: { tab: SettingsTab; companion: Co
 const NEXT_KEYS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 
 /** The groups beside the open one on a wide window, Advanced last under a line. */
-function SettingsTabs({ current, hasCompanion, onPhone, onTab }: { current: SettingsTab; hasCompanion: boolean; onPhone: boolean; onTab: (tab: SettingsTab) => void }) {
-  const tabs = availableTabs(hasCompanion, onPhone)
+function SettingsTabs({ current, hasCompanion, onPhone, otherTab, onTab }: { current: SettingsTab; hasCompanion: boolean; onPhone: boolean; otherTab: boolean; onTab: (tab: SettingsTab) => void }) {
+  const tabs = availableTabs(hasCompanion, onPhone, otherTab)
   const list = useRef<HTMLDivElement>(null)
   // Arrow keys move between tabs and open them, Home and End jump to the ends (the WAI-ARIA tabs pattern).
   const onKeyDown = (event: KeyboardEvent) => {
@@ -209,9 +213,9 @@ function SettingsTabs({ current, hasCompanion, onPhone, onTab }: { current: Sett
   )
 }
 
-function SettingsSearch({ hasCompanion, onPhone, onPick }: { hasCompanion: boolean; onPhone: boolean; onPick: (match: SettingsMatch) => void }) {
+function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompanion: boolean; onPhone: boolean; otherTab: boolean; onPick: (match: SettingsMatch) => void }) {
   const [query, setQuery] = useState('')
-  const matches = searchSettings(query, hasCompanion, onPhone)
+  const matches = searchSettings(query, hasCompanion, onPhone, otherTab)
   const searching = query.trim().length > 0
   return (
     <div className="settings-search">

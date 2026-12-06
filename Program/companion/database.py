@@ -37,13 +37,17 @@ def decode(value: str | None):
 
 
 class Database:
-    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, year: int | None = None):
+    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, year: int | None = None,
+                 home: str | Path | None = None):
         self.active = Path(path or database_path())
         # The folder of the first world: what every world shares (downloaded models, worlds.json) lives there.
         # Another world's database is in its own folder below it (companion/worlds.py), and `use` switches to it.
-        self.root = self.active.parent
-        self.home = self.active
+        # A second copy of the app opens its own world straight away and is told where the first world is (`home`).
+        self.home = Path(home) if home else self.active
+        self.root = self.home.parent
         self.world: str | None = None  # The open world's id, set by companion/worlds.py.
+        # Whether this is the second copy of the app, serving the user's other tab (companion/tabs.py).
+        self.follower = False
         # Tests hand in a FixedClock; debug time (companion/debug_time.py) shifts the app clock wrapped around it.
         self.clock = clock if isinstance(clock, AppClock) else AppClock(clock)
         # How far behind real time each world runs (companion/world_year.py), read when it opens; the clock asks for

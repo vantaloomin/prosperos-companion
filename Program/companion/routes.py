@@ -110,7 +110,7 @@ def update_settings(request: Request, body: SettingsUpdate):
 
 def features(request: Request) -> dict:
     """Switches the interface reads with the settings; they are set on the PC, not saved here."""
-    return {'lora_maker': request.app.state.lora_maker}
+    return {'lora_maker': request.app.state.lora_maker, 'other_tab': db(request).follower}
 
 
 @router.post('/pause')
