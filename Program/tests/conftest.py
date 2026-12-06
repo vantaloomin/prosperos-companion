@@ -157,6 +157,8 @@ def no_storylines(monkeypatch):
     monkeypatch.setattr('companion.life.expecting.FIRST_TEXTS', False)
     # And the Life deck's small moments (companion/life/deck.py), drawn on seeded days.
     monkeypatch.setattr('companion.life.deck.ACTIVE', False)
+    # And the moments the world drops into time together in person (companion/life/out_moments.py), by seeded rolls.
+    monkeypatch.setattr('companion.life.out_moments.ACTIVE', False)
     # And dreams (companion/life/dreams.py), on seeded nights.
     monkeypatch.setattr('companion.life.dreams.ACTIVE', False)
 

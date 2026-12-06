@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { awayNowLine, awayTrips, meetLine, onwardLine, outingNote, outingPlace, outingTitle, outingWhen, placeLine, shown, tripDays, tripTitle, tripTravel, undoText, type Outing, type Trip } from '../../src/features/today/outingText.ts'
+import { awayNowLine, awayTrips, meetLine, momentOdds, onwardLine, outingNote, outingPlace, outingTitle, outingWhen, placeLine, shown, tripDays, tripTitle, tripTravel, undoText, type Outing, type Trip } from '../../src/features/today/outingText.ts'
 
 const outing: Outing = {
   id: 'o1', local_date: '2026-10-08', at_time: '19:00', until_time: '21:00', activity: 'dinner', asked_date: null,
@@ -96,4 +96,9 @@ test('under way, the card follows where the chat took them, as the chat strip do
   assert.equal(outingTitle(there), 'At the harbor')
   assert.equal(onwardLine(there), 'Came over from Paper Moon Diner.')
   assert.match(meetLine(there), /^You're there together until 9:00/)
+})
+
+test("a moment's odds say how likely one was by then, and this one of those that fit", () => {
+  assert.equal(momentOdds({ chance: 0.175, odds: 0.0312 }), 'A moment was 18% likely by then. Of the ones that fit the place and the hour, this one was 3%.')
+  assert.equal(momentOdds({ chance: 1, odds: 0.004 }), 'A moment was 100% likely by then. Of the ones that fit the place and the hour, this one was under 1%.')
 })

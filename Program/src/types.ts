@@ -575,6 +575,8 @@ export interface LifeSettings {
   /** Getting together (companion/life/together.py): how often they suggest meeting up, invite you over and drop by, 0 never on their own to 3 often. */
   together_realism: number
   onward_realism: number
+  /** Moments when you're out (companion/life/out_moments.py): 0 off, 1 now and then, 2 true to life, 3 eventful. */
+  moments_out: number
   /** Weather (companion/world/skies.py), kept in this world only like its drama: 0 gentle, 1 true to life, 2 stormy. */
   weather_realism: number
   /** Whether this world has weather for the Weather step: false aboard a ship or station, or in a city with no climate. */

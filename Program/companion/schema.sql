@@ -3167,3 +3167,29 @@ CREATE TABLE IF NOT EXISTS aim_days (
   quiet_until TEXT,
   updated_at TEXT NOT NULL
 );
+
+
+-- Moments when you're out (companion/life/out_moments.py): a small moment the world dropped into time together in
+-- person, after the user's message `message_id`. `scene_key` is the outing or the days away it happened on
+-- ('outing:<id>', 'trip:<id>'); `text` is what the screen shows and `told` what the companion is told; `person` is who
+-- walked in (JSON), when someone did; `chance` is how likely a moment was by then and `odds` this one's own.
+-- `removed_at` is set when the user takes it out with its reply: it still counts for the pacing.
+CREATE TABLE IF NOT EXISTS outing_moments (
+  id TEXT PRIMARY KEY,
+  companion_id TEXT NOT NULL REFERENCES companions(id),
+  message_id TEXT NOT NULL UNIQUE REFERENCES messages(id),
+  scene_key TEXT NOT NULL,
+  outing_id TEXT REFERENCES outings(id),
+  trip_id TEXT REFERENCES trips(id),
+  moment_id TEXT NOT NULL,
+  family TEXT NOT NULL,
+  tone TEXT NOT NULL,
+  text TEXT NOT NULL,
+  told TEXT NOT NULL,
+  person TEXT,
+  chance REAL NOT NULL DEFAULT 0,
+  odds REAL NOT NULL DEFAULT 0,
+  removed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS outing_moments_scene ON outing_moments(scene_key);

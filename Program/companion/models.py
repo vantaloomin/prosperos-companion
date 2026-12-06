@@ -607,6 +607,8 @@ class LifeSettingsUpdate(Input):
     shared_storylines: int | None = Field(default=None, ge=0, le=3)
     # Their moods (companion/moods.py): 0 off, 1 light, 2 true to life, 3 deeply felt.
     moods_realism: int | None = Field(default=None, ge=0, le=3)
+    # Moments when you're out (companion/life/out_moments.py): 0 off, 1 now and then, 2 true to life, 3 eventful.
+    moments_out: int | None = Field(default=None, ge=0, le=3)
     # Trolls and snark on posts (companion/life/social.py): 0 off, 1 rivals only, 2 snarky, 3 trolls.
     trolls_realism: int | None = Field(default=None, ge=0, le=3)
     # Breaks and breakups (companion/life/breakups.py): on for real life and drama, off for an easy life.

@@ -15,7 +15,7 @@ import { WORK_LEVELS } from '../character/workText'
 import { MEDIA_LEVELS } from '../character/mediaText'
 import { HOBBY_LEVELS } from '../character/hobbiesText'
 import { AIM_LEVELS } from '../character/aimsText'
-import { ONWARD_LEVELS, TOGETHER_LEVELS } from '../conversation/whereText'
+import { MOMENT_LEVELS, ONWARD_LEVELS, TOGETHER_LEVELS } from '../conversation/whereText'
 import { ROUGH_PATCH_LEVELS } from '../profile/roughPatchText'
 import { PACE_LEVELS } from '../character/stepsText'
 import { BREAKUPS_HINT } from '../character/breakupText'
@@ -95,6 +95,9 @@ export function PaceSettings({ name }: { name: string }) {
         {/* About you and them, so with Their life, after "Things that involve you" (Iris). */}
         <SwitchRow label="Story scenes count" checked={data.story_counts} onChange={(value) => void save({ story_counts: value })}
           tip="Time with them in Story is part of your life together: they remember it, it counts toward closeness, and steps you take there are real. Off: Story stays apart." />
+        {/* Your time with them, so with Their life, after "Story scenes count" (Iris, 2026-12-06). */}
+        <SliderRow label="Moments when you're out" levels={MOMENT_LEVELS} value={data.moments_out} onChange={(moments_out) => void save({ moments_out })}
+          tip="While you're together in person, small things happen now and then: the band starts up, a friend of theirs walks in. Never on a call or over text." />
         {data.weather !== false && <SliderRow label={`Weather in ${world ?? 'this world'}`} levels={WEATHER_LEVELS} fallback={1} value={data.weather_realism} onChange={(weather_realism) => void save({ weather_realism })}
           tip={'Only this world, from tomorrow on. Their plans follow the weather, so a stormy day keeps them in.\n\nIn a real city, turning on their weather in World > Real-world lookups uses the real weather instead.'} />}
         <SliderRow label="Their looks change" levels={LOOKS_LEVELS} value={data.looks_realism} onChange={(looks_realism) => void save({ looks_realism })}

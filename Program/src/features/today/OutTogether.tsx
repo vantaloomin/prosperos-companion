@@ -6,7 +6,7 @@ import { Notice } from '../../components/Feedback'
 import { WHERE_KEY } from '../conversation/whereText'
 import { firstName } from '../character/panelText'
 import { openWedding } from '../character/weddingText'
-import { OUTING_STATES, TOGETHER_KEY, bigDayLine, meetLine, outingAnchor, onwardLine, outingNote, outingPlace, outingTitle, outingWhen, peopleLine, shown, tripDays, tripTitle, tripTravel, undoText, type Outing, type Trip } from './outingText'
+import { OUTING_STATES, TOGETHER_KEY, bigDayLine, meetLine, momentOdds, outingAnchor, onwardLine, outingNote, outingPlace, outingTitle, outingWhen, peopleLine, shown, timeText, tripDays, tripTitle, tripTravel, undoText, type Outing, type Trip } from './outingText'
 import { useTogether } from './useTogether'
 import { showOnToday } from './showOnToday'
 import { storylineAnchor } from './storyText'
@@ -60,6 +60,7 @@ function OutingItem({ outing, name, act }: { outing: Outing; name: string; act: 
       <MeetLine outing={outing} />
       <NextLine outing={outing} act={act} />
       <SitterLine outing={outing} />
+      <Moments outing={outing} />
       {outing.state === 'planned' && <Planned outing={outing} name={name} act={act} />}
       {outing.state === 'now' && <Now outing={outing} act={act} />}
     </li>
@@ -90,6 +91,27 @@ function PlayInStory({ outing }: { outing: Outing }) {
     window.location.hash = '#story'
   }
   return <button type="button" className="text-button inline" onClick={() => void play()}>play it out in Story</button>
+}
+
+/** Moments when you're out (companion/life/out_moments.py): the small moments the world dropped in while they were
+ * together, oldest first, each as the chat's scene line reads. With Hidden values > odds on, each opens to its odds. */
+function Moments({ outing }: { outing: Outing }) {
+  if (!outing.moments?.length || outing.state === 'cancelled') return null
+  return (
+    <ul className="plain-list together-moments" aria-label="Moments while you were together">
+      {outing.moments.map((moment) => (
+        <li key={moment.id}>
+          <p className="subtle"><time dateTime={moment.at}>{timeText(moment.time)}</time> <em>{moment.text}</em></p>
+          {moment.odds !== undefined && (
+            <details className="why-it-went">
+              <summary>Why it went this way</summary>
+              <p className="subtle">{momentOdds(moment)}</p>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 /** An evening out with a child of yours at home: who is watching them that night (words only). */
