@@ -13,6 +13,7 @@ import logging
 from dataclasses import dataclass, field
 
 from companion import (
+    another_way,
     authors_note,
     in_character,
     logs,
@@ -395,8 +396,10 @@ class Conversation:
                 (attempt_id, root['timeline_id'], next_seq(connection, root['timeline_id']),
                  companion['active_version_id'], settings(connection)['memory_revision'], self.database.now(),
                  root['id']))
+            earlier = another_way.versions(connection, root['id'])
         prepared = {'attempt_id': attempt_id, 'config': config, 'root': root, 'reason': first['reason'],
-                    'definition': companion['version']['definition']}
+                    'definition': companion['version']['definition'],
+                    'another_way': another_way.chat(earlier, 'take on this text you sent them')}
         live = self.start(prepared, self.write_first_text)
         if wait:
             try:
@@ -437,6 +440,8 @@ class Conversation:
                                    prepared['config']['context_tokens'] - prepared['config']['max_output_tokens'],
                                    root['seq'] - 1)
             ask = prompt_library.text(connection, 'first-texts', reason=prepared['reason'])
+            if prepared.get('another_way'):  # How the earlier versions went (companion/another_way.py).
+                ask = f"{ask}\n\n{prepared['another_way']}"
             revision = settings(connection)['memory_revision']
         with self.database.connect(write=True) as connection:
             connection.execute('UPDATE messages SET memory_revision=?, character_version_id=?, receipt=? WHERE id=?',
@@ -500,6 +505,9 @@ class Conversation:
             held, unread = self.read_later(connection, companion, user, attempt_id, held) if read_later and \
                 held == pacing.NOT_HELD else (held, [])
             held = pacing.join(connection, user['timeline_id'], held, now)
+            # Another reply is told how the earlier versions went, to take a different turn (companion/another_way.py).
+            another = another_way.chat(another_way.replies(connection, user, follow_up)) \
+                if again and not in_character.out_of_character(user['text']) else None
             note = None
             if held['held_line']:
                 # Busy: a holding text now, which stays, and the full reply later as a message of its own.
@@ -519,7 +527,7 @@ class Conversation:
                  settings(connection)['memory_revision'], now, held['held_until'],
                  follow_up['held_line'] if follow_up else held['held_line'], follow_up and follow_up['id']))
         return {'connection': 'ready', 'attempt_id': attempt_id, 'config': config, 'user': user,
-                'instruction': held['instruction'], 'note': note, 'dropped': [*dropped, *unread], 'unread': unread,
+                'instruction': held['instruction'], 'another_way': another, 'note': note, 'dropped': [*dropped, *unread], 'unread': unread,
                 'read_at': held['held_until'] if attempt_id in self.unread else None,
                 'definition': companion['version']['definition']}
 
@@ -603,9 +611,10 @@ class Conversation:
             key = key_for(self.vault, prepared['config'])
             with self.scheduler.foreground_work():
                 packet = await self.assemble(prepared, step)
-                if prepared.get('instruction'):
-                    # Busy: a quick note now, or the full reply after a holding text (companion/life/pacing.py).
-                    packet = context.add_note(packet, prepared['instruction'])
+                # Busy: a quick note now, or the full reply after a holding text (companion/life/pacing.py); then,
+                # on Another reply, how the earlier versions went (companion/another_way.py).
+                for note in filter(None, (prepared.get('instruction'), prepared.get('another_way'))):
+                    packet = context.add_note(packet, note)
                 if in_character.out_of_character(prepared['user']['text']):
                     note = in_character.OUT_OF_CHARACTER_NOTE.format(
                         name=definition.get('name', 'the character'), model=default_name(prepared['config']))

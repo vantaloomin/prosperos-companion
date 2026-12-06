@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from conftest import send, set_life
 
+from companion import another_way
 from companion.clock import parse
 from companion.life import pacing
 from companion.providers.chat import Chunk
@@ -140,9 +141,12 @@ def test_a_message_they_sent_first_has_versions(client, connected, provider, clo
     version = again(client, message['id'])['reply']
     assert version['text'] == 'Hey you. Did the bank call back yet?' and version['status'] == 'complete'
     assert version['version_of'] == message['id'] and version['reply_to'] is None and version['active']
-    # Written from the same reason, from the chat as it was before their first version.
+    # Written from the same reason, from the chat as it was before their first version; the first version is only
+    # quoted in the ask, to take a different turn (companion/another_way.py).
     asked = provider.requests[-1]['messages']
-    assert 'Job interview' in asked[-1]['content'] and 'So?? How did' not in str(asked)
+    assert 'Job interview' in asked[-1]['content'] and 'So?? How did' not in str(asked[:-1])
+    told = another_way.chat(['So?? How did the bank interview go?'], 'take on this text you sent them')
+    assert asked[-1]['content'].endswith(f'{told})')
     assert 'Good luck on Sunday!' in str(asked)
     shown = messages(client)
     assert shown[message['id']]['active'] is False
@@ -153,6 +157,8 @@ def test_a_message_they_sent_first_has_versions(client, connected, provider, clo
     says(provider, 'Third go: how did it go?')
     third = again(client, version['id'])['reply']
     assert third['version_of'] == message['id']
+    assert 'Your earlier ones were:\n"So?? How did the bank interview go?"\n"Hey you. Did the bank call back yet?"' in \
+        provider.requests[-1]['messages'][-1]['content']
     # Once the user answers, it is history.
     says(provider, 'Congrats!')
     send(client, 'I got it!', 'client-0002')

@@ -104,6 +104,8 @@ def test_the_narrator_is_told_how_it_went_and_the_story_says_so(client, provider
     provider.replies = [[Chunk('The pins will not give.'), Chunk('', 'stop')]]
     ok(client.post('/api/story/retry'))
     assert 'does not work' in last(provider)
+    # How the earlier telling began comes after it, the last bracket the narrator reads (companion/another_way.py).
+    assert last(provider).rindex('[How it goes') < last(provider).rindex('[')
     assert lines(client)[-2:] == [('narrator', 'The pins will not give.'), ('cast', "It didn't work.")]
 
     # Working needs no line of its own; half working does.
