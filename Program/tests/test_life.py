@@ -416,9 +416,14 @@ def test_the_shipped_city_data_is_the_default_world(tmp_path, clock, provider, m
         client.post('/api/companion', json={'name': 'Mira', 'timezone': 'America/New_York',
                                             'location': 'Fells Point, Baltimore'})
         set_life(client, catch_up_max_events=6, catch_up_lookback_hours=96, phrase_with_model=False)
-        clock.advance(timedelta(days=4))
-        reconcile(client)
-        placed = [event for event in all_events(client) if event['details']['place']]
+        # The timeline id seeds the days, so now and then four days hold no event at a place: walk on a few more.
+        placed = []
+        for _ in range(4):
+            clock.advance(timedelta(days=4))
+            reconcile(client)
+            placed = [event for event in all_events(client) if event['details']['place']]
+            if placed:
+                break
         assert placed
         for event in placed:
             assert event['details']['place']['city'] == 'Baltimore'
