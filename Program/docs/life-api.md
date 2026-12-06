@@ -383,10 +383,26 @@ relationship with them, and product words never call it an ambition.
   chapter that moved it is told as the chapter's own news, and a pastime milestone that moved it
   shares its key with `hobby_news`, so neither is told twice. With no chat model the text is a
   template ("Today I ... One step closer to ...").
+- **Our year so far and the Feed.** Each stage they reach, the day they get there and an aim they
+  let go of are lines of their year (`aim_words.year_items`: "Nell got halfway to a place of their
+  own", "Nell got there: a promotion at work"). The day they get there is also a post of their own
+  in the Feed that evening (`aim_words.feed_posts`: "I did it. I was promoted at work.").
+- **The player's changes** (`companion/life/aim_changes.py`, the Character page's "What they're
+  working toward" row). One change at a time: `text` puts the aim in the player's own words (it
+  keeps its stage and since when; what moves it is read from the new words the way the card's are,
+  and with nothing in their life to move it, it stays where the player sets it, `moves: false`;
+  with no aim, the words become one); `stage` sets how far along it is (4 ends it as achieved);
+  `another` picks something else from the bank; `clear` lets it go, and something new follows
+  after a quiet spell; `restore` undoes an aim the player ended today (`undo` in the view names
+  it). A change by hand is on the log with `by: user` and is never news: no first text, no Feed
+  post, no line in their year, no proud mood. After new words, the steps so far keep the words
+  they had (`words` on the log row): they stay in their year as they were and are no longer said
+  of the aim in chat.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/api/life/working-toward` | | `{level, aim: {id, kind, kind_label, text, source, stage, stage_text, since, stage_on, on_hold, lately} \| null, past}` |
+| GET | `/api/life/working-toward` | | `{level, aim: {id, kind, kind_label, text, source, stage, stage_text, since, stage_on, on_hold, moves, lately: [{on, kind, text, stage, by_you}]} \| null, stages, past, undo}` |
+| PUT | `/api/life/working-toward` | one of `{text}`, `{stage}`, `{another: true}`, `{clear: true}`, `{restore: id}` | the same view |
 
 ### Wardrobe
 

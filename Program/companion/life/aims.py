@@ -77,6 +77,13 @@ REVIEW = 'work:review'
 # Reaching a stage leaves them proud for a night or two (companion/moods.py), when it happened today or the day
 # before and nothing heavier is on them.
 PROUD_DAYS = 1
+# A stage the player set by hand (companion/life/aim_changes.py) is on the log with this in its details; `REAL` in
+# a query over aim_log (with the table's alias and a dot, or nothing) keeps to what really happened.
+BY_USER = {'by': 'user'}
+REAL = "json_extract({}details, '$.by') IS NULL"
+# What moved an aim before the player put it in other words keeps the words it had then (`words` in its details):
+# it is still part of their year, and is no longer said of the aim as it reads now.
+AS_WORDED = "json_extract({}details, '$.words') IS NULL"
 HEAVIER = ('annoyed', 'hurt', 'angry', 'anxious', 'sad')
 
 
@@ -629,6 +636,16 @@ def pick(walk: Walk, day: date) -> None:
 def begin(walk: Walk, who: Who, entry: dict, day: date, first: bool) -> dict:
     """The aim as a row. Their first one has a head start by their age and how long the world has run; one already
     under way stands where it stands; a later one starts from the beginning."""
+    aim = drafted(walk, who, entry, day, first)
+    walk.connection.execute(f"INSERT INTO aims ({', '.join(COLUMNS)}) VALUES ({', '.join('?' * len(COLUMNS))})",
+                            tuple(encode(aim[key]) if key == 'details' else aim[key] for key in COLUMNS))
+    log(walk.connection, aim, day, 'picked', f"set their mind on {aim['text']}", walk.now,
+        {'source': aim['source'], 'head_start': bool(aim['stage'])})
+    return aim
+
+
+def drafted(walk: Walk, who: Who, entry: dict, day: date, first: bool) -> dict:
+    """What an aim's row would be from this day: what moves it, how long it takes, how far along it starts."""
     seed = f"{walk.seed}:{entry['id']}:{day.isoformat()}"
     low, high = entry['months']
     months = low + (high - low) * generators.unit(seed, 'months')
@@ -654,10 +671,6 @@ def begin(walk: Walk, who: Who, entry: dict, day: date, first: bool) -> dict:
            'since': min(since, day).isoformat(), 'picked_on': day.isoformat(), 'stage_on': day.isoformat(),
            'ended_on': None, 'hold_until': None, 'details': details, 'created_at': stamp(walk.now),
            'updated_at': stamp(walk.now)}
-    walk.connection.execute(f"INSERT INTO aims ({', '.join(COLUMNS)}) VALUES ({', '.join('?' * len(COLUMNS))})",
-                            tuple(encode(aim[key]) if key == 'details' else aim[key] for key in COLUMNS))
-    log(walk.connection, aim, day, 'picked', f"set their mind on {aim['text']}", walk.now,
-        {'source': aim['source'], 'head_start': bool(stage)})
     return aim
 
 
@@ -1012,18 +1025,24 @@ def view(connection, timeline_id: str, day: date) -> dict:
     past = [read(row) for row in many(connection, "SELECT * FROM aims WHERE timeline_id=? AND status!='active' AND "
                                       'ended_on<=? ORDER BY ended_on DESC LIMIT 5', (timeline_id, day.isoformat()))]
     return {'level': level(connection) if ACTIVE else 0, 'aim': aim_view(connection, aim, day) if aim else None,
+            'stages': list(STAGES),
             'past': [{'id': row['id'], 'kind': row['kind'], 'text': row['text'], 'status': row['status'],
                       'since': row['since'], 'ended_on': row['ended_on']} for row in past]}
 
 
 def aim_view(connection, aim: dict, day: date) -> dict:
-    steps = many(connection, "SELECT local_date, kind, text, stage FROM aim_log WHERE aim_id=? AND kind!='picked' AND "
-                 'local_date<=? ORDER BY local_date DESC, created_at DESC LIMIT 5', (aim['id'], day.isoformat()))
+    steps = many(connection, 'SELECT local_date, kind, text, stage, details FROM aim_log WHERE aim_id=? AND '
+                 f"kind!='picked' AND {AS_WORDED.format('')} AND local_date<=? ORDER BY local_date DESC, "
+                 'created_at DESC LIMIT 5',
+                 (aim['id'], day.isoformat()))
     return {'id': aim['id'], 'kind': aim['kind'], 'kind_label': KINDS[aim['kind']], 'text': aim['text'],
             'source': aim['source'], 'stage': aim['stage'], 'stage_text': STAGES[aim['stage']], 'since': aim['since'],
             'stage_on': aim['stage_on'], 'on_hold': on_hold(aim, day),
-            'lately': [{'on': row['local_date'], 'kind': row['kind'], 'text': row['text'], 'stage': row['stage']}
-                       for row in steps]}
+            # False when nothing in their life moves it and it stands where the player sets it (aim_changes.INERT).
+            'moves': bool(aim['details']['by'] != ['turn'] or aim['details']['serves'] or aim['details']['done']),
+            # by_you: the player set this stage by hand (aim_changes.set_stage), nothing in their life did.
+            'lately': [{'on': row['local_date'], 'kind': row['kind'], 'text': row['text'], 'stage': row['stage'],
+                        'by_you': decode(row['details']).get('by') == 'user'} for row in steps]}
 
 
 # --- Timelines ---

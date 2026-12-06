@@ -36,7 +36,7 @@ from companion.characters import require_current
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, identifier, many, one, optional
 from companion.errors import require
-from companion.life import circle, composer, happenings, loss, love_life, post_snark, wedding
+from companion.life import aim_words, circle, composer, happenings, loss, love_life, post_snark, wedding
 from companion.world import catalog
 from companion.world.generators import pick, unit
 
@@ -117,6 +117,10 @@ COMMENTS = {
                 '😂', 'Looks like a good day.', 'Same, honestly.', 'Call me later?', 'Okay, this is cute.',
                 'Living vicariously.', 'Ha, classic.', 'Need this energy.', 'Iconic.', 'Where is this?',
                 'Proud of you.', 'Yes!!'),
+    # On good news of their own (`cheer` in the post: they got to what they were working toward).
+    'cheer': ('Congratulations!!', 'You earned this.', 'So proud of you.', 'About time. Congratulations!',
+              'Yes!! Well deserved.', 'This is huge. Congrats!', 'Knew you would.', 'Look at you go.', 'Well deserved.',
+              'We are celebrating this.'),
     'sick': ('Feel better!', 'Sending soup.', 'Oh no. Need anything?'),
     'down': ('Rest up!', 'Hang in there.', 'You deserve a nap.', 'Big hug.'),
     # On a quiet status while grief is raw or heavy.
@@ -372,8 +376,10 @@ def day_posts(connection, companion, people, since, now) -> list[dict]:
         result += celebrations(prefix, day, timezone, facts, people)
     # Date nights and steps with someone they are seeing (companion/life/love_life.py).
     # The day they got engaged to the user (companion/life/wedding.py).
+    # The day they got to what they were working toward (companion/life/aim_words.py).
     return result + love_life.feed_posts(connection, companion, days, timezone) + \
-        wedding.feed_posts(connection, companion, days, timezone)
+        wedding.feed_posts(connection, companion, days, timezone) + \
+        aim_words.feed_posts(connection, companion, days, timezone)
 
 
 class Said:
@@ -609,7 +615,7 @@ def comment_pool(kind: str, content: dict, commenter: str, by_companion: bool, s
         return COMMENTS['sick']
     if content.get('tone') == 'down' or content.get('mood') in DOWN:
         return COMMENTS['down']
-    return COMMENTS['question'] if kind == 'question' else COMMENTS['general']
+    return COMMENTS['question' if kind == 'question' else 'cheer' if content.get('cheer') else 'general']
 
 
 def stance(who: str, author: str, people: dict) -> str:

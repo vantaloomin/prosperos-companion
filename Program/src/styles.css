@@ -2715,6 +2715,23 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 }
 /* You and them (companion/life/steps.py): where things stand, then the steps so far. */
 .steps-line { margin: -4px 0 0; font-size: 1rem; font-weight: 400; color: var(--muted); }
+/* What they're working toward (companion/life/aims.py): the aim in words, then how far along and what moved it. */
+.aim-text { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.aim-meta { margin: 4px 0 0; font-size: 0.8125rem; }
+/* The announcer stays in the page while empty, so an undo or an error is read out, and takes no room until then. */
+.fold-extra.aim-lead { display: block; }
+.aim-lead > [aria-live]:not(:empty) { margin-top: 12px; display: grid; gap: 12px; }
+.aim-undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0; color: var(--muted); }
+.aim-form input { width: 100%; max-width: 28rem; }
+/* The aims before this one: a fold in the row's own look, in line with the rest of it. */
+.aim-before .fold-row.nested > .fold-summary { padding-left: 16px; }
+.aim-before .fold-row.nested > .fold-body:not([hidden]) { padding-left: 16px; }
+.aim-before ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.aim-before li { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .aim-actions .text-button, .aim-undo .text-button { min-height: 44px; }
+  .aim-form input { max-width: none; }
+}
 .steps-planned { padding-left: 18px; margin-top: 10px; }
 .steps-detail { color: var(--muted); font-size: 0.875rem; }
 .steps-detail p { margin: 2px 0 0; }
