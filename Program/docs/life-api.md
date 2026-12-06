@@ -1542,6 +1542,30 @@ it led to (the 1.6 wording test settled the words; `out_moments.NOW` and `KEPT`)
   asks for another reply when that reply is the newest (the earlier answer stays in the pager), and its notice has
   Undo, which puts the line back and shows the earlier answer again.
 
+**What it leaves** ([companion/life/moment_marks.py](../companion/life/moment_marks.py)). The marks come from the
+record, never from what a reply said about the moment:
+
+- The plan's memory says it after its own sentence, in quotes so its present tense reads as the line from the
+  scene: "Went out together for dinner at Ouzo Bay on Sunday, December 6. A moment from it: “The server comes by to
+  say the kitchen has just run out of the special.”" ("Moments from it:" for more than one.) Someone who walked in
+  is the companion's by name ("Mira's close friend Fatima ... spots you and Mira"), so the companion reads it the
+  right way round.
+- Their Feed post about the evening opens with the first one in their own voice, and their caption is the verdict:
+  "The server comes by to say the kitchen has just run out of the special. Good company." A sad day (a funeral)
+  adds nothing.
+- A townsperson who walked in has met the companion once more: `encounters.counts` counts it with the meetings from
+  their own days, so Around town and what they know of that person move as with any meeting.
+
+A moment the user took out of the chat leaves none of these.
+
+**In the Story** ([companion/story_moments.py](../companion/story_moments.py)). A plan played as a Story scene gets
+the same moments, by the same pacing and bank; each line the user writes in the scene is one exchange (the line the
+app says to start the scene is not). Chat and Story share one plan's limits: one moment an hour between them, and
+nothing dealt lately comes up again. Nothing new shows on screen: the narrator is told the moment in brackets after
+the user's line (`TELL`) and tells it in their own words, and the companion's notes for their own line say it
+happened (`SEEN`), so they react to it. Saved in `story_moments` by the user's Story line; Today lists it on the
+plan with the chat's.
+
 ### Trips
 
 Every few weeks a companion with money to spare may book a weekend, or a long weekend around a

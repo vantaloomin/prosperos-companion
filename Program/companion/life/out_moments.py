@@ -181,10 +181,14 @@ def answered(connection, timeline_id: str, seq: int) -> bool:
 
 def chance_now(connection, companion: dict, scene: dict, now: datetime, found: int) -> float:
     """The chance that this exchange brings a moment, 0 while the limits forbid one."""
+    from companion import story_moments
     timeline_id = companion['active_timeline_id']
     earlier = dealt(connection, timeline_id, scene['key'])
     last = earlier[-1] if earlier else None
     if last and (now - parse(last['created_at']) < HOUR or not answered(connection, timeline_id, last['seq'])):
+        return 0.0
+    told = story_moments.latest(connection, companion, scene['key'])  # One an hour, the Story's counted too.
+    if told and now - told < HOUR:
         return 0.0
     rows = exchanges(connection, timeline_id, scene['since'], last['seq'] if last else 0)
     return pressure([parse(row['created_at']) for row in rows], STEP[found])
@@ -267,9 +271,12 @@ def weight(item: dict, found: dict) -> float:
     return base
 
 
-def recent(connection, timeline_id: str, now: datetime) -> set[str]:
+def recent(connection, companion: dict, now: datetime) -> set[str]:
+    """What was dealt lately, in the chat or in a plan played as a Story scene: it does not come up again."""
+    from companion import story_moments
     since = stamp(now - timedelta(days=bank()['repeat_days']))
-    return {row['moment_id'] for row in dealt(connection, timeline_id) if row['created_at'] >= since}
+    rows = dealt(connection, companion['active_timeline_id']) + story_moments.dealt(connection, companion['id'])
+    return {row['moment_id'] for row in rows if row['created_at'] >= since}
 
 
 def pick(pool: list[dict], found: dict, draws: chance.Draws) -> tuple[dict, float]:
@@ -325,7 +332,9 @@ def local(connection, companion: dict, scene: dict, found: dict, now: datetime, 
     sheet = encounters.resolve(data, keys[draws.die(len(keys), 'moment', 'local') - 1], cast)
     home = encounters.home_hood(data, companion['version']['definition'])
     who = f"{sheet['name']}, {encounters.who(sheet, place, data, home)},"
-    return {'kind': 'townsfolk', 'key': sheet['key'], 'name': sheet['full'] or sheet['name'], 'who': who, 'told': who}
+    # Where and on which of their days: walking in counts as a meeting (companion/life/moment_marks.py).
+    return {'kind': 'townsfolk', 'key': sheet['key'], 'name': sheet['full'] or sheet['name'], 'who': who, 'told': who,
+            'place': place.get('name') or '', 'on': found['local'].date().isoformat()}
 
 
 def cast_for(connection, companion: dict, scene: dict, item: dict, found: dict, now: datetime,
@@ -348,7 +357,7 @@ def worded(item: dict, person: dict | None) -> tuple[str, str]:
 def draw(connection, companion: dict, scene: dict, found: dict, now: datetime, draws: chance.Draws) -> dict | None:
     """The moment for this exchange, or None when nothing in the bank fits or can be told."""
     from companion.life import deck
-    lately = recent(connection, companion['active_timeline_id'], now)
+    lately = recent(connection, companion, now)
     left = [item for item in bank()['moments'] if fits(item, found) and item['id'] not in lately]
     for _ in range(TRIES):
         if not left:
@@ -462,7 +471,8 @@ def restore(connection, timeline_id: str, moment_id: str) -> dict | None:
 
 
 def for_outing(connection, companion: dict, outing_id: str, odds: bool = False) -> list[dict]:
-    """The moments of one outing on the companion's timeline, oldest first, for Today."""
+    """The moments of one outing, oldest first, for Today: the chat's on the companion's timeline and those of the
+    plan played as a Story scene."""
+    from companion.life import moment_marks
     timezone = companion['version']['timezone']
-    return [shown(row, timezone, odds)
-            for row in dealt(connection, companion['active_timeline_id'], f'outing:{outing_id}', removed=False)]
+    return [shown(row, timezone, odds) for row in moment_marks.of_outing(connection, companion, outing_id)]

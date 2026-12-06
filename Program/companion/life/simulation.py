@@ -36,6 +36,7 @@ from companion.life import (
     feed,
     hobbies,
     joint,
+    moment_marks,
     mood,
     narrator,
     pets,
@@ -666,8 +667,9 @@ class LifeEngine:
             existing = optional(connection, 'SELECT * FROM life_events WHERE idempotency_key=?', (key,))
             recent = events.committed(connection, run['timeline_id'])[-5:]
             plan = plan_for(connection, run['timeline_id'], slot['key'])
-            precomputed = agenda.companion_entry(connection, run['timeline_id'], slot['key'],
-                                                 companion['version']['id'])
+            # A plan with the user that had a moment says so in the post (companion/life/moment_marks.py).
+            precomputed = moment_marks.in_post(connection, companion, agenda.companion_entry(
+                connection, run['timeline_id'], slot['key'], companion['version']['id']))
         if existing:
             return {'result': self.settle(events.view(existing), life)}
         if workspace['permission_revision'] != run['permission_revision'] or workspace['paused_at']:

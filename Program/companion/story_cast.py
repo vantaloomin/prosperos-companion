@@ -354,7 +354,7 @@ def prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -
     their notes, so no two turns began alike and a service that reuses the start of a prompt (Claude's API by its
     marks, a local model by itself) read the whole of it again for every line (real-model run of 1.5.2: 22 of 26
     companion turns reused nothing; A/B 2026-11-27)."""
-    from companion import story_visits  # Imported here: it reads this module.
+    from companion import story_moments, story_visits  # Imported here: they read this module.
     budget = config['context_tokens'] - config['max_output_tokens']
     rows = visible(connection, item['id'])
     rules, scene = shared_part(connection, view, item, rows, budget, seen)
@@ -364,7 +364,9 @@ def prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -
                                    'in_person': True, 'section': 'story',
                                    'lines': story_lines(connection, view, item, rows, view['now'])
                                    # A relationship step the user's line just settled (companion/story_visits.py).
-                                   + story_visits.fresh_lines(connection, item['companion'], user, view['now'])})
+                                   + story_visits.fresh_lines(connection, item['companion'], user, view['now'])
+                                   # A moment the world dropped in after the user's line (companion/story_moments.py).
+                                   + story_moments.lines(connection, item['companion'], user)})
     turn = TURN.format(name=item['name'])
     return {'system': f"{rules}\n\n{private['system']}", 'turn': turn,
             'messages': [{'role': 'user',

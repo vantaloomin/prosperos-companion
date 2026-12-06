@@ -1158,7 +1158,7 @@ def money_text(companion: dict, outing: dict) -> str:
 def finish_due(connection, companion: dict, now: datetime) -> int:
     """Outings on this timeline that have ended: kept as a memory, and marked done (the bill is read from the
     outing by money.household). Cheap: no model."""
-    from companion.life import together
+    from companion.life import moment_marks, together
     from companion.memory import records
     timezone = companion['version']['timezone']
     # From the oldest one still planned, however long ago: after a long absence it still finishes.
@@ -1174,8 +1174,9 @@ def finish_due(connection, companion: dict, now: datetime) -> int:
         if together.turned_away(outing, timezone):
             connection.execute("UPDATE outings SET status='done' WHERE id=?", (outing['id'],))
             continue
-        fields = {**memory_text(outing, companion['version']['definition']['name'].split()[0]),
-                  'layer': 'shared_experience',
+        said = memory_text(outing, companion['version']['definition']['name'].split()[0])
+        # A moment the world dropped in while they were there stays with it (companion/life/moment_marks.py).
+        fields = {**moment_marks.in_memory(connection, companion, outing, said), 'layer': 'shared_experience',
                   'stated_at': stamp(min(now, window(outing, timezone)[1])), 'applies_from': None, 'applies_until': None}
         memory, _created = records.insert(connection, companion, fields, now=stamp(now), origin='automatic',
                                           sources=(outing['message_id'],))

@@ -26,6 +26,7 @@ from companion import (
     story_cast,
     story_chapters,
     story_cut,
+    story_moments,
     story_people,
     story_plans,
     story_private,
@@ -559,6 +560,7 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
         # What the line whispers or shows to one person is for them alone (companion/story_private.py).
         chat = story_private.after(chat, None if latest.get('hidden') else story_private.read(
             latest['text'], view['companions'], view['people']))
+        chat = story_moments.after(connection, chat, latest, view['companions'])  # What the world dropped in.
         chat = story_cast.after(chat, view['companions'])  # A companion there answers for themself.
         # Someone the user asks out answers by their own rules; the narrator plays it out (story_pursuit.py).
         ask = story_pursuit.ask(connection, view, latest['text'])
@@ -711,6 +713,8 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
             story_private.mark(connection, user, view)  # Who a whisper was for stays on the line.
             # Time with a companion counts (companion/story_visits.py): read before anyone answers the line.
             story_visits.said(connection, user, view, database.clock.now())
+            # A plan played as a scene gets moments as the chat does (companion/story_moments.py).
+            story_moments.note(connection, user, view['companions'], database.clock.now())
             # Everyone in the scene hears it (companion/story_secrets.py).
             story_secrets.sync(connection, view, database.clock.now())
             story_secrets.heard(connection, user, view)
