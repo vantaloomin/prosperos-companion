@@ -229,6 +229,8 @@ def in_hours(hours: list[int] | None, hour: int) -> bool:
 def fits_place(item: dict, found: dict) -> bool:
     if item['family'] not in (found['family'], ANYWHERE):
         return False
+    if item.get('public') and found['family'] == 'home':
+        return False  # Strangers close by: anywhere but someone's home.
     return not item.get('kinds') or found['kind'] in item['kinds']
 
 

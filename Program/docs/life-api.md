@@ -1492,12 +1492,19 @@ everything, and on screen it is never called a card:
 - **True**: a weather moment only on a day whose sky it names, and a "starts to" one only on the day the sky turned;
   nothing under an open sky aboard a ship; someone walks in only if they could (from the circle: they and the
   companion know each other, in town, grown up and free right now; from the town: someone the companion has met who
-  is at that place this hour); never a moment that could give away a secret the companion keeps.
+  is at that place this hour); a moment with strangers close by (`public`) never at someone's home; never a moment
+  that could give away a secret the companion keeps.
+- **The bank**: over a hundred moments in each family, one to a line. Each is tagged by era (`any`, or the eras it
+  belongs to) and, where it is not for the whole family, by the place kinds it fits (the fish stall at a market, the
+  interval bell at a venue). A moment finishes itself, is nobody's doing, and never says what the companion or the
+  user does or feels. `tests/test_out_moments.py` keeps a pool for every place kind in every era that does not hang
+  on the hour, the season, the weather or someone walking in.
 
 A moment is saved in `outing_moments` with the user's message it followed, what the screen shows (`text`), what the
 companion is told (`told`), who walked in, and its odds. `GET /api/life/outings` lists an outing's moments under
-`moments` (`{id, text, tone, at, time}`, oldest first; `time` is the hour on the companion's clock, like the plan's `at_time`), with `chance` (how likely a moment was by then) and `odds` (this
-one's own) when Hidden values > odds is on; Today shows them on the outing under "Why it went this way". Nothing is
+`moments` (`{id, text, tone, at, time}`, oldest first; `time` is the hour on the companion's clock, like the plan's
+`at_time`), with `chance` (how likely a moment was by then) and `odds` (this one's own) when Hidden values > odds is
+on; Today shows them on the outing under "Why it went this way". Nothing is
 dealt at a wedding, a big day, an evening with their people, a proposal or a drop-in at their work.
 
 ### Trips
