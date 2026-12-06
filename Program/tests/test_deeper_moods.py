@@ -144,10 +144,10 @@ def test_losing_a_job_weighs_for_days(client, companion, clock):
 
 def test_a_promotion_carries_over_one_night_and_light_has_none_of_it(client, companion, clock):
     laid_off(client, companion, clock, 'promotion', 'promoted at work')
-    assert shown(client, companion['id']) == ('happy', 2)
+    assert shown(client, companion['id']) == ('proud', 2)
     clock.advance(DAY)
     found = mood_of(client, companion['id'])
-    assert (found['feeling'], found['intensity'], found['reason']) == ('happy', 1, 'Mira was promoted at work')
+    assert (found['feeling'], found['intensity'], found['reason']) == ('proud', 1, 'Mira was promoted at work')
     set_life(client, moods_realism=1)
     assert mood_of(client, companion['id']) is None
     set_life(client, moods_realism=2)

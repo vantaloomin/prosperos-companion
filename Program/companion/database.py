@@ -304,6 +304,9 @@ ADDED_COLUMNS = (
     # Hobbies that progress (companion/life/hobbies.py, Settings > Realism > Their days): 0 off, 1 light, 2 true to
     # life, 3 dramatic.
     ('life_settings', 'hobbies_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (hobbies_realism BETWEEN 0 AND 3)'),
+    # What they're working toward (companion/life/aims.py, Settings > Realism > Their life): 0 off, 1 light, 2 true
+    # to life, 3 dramatic.
+    ('life_settings', 'aims_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (aims_realism BETWEEN 0 AND 3)'),
     # Matchlight's Undo (companion/dating.py): the person just answered, until it is undone or anything else changes.
     ('dating_profile', 'last_answer', "TEXT NOT NULL DEFAULT ''"),
     # Where you live in this world (companion/life/where.py): a city id and a neighbourhood id in it.
@@ -498,6 +501,9 @@ ADDED_COLUMNS = (
     # cause), 3 deeply felt. `since` on a mood is the local day a lingering one began; NULL clears overnight.
     ('life_settings', 'moods_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (moods_realism BETWEEN 0 AND 3)'),
     ('moods', 'since', 'TEXT'),
+    # Nudges that fit them (Hit List #92): 1 on a mood the user's words left on someone they land hard on, which
+    # fades half as fast (companion/moods.py `landing`).
+    ('moods', 'weight', 'INTEGER NOT NULL DEFAULT 0'),
     # Moments when you're out (companion/life/out_moments.py, Settings > Realism): how often the world drops a small
     # moment into time together in person, 0 off, 1 now and then (gentle ones only), 2 true to life, 3 eventful.
     ('life_settings', 'moments_out', 'INTEGER NOT NULL DEFAULT 2 CHECK (moments_out BETWEEN 0 AND 3)'),
@@ -526,6 +532,8 @@ WIDENED_CHECKS = (
     ('self_facts', 'message_id TEXT REFERENCES messages(id)'),
     # An owner's good and flat years in place of a review (companion/life/work.py `owners_year`).
     ('work_events', "'new-job', 'good-year', 'flat-year')"),
+    # The five quieter shades of 1.6 (companion/life/shades.py).
+    ('moods', "'lonely', 'proud', 'nervous', 'content', 'wistful')"),
 )
 
 
@@ -616,6 +624,9 @@ UPGRADE_FAMILY_SHAPES = {0: {'family_shapes': 1}, 3: {'family_shapes': 3}}
 STRINGS_READ = {1: {'read_pace': 1}}
 # Things that involve you (v1.5.0) the same way: a dramatic world gets them often; every other world true to life.
 UPGRADE_SHARED = {3: {'shared_storylines': 3}}
+# What they're working toward (v1.6.0): an easy life gets steady progress with no setbacks; every other world true to
+# life.
+UPGRADE_AIMS = {0: {'aims_realism': 1}}
 # Their moods (v1.6.0) the same way: an easy life keeps the light moods it had, a dramatic one feels them deeply, and
 # every other world moves to true to life.
 UPGRADE_MOODS = {0: {'moods_realism': 1}, 3: {'moods_realism': 3}}
@@ -635,7 +646,8 @@ def add_columns(connection):
                            ('growing_families', UPGRADE_FAMILIES), ('family_life', UPGRADE_FAMILY_LIFE),
                            ('inner_voice', UPGRADE_DREAMS), ('their_look', UPGRADE_LOOK), ('read_pace', UPGRADE_READ),
                            ('family_shapes', UPGRADE_FAMILY_SHAPES), ('shared_storylines', UPGRADE_SHARED),
-                           ('moods_realism', UPGRADE_MOODS), ('moments_out', UPGRADE_MOMENTS)):
+                           ('aims_realism', UPGRADE_AIMS), ('moods_realism', UPGRADE_MOODS),
+                           ('moments_out', UPGRADE_MOMENTS)):
         if ('life_settings', column) in added:
             preset_upgrade(connection, upgrade)
     if ('life_settings', 'inner_voice') in added:

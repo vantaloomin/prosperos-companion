@@ -18,7 +18,7 @@ def test_the_table_has_one_option_per_kind_of_chapter():
     for option in table['options']:
         option['label'].format(name='Mira')
         for rule in option.get('rules', ()):
-            rule['why'].format(name='Mira', a='someone', b='')
+            rule['why'].format(name='Mira', a='someone', b='', aim='a promotion at work')
 
 
 def test_state_moves_which_chapter_comes():

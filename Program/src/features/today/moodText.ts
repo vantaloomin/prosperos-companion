@@ -5,7 +5,7 @@ export const MOOD_LEVELS = [
   { label: 'Off', hint: 'Always even. Nothing colors their tone.' },
   { label: 'Light', hint: 'Mild moods that clear overnight.' },
   { label: 'True to life', hint: 'Big things linger a night or two, over a slower mood with its own cause, like a hard week or a cold.' },
-  { label: 'Deeply felt', hint: 'Moods linger a morning longer, and the slower one underneath sets in sooner.' },
+  { label: 'Deeply felt', hint: 'Moods last longer and run deeper, and what you say lands harder.' },
 ]
 
 export const MOOD_TIP = 'The app decides every mood and its cause. Hidden values > Show how they\'re feeling puts both on Today. How much your words can upset them stays with Rough patches.'

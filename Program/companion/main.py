@@ -49,6 +49,7 @@ from companion.launcher import Launcher
 from companion.launcher_routes import router as launcher_router
 from companion.life import (
     admin_routes,
+    aims_routes,
     grooming_routes,
     hobbies_routes,
     home_routes,
@@ -309,6 +310,7 @@ def create_app(database_path: str | Path | None = None, *, clock=None, vault=Non
     app.include_router(kitchen_routes.router)
     app.include_router(media_routes.router)
     app.include_router(hobbies_routes.router)
+    app.include_router(aims_routes.router)
     app.include_router(politics_routes.router)
     app.include_router(admin_routes.router)
     app.include_router(work_routes.router)

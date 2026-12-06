@@ -632,20 +632,23 @@ def review(connection, companion: dict, found: dict, day: date, chosen: int, rul
     """The yearly review: a raise by the country and era, now and then a promotion, on True to life and up sometimes
     a freeze. Returns the new pay."""
     seed, timeline_id = f"work:{companion['active_timeline_id']}:{day.year}", companion['active_timeline_id']
+    from companion.life import aims
     pay = found['pay']
     roll = generators.unit(seed, 'review')
+    # An aim at work they are working toward makes the promotion likelier (companion/life/aims.py).
+    promotion = aims.promotion_chance(connection, companion, day, PROMOTION[chosen], roll, now)
     low, high = rule.get('raise') or (2.0, 4.0)
     if not rule.get('paid', True):
         # No money where they live (Oz): now and then a promotion, never a raise or a freeze.
-        if roll < PROMOTION[chosen]:
+        if roll < promotion:
             record(connection, timeline_id, f'review:{day.year}', 'promotion', day, 'promoted at work', pay, 0, now)
         return pay
-    if roll < PROMOTION[chosen]:
+    if roll < promotion:
         change = PROMOTION_RAISE[0] + generators.unit(seed, 'promotion') * (PROMOTION_RAISE[1] - PROMOTION_RAISE[0])
         record(connection, timeline_id, f'review:{day.year}', 'promotion', day,
                f'promoted at work, with a raise of about {round(change)}%', pay * (1 + change / 100), change, now)
         return pay * (1 + change / 100)
-    if roll < PROMOTION[chosen] + FREEZE[chosen] or generators.unit(seed, 'given') >= rule.get('raise_chance', 1.0):
+    if roll < promotion + FREEZE[chosen] or generators.unit(seed, 'given') >= rule.get('raise_chance', 1.0):
         record(connection, timeline_id, f'review:{day.year}', 'freeze', day, 'no raise this year', pay, 0, now)
         return pay
     change = low + generators.unit(seed, 'raise') * (high - low)

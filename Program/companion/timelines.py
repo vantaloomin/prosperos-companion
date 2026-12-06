@@ -21,6 +21,7 @@ from companion.clock import parse
 from companion.database import decode, encode, identifier, many, one, optional
 from companion.errors import require
 from companion.life import (
+    aims,
     big_days,
     big_turns,
     breakups,
@@ -254,6 +255,7 @@ def copy_history(connection, parent_id, new_id, through_seq, cutoff) -> dict:
     kitchen.copy(connection, parent_id, new_id, cutoff)
     media.copy(connection, parent_id, new_id, cutoff)
     hobbies.copy(connection, parent_id, new_id, cutoff)
+    aims.copy(connection, parent_id, new_id, cutoff)
     shifts.copy(connection, parent_id, new_id, cutoff)
     traditions.copy(connection, parent_id, new_id, ids)
     copy_posts(connection, posts, ids, new_id)

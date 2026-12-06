@@ -97,6 +97,9 @@ def no_storylines(monkeypatch):
     # And the background mood (companion/life/background_mood.py), which reads a week's weather, work and money off
     # their life; tests/test_deeper_moods.py turns it on.
     monkeypatch.setattr('companion.life.background_mood.ACTIVE', False)
+    # And the quieter shades of a day (companion/life/shades.py): nervous before a review, wistful on an
+    # anniversary, lonely after quiet days; tests/test_mood_shades.py turns them on.
+    monkeypatch.setattr('companion.life.shades.ACTIVE', False)
     # Likewise a birthday seeded by the companion's id (companion/life/occasions.py).
     monkeypatch.setattr('companion.life.occasions.SEEDED', False)
     # And replies held while the companion is busy (companion/life/pacing.py), on by default in the app.
@@ -231,6 +234,13 @@ def no_work_life(monkeypatch):
     monkeypatch.setattr('companion.life.work.ACTIVE', False)
     # And shifts and gigs (companion/life/shifts.py); tests/test_shifts.py turns them on.
     monkeypatch.setattr('companion.life.shifts.ACTIVE', False)
+
+
+@pytest.fixture(autouse=True)
+def no_aims(monkeypatch):
+    """What they're working toward (companion/life/aims.py) would tilt unrelated tests' chapters, reviews, pastimes
+    and savings; tests/test_aims.py turns it on."""
+    monkeypatch.setattr('companion.life.aims.ACTIVE', False)
 
 
 @pytest.fixture(autouse=True)

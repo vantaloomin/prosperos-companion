@@ -320,7 +320,7 @@ to 3 and, for some, who it's about. All rules, no model calls:
 - **Big things linger** (1.6, Hit List #92; Their moods on true to life and up). A mood from something big holds
   through its day, carries over a night or two and drops a step each morning: a secret coming out (kept on the mood
   as `since`, the local day it began), and what `companion/life/lingering.py` reads from their life with nothing
-  stored: laid off (sad 3), promoted (happy 2), a breakup with the user (sad 3) or a falling-out (sad 2), a split
+  stored: laid off (sad 3), promoted (proud 2), a breakup with the user (sad 3) or a falling-out (sad 2), a split
   with someone they were seeing (sad 2, never a secret one), a beat that went badly in a dramatic or soap opera
   storyline (sad 2, from the day after). Kind words still ease it a step, and it keeps lingering. Grief and losing
   a pet keep their own rules. `feeling.since` in `GET /api/today` is the day it began, from the day after.
@@ -330,7 +330,31 @@ to 3 and, for some, who it's about. All rules, no model calls:
   with payday three or more days off ("low and tight on money"); four to seven grey days running ("a bit flat");
   then "in a good stretch": the day fortnightly pay came and the day after, three to six clear mild days running,
   or a slow week from Wednesday. `GET /api/today` returns it as `feeling.background` (`key`, `label`, `tone`,
-  `reason`), with moods shown. It does not reach the chat prompt in this release step: its wording is the next one.
+  `reason`), with moods shown. In their own chat it is a second line of "How you feel right now", under the mood of
+  the moment ("- Under that, for a few days now, you have been worn down (why: a slammed week at work). It sits
+  under whatever else you feel: a little less energy and patience than usual. Leave it unsaid unless it comes up."),
+  or on its own ("- For a few days now you have been ...") when there is no mood to send. What it is for: a true
+  reason when the user asks how they are. The wording test did not show it coloring everyday replies by itself.
+- **Five quieter shades** (1.6, `companion/life/shades.py`; true to life and up), moods of their own day with a
+  cause by rule: **nervous** the day before (1) and on the day (2) of an exam, the yearly review at work, or the
+  user first meeting their family or friends; **proud** on the day of a milestone in a pastime (1), for a night or
+  two after a promotion (2, lingering), and whenever something saves it (`moods.save(..., 'proud', ...)`, as
+  reaching a stage of what they are working toward does); **wistful** on the day someone in their circle died (2),
+  the day they started their job, a round birthday (1); **lonely** after five days on record (four on deeply felt)
+  with no friend in them and no time out with the user (1). It reads their own days, never how long the user has
+  been away. **Content** in the evening of a day that went to plan with free time in it and nothing wrong (1).
+  Their chat gets the feeling in the usual line with its own words (`moods.STYLE`), except content, which is shown
+  in Hidden values and never sent to a chat or a Story scene (`moods.UNSAID`): it reads the same as no mood. Care
+  from the user lifts lonely and nervous a step like any low mood.
+- **Nudges that fit them** (1.6, `moods.landing`; true to life and up, light is as before). How hard the user's
+  words land is soft, plain or hard: their "How they handle stress" slider (steady -1, feels everything +1), the
+  closeness stage (up to "Getting to know each other" -1, from "Close" +1), deeply felt +1, and for words that
+  sting someone warm -1 (the benefit of the doubt); the sum is kept between -1 and 1. It only moves inside the Rough
+  patches ladder: **soft**, a sting never gets past the ladder's first step (a bit irritable on true to life);
+  **hard**, the ladder is the same and its first step, the warning, fades in three hours as ever, so words build up
+  no faster than before, but the hurt or anger past it fades half as fast (`moods.weight`), and care lifts a low
+  mood two steps where it lifts one. Teasing and shared jokes never sting at any weight
+  (`tests/test_mood_nudges.py` replays the 1.3.3 cases at each).
 - **Their moods** (Settings > Realism > In chat, `life_settings.moods_realism`): 0 off, always even, nothing is
   kept or read; 1 light, as before 1.6 (mild moods that clear overnight, no background mood); 2 true to life, the
   default; 3 deeply felt, where a lingering mood holds its first morning and the background mood sets in a day

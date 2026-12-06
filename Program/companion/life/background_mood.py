@@ -14,8 +14,10 @@ The first that holds is the one they carry, low ones before good ones, so there 
 Nothing is stored: it is worked out from the last days each time, so a fork or a day set back agrees with itself.
 
 Only with Their moods on true to life or deeply felt (Settings > Realism > In chat); on deeply felt it sets in a day
-sooner. Hidden values > Show how they're feeling shows it on Today with its cause. It is a hidden value like the
-mood itself: the app decides it and nothing asks the user.
+sooner. Hidden values > Show how they're feeling shows it on Today with its cause, and their own chat gets it as a
+line under the mood of the moment (moods.chat_lines, with how it leans from `LEANS`): a true reason to give when the
+user asks how they are, not a promise that it colors every reply. It is a hidden value like the mood itself: the app
+decides it and nothing asks the user.
 """
 from datetime import date, timedelta
 
@@ -41,11 +43,17 @@ KINDS = {'cold': ('drained', 'low'), 'slammed': ('worn down', 'low'), 'run_down'
          'money': ('low and tight on money', 'low'), 'grey': ('a bit flat', 'low'),
          'payday': ('in a good stretch', 'good'), 'sunny': ('in a good stretch', 'good'),
          'slow': ('in a good stretch', 'good')}
+# How each leans, for their chat (moods.chat_lines): the first, second and last passed the 1.6 wording test.
+LEANS = {'worn down': 'a little less energy and patience than usual',
+         'low and tight on money': 'a little flatter and more careful than usual',
+         'drained': 'a little less energy than usual', 'run down': 'a little slower and less patient than usual',
+         'a bit flat': 'a little flatter and quieter than usual',
+         'in a good stretch': 'a little more ease and patience than usual'}
 COUNT = ('no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight')
 
 
 def current(connection, companion: dict, now) -> dict | None:
-    """Their background mood right now: {key, label, tone, cause, strength}, or None for none."""
+    """Their background mood right now: {key, label, tone, cause, lean, strength}, or None for none."""
     chosen = feelings.level(connection)
     if not ACTIVE or not feelings.lingers(chosen) or not companion.get('active_timeline_id'):
         return None
@@ -54,7 +62,8 @@ def current(connection, companion: dict, now) -> dict | None:
     for key, rule in RULES:
         if cause := rule(connection, companion, today, days, deep):
             label, tone = KINDS[key]
-            return {'key': key, 'label': label, 'tone': tone, 'cause': cause, 'strength': 2 if deep else 1}
+            return {'key': key, 'label': label, 'tone': tone, 'cause': cause, 'lean': LEANS[label],
+                    'strength': 2 if deep else 1}
     return None
 
 

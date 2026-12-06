@@ -218,7 +218,8 @@ def test_reasons_use_the_companions_own_pronouns_when_known():
 
     from companion.life import pronouns
     she, unknown = {'name': 'Mira', 'identity': 'She is a nurse.'}, {'name': 'Sam', 'identity': 'A nurse.'}
-    names = {'name': 'Mira', 'a': 'Jo', 'b': 'Ana', 'trait': 'jealous', 'group': 'Friday chat'}
+    names = {'name': 'Mira', 'a': 'Jo', 'b': 'Ana', 'trait': 'jealous', 'group': 'Friday chat',
+             'aim': 'a promotion at work'}
     for choice, table in consequences.tables().items():
         for option in table['options']:
             for rule in option.get('rules', ()):
