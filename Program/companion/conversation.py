@@ -360,10 +360,10 @@ class Conversation:
         if prepared['connection'] != 'ready':
             self.after_turn()
             return {'message': self.user_view(user), 'reply': None, 'connection': prepared['connection']}
-        for unread in prepared['unread']:
-            # Dropped before the model started on it: the reply to this text answers both.
-            if unread in self.running:
-                self.running[unread].task.cancel()
+        for dropped in prepared['dropped']:
+            # Dropped unseen, often before the model started on it: the reply to this text answers both.
+            if dropped in self.running:
+                self.running[dropped].task.cancel()
         live = self.start(prepared)
         if wait:
             try:
@@ -536,12 +536,13 @@ class Conversation:
         held, and still drops a full reply promised after a holding text: it answers the same message."""
         timeline_id, now = user['timeline_id'], self.database.now()
         if again:
-            _held, dropped = pacing.take_over(connection, timeline_id, dict(pacing.NOT_HELD), now)
+            _held, dropped = pacing.take_over(connection, timeline_id, dict(pacing.NOT_HELD), now, self.unread)
             instruction = pacing.FOLLOW_UP.format(line=follow_up['held_line']) if follow_up else None
             return {**pacing.NOT_HELD, 'instruction': instruction}, dropped
-        held, dropped = pacing.take_over(
-            connection, timeline_id, pacing.hold(connection, companion, self.database.clock.now(), attempt_id,
-                                                 user['text']), now)
+        found = pacing.hold(connection, companion, self.database.clock.now(), attempt_id, user['text'])
+        # Free, replies still waiting to be read are dropped by the reading wait (read_later); busy, by this.
+        held, dropped = pacing.take_over(connection, timeline_id, found, now,
+                                         self.unread if pacing.free(found) else ())
         return held, [*dropped, *held.pop('dropped', ())]  # A reply waiting for morning, when this woke them.
 
     def read_later(self, connection, companion, user, attempt_id, held) -> tuple[dict, list[str]]:
