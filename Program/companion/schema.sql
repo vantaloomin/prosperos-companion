@@ -3193,3 +3193,23 @@ CREATE TABLE IF NOT EXISTS outing_moments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS outing_moments_scene ON outing_moments(scene_key);
+
+-- Moments when you're out, in a plan played as a Story scene (companion/story_moments.py): as outing_moments, after
+-- the user's Story line `story_message_id` (no reference: clearing the Story's pages keeps what happened on the plan).
+CREATE TABLE IF NOT EXISTS story_moments (
+  id TEXT PRIMARY KEY,
+  companion_id TEXT NOT NULL REFERENCES companions(id),
+  story_message_id TEXT NOT NULL UNIQUE,
+  scene_key TEXT NOT NULL,
+  outing_id TEXT REFERENCES outings(id),
+  moment_id TEXT NOT NULL,
+  family TEXT NOT NULL,
+  tone TEXT NOT NULL,
+  text TEXT NOT NULL,
+  told TEXT NOT NULL,
+  person TEXT,
+  chance REAL NOT NULL DEFAULT 0,
+  odds REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS story_moments_scene ON story_moments(companion_id, scene_key);

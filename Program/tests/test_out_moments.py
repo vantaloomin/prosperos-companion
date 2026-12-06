@@ -364,7 +364,8 @@ def test_a_townsperson_they_have_met_is_there_by_their_own_rules(client, mira, p
     monkeypatch.setattr(encounters, 'history_for', lambda *_args, **_kwargs: met)
     talk(client, clock, 1, 'local')
     [moment] = moments(client)
-    assert out_moments.view(moment)['person'] == {'kind': 'townsfolk', 'key': sheet['key'], 'name': sheet['full']}
+    assert out_moments.view(moment)['person'] == {'kind': 'townsfolk', 'key': sheet['key'], 'name': sheet['full'],
+                                                  'place': dinner['place']['name'], 'on': f'{clock.now():%Y-%m-%d}'}
     who = 'a regular there' if not sheet['staff'] else f"the {sheet['role']} there"
     assert moment['text'] == moment['told'] == (f"{sheet['name']}, {who}, catches sight of the two of you, nods a "
                                                 'hello and goes back to what they were doing.')

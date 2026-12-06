@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from companion.characters import for_timeline
 from companion.clock import stamp, zone
 from companion.database import decode, encode, many, optional, settings
-from companion.life import ages, money, network, town_personality
+from companion.life import ages, moment_marks, money, network, town_personality
 from companion.world import couples, generators, intimacy, life_details, newcomers, perception, townsfolk, turnover
 
 ACTIVE = True
@@ -303,6 +303,9 @@ def counts(connection, timeline_id: str, now, before: str | None = None) -> dict
         if recorded == row['key']:
             result.setdefault(row['key'], []).append({'place': row['place'], 'local_date': row['local_date'],
                                                       'met_at': row['met_at']})
+    # Someone who walked in while the companion was out with the user (companion/life/moment_marks.py).
+    for key, found in moment_marks.meetings(connection, timeline_id, now, before).items():
+        result[key] = sorted(result.get(key, []) + found, key=lambda meeting: meeting['met_at'])
     return result
 
 
