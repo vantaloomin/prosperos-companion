@@ -2201,7 +2201,8 @@ export interface ModelCallLog {
 }
 
 export interface GroupMood {
-  feeling: 'calm' | 'happy' | 'excited' | 'annoyed' | 'hurt' | 'angry' | 'anxious' | 'sad'
+  feeling: 'calm' | 'happy' | 'excited' | 'annoyed' | 'hurt' | 'angry' | 'anxious' | 'sad' | 'lonely' | 'proud' | 'nervous'
+    | 'content' | 'wistful'
   intensity: number
   /** "Seems angry at Sally". */
   text: string

@@ -1643,7 +1643,8 @@ CREATE INDEX IF NOT EXISTS news_holders_holder ON news_holders(holder, heard_on)
 -- when it last changed (it resets overnight); `furious_replies` counts replies sent while furious, for walking out.
 CREATE TABLE IF NOT EXISTS moods (
   holder TEXT PRIMARY KEY,
-  feeling TEXT NOT NULL CHECK (feeling IN ('calm', 'happy', 'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad')),
+  feeling TEXT NOT NULL CHECK (feeling IN ('calm', 'happy', 'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad',
+    'lonely', 'proud', 'nervous', 'content', 'wistful')),
   intensity INTEGER NOT NULL CHECK (intensity BETWEEN 1 AND 3),
   target TEXT,
   reason TEXT NOT NULL,
