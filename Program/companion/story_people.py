@@ -4,6 +4,13 @@ Someone present in the scene is met once their name comes up: the narrator voice
 user uses it. Each local day they come up counts as one meeting. A few sentences of the story about them
 are kept as notes, so the narrator remembers them the next time they are in the scene, however far back
 the story has been trimmed. Townsfolk keep no memories of their own; this is the user's side only.
+
+Bystanders (tester, 2026-12-06: the diners around a date knew the user, and not the companion sitting with them):
+while a companion is in the scene the narrator only sets the place around the two of them (story_cast.BESIDE), so
+someone it merely names has not met anyone. There they are met once the user uses their name or a sentence that
+names them has speech in it (`voiced`). And whoever the user does meet with a companion there has met the companion
+too (`along`): read from when the meetings and the companion's time in the scene were (companion/story_visits.py),
+so nothing more is kept.
 """
 import re
 from datetime import date
@@ -13,6 +20,8 @@ from companion.database import decode, encode, many, optional
 NOTES = 8
 NOTE_CHARS = 240
 SENTENCE = re.compile(r'[^.!?\n]+[.!?]["”’)]?')
+# Speech marks: a sentence with one has someone talking. A straight or closing single one is an apostrophe too.
+SPEECH = re.compile('["“”‘«»„「」『』]')
 
 
 def known(connection) -> dict[str, dict]:
@@ -50,12 +59,31 @@ def meet(connection, sheet: dict, city_id: str, now: str, day: date, notes=()):
                         sheet['key']))
 
 
-def note_exchange(connection, people: list[dict], city_id: str, said: str, reply: str, now: str, day: date):
-    """After the narrator's reply: everyone present whose name came up has met the user."""
+def voiced(sheet: dict, text: str) -> bool:
+    """Whether the narrator has them speak, or someone speak to them by name: a sentence that names them has speech
+    in it (`"I'm Dana," she says.`), not only what they are doing across the room."""
+    return any(named(sheet, sentence) and SPEECH.search(sentence) for sentence in SENTENCE.findall(text))
+
+
+def note_exchange(connection, people: list[dict], city_id: str, said: str, reply: str, now: str, day: date,
+                  beside: bool = False):
+    """After the narrator's reply: everyone present whose name came up has met the user. `beside` a companion, the
+    people the narrator only names are bystanders: the user's own words or the narrator's voice for them count."""
     for person in people:
         sheet = person['sheet']
-        if named(sheet, reply) or named(sheet, said):
+        if named(sheet, said) or (voiced(sheet, reply) if beside else named(sheet, reply)):
             meet(connection, sheet, city_id, now, day, about(sheet, reply))
+
+
+def along(connection, companion: dict) -> dict[str, str]:
+    """{key: place} for the people the user met while this companion was in the scene with them: the companion was
+    there, so they have met too. By the first and the latest meeting, the place of the earliest one."""
+    rows = many(connection, 'SELECT person.key, visit.place_name FROM story_people person JOIN story_visits visit ON '
+                'visit.companion_id=? AND visit.timeline_id=? AND '
+                "(person.first_met_at BETWEEN visit.started_at AND COALESCE(visit.ended_at, '9') OR "
+                "person.last_met_at BETWEEN visit.started_at AND COALESCE(visit.ended_at, '9')) "
+                'ORDER BY visit.started_at DESC', (companion['id'], companion['active_timeline_id']))
+    return {row['key']: row['place_name'] for row in rows}
 
 
 def reworded(connection, row: dict, sheet: dict, old: str, new: str) -> None:

@@ -94,6 +94,9 @@ def no_storylines(monkeypatch):
     # Likewise the ones the user is part of (companion/life/shared_storylines.py), which a quiet-spell floor starts
     # for sure; tests/test_shared_storylines.py turns them on.
     monkeypatch.setattr('companion.life.shared_storylines.ACTIVE', False)
+    # And the background mood (companion/life/background_mood.py), which reads a week's weather, work and money off
+    # their life; tests/test_deeper_moods.py turns it on.
+    monkeypatch.setattr('companion.life.background_mood.ACTIVE', False)
     # Likewise a birthday seeded by the companion's id (companion/life/occasions.py).
     monkeypatch.setattr('companion.life.occasions.SEEDED', False)
     # And replies held while the companion is busy (companion/life/pacing.py), on by default in the app.
