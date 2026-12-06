@@ -1,47 +1,120 @@
 """What they're working toward (companion/life/aims.py): the pick by rule, stages that move only when something
 happens, setbacks by the slider, the tilts on chapters, reviews, pastimes and savings, and how an aim ends."""
+import json
 import re
 from datetime import date, timedelta
 
 import pytest
 from conftest import reconcile, set_life
 
-from companion import consequences
+from companion import consequences, moods
 from companion.characters import require_current
 from companion.database import decode, encode, identifier
 from companion.life import aims, body, chapters, composer, hobbies, work
+from companion.world import catalog
 
 TODAY = date(2026, 10, 5)  # A Monday.
 WEEKDAYS = [{'key': 'work', 'label': 'Work', 'kind': 'work', 'start': '09:00', 'end': '17:00', 'days': [0, 1, 2, 3, 4]},
             {'key': 'evening', 'label': 'Evening', 'kind': 'leisure', 'start': '17:00', 'end': '23:00'},
             {'key': 'night', 'label': 'Asleep', 'kind': 'sleep', 'start': '23:00', 'end': '07:00'}]
+HOBBY_KINDS = {'music', 'sport', 'dance', 'crafts', 'art', 'games', 'words', 'growing', 'outdoors', 'stage'}
 ERAS = {'any', 'modern', 'future', 'jazz-age', 'victorian', 'steampunk', 'frontier', 'medieval', 'fantasy'}
 
 
 # --- The bank ---
 
-def test_the_bank_has_every_kind_and_each_aim_says_what_moves_it():
+def test_the_bank_has_a_hundred_of_every_kind_and_each_aim_says_what_moves_it():
     bank = aims.bank()
     assert set(bank) == set(aims.KINDS)
     ids = [entry['id'] for entry in aims.entries()]
+    texts = [entry['text'] for entry in aims.entries()]
     assert len(ids) == len(set(ids)) and 'own' not in ids and 'underway' not in ids
+    assert len(texts) == len(set(texts))
     for kind, found in bank.items():
-        assert len(found) >= 2, kind
+        assert len(found) >= 100, kind
     for entry in aims.entries():
         assert entry['by'] and set(entry['by']) <= {'work', 'pastime', 'savings', 'turn'}, entry['id']
         assert set(entry['serves']) <= set(chapters.KINDS), entry['id']
         assert set(entry['eras']) <= ERAS and set(entry.get('needs') or {}) <= set(aims.NEEDS), entry['id']
         assert 3 <= entry['months'][0] <= entry['months'][1] <= 120, entry['id']
         assert all(hobby in hobbies.by_id() for hobby in entry.get('hobbies', ())), entry['id']
+        assert set(entry.get('hobby_kinds', ())) <= HOBBY_KINDS, entry['id']
         assert ('pastime' in entry['by']) == bool(entry.get('hobbies') or entry.get('hobby_kinds')), entry['id']
         assert ('savings' in entry['by']) == bool(entry.get('saving_for')), entry['id']
         assert '{hobby}' not in entry['text'] or entry['by'][0] == 'pastime', entry['id']
+        assert 0 <= entry.get('min_level', 0) <= entry.get('max_level', 4) <= 4, entry['id']
+        assert not entry.get('steady') or entry['by'] == ['pastime'], entry['id']
         for done in entry.get('done', ()):
             source, _, rest = done.partition(':')
             assert source in entry['by'] and rest, entry['id']
             assert source != 'turn' or rest.split(':')[0] in chapters.KINDS, entry['id']
         if 'turn' in entry['by']:
             assert aims.turn_kinds({'details': {'serves': entry['serves'], 'done': entry.get('done', [])}}), entry['id']
+
+
+def test_an_aim_that_is_one_thing_done_says_what_they_did():
+    for entry in aims.entries():
+        finish = entry.get('finish')
+        if finish is None:
+            continue
+        # Only where enough steps finish it; a promotion or a life chapter says what happened by itself.
+        assert not entry.get('done') and not entry.get('steady'), entry['id']
+        assert finish[0].islower() and not finish.endswith('.'), entry['id']
+        assert not re.search(r'\b(?:she|he|her|his|you|your|user)\b', finish, re.I), entry['id']
+        assert '{hobby}' not in finish or entry.get('hobbies') or entry.get('hobby_kinds'), entry['id']
+
+
+def test_every_career_sector_and_pastime_the_bank_names_exists():
+    careers, sectors = set(), set()
+    for name in ('careers.json', 'careers-future.json'):
+        for career in json.loads((catalog.DATA / name).read_text(encoding='utf-8'))['careers']:
+            careers.add(career['id'])
+            sectors.add(career['sector'].lower())
+    for path in sorted((catalog.DATA / 'cities').glob('*.json')):
+        for career in json.loads(path.read_text(encoding='utf-8')).get('careers') or ():
+            careers.add(career['id'])
+            sectors.add((career.get('sector') or '').lower())
+    for entry in aims.entries():
+        needs = entry.get('needs') or {}
+        assert set(needs.get('careers', ())) <= careers, (entry['id'], set(needs.get('careers', ())) - careers)
+        assert set(needs.get('sectors', ())) <= sectors, (entry['id'], set(needs.get('sectors', ())) - sectors)
+        assert set(needs.get('pastimes', ())) <= set(hobbies.by_id()), entry['id']
+        assert set(needs.get('pastime_kinds', ())) <= HOBBY_KINDS, entry['id']
+        assert set(needs.get('employment', ())) <= {'staff', 'rota', 'freelance'}, entry['id']
+        assert set(needs.get('tiers', ())) <= {0, 1, 2, 3} and set(needs.get('running', ())) <= set(chapters.KINDS)
+        low, high = needs.get('ages', (0, 120))
+        assert 14 <= low < high <= 120 or 'ages' not in needs, entry['id']
+
+
+def could_fit(entry: dict, era: str, ship: bool) -> bool:
+    """By the city alone: its era, aboard a ship or not, and a pastime the aim names being one the era has."""
+    needs = entry.get('needs') or {}
+    there = [hobby for hobby in hobbies.by_id().values() if hobbies.in_era(hobby['eras'], era)
+             and not (ship and hobby['id'] in hobbies.EARTHBOUND)]
+    ids, kinds = {hobby['id'] for hobby in there}, {hobby['kind'] for hobby in there}
+    named = not (entry.get('hobbies') or entry.get('hobby_kinds')) or bool(
+        ids & set(entry.get('hobbies', ())) or kinds & set(entry.get('hobby_kinds', ())))
+    return hobbies.in_era(entry['eras'], era) and needs.get('ship', ship) == ship and named and \
+        ('pastimes' not in needs or bool(ids & set(needs['pastimes'])))
+
+
+@pytest.mark.parametrize(('era', 'ship'), [('modern', False), ('future', True), ('jazz-age', False),
+                                           ('victorian', False), ('steampunk', False), ('frontier', False),
+                                           ('medieval', False), ('fantasy', False)])
+def test_every_era_and_a_ship_has_plenty_of_every_kind_and_versions_of_its_own(era, ship):
+    for kind, found in aims.bank().items():
+        fitting = [entry for entry in found if could_fit(entry, era, ship)]
+        assert len(fitting) >= 45, (kind, era, len(fitting))
+        own = [entry for entry in fitting if 'any' not in entry['eras'] and entry['eras'] != ['modern']
+               or (entry.get('needs') or {}).get('ship')]
+        assert len(own) >= (1 if era == 'modern' else 3), (kind, era, [entry['id'] for entry in own])
+
+
+def test_every_aim_about_a_pastime_names_one_some_city_has():
+    for entry in aims.entries():
+        assert any(could_fit(entry, era, ship) for era, ship in (
+            ('modern', False), ('future', True), ('jazz-age', False), ('victorian', False), ('steampunk', False),
+            ('frontier', False), ('medieval', False), ('fantasy', False))), entry['id']
 
 
 def test_nothing_in_the_bank_is_about_the_user_and_it_is_never_called_an_ambition():
@@ -227,6 +300,44 @@ def test_fit_rules_keep_aims_to_who_they_can_be_true_for(client, nell):
     assert not aims.fits(by_id['long-race'], aims.Who(**{**who.__dict__, 'era': 'medieval'}))
 
 
+def test_fit_rules_read_the_pastimes_they_keep_how_far_along_they_are_and_a_pet_at_home(client, nell):
+    reconcile(client)
+    with connect(client, write=False) as connection:
+        who = aims.who_of(connection, require_current(connection), TODAY)
+    by_id = {entry['id']: entry for entry in aims.entries()}
+    assert {'cello', 'running'} <= {row['hobby'] for row in who.pastimes}
+    # Money for something a pastime wants is only for someone who keeps that pastime up.
+    assert aims.fits(by_id['instrument-worth-playing'], who) and not aims.fits(by_id['kiln'], who)
+    assert not aims.fits(by_id['piano-for-the-front-room'], who)
+    # A seat in an orchestra is not for someone who has just picked the cello up.
+    assert aims.pastime_for(by_id['seat-in-an-orchestra'], who)['hobby'] == 'cello'
+    new_to_it = aims.Who(**{**who.__dict__, 'pastimes': [{**row, 'skill': 0.0} for row in who.pastimes]})
+    assert aims.pastime_for(by_id['seat-in-an-orchestra'], new_to_it) is None
+    assert aims.pastime_for(by_id['from-the-ground-up'], new_to_it) is not None
+    # Nobody with a pet at home is after one.
+    assert aims.fits(by_id['animal-to-come-home-to'], aims.Who(**{**who.__dict__, 'pet': False}))
+    assert not aims.fits(by_id['animal-to-come-home-to'], aims.Who(**{**who.__dict__, 'pet': True}))
+
+
+def test_the_seeded_pick_chooses_the_kind_first_and_leans_to_what_is_theirs(client, nell):
+    reconcile(client)
+    with connect(client, write=False) as connection:
+        who = aims.who_of(connection, require_current(connection), TODAY)
+    picks = [aims.seeded(who, f'seed-{index}', TODAY, set()) for index in range(600)]
+    assert all(found and aims.fits(found, who) and found['source'] == 'seeded' for found in picks)
+    kinds = {kind: sum(found['kind'] == kind for found in picks) for kind in aims.KINDS}
+    # Every kind turns up, and work (the kind with the most aims that fit a nurse) does not crowd the rest out.
+    assert all(count >= 30 for count in kinds.values()), kinds
+    assert kinds['work'] <= 200, kinds
+    # Within a kind, an aim that names her own career is likelier than any one aim that anyone could have.
+    work_picks = [found['id'] for found in picks if found['kind'] == 'work']
+    assert work_picks.count('charge-nurse') > work_picks.count('sent-the-new-starters')
+    # A pastime of her own by name over one that only names its kind.
+    named = sum(found['id'] in ('marathon', 'ten-without-walking', 'year-of-morning-runs', 'trail-race')
+                for found in picks) / 4
+    assert named > sum(found['id'] in ('wind-for-the-whole-session', 'first-competition') for found in picks) / 2
+
+
 # --- Stages move only when something happens ---
 
 def test_good_projects_are_steps_and_enough_steps_move_a_stage(client, nell, clock):
@@ -246,6 +357,63 @@ def test_good_projects_are_steps_and_enough_steps_move_a_stage(client, nell, clo
     assert len(logged(client, 'step')) == aim['per_stage'] - 1 and len(logged(client, 'stage')) == 1
     assert found['lately'][0] == {'on': found['stage_on'], 'kind': 'stage', 'stage': 1,
                                   'text': f"wrapped up the ward audit {aim['per_stage'] - 1}, and it went well"}
+
+
+def stage_today(client, clock, aim, start=TODAY):
+    """Enough good projects to reach the next stage, the last of them today."""
+    last = start + timedelta(days=aim['per_stage'])
+    for index in range(aim['per_stage']):
+        happen(client, 'project', last - timedelta(days=index), f'wrapped up ward audit {index}; it went well')
+    walk_to(client, clock, last)
+    return clock.now()
+
+
+def mood_now(client, now):
+    with connect(client, write=False) as connection:
+        found = moods.stored(connection, f"companion:{require_current(connection)['id']}", now)
+    return (found['feeling'], found['intensity'], found['reason']) if found else None
+
+
+def test_reaching_a_stage_leaves_them_proud_for_a_night_or_two(client, nell, clock):
+    reconcile(client)
+    now = stage_today(client, clock, give(client, 'trusted-with-the-big-jobs', months=[30, 30]))
+    assert shown(client)['aim']['stage'] == 1
+    assert mood_now(client, now) == ('proud', 2, 'Nell wrapped up ward audit 0, and it went well')
+    assert mood_now(client, now + timedelta(days=1)) == ('proud', 1, 'Nell wrapped up ward audit 0, and it went well')
+    assert mood_now(client, now + timedelta(days=2)) is None
+
+
+def test_a_step_that_reaches_no_stage_and_a_stage_reached_long_ago_leave_no_mood(client, nell, clock):
+    reconcile(client)
+    aim = give(client, 'trusted-with-the-big-jobs', months=[30, 30])
+    happen(client, 'project', TODAY + timedelta(days=1), 'wrapped up the rota; it went well')
+    walk_to(client, clock, TODAY + timedelta(days=1))
+    assert len(logged(client, 'step')) == 1 and mood_now(client, clock.now()) is None
+    # Caught up on a week later: the stage is on record, and the pride has passed.
+    for index in range(aim['per_stage']):
+        happen(client, 'project', TODAY + timedelta(days=2 + index), f'wrapped up ward audit {index}; it went well')
+    walk_to(client, clock, TODAY + timedelta(days=12))
+    assert shown(client)['aim']['stage'] == 1 and mood_now(client, clock.now()) is None
+
+
+def test_pride_never_replaces_something_heavier_and_is_not_kept_with_moods_off(client, nell, clock):
+    reconcile(client)
+    aim = give(client, 'trusted-with-the-big-jobs', months=[30, 30])
+    clock.advance(timedelta(days=aim['per_stage']))
+    with connect(client) as connection:
+        moods.save(connection, f"companion:{require_current(connection)['id']}", 'sad', 3, None, 'a friend moved away',
+                   clock.now(), since=True)
+    clock.advance(timedelta(days=-aim['per_stage']))
+    now = stage_today(client, clock, aim)
+    assert shown(client)['aim']['stage'] == 1 and mood_now(client, now)[0] == 'sad'
+    set_life(client, moods_realism=0)
+    with connect(client) as connection:
+        connection.execute('DELETE FROM moods')
+    start = clock.now().date()
+    stage_today(client, clock, give(client, 'trusted-with-the-big-jobs', day=start, months=[30, 30]), start)
+    with connect(client, write=False) as connection:
+        assert connection.execute('SELECT COUNT(*) FROM moods').fetchone()[0] == 0
+    assert shown(client)['aim']['stage'] == 1
 
 
 def test_a_promotion_finishes_the_aim_it_is_about_and_a_new_one_follows_after_a_quiet_spell(client, nell, clock):
@@ -371,6 +539,28 @@ def test_a_pastime_aim_moves_by_its_milestones_and_ends_when_the_pastime_is_give
         hobbies.log(connection, cello, TODAY + timedelta(days=20), 'dropped', clock.now(), text='gave up the cello')
     walk_to(client, clock, TODAY + timedelta(days=20))
     assert shown(client)['aim'] is None and logged(client, 'ended')[0]['text'] == f"let go of {aim['text']}"
+
+
+def test_an_aim_that_is_one_thing_done_is_finished_by_doing_it(client, nell, clock):
+    reconcile(client)
+    aim = give(client, 'big-piece-all-through', stage=3)
+    assert aim['details']['finish'] == 'played one of the great pieces all the way through'
+    with connect(client) as connection:
+        cello = dict(connection.execute("SELECT * FROM hobbies WHERE hobby='cello'").fetchone())
+        for index in range(aim['per_stage']):
+            hobbies.log(connection, cello, TODAY + timedelta(days=1 + index), 'milestone', clock.now(),
+                        text=f'got through page {index} without a slip')
+    walk_to(client, clock, TODAY + timedelta(days=aim['per_stage']))
+    found = shown(client)
+    assert found['aim'] is None and found['past'][0]['status'] == 'achieved'
+    assert logged(client, 'achieved')[0]['text'] == 'played one of the great pieces all the way through'
+    # The pastime's own name goes into the line where the bank asks for it.
+    spanish = {**next(entry for entry in aims.entries() if entry['id'] == 'language-exam'), 'source': 'seeded',
+               'hobbies': ['cello'], 'stage': 3}
+    with connect(client) as connection:
+        walk = aims.Walk(connection, require_current(connection), clock.now(), 2)
+        assert aims.begin(walk, walk.who(TODAY), spanish, TODAY, first=False)['details']['finish'] == \
+            'passed a proper exam in the cello'
 
 
 # --- The tilts ---

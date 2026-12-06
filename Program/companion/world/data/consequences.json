@@ -3471,6 +3471,24 @@
               "has": "homebody",
               "times": 1.5,
               "why": "{name}'s description says they're a homebody"
+            },
+            {
+              "reader": "aim_pet",
+              "is": 1,
+              "times": 2,
+              "why": "{name} is working toward {aim}"
+            },
+            {
+              "reader": "aim_pet",
+              "is": 2,
+              "times": 4,
+              "why": "{name} is working toward {aim}, and this is the step it takes"
+            },
+            {
+              "reader": "aim_pet",
+              "is": 3,
+              "times": 10,
+              "why": "{name} has been working toward {aim} for a while, and this is the step it is waiting on"
             }
           ]
         },
@@ -3789,6 +3807,24 @@
               "has": "driven",
               "times": 0.6,
               "why": "{name}'s description says they're driven"
+            },
+            {
+              "reader": "aim_retire",
+              "is": 1,
+              "times": 2,
+              "why": "{name} is working toward {aim}"
+            },
+            {
+              "reader": "aim_retire",
+              "is": 2,
+              "times": 4,
+              "why": "{name} is working toward {aim}, and this is the step it takes"
+            },
+            {
+              "reader": "aim_retire",
+              "is": 3,
+              "times": 10,
+              "why": "{name} has been working toward {aim} for a while, and this is the step it is waiting on"
             }
           ]
         },

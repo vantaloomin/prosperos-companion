@@ -3,15 +3,17 @@
 Each companion has at most one aim at a time, in one of six kinds (`KINDS`): making sous chef, a place of their own,
 getting properly good at the cello. It comes, in this order, from a sentence on their card that says what they want
 (`written`, read by rule), from a big turn or a savings goal of their own already under way (`underway`), else from
-the bank (world/data/aims.json) by a seeded pick weighted by who they are, among the aims that fit their job,
-pastimes, age, money and city (`fits`). It is never about the user or the relationship with them. No model decides
-anything.
+the bank (world/data/aims.json, 100 or more of each kind) by a seeded pick among the aims that fit their job,
+career, pastimes, age, money, era and city (`fits`): the kind first, leaning by who they are, then an aim of that
+kind, likelier the closer it is to their own life (`seeded`). It is never about the user or the relationship with
+them. No model decides anything.
 
 An aim stands at one of five stages (`STAGES`) and a stage moves only when something that serves it really happens:
 a project at work that goes well, a raise, a promotion (work.py); a milestone in the pastime it is about, and for an
 aim about keeping at it each month they keep it up (hobbies.py); a quarter more of the money put by (money.py); the
 life chapter it leads to beginning or reaching a stage (chapters.py, big_turns.py). Each of those is a step in `aim_log`; enough steps move a stage, and some are
-worth a whole stage or finish it outright (`done`). Meanwhile the aim tilts the odds of what serves it: which life
+worth a whole stage or finish it outright (`done`). Reaching a stage leaves them proud for a night or two
+(`Walk.proud`, companion/moods.py). Meanwhile the aim tilts the odds of what serves it: which life
 chapter comes next (`chapter_facts`, read by chapter:next in consequences.json, so "Why it went this way" names it),
 a promotion at the yearly review (`promotion_chance`), one more session a week of its pastime (`extra_sessions`) and
 a share of their fun money put by instead (`saving`).
@@ -33,10 +35,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import cache
 
-from companion import consequences
+from companion import consequences, moods
 from companion.clock import stamp
 from companion.database import decode, encode, identifier, many, optional
-from companion.life import big_turns, hobbies, money, outings, position, pronouns, shifts, storylines, work
+from companion.life import big_turns, hobbies, home, money, outings, position, pronouns, shifts, storylines, work
 from companion.world import catalog, generators, perception, ships
 
 ACTIVE = True
@@ -72,6 +74,10 @@ WAITING_DAYS = 120  # An aim waiting this long on the life chapter it takes make
 # What a need keeps asking of them after the pick: when a life chapter takes it away, the aim is let go.
 STANDING = ('job', 'employer', 'owner', 'business', 'employment', 'careers', 'sectors', 'renting')
 REVIEW = 'work:review'
+# Reaching a stage leaves them proud for a night or two (companion/moods.py), when it happened today or the day
+# before and nothing heavier is on them.
+PROUD_DAYS = 1
+HEAVIER = ('annoyed', 'hurt', 'angry', 'anxious', 'sad')
 
 
 @cache
@@ -112,6 +118,7 @@ class Who:
     turns_on: bool  # Life chapters begin at all (Life's big turns is not Off).
     running: set[str]  # The kinds of big turn on their way (a course, a business still finding its feet).
     pastimes: list[dict]
+    pet: bool  # A pet at home.
     traits: set[str]
     ran: int  # Days the world has run.
 
@@ -141,6 +148,7 @@ def who_of(connection, companion: dict, day: date) -> Who:
         turns_on=big_turns.level(connection) > 0,
         running={row['kind'] for row in big_turns.running(connection, timeline_id)},
         pastimes=[row for row in hobbies.as_of(connection, timeline_id, day) if row['status'] != 'dropped'],
+        pet=any(item['kind'] == 'pet' for item in home.items_on(connection, timeline_id, day)),
         traits=traits_of(companion, definition, budget, age), ran=ran_days(connection, timeline_id, day))
 
 
@@ -192,6 +200,9 @@ NEEDS = {
     'renting': lambda want, who: who.renting is not None and who.renting == want,
     'ship': lambda want, who: who.ship == want,
     'running': lambda want, who: set(want) <= who.running,
+    'pet': lambda want, who: who.pet == want,
+    'pastimes': lambda want, who: any(row['hobby'] in want for row in who.pastimes),
+    'pastime_kinds': lambda want, who: any(row['kind'] in want for row in who.pastimes),
 }
 
 
@@ -200,10 +211,11 @@ def needs_met(needs: dict, who: Who, keys=None) -> bool:
 
 
 def pastime_for(entry: dict, who: Who) -> dict | None:
-    """The pastime of theirs the aim would be about: one it names, or of a kind it names, not too far along."""
+    """The pastime of theirs the aim would be about: one it names, or of a kind it names, as far along as it asks
+    (nobody who has just picked up a bow is after the prize at the butts) and no further."""
     for row in who.pastimes:
         named = row['hobby'] in entry.get('hobbies', ()) or row['kind'] in entry.get('hobby_kinds', ())
-        if named and hobbies.level_of(row['skill']) <= entry.get('max_level', 4):
+        if named and entry.get('min_level', 0) <= hobbies.level_of(row['skill']) <= entry.get('max_level', 4):
             return row
     return None
 
@@ -392,23 +404,50 @@ LEAN = {
     'body': (('active', 1.6), ('older', 0.7)),
     'people': (('restless', 1.4), ('social', 1.3)),
 }
+# How much likelier an aim is for naming something of theirs (`weight`), and how many aims of a kind have to fit
+# them before the kind counts in full.
+CLOSE = (('careers', 3.0), ('sectors', 2.0), ('pastimes', 2.0), ('pastime_kinds', 1.5), ('ship', 2.0), ('owner', 1.5),
+         ('employment', 1.5))
+FULL_CHOICE = 5
+
+
+def lean(kind: str, who: Who) -> float:
+    found = 1.0
+    for trait, times in LEAN[kind]:
+        if trait in who.traits:
+            found *= times
+    return found
 
 
 def weight(entry: dict, who: Who) -> float:
-    found = float(entry.get('weight', 1))
-    for trait, times in LEAN[entry['kind']]:
-        if trait in who.traits:
+    """Within a kind, the closer an aim is to their own life the likelier it is: one that names their career or
+    their line of work, one about a pastime of theirs by name (more so one from their own written interests), one
+    for their city's era or for life aboard."""
+    found, needs = float(entry.get('weight', 1)), entry.get('needs') or {}
+    for key, times in CLOSE:
+        if key in needs:
             found *= times
-    # A pastime from their own written interests is likelier to be what they are after.
+    if 'any' not in entry['eras']:
+        found *= 1.5
     row = pastime_for(entry, who) if entry['by'][0] == 'pastime' else None
+    if row and row['hobby'] in entry.get('hobbies', ()):
+        found *= 2.0
     return found * (1.3 if row and row['source'] == 'interest' else 1.0)
 
 
 def seeded(who: Who, seed: str, day: date, used: set[str]) -> dict | None:
+    """The kind first, leaning by who they are, so a kind with more entries in the bank is no likelier; a kind with
+    only an aim or two that fit them is less likely. Then an aim of that kind."""
     options = [entry for entry in entries() if entry['id'] not in used and entry['text'].casefold() not in used
                and fits(entry, who)]
-    found = generators.pick(seed, f'pick:{day.isoformat()}', options, [weight(entry, who) for entry in options])
-    return {**found, 'source': 'seeded'} if found else None
+    counts = {kind: sum(entry['kind'] == kind for entry in options) for kind in KINDS}
+    kinds = [kind for kind in KINDS if counts[kind]]
+    on = day.isoformat()
+    kind = generators.pick(seed, f'kind:{on}', kinds,
+                           [lean(kind, who) * min(counts[kind], FULL_CHOICE) / FULL_CHOICE for kind in kinds])
+    found = [entry for entry in options if entry['kind'] == kind]
+    chosen = generators.pick(seed, f'pick:{on}', found, [weight(entry, who) for entry in found])
+    return {**chosen, 'source': 'seeded'} if chosen else None
 
 
 # --- State ---
@@ -483,6 +522,7 @@ class Walk:
         self.check_day = 1 + int(generators.unit(self.seed, 'check-day') * 28)
         self.save_day = int(generators.unit(self.seed, 'save-day') * 7)
         self.first_day: date | None = None
+        self.today = storylines.local_today(companion, now)
         self.chapters = [(row, history(row)) for row in many(
             connection, 'SELECT * FROM life_chapters WHERE timeline_id=? AND undone_at IS NULL ORDER BY started_on, '
             'created_at', (self.timeline_id,))]
@@ -495,6 +535,15 @@ class Walk:
         on = day.isoformat()
         return [(row, index, entry) for row, found in self.chapters for index, entry in enumerate(found)
                 if entry[0] == on]
+
+    def proud(self, text: str, day: date) -> None:
+        """A stage reached or the aim achieved: proud of what they did, in their mood (Their moods)."""
+        key = f"companion:{self.companion['id']}"
+        held = moods.stored(self.connection, key, self.now)
+        if (self.today - day).days > PROUD_DAYS or held and held['feeling'] in HEAVIER:
+            return
+        moods.save(self.connection, key, 'proud', 2, None, f'{big_turns.first(self.definition)} {text}', self.now,
+                   since=True)
 
     def quiet(self, day: date, span: tuple[int, int]) -> None:
         low, high = span
@@ -592,6 +641,7 @@ def begin(walk: Walk, who: Who, entry: dict, day: date, first: bool) -> dict:
                'needs': entry.get('needs') or {}, 'months': round(months, 1), 'steady': bool(entry.get('steady')),
                'moved_on': day.isoformat(),
                'hobby': {'id': row['hobby'], 'name': row['name']} if row else None,
+               'finish': (entry.get('finish') or '').replace('{hobby}', row['name'] if row else 'it'),
                'saving': saving_plan(who, entry, months, since, walk.level) if 'savings' in sources else None}
     stage = entry.get('stage', min(int(share * LAST), LAST - 1))
     if details['saving']:
@@ -816,15 +866,18 @@ def move(walk: Walk, aim: dict, event: Event, day: date) -> None:
         return
     aim.update(stage=aim['stage'] + 1, steps=0, stage_on=day.isoformat(), hold_until=None)
     if aim['stage'] >= LAST:
-        achieve(walk, aim, event, day)
+        # An aim that is one thing done ("a full marathon") is finished by doing it.
+        achieve(walk, aim, Event(event.ref, 'done', aim['details'].get('finish') or event.text), day)
     else:
         log(walk.connection, aim, day, 'stage', event.text, walk.now, {'ref': event.ref})
+        walk.proud(event.text, day)
 
 
 def achieve(walk: Walk, aim: dict, event: Event, day: date) -> None:
     aim.update(stage=LAST, steps=0, status='achieved', stage_on=day.isoformat(), ended_on=day.isoformat(),
                hold_until=None)
     log(walk.connection, aim, day, 'achieved', event.text, walk.now, {'ref': event.ref})
+    walk.proud(event.text, day)
     walk.quiet(day, QUIET_DAYS)
 
 
