@@ -111,6 +111,9 @@
   day ("yesterday ... (not today)"), A/B-tested; `social.apart` holds the companion's own status and question posts
   until 25 minutes after a plan together or a Story visit ends; `texting.unquoted` strips only a pair of quote marks
   around the whole message.
+- **A text and its quick correction get one reply (#694):** at work or out, a second text before a held reply shows
+  drops that reply unseen (`pacing`), so one reply answers both at the time the first would have shown, and it can be
+  rerolled; replies still being written are stopped.
 - **No lunch break in an evening shift (#693):** `composer.over_lunch` lets the `lunch-out` choice land only in a work
   block that runs over noon, so a 4 PM to 00:30 shift no longer takes a lunch out and meets someone there.
 - **Story bystanders (#674):** with a companion in the scene, people the narrator only names are not met
