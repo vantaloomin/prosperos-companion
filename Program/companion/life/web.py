@@ -5,12 +5,14 @@ and their ties to each other (companion/memory/pairs.py), each companion's circl
 each other (companion/life/circle.py), someone one companion's circle shares with another
 (companion/life/shared_people.py), people met through them (companion/life/network.py), townsfolk met
 around town (companion/life/encounters.py), the people the user has told a companion about
-(companion/memory/people.py), who in a circle knows the user (companion/life/knows_you.py), Matchlight matches (companion/dating.py) and people the user met in Story mode
+(companion/memory/people.py), who in a circle knows the user (companion/life/knows_you.py), Matchlight matches
+(companion/dating.py) and people the user met in Story mode, who have met a companion who was in the scene too
 (companion/story_people.py). Secrets, closeness and moods are left out, so the web shows only who knows who.
 
 A node is {id, name, kind, detail, hood, companion_id?, main?}; a link is {source, target, label, kind}.
 Townsfolk and network people keep their keys as ids, so someone two companions met is one node.
 """
+from companion import story_people
 from companion.database import many
 from companion.errors import DomainError
 from companion.life import circle, encounters, knows_you, network, shared_people
@@ -167,9 +169,18 @@ def add_yours(connection, web: Web, cast: list[dict]):
             continue  # Their city or place has gone.
         web.add(row['person_key'], sheet['full'], 'match', sheet.get('occupation') or sheet['role'])
         web.link(YOU, row['person_key'], 'match', 'partner')
+    add_story_people(connection, web, cast)
+
+
+def add_story_people(connection, web: Web, cast: list[dict]):
+    """The people the user met in Story mode. A companion who was in the scene with the user then has met them too
+    (story_people.along): the diners around a date knew the user and not the companion sitting with them."""
     for person in many(connection, 'SELECT key, name, meetings FROM story_people'):
         web.add(person['key'], person['name'], 'townsperson', 'Met in your story')
         web.link(YOU, person['key'], 'met in your story', 'met')
+    for companion in cast:
+        for key, place in story_people.along(connection, companion).items():
+            web.link(pairs.companion_key(companion['id']), key, f'met at {place}', 'met')
 
 
 def companion_for(connection, key: str) -> str | None:
