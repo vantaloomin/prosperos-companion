@@ -335,8 +335,12 @@ relationship with them, and product words never call it an ambition.
 - **The pick.** In this order: a sentence on their card that says what they want (`wanted`, read by
   rule: "wants to open her own bakery", "is saving up for a motorcycle"); a big turn or a savings
   goal of their own already under way (`underway`); else a seeded pick from
-  `companion/world/data/aims.json`, among the aims that fit their job, position, pastimes, age,
-  money, era and city (`fits`), weighted by who they are. Their first aim has a head start by their
+  `companion/world/data/aims.json` (100 or more of each kind, with versions for each era and for
+  life aboard a ship), among the aims that fit their job, position, career, pastimes and how far
+  along they are in them, age, money, era and city (`fits`). The seeded pick chooses the kind first,
+  leaning by who they are (`lean`), so a kind with more entries is no likelier; then an aim of that
+  kind, likelier the closer it is to their own life: one that names their career or line of work, a
+  pastime of theirs by name, their era (`weight`). Their first aim has a head start by their
   age and how long the world has run. With nothing that fits, the app looks again in a month.
 - **Stages.** `just beginning`, `gaining ground`, `halfway there`, `nearly there`, `achieved`. A
   stage moves only when something that serves the aim really happens, by the aim's sources (`by`):
@@ -344,7 +348,10 @@ relationship with them, and product words never call it an ambition.
   the pastime it is about, and with `steady` each month they keep it up), `savings` (another quarter of the money put by) and
   `turn` (the life chapter it leads to beginning or reaching a stage). Each is a row in `aim_log`;
   enough steps move a stage, some are worth a whole stage, and an aim with a `done` (a promotion,
-  keys day) waits at nearly there until that happens.
+  keys day) waits at nearly there until that happens. An aim that is one thing done ("a full
+  marathon") carries a `finish` line, which is what the log tells on the day enough steps finish it.
+  Reaching a stage today or yesterday leaves them proud for a night or two (`Walk.proud`, saved
+  through `companion/moods.py`), unless something heavier is on them.
 - **The tilts.** `chapter_facts` gives `chapter:next` its `aim_<kind>` readers (1 helps, 2 the step it
   takes, 3 the step it has been waiting on), so the chapter the aim leads to is likelier and "Why it went this way"
   names the aim; `promotion_chance` raises the
