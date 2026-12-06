@@ -76,6 +76,40 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.6.0 "Sounds and Sweet Airs" (2026-12-06)
+
+- **What they're working toward (#681, #683, #684, #688):** one long aim per companion (`life/aims.py`, tables
+  `aims`, `aim_log`, `aim_days`, `GET`/`PUT /api/life/working-toward`). Picked by rule: card words, then a running big
+  turn or the user's savings goal, then a seeded pick from `world/data/aims.json` (739 aims, 100+ in each of six kinds,
+  era and ship versions). Five stages moved only by real events; tilts on the next chapter, review odds, pastime
+  sessions and saving. Chat section "What you are working toward" and first text `aim_news` (`aim_words.py`);
+  Character row with Rewrite / Pick another / stage / Clear it / Undo (`aim_changes.py`, changes by hand are never
+  news); Our year so far lines and a Feed post on the day. Slider `life_settings.aims_realism`.
+- **Moments when you're out (#678, #685, #686, #687):** `life/out_moments.py` deals a moment from
+  `world/data/out_moments.json` (988, eight place families) into in-person time by a per-exchange pressure roll, at
+  most one an hour; fits place, era, hour, season, real weather and who could be there. Saved in `outing_moments`,
+  shown as a scene line in every chat style, told to the reply with the A/B wording, "Remove what happened" with Undo
+  (`POST /api/life/moments/{id}/remove|restore`). The outing's memory, Feed post and meetings carry it
+  (`moment_marks.py`); Story plans get them through `story_moments.py` (`story_moments` table). Slider
+  `life_settings.moments_out`.
+- **Deeper moods (#677, #679, #682):** big events linger a night or two (`life/lingering.py`, `moods.since`), a
+  background mood with a cause from the last eight days (`life/background_mood.py`), five new feelings (lonely, proud,
+  nervous, content, wistful; `life/shades.py`, content is never sent to chat), the background mood as a second chat
+  line, and `moods.landing` soft / plain / hard by stress slider, closeness and Deeply felt (`moods.weight`). The
+  Rough patches cap is unchanged. Slider `life_settings.moods_realism`; older worlds move by their preset.
+- **Two worlds open at once (#676, #680):** world locks (`world_locks.py`, `held.json` with heartbeat, `409
+  world_held`, `worlds.changing` file lock) and "Open in a new tab" (`tabs.py`, `POST /api/worlds/{id}/tab`): a
+  second copy of the app with `--follower` on its own port and the same data folder, stopping after ten minutes with
+  no page or when the main copy is gone. Its Settings hides Models, Pictures, Data, Updates and Phone access.
+- **Story tries can fail (#690):** `story_attempts.py` with `world/data/story_attempts.json` rolls works / partly /
+  fails on the line's own dice and settles it in a note after the user's line; a cast line says when it did not
+  quite work. Slider `life_settings.story_odds` ("When you try something").
+- **Another reply, another way (#689):** `another_way.py` quotes the newest three earlier versions to chat, first-text
+  versions and a companion's Story line, and tells the narrator how each earlier telling began, keeping facts and
+  outcomes.
+- **Story bystanders (#674):** with a companion in the scene, people the narrator only names are not met
+  (`story_people.voiced`), and people met during a visit are linked to the companion (`story_people.along`).
+
 ## v1.5.4 (2026-12-05)
 
 - **Story keeps every reroll (#672):** every telling of the replies to the latest line is kept until the next line is
