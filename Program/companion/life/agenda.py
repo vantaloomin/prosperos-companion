@@ -21,6 +21,7 @@ from companion.database import decode, encode, identifier, many, optional
 from companion.life import (
     admin,
     ages,
+    aims,
     big_days,
     body,
     breakups,
@@ -212,6 +213,8 @@ def extend(connection, companion, world, now) -> dict:
     stays.plan_ahead(connection, companion, now)  # After the breakups and custody: stays with the other parent.
     loss.advance(connection, companion, now)  # Before the big days: a death brings a funeral.
     big_days.advance(connection, companion, now)
+    # Last: what they are working toward moves by what the day's work, pastimes, money and chapters did.
+    aims.advance(connection, companion, world, now)
     return {'written': written, 'settled': settled, 'storylines': started}
 
 

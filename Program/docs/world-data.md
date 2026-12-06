@@ -60,6 +60,7 @@ are optional, so a setting without money (Oz) or without weather data still work
 | `companion/world/data/given_names.json` | Popular given names by birth year, family names by culture and names that read as invented, written by `scripts/world/given_names.py` from `scripts/world/name_sources/`. |
 | `companion/world/data/holidays.json` | Holiday calendars, written by `scripts/world/holidays.py`. |
 | `companion/world/data/hobbies/` | Pastimes: `catalogue.json` (each pastime's words, eras, place, gear and fees) and one milestone bank per kind, checked by `tests/test_hobby_banks.py`. |
+| `companion/world/data/aims.json` | What they're working toward (`companion/life/aims.py`): the bank of long aims in six kinds, each with what moves it (`by`), the life chapters it makes likelier (`serves`), what finishes it (`done`), who it can be true for (`needs`), eras and how long it takes. Checked by `tests/test_aims.py`. |
 | `scripts/world/<city>.py` | The source each city's JSON is written from. Edit these, then rerun them. |
 
 Nothing needs the network at run time. Every record names a source in its city's `sources` table

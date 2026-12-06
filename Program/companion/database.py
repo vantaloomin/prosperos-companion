@@ -304,6 +304,9 @@ ADDED_COLUMNS = (
     # Hobbies that progress (companion/life/hobbies.py, Settings > Realism > Their days): 0 off, 1 light, 2 true to
     # life, 3 dramatic.
     ('life_settings', 'hobbies_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (hobbies_realism BETWEEN 0 AND 3)'),
+    # What they're working toward (companion/life/aims.py, Settings > Realism > Their life): 0 off, 1 light, 2 true
+    # to life, 3 dramatic.
+    ('life_settings', 'aims_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (aims_realism BETWEEN 0 AND 3)'),
     # Matchlight's Undo (companion/dating.py): the person just answered, until it is undone or anything else changes.
     ('dating_profile', 'last_answer', "TEXT NOT NULL DEFAULT ''"),
     # Where you live in this world (companion/life/where.py): a city id and a neighbourhood id in it.
@@ -608,6 +611,9 @@ UPGRADE_FAMILY_SHAPES = {0: {'family_shapes': 1}, 3: {'family_shapes': 3}}
 STRINGS_READ = {1: {'read_pace': 1}}
 # Things that involve you (v1.5.0) the same way: a dramatic world gets them often; every other world true to life.
 UPGRADE_SHARED = {3: {'shared_storylines': 3}}
+# What they're working toward (v1.6.0): an easy life gets steady progress with no setbacks; every other world true to
+# life.
+UPGRADE_AIMS = {0: {'aims_realism': 1}}
 
 
 def add_columns(connection):
@@ -620,7 +626,8 @@ def add_columns(connection):
     for column, upgrade in (('breakups', UPGRADE_REALISM), ('life_turns', UPGRADE_TURNS),
                            ('growing_families', UPGRADE_FAMILIES), ('family_life', UPGRADE_FAMILY_LIFE),
                            ('inner_voice', UPGRADE_DREAMS), ('their_look', UPGRADE_LOOK), ('read_pace', UPGRADE_READ),
-                           ('family_shapes', UPGRADE_FAMILY_SHAPES), ('shared_storylines', UPGRADE_SHARED)):
+                           ('family_shapes', UPGRADE_FAMILY_SHAPES), ('shared_storylines', UPGRADE_SHARED),
+                           ('aims_realism', UPGRADE_AIMS)):
         if ('life_settings', column) in added:
             preset_upgrade(connection, upgrade)
     if ('life_settings', 'inner_voice') in added:

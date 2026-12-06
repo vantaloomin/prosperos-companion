@@ -424,6 +424,11 @@ class Life:
         return [block.view()['start'] for block in self.schedule if block.on(day) and
                 block.kind in OPEN_BLOCKS]
 
+    def extra(self, row: dict, monday: date) -> int:
+        """One more session a week while this pastime is what they are working toward (companion/life/aims.py)."""
+        from companion.life import aims
+        return aims.extra_sessions(self.connection, self.timeline_id, row, monday)
+
     def week_days(self, row: dict, monday: date) -> set[date]:
         """The days they practise this week: seeded, leaning to days with free time when the pastime fits it."""
         key = ('week', row['id'], monday)
@@ -433,7 +438,7 @@ class Life:
             weights = [0.05 + sum(fits(start, when, day) for start in self.free(day)) * (1.4 if day.weekday() >= 5
                                                                                         else 1.0) for day in days]
             chosen = set()
-            for index in range(min(row['per_week'], 7)):
+            for index in range(min(row['per_week'] + self.extra(row, monday), 7)):
                 options = [day for day in days if day not in chosen]
                 chosen.add(generators.pick(row['id'], f'day:{monday.isoformat()}:{index}', options,
                                            [weights[days.index(day)] for day in options]))
