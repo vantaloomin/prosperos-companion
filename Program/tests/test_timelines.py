@@ -293,7 +293,9 @@ def test_the_circle_and_its_diary_carry_over(client, life, clock):
     assert twin['id'] != friend['id']
     copied_diary = client.get(f"/api/life/circle/{twin['id']}/diary").json()
     assert {entry['subject'] for entry in copied_diary} == {twin['id']}
-    assert [entry['entry'] for entry in copied_diary] == [entry['entry'] for entry in diary]
+    # A plan kept together with the companion names the timeline and the person, which are the branch's own.
+    assert [{**entry['entry'], 'joint': None} for entry in copied_diary] == \
+        [{**entry['entry'], 'joint': None} for entry in diary]
 
 
 def test_memories_from_another_timeline_are_marked(client, connected, clock):
