@@ -1153,6 +1153,12 @@ day is not work, and a shifted day (see Day disruptions) counts as it ended up. 
 shows while the app is in the background is announced like a first message, unless the user has
 written since.
 
+Writing again before a held reply shows (one written now and shown later, or the full reply after a
+holding text) drops that reply unseen (the response's `dropped`): it was written without the new words.
+The reply to the new message answers everything they said since, so a text and its quick correction get
+one reply, which can be rerolled like any other. It shows when the dropped one would have, or at once if
+they are free by now.
+
 ### Waking them
 
 Asleep is never a wall (`companion/life/waking.py`). A second text while the first reply is still waiting

@@ -6,11 +6,13 @@ setting `paced_replies` on (the default), a reply to a message sent while they a
 is, by a seeded choice, one of: written now but shown later (8 to 45 minutes at work, 5 to 25 out,
 never past the end of the block), a quick holding text now ("in a meeting, give me a bit") with the
 full reply later as a message of its own, or a quick short note now instead of a real conversation.
-The holding text stays in the conversation. If the user writes again before the full reply shows,
-that reply is dropped unseen and the answer to the new message becomes the full reply, at the same
-time, so it takes in everything they said meanwhile. Asleep, the reply shows
-when they wake, unless a second text or "wake up" wakes them (companion/life/waking.py). A reply that shows at once also shows any earlier one still held, and a reply held
-while an earlier one is waiting shows no sooner than it. What counts is the companion's precomputed
+The holding text stays in the conversation. If the user writes again before a held reply shows (the
+full reply after a holding text, or one written now and shown later), that reply is dropped unseen and
+the answer to the new message takes its place, at the same time (or at once if they are free by now),
+so it takes in everything they said meanwhile: one reply to a text and its quick correction. Asleep,
+the reply shows when they wake, unless a second text or "wake up" wakes them (companion/life/waking.py).
+A reply that shows at once also shows any earlier one still held, and a reply held while an earlier
+one is waiting shows no sooner than it. What counts is the companion's precomputed
 day (a holiday or a sick day is not work), else their routine. A held reply that shows while the app
 is in the background is announced like a first message.
 """
@@ -113,17 +115,29 @@ def hold(connection, companion, now, seed: str, text: str = '') -> dict:
     return {**NOT_HELD, 'held_until': until}
 
 
-def take_over(connection, timeline_id, held: dict, timestamp: str) -> tuple[dict, list[str]]:
-    """The user wrote again after a holding text, before the full reply showed: that reply was written
-    without their new words, so it is dropped unseen and this one takes its place and shows when it would have."""
-    rows = many(connection, "SELECT id, held_until FROM messages WHERE timeline_id=? AND role='companion' "
-                'AND reply_to IS NULL AND held_until>? AND superseded_at IS NULL', (timeline_id, timestamp))
+def free(held: dict) -> bool:
+    """Not busy now (free, in person, on the phone, woken, or paced replies turned off): the reply shows at once."""
+    return not (held['held_until'] or held['held_line'] or held['instruction'])
+
+
+def take_over(connection, timeline_id, held: dict, timestamp: str, unread=()) -> tuple[dict, list[str]]:
+    """The user wrote again before a held reply showed (the full reply after a holding text, or one written now and
+    shown later): that reply was written without their new words, so it is dropped unseen and this one answers
+    everything they said. It shows when the dropped one would have, or now when this one would show at once.
+    `unread` are replies still waiting to be read while they are free, left for companion/life/reading.py to drop."""
+    rows = [row for row in many(connection, "SELECT id, held_until, reply_to FROM messages WHERE timeline_id=? AND "
+                                "role='companion' AND held_until>? AND superseded_at IS NULL", (timeline_id, timestamp))
+            if row['id'] not in unread]
     if not rows:
         return held, []
     dropped = [row['id'] for row in rows]
     connection.execute(f"UPDATE messages SET superseded_at=?, active=0, held_until=NULL "
                        f"WHERE id IN ({', '.join('?' * len(dropped))})", (timestamp, *dropped))
-    return {'held_until': max(row['held_until'] for row in rows), 'held_line': None, 'instruction': CATCH_UP}, dropped
+    from companion.life import reading
+    # After a holding text they promised a proper reply; otherwise they simply hadn't got back to them yet.
+    instruction = reading.SEVERAL if all(row['reply_to'] for row in rows) else CATCH_UP
+    until = None if free(held) else max(row['held_until'] for row in rows)
+    return {'held_until': until, 'held_line': None, 'instruction': instruction}, dropped
 
 
 def join(connection, timeline_id, held: dict, timestamp: str) -> dict:
