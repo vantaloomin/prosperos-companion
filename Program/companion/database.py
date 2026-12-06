@@ -496,6 +496,11 @@ ADDED_COLUMNS = (
     ('story_messages', 'private_for', 'TEXT'),
     # A reply the service stopped at the reply limit, trimmed to its last full sentence (companion/story_cut.py).
     ('story_messages', 'cut', 'INTEGER NOT NULL DEFAULT 0'),
+    # Deeper moods (companion/moods.py, Settings > Realism > In chat > Their moods): 0 off (always even), 1 light (mild
+    # moods that clear overnight, as before 1.6), 2 true to life (big things linger, and a background mood with a
+    # cause), 3 deeply felt. `since` on a mood is the local day a lingering one began; NULL clears overnight.
+    ('life_settings', 'moods_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (moods_realism BETWEEN 0 AND 3)'),
+    ('moods', 'since', 'TEXT'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition
@@ -614,6 +619,9 @@ UPGRADE_SHARED = {3: {'shared_storylines': 3}}
 # What they're working toward (v1.6.0): an easy life gets steady progress with no setbacks; every other world true to
 # life.
 UPGRADE_AIMS = {0: {'aims_realism': 1}}
+# Their moods (v1.6.0) the same way: an easy life keeps the light moods it had, a dramatic one feels them deeply, and
+# every other world moves to true to life.
+UPGRADE_MOODS = {0: {'moods_realism': 1}, 3: {'moods_realism': 3}}
 
 
 def add_columns(connection):
@@ -627,7 +635,7 @@ def add_columns(connection):
                            ('growing_families', UPGRADE_FAMILIES), ('family_life', UPGRADE_FAMILY_LIFE),
                            ('inner_voice', UPGRADE_DREAMS), ('their_look', UPGRADE_LOOK), ('read_pace', UPGRADE_READ),
                            ('family_shapes', UPGRADE_FAMILY_SHAPES), ('shared_storylines', UPGRADE_SHARED),
-                           ('aims_realism', UPGRADE_AIMS)):
+                           ('aims_realism', UPGRADE_AIMS), ('moods_realism', UPGRADE_MOODS)):
         if ('life_settings', column) in added:
             preset_upgrade(connection, upgrade)
     if ('life_settings', 'inner_voice') in added:

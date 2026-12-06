@@ -190,6 +190,14 @@ notes. The next time they are in the scene, the narrator is told the user has me
 when, along with the latest notes, so they remember the user however far back the story has been
 trimmed. The screen then shows their given name ("Dana, the barista").
 
+While a companion is in the scene, the narrator only sets the place around the two of them, so someone it
+merely names ("At the far end, Dana nurses a drink") is a bystander and has met nobody. There a person is
+met once the user uses their name, or a sentence of the narration that names them has speech in it
+(`story_people.voiced`). Whoever the user does meet with a companion in the scene has met that companion
+too: Who knows who links them ("met at Club Charles"), read from when the first and the latest meeting
+were and when the companion was there (`story_people.along`, `story_visits`), with nothing more kept. It
+needs "Story scenes count" on, since that is what keeps a companion's time in the scene.
+
 The list is the user's alone. It is not the companion's `townsfolk_encounters`, and a townsperson keeps no
 memories of their own. Under "People you've met" each person shows how often the user has met them and
 what their rules have them doing now. "Go to …" moves the story to where they are (refused while they

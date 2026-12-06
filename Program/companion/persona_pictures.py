@@ -77,11 +77,9 @@ def keep(database: Database, data: bytes) -> str:
 def set_picture(database: Database, persona_id: str, name: str) -> dict:
     """The persona's picture ('' for none), saved in worlds.json and in the world the user is in when it is theirs."""
     from companion import worlds
-    data = worlds.registry(database)
-    persona = worlds.found(data['personas'], persona_id, 'persona')
-    persona['picture'] = name
-    worlds.save(database.root, data)
-    active = worlds.found(data['worlds'], data['active'], 'world')
+    with worlds.changing(database) as data:
+        worlds.found(data['personas'], persona_id, 'persona')['picture'] = name
+        active = worlds.current(database, data)
     if active['persona_id'] == persona_id:
         with database.connect(write=True) as connection:
             connection.execute('UPDATE persona SET picture=? WHERE id=1', (name,))
@@ -91,14 +89,13 @@ def set_picture(database: Database, persona_id: str, name: str) -> dict:
 def save_looks(database: Database, persona_id: str, looks: str):
     """How you look as typed, saved before a picture is made from it."""
     from companion import worlds
-    data = worlds.registry(database)
-    persona = worlds.found(data['personas'], persona_id, 'persona')
-    persona['looks'] = looks.strip()[:600]
-    worlds.save(database.root, data)
-    active = worlds.found(data['worlds'], data['active'], 'world')
+    looks = looks.strip()[:600]
+    with worlds.changing(database) as data:
+        worlds.found(data['personas'], persona_id, 'persona')['looks'] = looks
+        active = worlds.current(database, data)
     if active['persona_id'] == persona_id:
         with database.connect(write=True) as connection:
-            connection.execute('UPDATE persona SET looks=? WHERE id=1', (persona['looks'],))
+            connection.execute('UPDATE persona SET looks=? WHERE id=1', (looks,))
 
 
 def upload(database: Database, persona_id: str, data: bytes) -> dict:

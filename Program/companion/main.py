@@ -25,6 +25,7 @@ from companion import (
     text_models,
     troubleshoot,
     workspace,
+    world_locks,
     worlds,
     worlds_routes,
 )
@@ -127,7 +128,7 @@ async def stay_in_world(request: Request, call_next):
 
 
 async def domain_error(_request: Request, error: DomainError):
-    return JSONResponse({'detail': error.message, 'code': error.code}, status_code=error.status)
+    return JSONResponse({**error.extra, 'detail': error.message, 'code': error.code}, status_code=error.status)
 
 
 async def unexpected_error(request: Request, error: Exception):
@@ -156,6 +157,26 @@ async def start_lan(app):
             logging.getLogger('companion').warning('%s', error.message)
 
 
+async def keep_world(app):
+    """Says every half minute that this copy still holds the world it is in (companion/world_locks.py). Run on the
+    event loop, like a switch, so it never lands halfway through one. A copy whose world another running copy took
+    over (it was stuck long enough to look gone) stops rather than run that world twice."""
+    log = logging.getLogger('companion')
+    while True:
+        await asyncio.sleep(world_locks.BEAT)
+        database = app.state.database
+        try:
+            kept = world_locks.beat(database.root, database.active, database.world)
+        except (OSError, DomainError) as error:
+            log.warning('The world lock could not be written: %s', getattr(error, 'message', error))
+            continue
+        if not kept:
+            log.warning('Another running copy of %s now holds this world, so this copy is stopping.', APP_NAME)
+            if world_locks.EXIT[0]:
+                world_locks.EXIT[0]()
+            return
+
+
 @asynccontextmanager
 async def lifespan(app):
     recover(app.state.database)
@@ -181,10 +202,12 @@ async def lifespan(app):
         # The built-in voice is a big download, so it waits for the press in Settings > Models (docs/voice-notes.md).
         # Local programs the user asked to start with the Companion (off until turned on).
         tasks.append(asyncio.create_task(app.state.launcher.launch_all()))
+    tasks.append(asyncio.create_task(keep_world(app)))
     app.state.memory.kick()
     await start_lan(app)
     yield
     await app.state.lan.stop()
+    world_locks.release(app.state.database.active)  # The world is free for the next copy that opens it.
     app.state.builtin_recall.shutdown()
     app.state.builtin_chat.shutdown()
     app.state.training.shutdown()

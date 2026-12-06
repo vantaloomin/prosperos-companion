@@ -20,6 +20,7 @@ from companion.database import decode, encode, identifier, many, one, optional
 from companion.errors import DomainError, require
 from companion.images.content import PROHIBITED, classify
 from companion.lora import appearance, files, references, trainer
+from companion.pids import alive
 
 LOG_LINES = 60
 STOP_GRACE_SECONDS = 20
@@ -73,30 +74,6 @@ def describe(database) -> dict:
     with database.connect() as connection:
         current = appearance.settings(connection)
     return {**trainer.describe(), 'check': trainer.check(current['python_path'], current['trainer_dir'])}
-
-
-def alive(pid: int | None) -> bool:
-    """Whether a recorded trainer process still exists, without touching it."""
-    if not pid:
-        return False
-    if sys.platform == 'win32':
-        import ctypes
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        try:
-            code = ctypes.c_ulong()
-            return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
-        finally:
-            kernel.CloseHandle(handle)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def blocking_run(connection, companion_id) -> dict | None:
