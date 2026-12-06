@@ -619,7 +619,7 @@ async def narrate(state, user: dict) -> tuple[dict, dict]:
         before = story_again.met(connection, [person['sheet']['key'] for person in packet['people']])
         if status == 'complete' and not in_character.out_of_character(user['text']):
             story_people.note_exchange(connection, packet['people'], packet['city_id'], user['text'], text,
-                                       database.now(), packet['day'])
+                                       database.now(), packet['day'], beside=bool(packet['view']['companions']))
         told = add(connection, database.now(), 'narrator', text, user, reply_to=user['id'], status=status, error=error,
                    cut=cut)
         if status == 'complete':
