@@ -107,6 +107,10 @@
 - **Another reply, another way (#689):** `another_way.py` quotes the newest three earlier versions to chat, first-text
   versions and a companion's Story line, and tells the narrator how each earlier telling began, keeping facts and
   outcomes.
+- **First texts and posts keep to the day (#692):** `storylines.news_reason` names the day of a beat from an earlier
+  day ("yesterday ... (not today)"), A/B-tested; `social.apart` holds the companion's own status and question posts
+  until 25 minutes after a plan together or a Story visit ends; `texting.unquoted` strips only a pair of quote marks
+  around the whole message.
 - **Story bystanders (#674):** with a companion in the scene, people the narrator only names are not met
   (`story_people.voiced`), and people met during a visit are linked to the companion (`story_people.along`).
 
