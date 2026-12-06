@@ -122,6 +122,15 @@ An edited line is read as a new line is by the companions there (memories, steps
 companion felt about the old words stays felt, a relationship step the old words settled stays settled, and a
 memory they left stays until the new words correct it or the user removes it.
 
+A telling is told how the earlier ones went, so it takes a different turn rather than the same one in other words
+(Hit List #110, `companion/another_way.py`): the narrator gets a last bracket after the user's line with how each
+earlier telling began (at most the newest three), and to keep the same facts and the same outcome of anything tried
+(a yes to being asked out stays a yes); each companion gets their own earlier lines, quoted, before their turn. The
+same is done in a chat: Another reply quotes the reply's earlier versions in this reply's notes, and another
+version of a text they sent first quotes the earlier ones in its ask. No extra model call is made. Nothing of it is
+sent for the first reply, for a message out of character, or once the story or the chat has gone on (A/B in
+project files companion-reroll-turn-ab, 2026-12-06).
+
 **Edit on a reply** changes the narrator's reply or a companion's own line in place, anywhere in the story, and
 nothing is written again: every later reply reads the new wording. With a mouse, Edit shows under the reply while it
 is hovered (and for the keyboard while it has focus); on a touch screen the reply is pressed and held for a sheet

@@ -17,6 +17,7 @@ narrator's reply comes first, then each companion's own line, written by their o
 from datetime import datetime
 
 from companion import (
+    another_way,
     authors_note,
     in_character,
     prompt_library,
@@ -565,6 +566,9 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
         # Someone the user asks out answers by their own rules; the narrator plays it out (story_pursuit.py).
         ask = story_pursuit.ask(connection, view, latest['text'])
         chat = story_pursuit.after(chat, ask)
+        # Told again: how the earlier tellings began, the last of the brackets (companion/another_way.py).
+        chat = another_way.after(chat, another_way.narrator(
+            another_way.told(story_again.tellings(latest)[0], 'narrator')))
     return {'system': system, 'messages': chat, 'people': view['people'], 'view': view, 'ask': ask,
             'city_id': view['city']['id'], 'day': datetime.fromisoformat(view['local_time']).date()}
 
@@ -641,6 +645,10 @@ async def speak(state, user: dict, item: dict) -> dict:
         steer = authors_note.prompt_text(connection, 'story')
         # Secrets they know that someone here must not find out: their line is checked (companion/story_secrets.py).
         watch = story_secrets.watched(connection, view, item)
+    # Told again: their earlier lines, to take a different turn (companion/another_way.py).
+    again = another_way.own(another_way.told(story_again.tellings(user)[0], story_cast.ROLE, item['id']))
+    if again:
+        packet = story_secrets.noted(packet, again)
     if steer:  # The story's author's note, last of the notes, right before the turn.
         packet = story_secrets.noted(packet, steer)
     active = in_character.applies(user['text'], item['companion']['version']['definition'])
