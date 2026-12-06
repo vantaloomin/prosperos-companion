@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 import pytest
-from conftest import reconcile, send, show
+from conftest import reconcile, send, set_life, show
 from test_groups import companion_named, ok, say, start
 from test_secrets import declare
 
@@ -11,6 +11,7 @@ from companion.characters import by_id, insert_version
 from companion.database import identifier
 from companion.life import reactions
 from companion.models import CharacterDefinition
+from companion.providers.chat import Chunk
 
 
 @pytest.fixture(autouse=True)
@@ -182,3 +183,129 @@ def test_an_outcome_recorded_before_the_shown_names_still_changes():
         '{missing}'.format_map(names)
     assert reactions.occasion_shown('three months since you two first talked') == \
         'that it had been three months since you two first talked'
+
+
+# A first-talk milestone that came up between them (tester, v1.5.3: "Sett mentioned it first and we spoke about it") ---
+
+A_MONTH = ['Whether a rough patch starts with Mira over you not mentioning that it had been a month since you two '
+           'first talked', 'How Mira takes you not mentioning that it had been a month since you two first talked']
+
+
+@pytest.fixture
+def a_month_on(client, connected, clock, monkeypatch):
+    """Mira and the user first talked a month ago today; an occasion that goes unmentioned can open a rough patch."""
+    monkeypatch.setattr('companion.life.rough_patches.ACTIVE', True)
+    send(client, 'Hi there', 'client-month-00')
+    clock.advance(timedelta(days=31))  # 5 October to 5 November.
+
+
+def next_day(client, clock):
+    clock.advance(timedelta(days=1))
+    reconcile(client)
+    with client.app.state.database.connect() as connection:
+        patches = connection.execute('SELECT COUNT(*) FROM rough_patches').fetchone()[0]
+    return [item['label'] for item in client.get('/api/life/reactions').json()], patches
+
+
+def test_answering_their_first_text_about_a_month_of_talking_is_not_forgetting_it(client, a_month_on, clock, monkeypatch):
+    from test_openers import check
+    stinging(monkeypatch)
+    with_traits(client, client.get('/api/companion').json()['companion']['id'], ('Sentimental', 'strong'))
+    sent = check(client)
+    assert sent['kind'] == 'occasion' and 'a month since we started talking' in sent['message']['text']
+    send(client, 'Aw, already? Time flies.', 'client-month-01')
+    assert next_day(client, clock) == ([], 0)
+
+
+def test_saying_how_long_it_has_been_mentions_it(client, a_month_on, clock, monkeypatch):
+    stinging(monkeypatch)
+    set_life(client, texts_first=False)
+    send(client, 'How was work?', 'client-month-01')
+    send(client, 'Happy one month to us, by the way!', 'client-month-02')
+    assert next_day(client, clock) == ([], 0)
+
+
+def test_them_saying_it_in_a_reply_counts_once_the_user_writes_back(client, a_month_on, clock, provider, monkeypatch):
+    stinging(monkeypatch)
+    set_life(client, texts_first=False)
+    provider.replies = [[Chunk("Good! Hey, it's been a month since we started talking."), Chunk('', 'stop')]]
+    send(client, 'How was work?', 'client-month-01')
+    send(client, 'Ha, so it has.', 'client-month-02')
+    assert next_day(client, clock) == ([], 0)
+
+
+def test_a_month_of_talking_that_never_came_up_still_rolls(client, a_month_on, clock, monkeypatch):
+    stinging(monkeypatch)
+    set_life(client, texts_first=False)
+    send(client, 'How was work?', 'client-month-01')
+    send(client, 'See you next week then.', 'client-month-02')
+    assert next_day(client, clock) == (A_MONTH, 1)
+
+
+def test_words_for_the_day():
+    month, birthday = reactions.mentions('a month since you two first talked'), reactions.mentions('your birthday')
+    for text in ('one month already', 'Three months!', 'our monthiversary', 'since we first met', 'happy anniversary'):
+        assert month.search(text), text
+    assert reactions.mentions('100 days since you two first talked').search('a hundred days of this')
+    assert reactions.mentions('2 years since you two first talked').search('two years, can you believe it')
+    assert not month.search('How was work this morning?') and not birthday.search('one month already')
+    assert birthday.search('Happy bday!')
+    said = [{'role': 'companion', 'text': 'Guess what today is.', 'opener': 'occasion:anniversary:2026-11-05'},
+            {'role': 'user', 'text': 'What?', 'opener': None}]
+    assert reactions.came_up(said, month, 'occasion:anniversary:2026-11-05')
+    # Their first text about something else that day, or theirs with no answer, is not the day coming up.
+    assert not reactions.came_up(said, month, 'occasion:own_birthday:2026-11-05')
+    assert not reactions.came_up(said[:1], month, 'occasion:anniversary:2026-11-05')
+    assert not reactions.came_up(said[::-1], month, 'occasion:anniversary:2026-11-05')
+
+
+def test_talking_about_it_face_to_face_in_the_story_counts(client, clock, provider, monkeypatch):
+    from test_drop_by import SHIFTS
+    from test_story import say
+    from test_story_cast import at_work, script
+    from test_together import mira
+    mira(client, monkeypatch, schedule=SHIFTS)
+    reconcile(client)
+    monkeypatch.setattr('companion.life.rough_patches.ACTIVE', True)
+    stinging(monkeypatch)
+    send(client, 'Hi there', 'client-month-00')
+    clock.advance(timedelta(days=31))
+    reconcile(client)
+    set_life(client, texts_first=False)
+    send(client, 'On my way over.', 'client-month-01')
+    at_work(client)
+    script(provider, 'The bar hums quietly.', 'Mira grins. "A whole month. Who knew."')
+    say(client, 'I lean on the bar. "Mira, a month of us talking, as of today."', 'story-0001')
+    assert next_day(client, clock) == ([], 0)
+
+
+def test_an_outcome_rolled_before_the_day_counted_as_talked_about_is_taken_back(client, a_month_on, clock, monkeypatch):
+    """What v1.5.3 and earlier left on Today, and the rough patch it could open, go on the next daily pass."""
+    stinging(monkeypatch)
+    with_traits(client, client.get('/api/companion').json()['companion']['id'], ('Sentimental', 'strong'))
+    set_life(client, texts_first=False)
+    send(client, 'Happy one month to us!', 'client-month-01')
+    read_now = reactions.talked_about
+    monkeypatch.setattr(reactions, 'talked_about', lambda *_args: False)  # As it was read then.
+    assert next_day(client, clock) == (A_MONTH, 1)
+    assert 'a little hurt' in client.get('/api/context/preview').json()['prompt']
+    monkeypatch.setattr(reactions, 'talked_about', read_now)
+    assert next_day(client, clock) == ([], 0)
+    with client.app.state.database.connect() as connection:
+        assert connection.execute('SELECT COUNT(*) FROM marks').fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM consequences WHERE choice LIKE 'user:%'").fetchone()[0] == 0
+    assert 'a little hurt' not in client.get('/api/context/preview').json()['prompt']
+
+
+def test_one_the_user_had_a_hand_in_stays_as_it_went(client, a_month_on, clock, monkeypatch):
+    stinging(monkeypatch)
+    set_life(client, texts_first=False)
+    send(client, 'Happy one month to us!', 'client-month-01')
+    read_now = reactions.talked_about
+    monkeypatch.setattr(reactions, 'talked_about', lambda *_args: False)
+    assert next_day(client, clock) == (A_MONTH, 1)
+    listed = client.get('/api/life/reactions').json()
+    took = next(item for item in listed if item['choice'] == 'user:forgot_occasion')
+    ok(client.post(f"/api/life/consequences/{took['id']}/change", json={'option': 1}))  # "Make it go this way".
+    monkeypatch.setattr(reactions, 'talked_about', read_now)
+    assert next_day(client, clock) == (A_MONTH, 1)

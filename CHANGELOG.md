@@ -76,6 +76,96 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.5.4 (2026-12-05)
+
+- **Story keeps every reroll (#672):** every telling of the replies to the latest line is kept until the next line is
+  sent or the line is edited (`story_messages.told_before`: the tellings not in the story and the place of the one
+  that is). A pager in the row under the newest reply ("2 of 3") replaces Undo, and the story goes on from the telling
+  showing. `story_again.tell_again` / `choose`; `POST /api/story/retry/version {version}` replaces `/retry/undo`. Only
+  the telling in the story has done anything. A 1.5.1-1.5.3 story holding one reply for Undo reads it as the first of
+  two.
+- **A day that came up between them is not "you never mentioned it" (#668):** `reactions.talked_about` counts a
+  birthday, anniversary or first-talk milestone as mentioned when the user said it ("one month", "a hundred days",
+  "since we met") or the companion did and the user wrote back, in chat or in that day's Story visits. The old check
+  read only "birthday" / "anniversary" in the user's lines. `reactions.take_back` removes wrong outcomes of the last
+  30 days and the rough patch they rolled, unless the user changed, apologised for or made up the outcome.
+- **Recall by meaning about four times faster, same list (#669):** `memory/vectors.closest` gives every stored vector
+  a quick score (`math.sumprod`, lengths kept in process) and runs the exact `cosine` only on those near the cut, so
+  the list and its order are unchanged. 1,251 vectors: 110 ms to 28 ms; 20,000: 1,778 ms to 341 ms. No new dependency.
+- **No second Maria (#670):** `generators.name(..., taken=)` with `naming.Taken`. The names a companion is handed for
+  someone new avoid the companion's own name, their circle, their sheet and the conversation in context, the same or
+  one letter apart; a quick-start draft's name choices avoid the user's words. Without `taken` a seed's name is
+  unchanged, so nobody in an existing world is renamed.
+- **Around town (#671):** with Hidden values > "Show townsfolk's adult side" on, the line is behind a per-person
+  Show / Hide button, folded each time the row opens. The intro names the companion once.
+
+## v1.5.3 (2026-11-27)
+
+- **A full context never leaves out where the companion is right now (#665):** `memory/context.py fill` offered
+  the "right now" lines (visit, outing, call, trip, plans agreed with the user) after the conversation, memories and
+  the companion's own life, so on a world at its context limit they were the ones dropped, and a companion at the
+  user's place took the room for their own. `offer_together` now runs right after the time lines. The written order
+  is unchanged, so a prompt that fits is byte for byte the same.
+- **Out with the user, dinner at home is told by the clock (#666):** `kitchen.out_now` and `kitchen.tonight_text`.
+  Out since after dinner time: "Dinner tonight, at home before you came out: you made X." Out since before it: "X,
+  which you will cook once you are back home. Nothing is cooking now." A/B on five models, 360 replies: the dish was
+  cooking right then in 6 of 120 replies with the old line and 0 of 120 with the new one.
+- **Fixes:** the Story whisper test no longer fails on a random character sheet that holds the word "whisper" (#666).
+
+## v1.5.2 (2026-11-27)
+
+- **Chat is face to face during a Story visit (#653 #654):** while a visit is going on the companion's 1:1 chat is
+  told the two are together in person (`together.in_person`): read at once, no texting habits, openers, calls or
+  drop-bys. A goodbye in chat ends the visit. "Talk to Mira" in the box, "Together at Club Charles" in the header
+  and chat list; on a phone the header shows the place alone. A/B on ten models: the chat treated the two as
+  together in 33 of 100 replies before and 99 after.
+- **A whisper stays out of the companion's chat (#656):** the user's line keeps who it was for
+  (`story_messages.private_for`), and `story_visits.lines_of` leaves out a line that was for someone else alone.
+- **A companion who did not hear a whisper no longer reads its words (#663):** in their scene so far the line is a
+  note that something passed (`story_private.unheard`), and it holds after the story moves. A/B on 12 models: knew
+  what was whispered in 11 of 68 replies with the tag, 1 of 68 with the stand-in.
+- **A cut Story reply ends on a full sentence and says so (#660):** story_cut.py trims a reply stopped at "Longest
+  reply" to its last full sentence; `story_messages.cut`; "Cut short at the longest reply limit" under the newest
+  exchange.
+- **A model that thinks past the reply limit is remembered across restarts (#659):** `thinks_past_limit` on the
+  model's profile, so the first reply after a restart already asks for low effort.
+- **Story prompts keep what stays the same first (#662):** a companion's system prompt is the scene rules and their
+  own sections, and the narrator's is its rules; the scene and the story so far are sent with the turn. On Claude's
+  API a companion's turn after the first went from about 5 cents to about 1.5 on a long-running world. A/B on 12
+  models, 408 replies: level or a little better on every count.
+- **"Reminded of" first texts (#661):** a day event joins a memory on two telling words or the word the memory is
+  named for, names do not count, the reason line says how long ago the memory is from, and a used memory rests for a
+  week. A/B on 12 models: texts that told the memory as today's fell from 41% to 13%.
+- **A plan asked after "but" (#657):** `outings.asking_clause` starts the ask after "but", "though" or "so" when a
+  question follows, comma or not.
+- **A work project already said to be done is read back before the first reply (#658):** the read-back runs in
+  agenda.extend, before anything is written on a new version.
+- **Fixes:** steadier kids test (#655).
+
+## v1.5.1 (2026-11-27)
+
+- **Story: another reply, Undo and Edit (#645):** story_again.py; Another reply (Try again after a failure), Undo
+  for one step back, Edit your line, and Edit on the narrator's reply or a companion's line anywhere in the story.
+  What an old reply had done is taken back by rules and comes back with Undo. POST /api/story/retry/undo,
+  PUT /api/story/messages/{id}.
+- **Story chapters and times (#646):** story_chapters.py; a line two hours or more after the one before starts a
+  chapter, "Start a new chapter" starts one when asked, the user's lines show their time on the city's clock, and
+  "Start a new story" became "Clear the pages…", which keeps the people met, matches and time spent. Exports are in
+  chapters.
+- **A line in their chat for each finished Story visit (#647):** "In Story at Club Charles · 2:06 to 2:31 PM ·
+  Read it" (story_visits.chat_lines, GET /api/story/visits); shown, not stored, and only while Story scenes count.
+- **Private moments in Story (#648):** story_private.py; what the user whispers, shows or passes to one person is
+  for that person alone: only they answer, only they hear it in the secrets and news ledgers, and the line stays
+  tagged while the story is at the place. A/B on ten models: someone it was not for showed they knew it in 15 of 79
+  replies before and 0 of 80 after.
+- **Story follows you home (#649):** the user's home is a Story place ("Go home" in the picker and on the map), and
+  rules read moves in the story's own lines (scene_now.story_place, a `home` list in scene_moves.json). A companion
+  in the scene comes along unless the line says they part.
+- **Story and chat point at each other (#650):** the chat's where strip says "With you at …, in Story" with "Back to
+  the story"; "Message" on a not-here companion's Story card and on their leaving line; "Meet in Story" in the chat
+  menu; "Start the scene" when a companion is already here (POST /api/story/begin). `story` on GET /api/life/where.
+- **Fixes:** steadier observer test (#651).
+
 ## v1.5.0 "A Most Majestic Vision" (2026-11-26)
 
 - **Storylines you are part of (#616 #621 #624 #625 #627):** life/shared_storylines.py runs storylines with the user

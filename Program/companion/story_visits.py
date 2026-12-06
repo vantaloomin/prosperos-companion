@@ -1,7 +1,7 @@
 """Scenes count (1.5, docs/story.md): time the user spends with a companion in the Story is part of their life together.
 
 A visit is one stretch of the story with a companion in the scene (`story_visits`): it opens with the user's first
-line while they are there and ends when the user moves on, starts a new story, the companion's day takes them
+line while they are there and ends when the user moves on, clears the pages, the companion's day takes them
 away, or nothing has been said for a while. Rules only, no model:
 
 - A day the user talked with them in person counts as a day talked, as a day of texting does
@@ -19,7 +19,7 @@ from the companion's life again, as it was before 1.5.
 """
 from datetime import datetime, timedelta
 
-from companion import in_character, story_cast, story_said
+from companion import in_character, story_cast, story_private, story_said
 from companion.characters import by_id
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, identifier, many, optional
@@ -37,6 +37,10 @@ LINE_CHARS = 220
 CAME = {'user': 'the user came by {place} while you were {doing}',
         'them': 'you came by {place} and found the user there'}
 DOING = {story_cast.AT_WORK: 'at work there'}
+# The user's own home (companion/story.py HOME) as a visit keeps it: the user reads "your place" on Memories, and the
+# companion is told "the user's place" (memory/records.py as_told).
+AT_YOURS = 'your place'
+CAME_HOME = "you were at the user's place with them"
 TOLD = ('- {when}, {came}, and the two of you spent time together in person. It really happened, and you remember '
         'it. You are apart again now, texting.')
 # A plan played in the Story (companion/story_plans.py): the 'together' section already says what and where, and
@@ -45,6 +49,13 @@ TOLD_PLAN = ('- {when}, at {place}, the two of you talked face to face, on the p
              'happened, and you remember it.')
 ENDED = ' How it ended, in the words that were said:'
 SAID = ' The latest of what was said:'
+# A visit still going on (`going`): they are with the user right now, so their chat is face to face, as on an outing
+# (companion/life/outings.py IN_PERSON). A/B in project files companion-story-together/ab: of 100 replies each, the
+# chat treated the two as together in 33 told "apart again now" and in 99 told this; a sentence more ("the same
+# moment, not a new meeting") bought nothing.
+NOW = '- Right now you are with the user at {place}, in person. {came} {talk}'
+NOW_HOME = "- Right now you are at the user's place with them, in person. {talk}"
+NOW_CAME = {'user': 'They came by while you were {doing}.', 'them': 'You came by and found them there.'}
 
 
 def counts(connection) -> bool:
@@ -55,6 +66,25 @@ def counts(connection) -> bool:
 
 def open_visits(connection) -> list[dict]:
     return many(connection, 'SELECT * FROM story_visits WHERE ended_at IS NULL ORDER BY started_at')
+
+
+def going(connection, companion: dict, now: datetime) -> dict | None:
+    """A companion's visit that is going on right now, for their chat ("With you at Club Charles, in Story"): open,
+    with them still in the scene and something said lately. One that has gone quiet is over, whether or not `settle`
+    has closed it yet."""
+    if not counts(connection):
+        return None
+    visit = optional(connection, 'SELECT v.* FROM story_visits v JOIN story_cast c ON c.companion_id=v.companion_id '
+                     'WHERE v.companion_id=? AND v.timeline_id=? AND v.ended_at IS NULL ORDER BY v.started_at DESC '
+                     'LIMIT 1', (companion['id'], companion['active_timeline_id']))
+    return visit if visit and now - parse(visit['last_at']) <= IDLE else None
+
+
+def header(visit: dict) -> str:
+    """The line in their chat's header while a visit goes on, worded as an outing's is (companion/life/status.py):
+    'Together at Club Charles', 'At your place'."""
+    from companion.life.together import TOGETHER_AT
+    return 'At your place' if visit['place_name'] == AT_YOURS else f"{TOGETHER_AT}{visit['place_name']}"
 
 
 # While the scene goes on ----------------------------------------------------------------------------
@@ -68,7 +98,8 @@ def start(connection, item: dict, user: dict, view: dict, now: datetime) -> dict
         'INSERT INTO story_visits (id, companion_id, timeline_id, city_id, place_id, place_name, doing, came, '
         'local_date, first_seq, last_seq, started_at, last_at, outing_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         (visit_id, item['id'], companion['active_timeline_id'], view['city']['id'], view['place']['id'],
-         view['place']['name'], item['doing'], came, day, user['seq'], user['seq'], stamp(now), stamp(now),
+         AT_YOURS if view['place'].get('home') else view['place']['name'], item['doing'], came, day, user['seq'],
+         user['seq'], stamp(now), stamp(now),
          item['plan']['id'] if item.get('plan') else None))
     return optional(connection, 'SELECT * FROM story_visits WHERE id=?', (visit_id,))
 
@@ -98,6 +129,18 @@ def said(connection, user: dict, view: dict, now: datetime) -> None:
         steps.said_in_person(connection, target['companion'], user, last_line(connection, target['id'], user['seq']))
     # What it tells them is remembered, and the one it is meant for feels it (companion/story_said.py).
     story_said.user_line(connection, user, [item for item in view['companions'] if item['id'] in spoken_to], target, now)
+
+
+def said_again(connection, user: dict, old_text: str, view: dict, now: datetime) -> None:
+    """The user's latest line was changed (companion/story_again.py): whoever the old words were said to no longer
+    counts them, and the new words are read as a new line is. A relationship step the old words settled stays
+    settled (steps.said_in_person reads a line once), and what they told a companion stays remembered until the new
+    words correct it."""
+    if counts(connection) and not in_character.out_of_character(old_text):
+        for item in story_cast.speakers(view['companions'], view['people'], old_text):
+            connection.execute('UPDATE story_visits SET said=MAX(said - 1, 0) WHERE companion_id=? AND ended_at IS NULL '
+                               'AND last_seq>=?', (item['id'], user['seq']))
+    said(connection, user, view, now)
 
 
 def meant_for(present: list[dict], spoken_to: set[str], text: str) -> dict | None:
@@ -136,10 +179,17 @@ def fresh_lines(connection, companion: dict, user: dict, now: datetime) -> list[
 # When it ends ---------------------------------------------------------------------------------------
 
 def lines_of(connection, visit: dict) -> list[dict]:
-    """What the two of them said during the visit: the user's lines and the companion's own, in order."""
-    return many(connection, "SELECT role, text FROM story_messages WHERE seq>=? AND seq<=? AND status='complete' AND hidden=0 AND "
-                "(role='user' OR (role=? AND speaker=?)) ORDER BY seq",
-                (visit['first_seq'], visit['last_seq'], story_cast.ROLE, visit['companion_id']))
+    """What the two of them said during the visit: the user's lines and the companion's own, in order. A line the
+    user meant for someone else alone (companion/story_private.py) is not theirs to be told: their chat had "you
+    backed the other guy" from a bet whispered to the stagehand. One the rules can't place is theirs only when they
+    answered it."""
+    theirs = story_private.kept({'who': {'kind': 'companion', 'id': visit['companion_id']}})
+    own = (story_cast.ROLE, visit['companion_id'])
+    return many(connection, "SELECT role, text FROM story_messages line WHERE seq>=? AND seq<=? AND status='complete' AND "
+                "hidden=0 AND ((role=? AND speaker=?) OR (role='user' AND (private_for IS NULL OR private_for=? OR "
+                "(private_for=? AND EXISTS (SELECT 1 FROM story_messages answer WHERE answer.reply_to=line.id AND "
+                "answer.role=? AND answer.speaker=? AND answer.status='complete'))))) ORDER BY seq",
+                (visit['first_seq'], visit['last_seq'], *own, theirs, story_private.UNKNOWN, *own))
 
 
 def excerpt(lines: list[dict]) -> list[dict]:
@@ -185,6 +235,9 @@ def memory_text(visit: dict, name: str) -> dict:
     goes by their first name; the companion reads it the other way round (memory/records.py as_told). Plain, with
     no date (Iris: the card's own line says "In Story" and when), so time at the same place again is the same
     moment (records.find_duplicate): one for each place they have been together."""
+    if visit['place_name'] == AT_YOURS:  # Named in the subject too, so it turns round whole for the companion.
+        return {'subject': f'In person with {name} at {AT_YOURS}',
+                'value': f'{name} and you spent time together at {AT_YOURS}.'}
     return {'subject': f"In person at {visit['place_name']}",
             'value': f"{name} and you spent time together at {visit['place_name']}."}
 
@@ -202,7 +255,7 @@ def settle(connection, now: datetime, keep: set[str] | None = None) -> int:
 
 
 def close_all(connection, now: datetime) -> None:
-    """The user went somewhere else or began a new story: every visit ends here, before the lines can go."""
+    """The user went somewhere else or cleared the pages: every visit ends here, before the lines can go."""
     for visit in open_visits(connection):
         close(connection, visit, now)
 
@@ -232,8 +285,8 @@ def told_text(visit: dict, lines: list[dict], now: datetime, timezone) -> str:
     if visit['outing_id']:
         text = TOLD_PLAN.format(when=when, place=visit['place_name'])
     else:
-        came = CAME[visit['came']].format(place=visit['place_name'],
-                                          doing=DOING.get(visit['doing'], 'there on your own time'))
+        came = CAME_HOME if visit['place_name'] == AT_YOURS else CAME[visit['came']].format(
+            place=visit['place_name'], doing=DOING.get(visit['doing'], 'there on your own time'))
         text = TOLD.format(when=when, came=came)
     if not lines:
         return text
@@ -241,10 +294,30 @@ def told_text(visit: dict, lines: list[dict], now: datetime, timezone) -> str:
     return f"{text}{ENDED if visit['ended_at'] or not visit['outing_id'] else SAID}\n{said_lines}"
 
 
+def now_text(visit: dict, lines: list[dict]) -> str:
+    """What their chat is told while the visit is going on: where the two of them are right now, in person, and the
+    latest of what was said there."""
+    from companion.life.outings import IN_PERSON
+    if visit['place_name'] == AT_YOURS:
+        text = NOW_HOME.format(talk=IN_PERSON)
+    else:
+        came = NOW_CAME[visit['came']].format(doing=DOING.get(visit['doing'], 'there on your own time'))
+        text = NOW.format(place=visit['place_name'], came=came, talk=IN_PERSON)
+    if not lines:
+        return text
+    said_lines = '\n'.join(f"  {'The user' if line['who'] == 'user' else 'You'}: {line['text']}" for line in lines)
+    return f'{text}{SAID}\n{said_lines}'
+
+
 def context_lines(connection, companion: dict, now: datetime) -> list[tuple[str, str]]:
-    """(identity, line) for the 'where' section of their 1:1 chat: the latest visit of the last day or so."""
+    """(identity, line) for the 'where' section of their 1:1 chat: the visit going on right now, else the latest
+    one of the last day or so. A plan played in the Story keeps its own line: its 'together' section says the rest."""
     if not counts(connection):
         return []
+    here = going(connection, companion, now)
+    if here and not here['outing_id']:
+        lines = excerpt(lines_of(connection, here))
+        return [(f"story-now:{here['id']}:{len(lines)}", now_text(here, lines))]
     visit = optional(connection, 'SELECT * FROM story_visits WHERE companion_id=? AND timeline_id=? AND said>0 '
                      'ORDER BY last_at DESC LIMIT 1', (companion['id'], companion['active_timeline_id']))
     if visit is None or now - parse(visit['ended_at'] or visit['last_at']) > TOLD_FOR:
@@ -256,3 +329,36 @@ def context_lines(connection, companion: dict, now: datetime) -> list[tuple[str,
         return []
     timezone = zone(companion['version']['timezone'])
     return [(f"story-visit:{visit['id']}:{len(lines)}", told_text(visit, lines, now, timezone))]
+
+
+# In their chat ---------------------------------------------------------------------------------------
+
+CHAT_LINES = 60
+SAME_LINE = timedelta(minutes=1)
+
+
+def chat_lines(connection, companion: dict) -> list[dict]:
+    """The visits that are over, for one line each in their 1:1 chat at the point it happened: "In Story at Club
+    Charles · 2:06 to 2:31 PM · Read it" (docs/story.md, "Scenes count"). Only a visit with something said to them, and
+    only while scenes count. `from` and `until` are the moments it began and the last thing was said: the chat shows
+    them on the clock its own stamps are on (Iris). `at` is the same last moment, for placing it. `chapter` is the Story chapter it can be read in
+    (companion/story_chapters.py), or None once its lines are cleared or further back than the Story shows."""
+    if not counts(connection):
+        return []
+    from companion import story, story_chapters
+    rows = many(connection, 'SELECT * FROM story_visits WHERE companion_id=? AND timeline_id=? AND said>0 AND '
+                'ended_at IS NOT NULL ORDER BY last_at DESC LIMIT ?', (companion['id'], companion['active_timeline_id'], CHAT_LINES))
+    if not rows:
+        return []
+    starts = story_chapters.marks(connection, parse(rows[0]['last_at']))[0]
+    shown = many(connection, 'SELECT seq, created_at FROM story_messages ORDER BY seq DESC LIMIT ?', (story.HISTORY_LIMIT,))
+    written = {row['seq']: parse(row['created_at']) for row in shown}
+
+    def chapter(visit: dict) -> int | None:
+        # The same line, not one that took its number after the pages were cleared.
+        line = written.get(visit['first_seq'])
+        same = line is not None and abs(line - parse(visit['started_at'])) <= SAME_LINE
+        return story_chapters.number(starts, visit['first_seq']) if same else None
+
+    return [{'id': visit['id'], 'at': visit['last_at'], 'place': visit['place_name'], 'from': visit['started_at'],
+             'until': visit['last_at'], 'chapter': chapter(visit)} for visit in reversed(rows)]

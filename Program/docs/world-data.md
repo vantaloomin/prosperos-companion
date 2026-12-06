@@ -179,6 +179,13 @@ each one for an ordinary name; a name the user typed (or one in the world data) 
 gets a short "names for anyone new" context section of ready-made names for the companion's city and a
 spread of ages (`companion/world/newcomers.py`), so the model never has to invent one.
 
+**Names the story already has.** `generators.name` takes `taken` (`naming.Taken`): the names of the people a story
+has and the text it is told in. A name drawn with it has no given name among them or one letter from one (a
+newcomer Maria, or Marla, beside the companion's sister Maria), an unrelated person's family name is none of
+them, and each name drawn joins them, so a list drawn together has no twins. Only the part that clashes is drawn
+again, and without `taken` a seed's name is unchanged. The newcomer names are drawn against the companion's own
+name, their circle, their sheet and the conversation in context; a draft's name choices against the user's words.
+
 **Kinds and lifespans.** A name group may tie its people to a kind with `"kind": "elf"` (Grandport's `elven`
 group does). Kinds and their average lifespans are in `lifespans.json` (Human 80, Elf 600, Half-elf 180, Dwarf 300,
 Halfling 110, Orc 55, Doesn't age); a city may add a `kinds` block that changes a built-in kind's lifespan there

@@ -1,11 +1,21 @@
 import { calendarDay } from '../../when.ts'
-import type { TownLeft, Townsperson, TownspersonNow } from '../../types'
+import type { AdultSide, TownLeft, Townsperson, TownspersonNow } from '../../types'
 
 /** "About 41, calm; hums while they work." or, for someone who isn't human, "Vulcan, about 212, calm; ...": their kind
  * comes first, so the age makes sense when it's read. */
 export function townFirstLook(person: Pick<Townsperson, 'age' | 'folk' | 'temperament' | 'quirk'>): string {
   const age = person.folk ? `${person.folk}, about ${person.age}` : `About ${person.age}`
   return `${age}, ${person.temperament}; ${person.quirk}.`
+}
+
+/** The words after "Adult side" in Around town. Folded (the way it starts), only what the companion has learned: "Seems
+ * to be bisexual." once they know the person well, else nothing. Opened by the user (Settings > Hidden values): all of
+ * it, "Bisexual; curious, average drive. Into: body worship, trading fantasies." */
+export function adultSideText(person: { orientation?: string | null; adult_side?: Pick<AdultSide, 'orientation' | 'level_label' | 'drive_label' | 'interest_labels'> | null }, shown: boolean): string {
+  const side = person.adult_side
+  if (!shown || !side) return person.orientation ? `Seems to be ${person.orientation}.` : ''
+  const into = side.interest_labels.length ? ` Into: ${side.interest_labels.join(', ').toLowerCase()}.` : ''
+  return `${side.orientation.charAt(0).toUpperCase()}${side.orientation.slice(1)}; ${side.level_label.toLowerCase()}, ${side.drive_label.toLowerCase()} drive.${into}`
 }
 
 /** "Bartender at The Claddagh Pub, Canton", "A regular at Patterson Park" or "Electrician, lives in Canton". */

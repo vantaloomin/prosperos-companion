@@ -324,7 +324,7 @@ function Avatar({ name, companion = false }: { name: string; companion?: boolean
 }
 
 /** Marked unavailable rather than disabled at either end, so paging to the first or last version keeps keyboard focus on it. */
-function PageButton({ label, step, disabled, onPage, children }: { label: string; step: number; disabled: boolean; onPage: (step: number) => void; children: ReactNode }) {
+export function PageButton({ label, step, disabled, onPage, children }: { label: string; step: number; disabled: boolean; onPage: (step: number) => void; children: ReactNode }) {
   return <button type="button" className="icon-button" aria-label={label} aria-disabled={disabled} onClick={() => !disabled && onPage(step)}>{children}</button>
 }
 

@@ -737,8 +737,12 @@ Changing how it went redoes the marks from that day. The note lists what an outc
 `companion/life/reactions.py` puts four things the user does through the engine, only ones the app can tell
 happened without guessing: telling someone a secret in a group chat that was kept from them (each companion who
 held it from the start reacts), an agreed plan with a sure date passing with no message from the user that day,
-chatting on the companion's birthday or a first-talk anniversary without mentioning it, and adding someone to a
-group with "show everything" (members who had spoken there react). Each is a `user:*` choice: whether it stings
+chatting on the companion's birthday or a first-talk anniversary without it coming up between them, and adding
+someone to a group with "show everything" (members who had spoken there react). The day came up when the user
+said it ("birthday", "anniversary", or for a first-talk milestone how long it has been: "one month", "since we
+met"), or when the companion did, in their own words or as their first text about it, and the user wrote back, in
+the chat or face to face in the Story; an outcome rolled before that counted is taken back on the next daily pass
+unless the user changed it, apologised or made it up. Each is a `user:*` choice: whether it stings
 comes only from an emotional trait the user built into the character whose name speaks to it (`minds`, 0 to 3
 from its intensity; without one the companion lets it go, about 33%, 50% or 60% for mild, moderate or strong).
 A sting leaves a mood mark for a few days whose `told` line goes into the chat context's "How you are taking
@@ -982,7 +986,7 @@ each at most once per timeline:
 | `follow_up` | One of the last four messages, from the companion in the last 18 hours, says they want to hear about something later ("I'd like to hear how the search is going later"), and they now have a free moment (below) | No (template: "Okay, free for a minute. How's … going?") |
 | `news` | An open thread in the companion's life settled in the last day | Yes |
 | `news` | They met another companion around town for the first time in the last day (Small world, above) | No (template: "You'll never guess who I ran into at …") |
-| `reminder` | An event committed in the last day shares a distinctive word with a user fact or shared experience | Yes |
+| `reminder` | An event committed in the last day shares two distinctive words with a user fact or shared experience, or the word the memory is named for. The companion's and the user's names do not count, and a memory used this way rests for a week. The model is told how long ago the memory is from | Yes |
 | `silence` | Only with an absence trait: no word from the user for two days | No (template by intensity) |
 | `usual_time` | The user usually starts a conversation around now (see below) and the companion is free, on a seeded 50% roll per day and stretch, at a seeded minute 0 to 25 minutes into it | No (template by time of the user's day, e.g. "Any lunch plans today?") |
 | `check_in` | A free moment, on a seeded roll per day and moment (lunch 50%, after work or class 70%, free evening 35%), at a seeded minute 5 to 50 minutes into it | No (template per moment) |

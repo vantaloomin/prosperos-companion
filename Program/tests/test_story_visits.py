@@ -8,8 +8,9 @@ from test_story import ok, say
 from test_story_cast import at_work, script
 from test_together import mira
 
-from companion import story_visits
-from companion.life import steps
+from companion import story, story_visits
+from companion.clock import parse
+from companion.life import status, steps, together
 from companion.memory import records
 
 
@@ -73,6 +74,104 @@ def test_their_chat_knows_the_scene_happened_and_how_it_ended(client, barkeep, p
         assert story_visits.context_lines(connection, companion, later) == []
 
 
+def test_while_the_scene_goes_on_their_chat_is_face_to_face_until_a_goodbye(client, barkeep, provider):
+    def told():
+        return provider.requests[-1]['system'] + ''.join(str(message['content']) for message in provider.requests[-1]['messages'])
+    at_work(client)
+    talk(client, provider)
+    script(provider, 'Mira sets down the cloth. "Ten, if the night stays this quiet."')
+    send(client, 'So what time do you get off tonight?', 'chat-0001')
+    assert 'Right now you are with the user at Club Charles, in person. They came by while you were at work there. ' \
+           'Talk as if you are there together, face to face, not texting' in told()
+    assert 'The latest of what was said:\n  The user: I lean on the bar. "Mira, tell me about your day, part 1."' in told()
+    assert 'apart again' not in told()
+    with client.app.state.database.connect() as connection:
+        companion = story_visits.by_id(connection, ok(client.get('/api/story'))['companions'][0]['id'])
+        now = client.app.state.database.clock.now()
+        assert together.in_person(connection, companion, now)  # Read at once, no texting habits, no call or knock.
+        # Their chat's header and the chat list read as on an outing, with the book where the pin goes.
+        assert status.view(connection, companion, now)['where'] == {
+            'state': 'together', 'kind': 'story', 'text': 'Together at Club Charles', 'short': 'Club Charles'}
+    # A goodbye in the chat ends the time together, as it ends an outing: the chat is texting again.
+    script(provider, 'Get home safe.')
+    send(client, 'I should head home, see you tomorrow', 'chat-0002')
+    assert 'You are apart again now, texting. How it ended, in the words that were said:' in told()
+    assert 'Right now you are with the user' not in told()
+    assert ok(client.get('/api/life/where'))['story']['with'] is None
+    with client.app.state.database.connect() as connection:
+        assert not together.in_person(connection, companion, client.app.state.database.clock.now())
+        assert status.view(connection, companion, client.app.state.database.clock.now())['where']['state'] == 'apart'
+
+
+def test_a_line_whispered_to_someone_else_stays_out_of_their_chat(client, barkeep, provider, monkeypatch):
+    """A bet whispered to the stagehand came back in the companion's texts that night: "you backed the other guy"."""
+    def told():
+        return provider.requests[-1]['system'] + ''.join(str(message['content']) for message in provider.requests[-1]['messages'])
+    with client.app.state.database.connect() as connection:
+        data = story.city_data(connection, 'baltimore')
+        moment = story.local_moment(data, client.app.state.database.clock.now())
+        person = next(found[0] for place in data['places']
+                      if (found := story.present(connection, data, place['id'], moment)))
+    monkeypatch.setattr(story, 'present', lambda *_args: [person])
+    name = person['sheet']['name']
+    at_work(client)
+    talk(client, provider)
+    script(provider, f'{name} nods once and says nothing.')
+    bet = say(client, f'I whisper to {name}: "Ten against Mira tonight, keep it between us."', 'story-0003')
+    assert [row['role'] for row in bet['replies']] == ['narrator']
+    # While they are still together, her chat reads what she heard and not what she did not.
+    script(provider, 'Mira sets down the cloth. "Ten."')
+    send(client, 'So what time do you get off tonight?', 'chat-0001')
+    assert 'part 2' in told() and 'Ten against Mira' not in told()
+    # A whisper to her is hers to remember.
+    script(provider, 'The bar hums quietly.', 'Mira nods. "Done."')
+    say(client, 'I whisper to Mira, "save me the corner seat."', 'story-0004')
+    # One the rules can't place (nobody named, two people there) is hers only if she answers it.
+    script(provider, 'A glass clinks somewhere.', 'Mira leans in. "Go on."')
+    say(client, 'I whisper, "is the back door ever locked?"', 'story-0005')
+    with client.app.state.database.connect() as connection:
+        marks = [row['private_for'] for row in connection.execute("SELECT private_for FROM story_messages WHERE role='user' ORDER BY seq")]
+        visit = story_visits.open_visits(connection)[0]
+        assert marks == [None, None, f"person:{person['sheet']['key']}", f"companion:{visit['companion_id']}", '?']
+        assert 'is the back door ever locked' in str(story_visits.lines_of(connection, visit))
+        connection.execute("UPDATE story_messages SET status='failed' WHERE role='companion' AND text LIKE '%Go on.%'")
+        assert 'is the back door ever locked' not in str(story_visits.lines_of(connection, visit))
+        connection.rollback()
+    # Afterwards too: what her chat is told of how it ended.
+    leave(client)
+    script(provider, 'It was good to see you.')
+    send(client, 'that was fun', 'chat-0002')
+    assert 'How it ended, in the words that were said:' in told()
+    assert 'save me the corner seat' in told() and 'Ten against Mira' not in told()
+
+
+def test_a_whisper_said_again_out_loud_is_heard(client, barkeep, provider, monkeypatch):
+    def told():
+        return provider.requests[-1]['system'] + ''.join(str(message['content']) for message in provider.requests[-1]['messages'])
+    with client.app.state.database.connect() as connection:
+        data = story.city_data(connection, 'baltimore')
+        moment = story.local_moment(data, client.app.state.database.clock.now())
+        person = next(found[0] for place in data['places']
+                      if (found := story.present(connection, data, place['id'], moment)))
+    monkeypatch.setattr(story, 'present', lambda *_args: [person])
+    name = person['sheet']['name']
+    at_work(client)
+    talk(client, provider)
+    script(provider, f'{name} nods once and says nothing.')
+    bet = say(client, f'I whisper to {name}: "Ten against Mira tonight."', 'story-0003')
+    with client.app.state.database.connect() as connection:
+        kept = connection.execute('SELECT private_for FROM story_messages WHERE id=?', (bet['message']['id'],)).fetchone()
+        assert kept['private_for'] == f"person:{person['sheet']['key']}"
+    script(provider, f'{name} laughs.', 'Mira looks up. "I heard that."')
+    ok(client.put(f"/api/story/messages/{bet['message']['id']}", json={'text': f'I say to {name}, loud enough for the bar: "Ten against Mira tonight."'}))
+    with client.app.state.database.connect() as connection:
+        kept = connection.execute('SELECT private_for FROM story_messages WHERE id=?', (bet['message']['id'],)).fetchone()
+        assert kept['private_for'] is None
+    script(provider, 'Mira sets down the cloth. "Ten."')
+    send(client, 'So what time do you get off tonight?', 'chat-0001')
+    assert 'Ten against Mira tonight' in told()
+
+
 def test_one_line_is_not_a_moment_and_a_day_leaves_one(client, barkeep, provider):
     at_work(client)
     talk(client, provider, lines=1)
@@ -83,7 +182,7 @@ def test_one_line_is_not_a_moment_and_a_day_leaves_one(client, barkeep, provider
     leave(client)
     at_work(client)
     talk(client, provider, lines=2, start=4)
-    # A new story clears the lines, never the time they spent.
+    # Clearing the pages clears the lines, never the time they spent.
     ok(client.delete('/api/story'))
     assert len(moments(client)) == 1
     with client.app.state.database.connect() as connection:
@@ -136,3 +235,69 @@ def test_with_the_switch_off_the_story_stays_apart(client, barkeep, provider):
     script(provider, 'Hello.')
     send(client, 'hi', 'chat-0001')
     assert 'in person' not in provider.requests[-1]['system'] + provider.requests[-1]['messages'][0]['content']
+
+
+def test_time_together_at_the_users_own_home_reads_right_to_both_of_them():
+    from datetime import UTC, datetime
+    visit = {'place_name': story_visits.AT_YOURS, 'came': 'them', 'doing': '', 'outing_id': None,
+             'ended_at': '2026-11-26T20:00:00+00:00', 'last_at': '2026-11-26T20:00:00+00:00'}
+    memory = story_visits.memory_text(visit, 'Mira')
+    assert memory == {'subject': 'In person with Mira at your place',
+                      'value': 'Mira and you spent time together at your place.'}
+    told = records.as_told({**memory, 'origin': 'automatic', 'layer': 'shared_experience'}, 'Mira')
+    assert told['subject'] == "In person with you at the user's place"
+    assert told['value'] == "You and the user spent time together at the user's place."
+    text = story_visits.told_text(visit, [], datetime(2026, 11, 26, 22, tzinfo=UTC), UTC)
+    assert "you were at the user's place with them, and the two of you spent time together in person" in text
+
+
+def test_a_finished_visit_is_a_line_in_their_chat_that_opens_its_chapter(client, barkeep, provider, clock):
+    at_work(client)
+    assert ok(client.get('/api/story/visits'))['visits'] == []
+    talk(client, provider, lines=1)
+    clock.instant = clock.now() + timedelta(minutes=25)
+    talk(client, provider, lines=1, start=2)
+    assert ok(client.get('/api/story/visits'))['visits'] == []  # Still going on.
+    leave(client)
+    [visit] = ok(client.get('/api/story/visits'))['visits']
+    began = clock.now() - timedelta(minutes=25)
+    # The moments themselves: their chat shows them on the clock its own stamps are on.
+    assert (visit['place'], visit['chapter'], visit['until']) == ('Club Charles', 1, visit['at'])
+    minute = timedelta(minutes=1)
+    assert abs(parse(visit['from']) - began) < minute and abs(parse(visit['until']) - clock.now()) < minute
+
+    # A later visit is in a later chapter; once the pages are cleared the line stays and "Read it" goes.
+    clock.instant = clock.now() + timedelta(hours=2, minutes=30)
+    at_work(client)
+    talk(client, provider, lines=1, start=3)
+    leave(client)
+    assert [item['chapter'] for item in ok(client.get('/api/story/visits'))['visits']] == [1, 2]
+    ok(client.delete('/api/story'))
+    assert [item['chapter'] for item in ok(client.get('/api/story/visits'))['visits']] == [None, None]
+    # With "Story scenes count" off the story stays apart from their chat.
+    set_life(client, story_counts=False)
+    assert ok(client.get('/api/story/visits'))['visits'] == []
+
+
+def test_their_chat_says_when_you_are_with_them_in_the_story_and_when_the_story_can_go_to_them(client, barkeep, provider, clock):
+    def story_now():
+        return ok(client.get('/api/life/where'))['story']
+    # Mira is on shift at the bar and the story is somewhere else: the chat can offer to meet her there.
+    assert story_now() == {'with': None, 'meet': {'place': 'Club Charles', 'here': False}, 'plan': None}
+    at_work(client)
+    # Standing there is not time together until something is said, and there is nowhere to go first.
+    assert story_now() == {'with': None, 'meet': {'place': 'Club Charles', 'here': True}, 'plan': None}
+    talk(client, provider, lines=1)
+    assert story_now() == {'with': {'place': 'Club Charles'}, 'meet': None, 'plan': None}
+    assert ok(client.get('/api/life/where'))['state'] == 'apart'  # The outing state is as it was: the strip and the box follow `story`.
+    # Gone quiet for long enough, the visit is over whether or not it has been closed yet.
+    clock.instant = clock.now() + story_visits.IDLE + timedelta(minutes=5)
+    assert story_now()['with'] is None
+    clock.instant = clock.now() - story_visits.IDLE - timedelta(minutes=5)
+    leave(client)
+    assert story_now() == {'with': None, 'meet': {'place': 'Club Charles', 'here': False}, 'plan': None}
+    # With "Story scenes count" off there are no visits, and the Story can still go to them.
+    at_work(client)
+    set_life(client, story_counts=False)
+    talk(client, provider, lines=1, start=2)
+    assert story_now() == {'with': None, 'meet': {'place': 'Club Charles', 'here': True}, 'plan': None}

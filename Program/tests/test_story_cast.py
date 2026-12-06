@@ -47,13 +47,13 @@ def test_a_companion_at_work_is_in_the_scene_and_answers_for_themself(client, ba
 
     narrator, own = provider.requests[-2], provider.requests[-1]
     # The narrator is told she speaks for herself, in the scene and again after the user's line.
-    assert 'Mira speaks and acts for' in narrator['system'] and 'keep your part short' in narrator['system']
+    assert 'Mira speaks and acts for' in narrator['prompt'] and 'keep your part short' in narrator['prompt']
     assert narrator['messages'][-1]['content'].endswith(
         '[Mira will answer in their own words right after you. Write nothing Mira says or does: leave that to them.]')
     # Her own request: the scene rules, the scene, the story since she was in it, then who she is.
     assert own['system'].startswith('This is a scene in a story the user is living in person.')
-    assert 'Place: Club Charles, a bar in Station North, Baltimore.' in own['system']
-    assert '## The scene so far\nUser: I look around.\nNarrator: The bar is dim and nearly empty.' in own['system']
+    assert 'Place: Club Charles, a bar in Station North, Baltimore.' in own['prompt']
+    assert '## The scene so far\nUser: I look around.\nNarrator: The bar is dim and nearly empty.' in own['prompt']
     assert 'You are Mira. For this whole conversation you are Mira' in own['system']
     assert 'Pictures: you send one only' not in own['system']  # In person, nobody texts.
     notes = own['messages'][-1]['content']
@@ -66,7 +66,7 @@ def test_a_companion_at_work_is_in_the_scene_and_answers_for_themself(client, ba
     say(client, 'How was the shift?', 'story-0002')
     told = provider.requests[-2]['messages']
     assert '[Mira, in their own words:]\nMira looks up from the taps. "You came."' in told[-1]['content']
-    assert 'Mira: Mira looks up from the taps. "You came."' in provider.requests[-1]['system']
+    assert 'Mira: Mira looks up from the taps. "You came."' in provider.requests[-1]['prompt']
 
 
 def test_asleep_or_at_home_they_are_not_in_the_story(client, barkeep, provider, clock):
@@ -96,7 +96,7 @@ def test_they_read_the_story_only_from_when_they_were_in_it_and_so_does_their_ch
     say(client, 'I sit at the bar.', 'story-0002')
     own = provider.requests[-1]
     assert 'wuzzle' not in own['system'] and 'wuzzle' not in own['messages'][-1]['content']
-    assert 'User: I sit at the bar.' in own['system']
+    assert 'User: I sit at the bar.' in own['messages'][-1]['content']
     # Their chat knows the time they spent together (companion/story_visits.py), never what was said before they came.
     script(provider, 'hi!')
     send(client, 'Hi Mira!', 'client-0001')
@@ -178,7 +178,7 @@ def test_a_new_story_and_going_elsewhere_leave_them_behind(client, barkeep, prov
     assert cleared['messages'] == []
     with client.app.state.database.connect() as connection:
         assert connection.execute('SELECT COUNT(*) FROM story_cast').fetchone()[0] == 0
-    # Still at the bar: she is in the scene again with the first line of the new story.
+    # Still at the bar: she is in the scene again with the first line after the pages are cleared.
     script(provider, 'The bar is dim.', '"Back already?"')
     say(client, 'I look around.', 'story-0001')
     assert lines(client)[0] == ('cast', 'Mira is here.')
@@ -191,3 +191,41 @@ def test_the_story_export_has_their_lines_under_their_name(client, barkeep, prov
     exported = client.get('/api/export/story', params={'format': 'md'})
     assert exported.status_code == 200, exported.text
     assert 'Mira looks up. "You came."' in exported.text and 'Mira is here.' in exported.text
+
+
+def test_a_companion_comes_home_with_the_user_unless_the_line_says_they_part(client, barkeep, provider):
+    at_work(client)
+    script(provider, 'The bar is dim and nearly empty.', 'Mira looks up from the taps. "You came."')
+    say(client, 'I look around.', 'story-0001')
+    # Walking home in the middle of talking with her: she comes along, and is told whose home it is.
+    script(provider, 'The two of you step out into the evening.', '"Lead the way," Mira says.')
+    say(client, 'Mira and I walk back to my place.', 'story-0002')
+    scene = ok(client.get('/api/story'))['scene']
+    assert scene['place']['home'] and scene['around'] == ['Mira']
+    narrator, own = provider.requests[-2], provider.requests[-1]
+    assert "Place: The user's own home, in" in narrator['prompt'] and 'Mira speaks and acts for' in narrator['prompt']
+    assert "Place: The user's own home, in" in own['prompt'] and 'at Your home' not in own['messages'][-1]['content']
+    assert "You are Mira, in person with the user at the user's own home." in own['messages'][-1]['content']
+    # Back at the bar, a line that says goodnight and walks home leaves her there: only the narrator answers.
+    at_work(client)
+    script(provider, 'Mira nods from behind the bar.', '"Back so soon?"')
+    say(client, 'I sit at the bar.', 'story-0003')
+    before = len(provider.requests)
+    script(provider, 'The street is quiet on your way back.')
+    sent = say(client, '"Goodnight, Mira." I walk home.', 'story-0004')
+    assert [row['role'] for row in sent['replies']] == ['narrator'] and len(provider.requests) == before + 1
+    scene = ok(client.get('/api/story'))['scene']
+    assert scene['place']['home'] and scene['around'] == [] and 'Mira speaks' not in provider.requests[-1]['system']
+
+
+def test_start_the_scene_turns_to_a_companion_who_is_already_here(client, barkeep, provider):
+    at_work(client)
+    script(provider, 'The bar is quiet this early.', 'Mira looks up from the taps. "You again."')
+    # Nothing is said as the user: the models read a line said for them and the screen does not show it.
+    sent = ok(client.post('/api/story/begin', json={'client_id': 'story-0001'}))
+    assert sent['message']['hidden'] == 1 and sent['message']['text'] == 'I turn to Mira.'
+    assert [row['role'] for row in sent['replies']] == ['narrator', 'companion']
+    # With nobody they know in the scene there is nobody to turn to.
+    ok(client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': 'patterson-park'}))
+    refused = client.post('/api/story/begin', json={'client_id': 'story-0002'})
+    assert refused.status_code == 409 and refused.json()['detail'] == 'Nobody you know is here to turn to.'

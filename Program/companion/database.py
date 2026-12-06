@@ -482,6 +482,17 @@ ADDED_COLUMNS = (
     # A trip or visit the user took off Today as never planned (companion/life/long_distance.py `remove`): status
     # 'cancelled' with no cancelled_at, so nobody in the story calls it off; this says when, for Undo.
     ('trips', 'removed_at', 'TEXT'),
+    # Telling the Story's latest reply again (companion/story_again.py): on the narrator's reply, how the people it
+    # changed were before it (JSON), so a retelling starts from there. Only the latest reply holds any.
+    ('story_messages', 'met_before', 'TEXT'),
+    # On the user's latest line: the tellings of its replies that are not in the story, each with what it had done,
+    # and the place of the one that is (JSON; companion/story_again.py), for the pager under the reply.
+    ('story_messages', 'told_before', 'TEXT'),
+    # On the user's line, when it was for one person alone (companion/story_private.py `kept`): who, so a companion
+    # it was not for is not told of it in their chat either. NULL is a line said in the open.
+    ('story_messages', 'private_for', 'TEXT'),
+    # A reply the service stopped at the reply limit, trimmed to its last full sentence (companion/story_cut.py).
+    ('story_messages', 'cut', 'INTEGER NOT NULL DEFAULT 0'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

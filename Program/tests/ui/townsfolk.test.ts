@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formerly, townLeft, townMet, townNow, townRole } from '../../src/features/today/townText.ts'
+import { adultSideText, formerly, townLeft, townMet, townNow, townRole } from '../../src/features/today/townText.ts'
 
 const place = { id: 'claddagh', name: 'The Claddagh Pub', kind: 'bar', neighborhood: 'canton' }
 
@@ -38,4 +38,17 @@ test('someone who left town is spoken of as gone, in the past tense', () => {
     'Electrician, used to live in Canton')
   assert.equal(formerly('Librarian at Enoch Pratt Light Street Branch'), 'Formerly a librarian')
   assert.equal(formerly('Office clerk'), 'Formerly an office clerk')
+})
+
+test('the adult side stays folded to what the companion has learned until the user opens it', () => {
+  const all = { orientation: 'bisexual', level_label: 'Curious', drive_label: 'Average', interest_labels: ['Body worship', 'Trading fantasies'] }
+  // Someone just met: nothing on its own, whether or not all of it can be shown.
+  assert.equal(adultSideText({ orientation: null, adult_side: null }, false), '')
+  assert.equal(adultSideText({ orientation: null, adult_side: all }, false), '')
+  // Someone the companion knows well: only who they seem drawn to.
+  assert.equal(adultSideText({ orientation: 'bisexual', adult_side: all }, false), 'Seems to be bisexual.')
+  assert.equal(adultSideText({ orientation: 'bisexual', adult_side: null }, true), 'Seems to be bisexual.')
+  // Opened: all of it.
+  assert.equal(adultSideText({ orientation: null, adult_side: all }, true), 'Bisexual; curious, average drive. Into: body worship, trading fantasies.')
+  assert.equal(adultSideText({ orientation: 'straight', adult_side: { ...all, orientation: 'straight', interest_labels: [] } }, true), 'Straight; curious, average drive.')
 })
