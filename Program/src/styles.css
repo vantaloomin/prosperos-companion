@@ -2066,6 +2066,15 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .chat-retro.retro-dark .group-note { color: var(--muted); }
 .chat-retro .group-people { margin: 0 6px; background: var(--surface); }
 .chat-novel .group-note { font-family: var(--read-font); font-style: italic; }
+/* A moment while the two of them are out (companion/life/out_moments.py): a line of the scene, never a card. Centered
+   italic in Bubbles and Community, in the column in Feed, a system line in Retro IM, and narration in Visual novel,
+   where the stage carries it too while it is the newest thing said (Iris, 2026-11-03). */
+.scene-line { font-style: italic; }
+.chat-feed .scene-line { margin: 0 0 24px; max-width: none; text-align: left; font-family: var(--read-font); font-size: 0.9375rem; }
+.chat-retro .scene-line::before { content: '*** '; }
+.novel-caption { position: absolute !important; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: min(92%, 640px); margin: 0; padding: 6px 14px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text); font-family: var(--read-font); font-style: italic; font-size: 0.9375rem; line-height: 1.45; text-align: center; }
+/* Never more than three lines, so a long moment cannot cover their face on a phone; the transcript has it whole. */
+.novel-caption span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 @media (max-width: 720px) {
   .groups-header { padding: 12px 16px 8px; }
   .groups-list { padding: 0 8px 24px; }

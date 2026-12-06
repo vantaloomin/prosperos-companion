@@ -1507,6 +1507,25 @@ companion is told (`told`), who walked in, and its odds. `GET /api/life/outings`
 on; Today shows them on the outing under "Why it went this way". Nothing is
 dealt at a wedding, a big day, an evening with their people, a proposal or a drop-in at their work.
 
+**In chat.** The moment is part of the conversation, as a line of its own between the user's message and the reply
+it led to (the 1.6 wording test settled the words; `out_moments.NOW` and `KEPT`):
+
+- The companion is told once, in brackets after the user's words in the message being answered: what happened, that
+  the user saw it too and it is nobody's doing, to react once in their own way and still answer, and to add nothing
+  that comes next. Another reply to the same message is told the same. Afterwards the moment stays with that message
+  as a short bracketed line, never as a line in the companion's own turn. Someone who walks in is "Their close friend
+  Michael" on screen and "Your close friend Michael" to the companion.
+- A user message's view carries `moment` (`{id, text}`) while it has one. The chat shows it as a scene line under
+  the message in every chat style (a caption on the stage in Visual novel as well), plain text and part of the
+  transcript: the chat export has it as a note line, and conversation search finds it (a result with `role`
+  `moment` whose `id` is the user's message).
+- `POST /api/life/moments/{id}/remove` takes a moment out of the chat (`{id, removed: true}`; 404 when it is not
+  in this chat). The line goes, the companion is no longer told about it, and the outing on Today stops listing it.
+  It still counts for pacing, so another does not come straight after. `POST /api/life/moments/{id}/restore` puts
+  it back (`{id, text, removed: false}`). The chat offers it as "Remove what happened" on the reply that followed,
+  asks for another reply when that reply is the newest (the earlier answer stays in the pager), and its notice has
+  Undo, which puts the line back and shows the earlier answer again.
+
 ### Trips
 
 Every few weeks a companion with money to spare may book a weekend, or a long weekend around a

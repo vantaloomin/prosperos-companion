@@ -14,7 +14,7 @@ import { lastHeld, shownAt, waitsUntilLater } from './held'
 import { LinkNotes } from './LinkNotes'
 import { SentPictures } from './SentPictures'
 import { usePortrait } from './portrait'
-import { defaultVersion, leadVersions, rerollable, shownAttempt, statusDetail, unfinished, type Turn } from './turns'
+import { defaultVersion, leadVersions, rerollable, sceneRemover, shownAttempt, statusDetail, unfinished, type Turn } from './turns'
 import { pinnedIn, VoiceActions } from './voicePins'
 import { alternatives, MIX, useModelSwitch } from '../settings/models/useModelSwitch'
 
@@ -38,6 +38,8 @@ interface Props {
   onBranch: (message: Message) => void
   /** Keep this message, yours or theirs, as a shared moment (it counts toward closeness). */
   onMoment: (message: Message) => void
+  /** Take out the moment the world dropped in after this message of the user's (companion/life/out_moments.py). */
+  onRemoveScene: (message: Message) => void
   /** Their texting style sends short bursts: each paragraph is its own bubble. */
   bursts: boolean
   /** A message found by search: shown even when it is not the default attempt, and marked. */
@@ -60,7 +62,7 @@ function Actions({ text }: { text: string }) {
 }
 
 /** Memoized: while a reply streams, only the turn it belongs to re-renders, however long the transcript. */
-export const TurnView = memo(function TurnView({ turn, name, live, isLatest, busy, onRetry, onChoose, onStop, onRemember, onDecline, onEdit, onBranch, onMoment, bursts, highlight, newest, followUp }: Props) {
+export const TurnView = memo(function TurnView({ turn, name, live, isLatest, busy, onRetry, onChoose, onStop, onRemember, onDecline, onEdit, onBranch, onMoment, onRemoveScene, bursts, highlight, newest, followUp }: Props) {
   const [chosen, setChosen] = useState<string | null>(null)
   const [switched, setSwitched] = useState<string | null>(null)
   const shown = shownAttempt(turn, isLatest, chosen, highlight)
@@ -74,15 +76,25 @@ export const TurnView = memo(function TurnView({ turn, name, live, isLatest, bus
       ))}
       <TurnUser turn={turn} name={name} highlight={highlight} onRemember={onRemember} onDecline={onDecline} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} />
       {turn.user?.crisis_help && <CrisisNote />}
+      <SceneLine message={turn.user} />
       {shown && (
         <Reply message={shown} found={highlight === shown.id} name={name} text={live[shown.id] ?? shown.text} position={turn.attempts.length > 1 ? [index, turn.attempts.length] : null}
-          onPage={(step) => setChosen(choose(turn.attempts[index + step], onChoose))} onStop={onStop} onRemember={onRemember} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} bursts={bursts} />
+          onPage={(step) => setChosen(choose(turn.attempts[index + step], onChoose))} onStop={onStop} onRemember={onRemember} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} bursts={bursts}
+          scene={sceneRemover(turn, busy, onRemoveScene)} />
       )}
       {!busy && <TurnRetry turn={turn} isLatest={isLatest} shown={shown} followUp={followUp} onSwitched={setSwitched} onRetry={(id, profileId) => { setChosen(null); onRetry(id, profileId) }} />}
       <SwitchedNote name={switched} show={isLatest && shown?.status !== 'complete'} />
     </>
   )
 })
+
+/** What happened around the two of them just then (companion/life/out_moments.py): a line of the scene between the
+ * user's message and the reply that reacts to it. No speaker, no chrome, nothing to tap; plain text to a screen reader
+ * (Iris, 2026-11-03). */
+function SceneLine({ message }: { message: Message | null }) {
+  if (!message?.moment || message.redacted) return null
+  return <p className="group-note scene-line" role="note">{message.moment.text}</p>
+}
 
 /** After Try with: which model answers in chat now. Gone once a reply comes through (Iris). */
 function SwitchedNote({ name, show }: { name: string | null; show: boolean }) {
@@ -197,20 +209,26 @@ function UserMessage({ message, name, found, settled, onRemember, onDecline, onE
   )
 }
 
-interface ReplyProps { message: Message; found: boolean; name: string; text: string; position: [number, number] | null; onPage: (step: number) => void; onStop: (id: string) => void; onRemember: Act; onEdit: Act; onBranch: Act; onMoment: Act; bursts: boolean }
+interface ReplyProps {
+  message: Message; found: boolean; name: string; text: string; position: [number, number] | null; onPage: (step: number) => void; onStop: (id: string) => void; onRemember: Act; onEdit: Act; onBranch: Act; onMoment: Act; bursts: boolean
+  /** The reply answers a message a moment followed: takes the moment out, from the reply's menu. */
+  scene?: () => void
+}
 
-function Reply({ message, found, name, text, position, onPage, onStop, onRemember, onEdit, onBranch, onMoment, bursts }: ReplyProps) {
+function Reply({ message, found, name, text, position, onPage, onStop, onRemember, onEdit, onBranch, onMoment, bursts, scene }: ReplyProps) {
   const note = statusDetail(message)
   const held = useHeld(message)
   // A reply being written while they are away stays out of sight: no typing dots, no Stop.
   const streaming = message.status === 'streaming' && !held
-  const actions = withVoice(replyActions(message, streaming, { onRemember, onEdit, onBranch, onMoment }), message, useContext(VoiceActions))
+  const own = withVoice(replyActions(message, streaming, { onRemember, onEdit, onBranch, onMoment }), message, useContext(VoiceActions))
+  const away = sceneActions(message, streaming, scene)
+  const actions = [...own, ...away]
   const edit = usePhotoEdit(message.id, message.photo)
   // On a phone the sidecar is one more entry in the sheet rather than a small icon on every reply. New picture comes
   // first, and Remove picture last, as taking something away does on iOS and Android.
   const [reroll, remove] = photoActions(edit)
-  const sheet = useMessageSheet(message, [...reroll, ...(message.status === 'complete' && actions.length
-    ? [...actions, ['Ask the sidecar', <Lightbulb key="icon" aria-hidden="true" />, (item: Message) => sidecar.ask(item)] as Action] : actions), ...remove],
+  const sheet = useMessageSheet(message, [...reroll, ...(message.status === 'complete' && own.length
+    ? [...own, ['Ask the sidecar', <Lightbulb key="icon" aria-hidden="true" />, (item: Message) => sidecar.ask(item)] as Action] : own), ...away, ...remove],
   edit.thumbnail)
   // Until they get back to the user there is nothing to see; a holding text they sent meanwhile is its own message.
   if (held) return null
@@ -248,6 +266,7 @@ function ReplyTools({ message, position, streaming, onPage, onStop, actions, onS
 }
 
 const MOMENT = 'Keep as a shared moment'
+const REMOVE_SCENE = 'Remove what happened'
 
 /** A finished reply can be reworded, remembered (what they said about themselves, companion/self_facts.py) or kept
  * as a shared moment. One the user stopped, or the model cut short, can be finished by hand with Edit; one that
@@ -276,6 +295,13 @@ function withVoice(actions: Action[], message: Message, voice: ContextType<typeo
     ? ['Unpin their voice', <PinOff key="icon" aria-hidden="true" />, voice.toggle]
     : ['Pin their voice', <Pin key="icon" aria-hidden="true" />, voice.toggle]
   return [actions[0], action, ...actions.slice(1)]
+}
+
+/** "Remove what happened" on the reply that answered it, for a moment that was wrong for the scene: after the reply's own
+ * actions, as taking something away is. */
+function sceneActions(message: Message, streaming: boolean, scene?: () => void): Action[] {
+  if (!scene || streaming || message.redacted || message.status === 'withheld') return []
+  return [[REMOVE_SCENE, <Trash2 key="icon" aria-hidden="true" />, scene, 'danger']]
 }
 
 /** What follows a reply once it shows: the picture it sent and a note on how it ended. The note is the app speaking,

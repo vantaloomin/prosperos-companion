@@ -6,8 +6,10 @@ import { usePortrait } from './portrait'
 /**
  * The Visual novel style's stage: their profile picture, else their first appearance picture, or their initial when there is none yet,
  * in front of the latest photo they sent as the scene. The photo itself is in the reply too, with its description.
+ * `scene` is the moment that just happened around them (companion/life/out_moments.py), as a narration caption while
+ * it is the newest thing in the chat; the transcript below carries the same line, so the stage stays decorative.
  */
-export function NovelStage({ name, photoId }: { name: string; photoId: string | null }) {
+export function NovelStage({ name, photoId, scene: caption }: { name: string; photoId: string | null; scene?: string }) {
   const references = useReferences()
   const portrait = usePortrait()
   const first = references.data?.references.find((reference) => reference.role !== 'excluded')
@@ -17,6 +19,7 @@ export function NovelStage({ name, photoId }: { name: string; photoId: string | 
     <div className="novel-stage" aria-hidden="true">
       {scene && <img className="novel-scene" src={imageFile(scene)} alt="" />}
       {picture ? <img src={picture} alt="" /> : <span className="novel-figure">{name.slice(0, 1).toUpperCase()}</span>}
+      {caption && <p className="novel-caption"><span>{caption}</span></p>}
     </div>
   )
 }
