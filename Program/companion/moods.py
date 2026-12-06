@@ -16,7 +16,8 @@ is about. All by rules, never a model:
   engine, their day going off plan. Everyday moods stay mild.
 - The user's words move it a step (`from_user`): care or an apology lifts a low mood, words that sting build up by
   the Rough patches slider (`stung`: a bit irritable first on true to life, then a little hurt, angry only with a
-  temper), and teasing never stings (`teasing`). Their own chat gets it as a per-reply note (`chat_lines`) that
+  temper), and teasing never stings (`teasing`). How hard they land fits who hears them (`landing`, 1.6): their
+  stress and warmth sliders, how close the two are, and Their moods on deeply felt. It never goes past the ladder. Their own chat gets it as a per-reply note (`chat_lines`) that
   colors their tone.
 - Talking it through clears it (`from_reply`): when they are upset with the user and their own reply says it's
   alright now ("I understand", "we're good", the phrases that accept an apology), it's made up and they're calm.
@@ -162,7 +163,8 @@ def stored(connection, key: str, now) -> dict | None:
     if lasting:
         intensity = row['intensity'] - eased(nights, chosen)
     else:
-        intensity = row['intensity'] - int((now - parse(row['updated_at'])) / FADE)
+        # Words that landed hard (`landing`) take twice as long to fade.
+        intensity = row['intensity'] - int((now - parse(row['updated_at'])) / (FADE * (2 if row['weight'] else 1)))
     return {**row, 'intensity': intensity} if intensity > 0 else None
 
 
@@ -225,19 +227,21 @@ def current(connection, key: str, now) -> dict | None:
 
 
 def save(connection, key: str, feeling: str, intensity: int, target: str | None, reason: str, now,
-         since: str | None = None):
+         since: str | None = None, weight: int = 0):
     """Sets someone's mood. `since` marks one from something big, as the local day it began (True for today): it
-    lingers over a night or two (`stored`). Nothing is kept with moods off."""
+    lingers over a night or two (`stored`). `weight` 1 marks one the user's words left on someone they land hard on
+    (`landing`): it fades half as fast. Nothing is kept with moods off."""
     if not level(connection):
         return
     feeling, intensity = capped(feeling, intensity, temper(connection, key) > 0)
     today = local_day(connection, key, now)
     connection.execute(
-        'INSERT INTO moods (holder, feeling, intensity, target, reason, day, furious_replies, updated_at, since) '
-        'VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT(holder) DO UPDATE SET feeling=excluded.feeling, '
+        'INSERT INTO moods (holder, feeling, intensity, target, reason, day, furious_replies, updated_at, since, '
+        'weight) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?) ON CONFLICT(holder) DO UPDATE SET feeling=excluded.feeling, '
         'intensity=excluded.intensity, target=excluded.target, reason=excluded.reason, day=excluded.day, '
-        'furious_replies=0, updated_at=excluded.updated_at, since=excluded.since',
-        (key, feeling, intensity, target, reason[:300], today, stamp(now), today if since is True else since))
+        'furious_replies=0, updated_at=excluded.updated_at, since=excluded.since, weight=excluded.weight',
+        (key, feeling, intensity, target, reason[:300], today, stamp(now), today if since is True else since,
+         int(weight > 0)))
 
 
 def furious(mood: dict | None) -> bool:
@@ -499,12 +503,41 @@ def from_user(connection, key: str, text: str, now) -> bool:
         return False
     if not KIND.search(text) and not (mood['target'] == USER and apologises(text)):
         return False
-    if mood['intensity'] <= 1:
+    # Care from someone whose words land hard lifts it two steps.
+    left = mood['intensity'] - (2 if landing(connection, key, now) > 0 else 1)
+    if left <= 0:
         save(connection, key, 'calm', 1, None, 'you cheered them up', now)
     else:
-        save(connection, key, mood['feeling'], mood['intensity'] - 1, mood['target'], mood['reason'], now,
-             since=mood.get('since'))
+        save(connection, key, mood['feeling'], left, mood['target'], mood['reason'], now, since=mood.get('since'),
+             weight=mood.get('weight', 0))
     return True
+
+
+# Nudges that fit them (Hit List #92): how hard the user's words land depends on who hears them and who says them.
+# Someone steady takes less to heart and someone who feels everything more (their "How they handle stress" slider);
+# words from someone they barely know weigh less and from someone close more (the closeness stage); someone warm
+# gives a jab the benefit of the doubt; and Their moods on deeply felt adds one. Light is as before 1.6.
+DISTANT, CLOSE = 2, 4  # Closeness stages: up to "Getting to know each other", and from "Close".
+SOFT, PLAIN, HARD = -1, 0, 1
+
+
+def landing(connection, key: str, now, sting: bool = False) -> int:
+    """How hard the user's words land on them: SOFT, PLAIN or HARD. What it changes stays inside the Rough patches
+    ladder (`stung`): soft, a sting never gets past the ladder's first step; hard, the hurt or anger past that first
+    step fades half as fast, and care lifts a low mood two steps where it lifts one."""
+    companion = by_id(connection, key.removeprefix('companion:')) if key.startswith('companion:') else None
+    chosen = level(connection)
+    if chosen < TRUE_TO_LIFE or companion is None or not companion.get('active_timeline_id'):
+        return PLAIN
+    from companion.memory import closeness
+    from companion.world import personality
+    traits = personality.levels_of(companion['version']['definition'].get('personality_sliders') or {})
+    stage = closeness.state(connection, companion, now)['level']
+    total = (traits.get('stress', personality.MIDDLE) - personality.MIDDLE) + (stage >= CLOSE) - (stage <= DISTANT) \
+        + (chosen >= DEEPLY_FELT)
+    if sting and traits.get('warmth', personality.MIDDLE) > personality.MIDDLE:
+        total -= 1
+    return max(SOFT, min(HARD, total))
 
 
 # Teasing, not stinging (Vanta's tester, 2026-11-09: a shared joke from day one made Sett angry halfway through a date).
@@ -565,12 +598,18 @@ def stung(connection, key: str, now) -> bool:
         steps += [(top[0], level) for level in range(1, top[1] + 1)]
     else:
         steps.append((ladder[-1], 1))
+    weight = landing(connection, key, now, sting=True)
+    if weight < PLAIN:
+        steps = steps[:1]  # It lands softly: never past the first step.
     mood = stored(connection, key, now)
     at = (mood['feeling'], mood['intensity']) if mood and mood['target'] == USER else None
     nxt = steps[steps.index(at) + 1] if at in steps[:-1] else (None if at in steps else steps[0])
     if nxt is None:
         return False
-    save(connection, key, nxt[0], nxt[1], USER, 'something you said stung', now)
+    # The first step is a warning and fades as it always did, so words build up no faster than before; only past it
+    # does a sting that landed hard take longer to pass.
+    save(connection, key, nxt[0], nxt[1], USER, 'something you said stung', now,
+         weight=weight if nxt != steps[0] else PLAIN)
     return True
 
 
@@ -625,7 +664,8 @@ def from_reply(connection, key: str, text: str, now) -> bool:
             or len((text or '').split()) < MADE_UP_WORDS or not made_up(text)):
         return False
     if mood['intensity'] > 1 and NOT_YET.search(rough_patches.plain(text)):
-        save(connection, key, mood['feeling'], mood['intensity'] - 1, USER, mood['reason'], now, since=mood['since'])
+        save(connection, key, mood['feeling'], mood['intensity'] - 1, USER, mood['reason'], now, since=mood['since'],
+             weight=mood['weight'])
     else:
         save(connection, key, 'calm', 1, None, 'you talked it through', now)
     return True

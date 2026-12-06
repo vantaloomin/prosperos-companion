@@ -498,6 +498,9 @@ ADDED_COLUMNS = (
     # cause), 3 deeply felt. `since` on a mood is the local day a lingering one began; NULL clears overnight.
     ('life_settings', 'moods_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (moods_realism BETWEEN 0 AND 3)'),
     ('moods', 'since', 'TEXT'),
+    # Nudges that fit them (Hit List #92): 1 on a mood the user's words left on someone they land hard on, which
+    # fades half as fast (companion/moods.py `landing`).
+    ('moods', 'weight', 'INTEGER NOT NULL DEFAULT 0'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition
