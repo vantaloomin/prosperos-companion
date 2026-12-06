@@ -851,6 +851,20 @@ def recall_items(connection, companion, now) -> list[dict]:
             if not item['unfolding'] and item['beats'][-1]['on'] < pinned]
 
 
+def news_reason(told: str, day: str, today: date) -> str:
+    """Why a first text tells a beat: one of today "just happened"; one from an earlier day names it. The lunch the two
+    had the day before, sent the next evening as "just happened", was told as that day's in 8 replies of 8 on the
+    tester's world, with Sett at work and her at home; 0 of 16 with the day named (A/B, tester 2026-12-06)."""
+    if day >= today.isoformat():
+        return f'Something just happened in your life: {told} Tell the user, the way you would text a friend. Do not ' \
+            'add what happens next.'
+    then = date.fromisoformat(day)
+    named = f'{then:%A} {then:%B} {then.day}'
+    when, short = (f'yesterday, {named}', 'yesterday') if (today - then).days == 1 else (f'on {named}', then.strftime('%A'))
+    return f'Something happened in your life {when} (not today): {told} Tell the user, the way you would text a ' \
+        f'friend, as something from {short}. Do not add what happens next.'
+
+
 def fresh_beats(connection, companion, now) -> list[tuple[str, dict]]:
     """Beats that happened today or yesterday, for a first message: (trigger key, beat)."""
     yesterday = (local_today(companion, now) - timedelta(days=1)).isoformat()

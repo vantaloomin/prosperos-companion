@@ -33,7 +33,7 @@ from datetime import date, datetime, time, timedelta
 from functools import cache
 from pathlib import Path
 
-from companion import moods, observer
+from companion import moods, observer, texting
 from companion.characters import by_id, current
 from companion.clock import parse, stamp, zone
 from companion.database import decode, many, optional, settings
@@ -825,7 +825,7 @@ def pronouns_of(focus: dict) -> str:
 
 
 def usable(text: str, name: str) -> str | None:
-    text = ' '.join(text.strip().strip('"').split())
+    text = ' '.join(texting.unquoted(text).split())
     first = first_name(name)
     if not text or len(text) > ENTRY_LIMIT or CLOCK.search(text) or first.casefold() not in text.casefold():
         return None
