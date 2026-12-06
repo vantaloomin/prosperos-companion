@@ -581,6 +581,8 @@ export interface LifeSettings {
   onward_realism: number
   /** Moments when you're out (companion/life/out_moments.py): 0 off, 1 now and then, 2 true to life, 3 eventful. */
   moments_out: number
+  /** When you try something in the Story (companion/story_attempts.py): 0 off (the narrator decides), 1 forgiving, 2 true to life, 3 hard. */
+  story_odds: number
   /** Weather (companion/world/skies.py), kept in this world only like its drama: 0 gentle, 1 true to life, 2 stormy. */
   weather_realism: number
   /** Whether this world has weather for the Weather step: false aboard a ship or station, or in a city with no climate. */

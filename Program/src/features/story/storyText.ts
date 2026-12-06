@@ -219,3 +219,14 @@ export function toldAgain(messages: StoryMessage[], line: StoryMessage, text?: s
   return messages.filter((message) => message.reply_to !== line.id || (failed && !text && message.status !== 'failed'))
     .map((message) => (message.id === line.id && text ? { ...message, text } : message))
 }
+
+/** Settings > Realism > When you try something (companion/story_attempts.py): how hard the world is on what you try
+ * in your story, by fixed dice; Off leaves it to the narrator, as before. */
+export const TRY_LEVELS = [
+  { label: 'Off', hint: 'The narrator decides, and most things work.' },
+  { label: 'Forgiving', hint: 'Most things work. Now and then one only half works.' },
+  { label: 'True to life', hint: 'About half work outright. The rest half work, or don\'t.' },
+  { label: 'Hard', hint: 'The world pushes back, and tries often fall short.' },
+]
+
+export const TRY_TIP = 'In Story, when you try something that might not work (climb the wall, talk your way in, pick the lock), fixed dice decide how it goes and the narrator plays it out. Doing it carefully helps, and so does your Persona page saying you know how. Another reply tells the same outcome another way.'

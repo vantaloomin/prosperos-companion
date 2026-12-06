@@ -74,7 +74,7 @@ test('everything that dials realism down is on the Realism tab, and search finds
   // Drama is each world's own (companion/life/world_drama.py), set on Realism in that world.
   const drama = searchSettings('drama', true).map((match) => match.section.heading)
   assert.ok(drama.includes('pace-heading') && !drama.includes('world-life-heading'))
-  for (const query of ['never closer than', 'closeness', 'cooling', 'hidden values', 'moods', 'odds', 'paced replies', 'off plan', 'realism', 'haircut', 'hair colour', 'pets', 'vet', 'life admin', 'guests', 'retirement', 'mortgage', 'moving on', 'moments when you are out', 'walks in']) {
+  for (const query of ['never closer than', 'closeness', 'cooling', 'hidden values', 'moods', 'odds', 'paced replies', 'off plan', 'realism', 'haircut', 'hair colour', 'pets', 'vet', 'life admin', 'guests', 'retirement', 'mortgage', 'moving on', 'moments when you are out', 'walks in', 'when you try something', 'how hard the world is']) {
     assert.ok(tab(query).length && tab(query).every((id) => id === 'realism'), query)
   }
   assert.equal(pickTab('realism', true), 'realism')
@@ -82,7 +82,7 @@ test('everything that dials realism down is on the Realism tab, and search finds
 
 test('realism presets match the settings they set, and a new world starts on real life', async () => {
   const { REALISM_PRESETS, matchPreset } = await import('../../src/features/settings/presetChoices.ts')
-  const life = { drama: 1, paced_replies: true, day_shifts: true, on_her_mind: true, upkeep_realism: 2, kitchen_realism: 2, looks_realism: 2, pets_realism: 2, pets_can_die: true, admin_realism: 2, work_realism: 2, guests_realism: 2, media_realism: 2, memes_realism: 2, hobbies_realism: 2, aims_realism: 2, together_realism: 2, onward_realism: 2, weather_realism: 1, rough_patches_realism: 2, steps_pace: 2, friends_fall: true, breakups: true, love_life: 2, life_turns: 2, growing_families: 2, family_life: 2, family_shapes: 2, people_pass_away: false, loss: 2, politics_realism: 2, trolls_realism: 1, inner_voice: 2, their_look: 2, waking_realism: 2, read_pace: 2, shared_storylines: 2, moods_realism: 2, moments_out: 2 } as unknown as LifeSettings
+  const life = { drama: 1, paced_replies: true, day_shifts: true, on_her_mind: true, upkeep_realism: 2, kitchen_realism: 2, looks_realism: 2, pets_realism: 2, pets_can_die: true, admin_realism: 2, work_realism: 2, guests_realism: 2, media_realism: 2, memes_realism: 2, hobbies_realism: 2, aims_realism: 2, together_realism: 2, onward_realism: 2, weather_realism: 1, rough_patches_realism: 2, steps_pace: 2, friends_fall: true, breakups: true, love_life: 2, life_turns: 2, growing_families: 2, family_life: 2, family_shapes: 2, people_pass_away: false, loss: 2, politics_realism: 2, trolls_realism: 1, inner_voice: 2, their_look: 2, waking_realism: 2, read_pace: 2, shared_storylines: 2, moods_realism: 2, moments_out: 2, story_odds: 2 } as unknown as LifeSettings
   const fresh = {} as WorkspaceSettings
   assert.equal(matchPreset(life, fresh)?.id, 'real')
   for (const preset of REALISM_PRESETS) {
@@ -97,6 +97,8 @@ test('realism presets match the settings they set, and a new world starts on rea
   assert.deepEqual(REALISM_PRESETS.map((preset) => [preset.id, preset.life.politics_realism]), [['real', 2], ['drama', 3], ['easy', 1], ['strings', 2]])
   // Moments when you're out (v1.6): true to life on real life, now and then on an easy one, eventful with the drama.
   assert.deepEqual(REALISM_PRESETS.map((preset) => [preset.id, preset.life.moments_out]), [['real', 2], ['drama', 3], ['easy', 1], ['strings', 2]])
+  // When you try something in the Story (v1.6): true to life on real life, forgiving on an easy one, hard with the drama.
+  assert.deepEqual(REALISM_PRESETS.map((preset) => [preset.id, preset.life.story_odds]), [['real', 2], ['drama', 3], ['easy', 1], ['strings', 2]])
   // Trolls and snark on posts: rivals only on real life, off on an easy one, trolls with the drama.
   assert.deepEqual(REALISM_PRESETS.map((preset) => [preset.id, preset.life.trolls_realism]), [['real', 1], ['drama', 3], ['easy', 0], ['strings', 1]])
   // Inner voice (Observer mode, v0.16): true to life on real life, a few thoughts on an easy one.

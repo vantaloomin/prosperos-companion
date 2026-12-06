@@ -23,6 +23,7 @@ from companion import (
     safety,
     secrets,
     story_again,
+    story_attempts,
     story_cast,
     story_chapters,
     story_cut,
@@ -78,6 +79,10 @@ How to narrate:
 at most, then stop where the user can act.
 - Never decide what the user says, does, thinks or feels. Describe, voice the people, and leave the next move \
 to them.
+- Not everything the user tries works. When a note says how something the user tries goes, that is settled: \
+play it out as told.
+- Tell only what the user could see, hear or notice. Never narrate what someone else is privately thinking or \
+feeling; show it in what they do and say.
 - The scene below is fact: the place, the hour, the weather and who is there. Only the people listed are \
 present, apart from unnamed passers-by. Each keeps their own job, mood and manner, and is busy if their \
 listing says so.
@@ -555,7 +560,7 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
     chat = model_messages(rows, max(budget, 2000), {item['id']: item['pronouns'] for item in view['companions']},
                           story_private.tags(rows, view, skip=latest['id']))
     chat = noted(chat, scene_, '' if aside else authors_note.prompt_text(connection, 'story'))
-    ask = None
+    ask = tried = None
     if not aside:
         # What the line whispers or shows to one person is for them alone (companion/story_private.py).
         chat = story_private.after(chat, None if latest.get('hidden') else story_private.read(
@@ -565,7 +570,10 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
         # Someone the user asks out answers by their own rules; the narrator plays it out (story_pursuit.py).
         ask = story_pursuit.ask(connection, view, latest['text'])
         chat = story_pursuit.after(chat, ask)
-    return {'system': system, 'messages': chat, 'people': view['people'], 'view': view, 'ask': ask,
+        # Anything else the line tries goes as fixed dice say; the narrator plays it out (story_attempts.py).
+        tried = story_attempts.attempt(connection, view, latest, asked=ask is not None)
+        chat = story_attempts.after(chat, tried)
+    return {'system': system, 'messages': chat, 'people': view['people'], 'view': view, 'ask': ask, 'tried': tried,
             'city_id': view['city']['id'], 'day': datetime.fromisoformat(view['local_time']).date()}
 
 
@@ -626,6 +634,7 @@ async def narrate(state, user: dict) -> tuple[dict, dict]:
                    cut=cut)
         if status == 'complete':
             story_pursuit.settle(connection, add, packet['ask'], user, packet['city_id'], database.now(), packet['day'])
+            story_attempts.settle(connection, add, packet['tried'], user, database.now())
             story_again.keep(connection, told, before)
         return told, packet['view']
 
