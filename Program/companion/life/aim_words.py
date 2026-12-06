@@ -9,8 +9,9 @@ import re
 from datetime import date, timedelta
 
 from companion.clock import zone
-from companion.database import decode, optional
+from companion.database import decode, many, optional
 from companion.life import aims, hobbies
+from companion.world.generators import pick
 
 # How far along they are, as the line and the first text say it ("you are about halfway there").
 STAGE_WORDS = ('just beginning', 'gaining ground', 'about halfway there', 'nearly there')
@@ -68,8 +69,8 @@ def shown(connection, timeline_id: str, today: date) -> dict | None:
 def latest(connection, aim: dict, today: date) -> dict | None:
     """What last moved it: a step, a stage, a setback, or what finished it."""
     return optional(connection, "SELECT * FROM aim_log WHERE aim_id=? AND kind IN ('step', 'stage', 'setback', "
-                    "'achieved') AND local_date<=? ORDER BY local_date DESC, created_at DESC LIMIT 1",
-                    (aim['id'], today.isoformat()))
+                    f"'achieved') AND {aims.REAL.format('')} AND {aims.AS_WORDED.format('')} AND local_date<=? "
+                    'ORDER BY local_date DESC, created_at DESC LIMIT 1', (aim['id'], today.isoformat()))
 
 
 def line(aim: dict, last: dict | None, today: date) -> str:
@@ -138,7 +139,8 @@ def news_due(connection, companion: dict, now) -> list:
         return []
     today = local.date()
     row = optional(connection, 'SELECT l.*, a.text AS aim FROM aim_log l JOIN aims a ON a.id=l.aim_id WHERE '
-                   "l.timeline_id=? AND l.kind IN ('stage', 'achieved') AND l.local_date>=? AND l.local_date<=? AND "
+                   f"l.timeline_id=? AND l.kind IN ('stage', 'achieved') AND {aims.REAL.format('l.')} AND "
+                   f"{aims.AS_WORDED.format('l.')} AND l.local_date>=? AND l.local_date<=? AND "
                    "a.status IN ('active', 'achieved') AND a.stage=l.stage ORDER BY l.local_date DESC, l.created_at "
                    'DESC LIMIT 1', (companion['active_timeline_id'], (today - timedelta(days=FRESH_DAYS)).isoformat(),
                                     today.isoformat()))
@@ -146,3 +148,60 @@ def news_due(connection, companion: dict, now) -> list:
         return []
     day = when(date.fromisoformat(row['local_date']), today)
     return [Trigger(news_key(connection, row), 'aim_news', reason(row, day), template(row, day))]
+
+
+# --- The Feed and Our year so far ---
+
+# Their own post on the day they get there, said around what did it ("I was made charge nurse").
+GOT_THERE = ('I did it. I {did}.', 'It finally happened: I {did}.', 'Still taking it in. I {did}.',
+             'A long time coming, and today I {did}.', 'I {did}. I have wanted to say that for a long time.',
+             '{short} today. Going to be smiling about it all week.')
+POST_HOURS = (17, 22)
+# A stage reached, as Our year so far tells it of them ("Nell got halfway to a place of their own").
+YEAR_WORDS = {1: '{name} made a real start on {aim}', 2: '{name} got halfway to {aim}',
+              3: '{name} got within reach of {aim}'}
+YEAR_KINDS = ('stage', 'achieved', 'ended', 'given_up')
+
+
+def moved(connection, timeline_id: str, kinds: tuple, low: str, high: str) -> list[dict]:
+    """What their own life did to their aims between two days, each with the aim as it was worded then: never a
+    change the player made by hand."""
+    return many(connection, "SELECT l.*, COALESCE(json_extract(l.details, '$.words'), a.text) AS aim FROM aim_log l "
+                'JOIN aims a ON a.id=l.aim_id WHERE '
+                f"l.timeline_id=? AND l.kind IN ({', '.join('?' * len(kinds))}) AND {aims.REAL.format('l.')} AND "
+                'l.local_date>=? AND l.local_date<=? ORDER BY l.local_date, l.created_at',
+                (timeline_id, *kinds, low, high))
+
+
+def feed_posts(connection, companion: dict, days: list[date], timezone: str) -> list[dict]:
+    """Their post on the day they achieved what they were working toward."""
+    from companion.life import social
+    if not days or not aims.ACTIVE or not aims.level(connection):
+        return []
+    rows = moved(connection, companion['active_timeline_id'], ('achieved',), days[0].isoformat(), days[-1].isoformat())
+    posts = []
+    for row in rows:
+        seed = f"aim:{row['id']}"
+        did = as_mine(row['text'])
+        # Said short, the way a post is: "Got promoted at work today."
+        short = re.sub(r'^was\b', 'got', did)
+        text = pick(seed, 'line', list(GOT_THERE)).format(did=did, short=short[:1].upper() + short[1:])
+        occurs_at = social.at(date.fromisoformat(row['local_date']), timezone, seed, *POST_HOURS)
+        posts.append(social.own('status', seed, occurs_at, {'text': text, 'tone': 'good', 'cheer': True}))
+    return posts
+
+
+def year_text(row: dict, name: str) -> str:
+    """By name once, then "their": companions are they in the app's own words."""
+    if row['kind'] == 'stage':
+        return YEAR_WORDS[row['stage']].format(name=name, aim=row['aim'])
+    return f"{name} got there: {row['aim']}" if row['kind'] == 'achieved' else f"{name} {row['text']}"
+
+
+def year_items(connection, companion: dict, low: str, high: str, name: str) -> list[dict]:
+    """Our year so far: each stage they reached, the day they got there, and an aim they let go of."""
+    if not aims.ACTIVE:
+        return []
+    return [{'date': row['local_date'], 'text': year_text(row, name)}
+            for row in moved(connection, companion['active_timeline_id'], YEAR_KINDS, low, high)
+            if row['kind'] != 'stage' or row['stage'] in YEAR_WORDS]

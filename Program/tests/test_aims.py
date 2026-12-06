@@ -355,7 +355,7 @@ def test_good_projects_are_steps_and_enough_steps_move_a_stage(client, nell, clo
     found = shown(client)['aim']
     assert found['stage'] == 1 and found['stage_text'] == 'gaining ground'
     assert len(logged(client, 'step')) == aim['per_stage'] - 1 and len(logged(client, 'stage')) == 1
-    assert found['lately'][0] == {'on': found['stage_on'], 'kind': 'stage', 'stage': 1,
+    assert found['lately'][0] == {'on': found['stage_on'], 'kind': 'stage', 'stage': 1, 'by_you': False,
                                   'text': f"wrapped up the ward audit {aim['per_stage'] - 1}, and it went well"}
 
 
@@ -740,7 +740,8 @@ def test_off_nobody_is_working_toward_anything_and_turning_it_on_picks_one(clien
     set_life(client, aims_realism=0)
     reconcile(client)
     client.get('/api/life/hobbies')
-    assert shown(client) == {'level': 0, 'aim': None, 'past': []} and logged(client) == []
+    assert shown(client) == {'level': 0, 'aim': None, 'past': [], 'stages': list(aims.STAGES), 'undo': None}
+    assert logged(client) == []
     with connect(client) as connection:
         companion = require_current(connection)
         timeline_id = companion['active_timeline_id']

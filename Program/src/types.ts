@@ -1790,6 +1790,20 @@ export interface HobbiesView {
   can_add: boolean
 }
 
+/** One thing that moved their aim (aim_log): `by_you` when the player set that stage by hand. */
+export interface AimStep { on: string; kind: 'step' | 'stage' | 'setback' | 'achieved' | 'given_up' | 'ended' | 'cleared'; text: string; stage: number; by_you: boolean }
+/** What a companion is working toward (GET /api/life/working-toward, companion/life/aims.py). `moves` is false when
+ * nothing in their life moves it on and it stays where the player sets it. */
+export interface Aim {
+  id: string; kind: string; kind_label: string; text: string; source: 'written' | 'underway' | 'seeded' | 'user'
+  stage: number; stage_text: string; since: string; stage_on: string; on_hold: boolean; moves: boolean; lately: AimStep[]
+}
+export interface PastAim { id: string; kind: string; text: string; status: 'achieved' | 'ended' | 'given_up' | 'cleared'; since: string; ended_on: string }
+/** `stages` names each stage, the last being achieved; `undo` is the aim the player ended today, to bring back. */
+export interface AimsView { level: number; aim: Aim | null; stages: string[]; past: PastAim[]; undo: string | null }
+/** One change at a time (PUT /api/life/working-toward). */
+export interface AimChange { text?: string; stage?: number; another?: boolean; clear?: boolean; restore?: string }
+
 export interface KitchenView {
   today: string
   diet: string
