@@ -125,7 +125,7 @@ def test_with_the_odds_on_show_every_try_says_its_chance(client, provider, monke
     forced(monkeypatch, 'works')
     provider.replies = [[Chunk('Up and over.'), Chunk('', 'stop')]]
     told = say(client, 'I carefully try to climb over the wall.', 'story-0001')
-    assert told['replies'][-1]['text'] == 'It worked. The chance it would work was 60%.'
+    assert told['replies'][-1]['text'] == 'It worked. It had a 60% chance.'
 
 
 def test_off_out_of_character_and_asking_someone_out_roll_nothing(client, clock, provider, monkeypatch):

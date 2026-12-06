@@ -229,4 +229,4 @@ export const TRY_LEVELS = [
   { label: 'Hard', hint: 'The world pushes back, and tries often fall short.' },
 ]
 
-export const TRY_TIP = 'In Story, when you try something that might not work (climb the wall, talk your way in, pick the lock), fixed dice decide how it goes and the narrator plays it out. Doing it carefully helps, and so does your Persona page saying you know how. Another reply tells the same outcome another way.'
+export const TRY_TIP = 'In Story, when you try something that might not work, fixed dice decide how it goes. Being careful helps, and so does your Persona page saying you know how. Another reply keeps the outcome.'

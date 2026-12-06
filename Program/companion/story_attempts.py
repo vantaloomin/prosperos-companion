@@ -46,7 +46,7 @@ NOTES = {
 }
 # The line the story keeps afterward, for the user. Working needs no line, unless the odds are on show.
 LINES = {'works': 'It worked.', 'partly': 'It only half worked.', 'fails': "It didn't work."}
-CHANCE = ' The chance it would work was {chance}%.'
+CHANCE = ' It had a {chance}% chance.'
 QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»')
 CLAUSE_END = re.compile(r'[.!?;:\n]|,\s*(?:and|but|then|while)\b|\s+(?:and then|but|while|so that)\s+')
 # The user's line says it is a try: "I try to", "I'll attempt to", "trying to"; the rest of the clause is the try.
