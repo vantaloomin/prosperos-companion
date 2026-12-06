@@ -164,15 +164,38 @@ def restore_chosen_backup():
         report_restore(*chosen)
 
 
+def already_open() -> str | None:
+    """Where another running copy of the app has the user's world open (a copy started on another port): its
+    address, or '' when it never said one. None when the world is free."""
+    from companion import world_locks, worlds
+    from companion.identity import database_path
+    lock = world_locks.other(worlds.active_path(database_path()))
+    return None if lock is None else world_locks.address(lock) or ''
+
+
+def reuse_open(address: str, no_browser, page='') -> int:
+    """The user's world is open in a copy on another port: that copy is used, and no second one runs the world."""
+    if not address:
+        print(f'{APP_NAME} is already running with this data folder. Close it first, then retry.', flush=True)
+        return 1
+    print(f'{APP_NAME} is already running at {address} Reusing it; no second server was started.', flush=True)
+    if not no_browser:
+        open_interface(address + page)
+    return 0
+
+
 def serve(listener, url, port, no_browser, page='') -> int:
     import uvicorn
 
-    from companion import logs
+    from companion import logs, world_locks
 
     # No request log: a URL can carry a search query. See companion/logs.py.
     config = uvicorn.Config('companion.main:create_app', factory=True, host=HOST, port=port, access_log=False,
                             timeout_graceful_shutdown=10, log_config=logs.config())
     server = uvicorn.Server(config)
+    # What this copy writes into the lock of the world it holds, and how it stops if that world is taken over.
+    world_locks.PORT[0] = port
+    world_locks.EXIT[0] = lambda: setattr(server, 'should_exit', True)
     stopped = threading.Event()
     if not no_browser:
         threading.Thread(target=open_when_ready, args=(server, stopped, url + page), daemon=True).start()
@@ -216,6 +239,9 @@ def main(argv=None) -> int:
     if listener is None:
         return reuse(url, args.no_browser, page=page)
     with listener:
+        address = already_open()
+        if address is not None:
+            return reuse_open(address, args.no_browser, page)
         move_chosen_data()
         restore_chosen_backup()
         if not prepare_workspace():

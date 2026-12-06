@@ -35,6 +35,30 @@ is stored where it was asked for, never in the world now open. Pages send the wo
 (`X-Companion-World`); a phone still showing the old world gets `409 world_changed` for anything it asks and
 reloads into the new one, rather than writing into it.
 
+## One running copy per world
+
+More than one copy of the app can run on one data folder, each in a world of its own (`companion/world_locks.py`,
+v1.6). Two copies must never open the same world: each would run its background life, and texts, events and
+catch-up would double.
+
+- A copy that opens a world writes `held.json` beside that world's database: its process id, the port it serves on
+  and a heartbeat it writes again every 30 seconds (`main.keep_world`). Leaving the world, or closing the app,
+  removes it.
+- `worlds.start` and `worlds.switch` take the lock before they open a world. A world another running copy holds is
+  refused with `409 world_held` and that copy's `address`, so the page can bring that window forward. The same
+  refusal stops a world open in another window from being deleted. `GET /api/worlds` lists each such world with
+  `elsewhere: {address}`.
+- A lock is stale, and taken over quietly, when the process that wrote it is gone, or when its heartbeat is older
+  than 90 seconds and it no longer answers `/api/health` at its port as the same copy (`copy`). A PC that slept
+  leaves every heartbeat old, which is why a quiet copy is asked first. A copy that finds its world taken over
+  stops.
+- Launching the app again on another port while a copy holds the user's world opens that copy instead of starting
+  a second one (`launch.already_open`).
+- `worlds.json` is the one list for every copy. Each change is read, made and written under a file lock
+  (`worlds.json.lock`, `worlds.changing`), so a world made in one window while another switches loses neither.
+  `active` is the world of the copy the user launched, which a fresh launch opens; the world a copy is in is
+  `database.world` (`worlds.current`).
+
 ## Defaults ("the world exists outside of User")
 
 - Upgrading: the existing workspace becomes the first world, named after its city, with a persona made from the
