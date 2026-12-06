@@ -70,8 +70,9 @@ catch-up would double.
   tab it was pressed in stays where it is. Nothing is set up and no port is chosen.
 - Two tabs at most. With both open the button reads "Open in your other tab", and the copy asked tells the other one
   to switch (`tabs.move`), so the other tab moves there and says so once in the chat. A world already open in the
-  other tab shows "· In your other tab" in the list and "Show that tab" in place of "Go there". A phone shows the
-  note and no buttons.
+  other tab shows "· In your other tab" in the list and "Show that tab" in place of "Go there"; seen from the other
+  tab, the main tab's world reads "· In your main tab". The other tab has "Go there" alone, which moves that tab. A
+  phone shows the note and no buttons.
 - The second copy leaves to the main one what happens once per PC: the phone listener and phone notifications,
   starting local programs, "Set it up for me", LoRA training and updates. It borrows the built-in chat model the main
   copy already loaded (`providers/builtin_chat.py`), backs up only its own world, and writes its own log

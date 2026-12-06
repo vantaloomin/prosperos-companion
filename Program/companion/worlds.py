@@ -460,10 +460,13 @@ def view(database: Database) -> dict:
 
 # Switching ------------------------------------------------------------------------------------------------
 
+REPLY_UNDERWAY = 'A reply is still being written. Switch when it has finished.'
+
+
 def busy(state) -> str | None:
     """Why the app cannot leave its world right now, if it cannot."""
     if state.conversation.running or state.groups.rounds:
-        return 'A reply is still being written. Switch when it has finished.'
+        return REPLY_UNDERWAY
     if getattr(state.training, 'active', False):
         return 'A LoRA is training in this world. Switch when it has finished.'
     with state.database.connect() as connection:

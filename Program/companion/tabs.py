@@ -86,6 +86,13 @@ async def start(state, world: dict, path: Path) -> str:
     return await opened(process, path, world['id'], output)
 
 
+def cannot_move(detail) -> str:
+    """Why the other tab stayed where it is, in the words of the tab that asked."""
+    if detail == worlds.REPLY_UNDERWAY:
+        return "Your other tab is still writing a reply. Try again when it's done."
+    return f"Your other tab can't move yet. {detail if isinstance(detail, str) else 'It could not switch worlds.'}"
+
+
 async def move(address: str, world: dict, transport=None) -> str:
     """Both tabs are open: the other copy is told to switch to `world`, as "Go there" in its own tab would."""
     try:
@@ -97,8 +104,7 @@ async def move(address: str, world: dict, transport=None) -> str:
     if response.status_code != 200:
         detail = response.json().get('detail') if response.headers.get('content-type', '').startswith(
             'application/json') else None
-        said = detail if isinstance(detail, str) else 'It could not switch worlds.'
-        raise DomainError(f'Your other tab is busy. {said}', 409)
+        raise DomainError(cannot_move(detail), 409)
     return address
 
 

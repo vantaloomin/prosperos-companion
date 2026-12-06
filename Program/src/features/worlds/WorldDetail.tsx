@@ -10,7 +10,7 @@ import { Menu, type MenuEntry } from '../../components/Menu'
 import { RowGroup, SwitchRow } from '../../components/Rows'
 import { PersonaForm } from './PersonaForm'
 import { companionsLine, copyLabel, pausedNote, personaName, personaRef, yearBadge } from './worldsText'
-import { ELSEWHERE_LINE, openLabel, SHOW_LABEL } from './tabsText'
+import { elsewhereLine, openLabel, SHOW_LABEL } from './tabsText'
 import { usePhoneStatus } from '../phone/phoneAccess'
 import { useWatchActions } from '../watch/useObserver'
 import type { Run } from './WorldForms'
@@ -41,7 +41,7 @@ export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy
         {renaming ? <RenameWorld world={world} run={run} store={store} onDone={doneRenaming} /> : <WorldTitle world={world} />}
         <Menu label="World actions" icon={MoreHorizontal} items={items} />
       </div>
-      <WorldLines world={world} />
+      <WorldLines world={world} tabs={data.tabs} />
       {world.paused && <Notice action={<button type="button" className="text-button" onClick={() => void pause(false).then(toMenu)}><Play aria-hidden="true" />Resume</button>}>{pausedNote(world, new Date())}</Notice>}
       {world.active ? <ActiveWorld world={world} run={run} /> : world.elsewhere ? <Elsewhere world={world} onShow={onShow} /> : <div className="form-actions"><span className="label-row">
         <button type="button" className="button primary" onClick={onSwitch}>{goLabel(persona)}</button>
@@ -124,8 +124,8 @@ function WorldTitle({ world }: { world: World }) {
 }
 
 /** Who lives there, and since you were last there and what going back does; a paused world says so in its notice. */
-function WorldLines({ world }: { world: World }) {
-  const note = world.paused ? null : world.elsewhere ? ELSEWHERE_LINE : pausedNote(world, new Date())
+function WorldLines({ world, tabs }: { world: World; tabs: WorldsData['tabs'] }) {
+  const note = world.paused ? null : world.elsewhere ? elsewhereLine(tabs) : pausedNote(world, new Date())
   return <>
     <p className="subtle">{companionsLine(world)}{world.watching ? ' · Just watching' : ''}</p>
     {note && <p className="subtle paused-note">{note}</p>}

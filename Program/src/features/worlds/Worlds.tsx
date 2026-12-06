@@ -65,7 +65,7 @@ export function Worlds() {
           <button type="button" className="icon-button" aria-label="New persona" title="New persona" aria-pressed={shown.kind === 'persona'} onClick={() => setPane({ kind: 'persona' })}><UserRoundPlus aria-hidden="true" /></button>
         </header>
         {data.personas.map((persona) => (
-          <PersonaGroup key={persona.id} persona={persona} tag={worldTag(persona, data.personas)} pane={shown} arrived={arrived === persona.id}
+          <PersonaGroup tabs={data.tabs} key={persona.id} persona={persona} tag={worldTag(persona, data.personas)} pane={shown} arrived={arrived === persona.id}
             onPick={showWorld} onNewWorld={() => setPane({ kind: 'new-world', persona: persona.id })} />
         ))}
       </div>
@@ -117,10 +117,10 @@ function findWorld(data: WorldsData, id: string): { world: World; persona: Perso
   return null
 }
 
-interface PersonaGroupProps { persona: Persona; tag: string; pane: Pane; arrived: boolean; onPick: (id: string) => void; onNewWorld: () => void }
+interface PersonaGroupProps { persona: Persona; tabs: WorldsData['tabs']; tag: string; pane: Pane; arrived: boolean; onPick: (id: string) => void; onNewWorld: () => void }
 
 /** One persona's worlds in the list: their name, each world (a check on the one you are in) and New world. */
-function PersonaGroup({ persona, tag, pane, arrived, onPick, onNewWorld }: PersonaGroupProps) {
+function PersonaGroup({ persona, tabs, tag, pane, arrived, onPick, onNewWorld }: PersonaGroupProps) {
   const adding = pane.kind === 'new-world' && pane.persona === persona.id
   return (
     <section className={arrived ? 'worlds-group arrived' : 'worlds-group'} aria-label={tag ? `${personaTitle(persona)} (${tag})` : personaTitle(persona)}>
@@ -130,7 +130,7 @@ function PersonaGroup({ persona, tag, pane, arrived, onPick, onNewWorld }: Perso
           <li key={world.id}>
             <button type="button" className={pane.kind === 'world' && pane.id === world.id ? 'chat-row world-pick current' : 'chat-row world-pick'} aria-current={pane.kind === 'world' && pane.id === world.id ? 'true' : undefined} onClick={() => onPick(world.id)}>
               <span className="portrait" aria-hidden="true"><Globe /></span>
-              <span className="chat-row-text"><strong>{world.name}</strong><span className="chat-row-preview">{companionsLine(world)}{world.paused ? ' · Paused' : ''}{elsewhereTag(world)}</span></span>
+              <span className="chat-row-text"><strong>{world.name}</strong><span className="chat-row-preview">{companionsLine(world)}{world.paused ? ' · Paused' : ''}{elsewhereTag(world, tabs)}</span></span>
               {world.active && <Check className="world-here" aria-label="You are here" />}
             </button>
           </li>

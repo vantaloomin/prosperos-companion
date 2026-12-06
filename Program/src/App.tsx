@@ -92,8 +92,8 @@ export default function App() {
   // The dating app shows a download badge until the user has set it up (src/features/dating).
   const { installed: datingInstalled, app: datingApp } = useDatingStatus()
   const { watching, shown } = useWatchView(view)
-  const { resting, main } = useResting()
-  if (resting) return <div className="app-shell"><TabResting main={main} /></div>
+  const { resting, main, world } = useResting()
+  if (resting) return <div className="app-shell"><TabResting main={main} world={world} /></div>
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">Skip to content</a>

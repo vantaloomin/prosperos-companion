@@ -1,6 +1,6 @@
 import { api } from '../../api'
 import type { World, Worlds } from '../../types'
-import { arrivedFrom, movedLine, tabAddress } from './tabsText'
+import { arrivedIn, movedLine, tabAddress } from './tabsText'
 
 /**
  * Two worlds open at once (companion/tabs.py): opening and showing the user's other browser tab, which a second
@@ -46,16 +46,16 @@ function send(tab: Window | null, fresh: boolean, address: string): TabResult {
   return { address, blocked: false }
 }
 
-/** "Open in a new tab" or "Open in your other tab": the world opens there, and this tab stays where it is. */
+/** "Open in a new tab" or "Open in your other tab", in the main tab: the world opens there, and this tab stays
+ * where it is. */
 export async function openInTab(world: Pick<World, 'id' | 'name'>, tabs: Worlds['tabs']): Promise<TabResult> {
-  const fromOther = !!tabs?.other
-  const tab = reach(fromOther)
+  const tab = reach(false)
   const fresh = !!tab && blank(tab)
   if (tab && fresh) label(tab, `Opening ${world.name}…`)
   try {
     const { address } = await api<{ address: string }>(`/worlds/${world.id}/tab`, {})
-    // A tab that was showing another world says once where it is now, and from which tab that came.
-    return send(tab, fresh, tabAddress(address, tabs?.address ? { world: world.name, fromOther } : undefined))
+    // A tab that was showing another world says once where it is now.
+    return send(tab, fresh, tabAddress(address, tabs?.address ? world.name : undefined))
   } catch (failure) {
     if (tab && fresh) tab.close()
     throw failure
@@ -70,11 +70,11 @@ export function showTab(address: string, fromOther: boolean): TabResult {
   return { address, blocked: false }
 }
 
-/** On the way in: a tab moved to another world from the user's other tab says so once (src/features/worlds/arrival.ts),
+/** On the way in: a tab the main tab moved to another world says so once in the chat (src/features/worlds/arrival.ts),
  * and the address goes back to plain. */
 export function noteArrival(store: (text: string) => void) {
-  const moved = arrivedFrom(window.location.search)
-  if (!moved) return
-  store(movedLine(moved.world, moved.fromOther))
+  const world = arrivedIn(window.location.search)
+  if (!world) return
+  store(movedLine(world))
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`)
 }

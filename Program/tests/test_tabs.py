@@ -148,7 +148,7 @@ def test_with_both_tabs_open_a_third_world_moves_the_other_tab(two_worlds, clien
     app.state.tab_transport = httpx.MockTransport(other_tab)
     busy = client.post(f"/api/worlds/{third['id']}/tab")
     assert busy.status_code == 409 and busy.json()['detail'] == (
-        'Your other tab is busy. A reply is still being written. Switch when it has finished.')
+        "Your other tab is still writing a reply. Try again when it's done.")
     assert ok(client.post(f"/api/worlds/{third['id']}/tab")) == {'address': 'http://127.0.0.1:8791/'}
     assert asked[-1] == ('POST', f"http://127.0.0.1:8791/api/worlds/{third['id']}/switch", 'workspace')
 

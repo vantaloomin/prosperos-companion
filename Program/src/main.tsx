@@ -20,11 +20,11 @@ import '@fontsource/oswald/600.css'
 import './styles.css'
 import App from './App'
 import { PhoneGate } from './features/phone/PhoneGate'
-import { say } from './features/worlds/arrival'
+import { note } from './features/worlds/arrival'
 import { noteArrival } from './features/worlds/tabs'
 
-// A tab moved to another world from the user's other tab says so once in the chat.
-noteArrival(say)
+// A tab the main tab moved to another world says so once in the chat.
+noteArrival(note)
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1, refetchOnWindowFocus: false } } })
 ReactDOM.createRoot(document.getElementById('root')!).render(

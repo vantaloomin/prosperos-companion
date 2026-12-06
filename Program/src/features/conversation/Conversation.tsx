@@ -41,7 +41,7 @@ import { ChatSidebar } from '../chats/ChatSidebar'
 import { openNewGroup } from '../chats/newGroupStore'
 import { readThrough } from '../chats/chatText'
 import { useMarkRead } from '../chats/useChats'
-import { takeArrival } from '../worlds/arrival'
+import { takeArrival, takeNote } from '../worlds/arrival'
 import { pinnedIn, useSetVoicePin, useVoicePins, VoiceActions } from './voicePins'
 import { useChatLook } from './useTheirLook'
 import { notesBefore, notesAfter } from './lookNotes'
@@ -62,6 +62,13 @@ const JUMP_PAGE = 500
 /** "Dana changed their colors.": a muted line where the app changed their look, never a message. */
 function LookNotes({ notes }: { notes: { text: string; at: string }[] }) {
   return <>{notes.map((note) => <p key={note.at} className="group-note look-note" role="note">{note.text}</p>)}</>
+}
+
+/** "Now in Givardon, opened from your main tab.": once, as one of the app's own lines under the chat so far, after
+ * the main tab moved this one to another world (src/features/worlds/tabs.ts). */
+function MovedNote() {
+  const [text] = useState(takeNote)
+  return text ? <p className="group-note look-note" role="note">{text}</p> : null
 }
 
 /** Time spent together in the Story, at the point in the chat it happened (companion/story_visits.py): the scene is
@@ -300,6 +307,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
             ))}
             <LookNotes notes={notesAfter(look.changes, turns)} />
             <StoryVisitNotes visits={notesAfter(visits, turns)} go={go} />
+            <MovedNote />
             </VoiceActions.Provider>
           </div>
           {scroll.away && <div className="jump-latest"><button type="button" className="icon-button" aria-label="Jump to the newest messages" onClick={scroll.toLatest}><ArrowDown aria-hidden="true" /></button></div>}

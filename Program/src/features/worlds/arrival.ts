@@ -14,9 +14,26 @@ export function followed(world?: string) {
     : 'Now in the world you opened on another screen. This one came too.')
 }
 
-/** Any other line for the chat to show once (a tab moved to another world from the user's other tab, tabs.ts). */
-export function say(text: string) {
+function say(text: string) {
   try { sessionStorage.setItem(KEY, text) } catch { /* No line, nothing lost. */ }
+}
+
+const NOTE_KEY = 'companion:arrival-note'
+
+/** A quiet note for the chat to show once, where nothing needs the user's attention: the main tab moved this tab to
+ * another world (tabs.ts). It reads as one of the app's own lines in the chat, not a notice (Iris). */
+export function note(text: string) {
+  // It takes the place of the line this page may have kept on noticing the switch itself (`followed`).
+  try { sessionStorage.setItem(NOTE_KEY, text); sessionStorage.removeItem(KEY) } catch { /* No note, nothing lost. */ }
+}
+
+/** The note, once. */
+export function takeNote(): string | null {
+  try {
+    const text = sessionStorage.getItem(NOTE_KEY)
+    sessionStorage.removeItem(NOTE_KEY)
+    return text
+  } catch { return null }
 }
 
 /** The line, once. */
