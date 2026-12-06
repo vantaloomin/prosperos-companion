@@ -364,12 +364,14 @@ def test_an_older_moods_table_takes_the_new_feelings_and_keeps_what_it_held(tmp_
         "'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad')), intensity INTEGER NOT NULL CHECK (intensity "
         'BETWEEN 1 AND 3), target TEXT, reason TEXT NOT NULL, day TEXT NOT NULL, furious_replies INTEGER NOT NULL '
         'DEFAULT 0, updated_at TEXT NOT NULL, since TEXT)')
-    connection.execute("INSERT INTO moods VALUES ('companion:a', 'hurt', 2, 'user', 'found out', '2026-10-01', 0, "
-                       "'2026-10-01T00:00:00Z', '2026-10-01')")
+    columns = '(holder, feeling, intensity, target, reason, day, furious_replies, updated_at, since)'
+    connection.execute(f"INSERT INTO moods {columns} VALUES ('companion:a', 'hurt', 2, 'user', 'found out', "
+                       "'2026-10-01', 0, '2026-10-01T00:00:00Z', '2026-10-01')")
+    wistful = f"INSERT INTO moods {columns} VALUES ('companion:b', 'wistful', 1, NULL, 'x', '2026-10-01', 0, '', NULL)"
     with pytest.raises(sqlite3.IntegrityError):
-        connection.execute("INSERT INTO moods VALUES ('companion:b', 'wistful', 1, NULL, 'x', '2026-10-01', 0, '', NULL)")
+        connection.execute(wistful)
     initialize(connection, '2026-10-02T00:00:00Z')
-    connection.execute("INSERT INTO moods VALUES ('companion:b', 'wistful', 1, NULL, 'x', '2026-10-01', 0, '', NULL)")
+    connection.execute(wistful)
     assert connection.execute("SELECT feeling, since FROM moods WHERE holder='companion:a'").fetchone() == (
         'hurt', '2026-10-01')
     connection.close()

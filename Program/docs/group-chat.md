@@ -346,6 +346,15 @@ to 3 and, for some, who it's about. All rules, no model calls:
   Their chat gets the feeling in the usual line with its own words (`moods.STYLE`), except content, which is shown
   in Hidden values and never sent to a chat or a Story scene (`moods.UNSAID`): it reads the same as no mood. Care
   from the user lifts lonely and nervous a step like any low mood.
+- **Nudges that fit them** (1.6, `moods.landing`; true to life and up, light is as before). How hard the user's
+  words land is soft, plain or hard: their "How they handle stress" slider (steady -1, feels everything +1), the
+  closeness stage (up to "Getting to know each other" -1, from "Close" +1), deeply felt +1, and for words that
+  sting someone warm -1 (the benefit of the doubt); the sum is kept between -1 and 1. It only moves inside the Rough
+  patches ladder: **soft**, a sting never gets past the ladder's first step (a bit irritable on true to life);
+  **hard**, the ladder is the same and its first step, the warning, fades in three hours as ever, so words build up
+  no faster than before, but the hurt or anger past it fades half as fast (`moods.weight`), and care lifts a low
+  mood two steps where it lifts one. Teasing and shared jokes never sting at any weight
+  (`tests/test_mood_nudges.py` replays the 1.3.3 cases at each).
 - **Their moods** (Settings > Realism > In chat, `life_settings.moods_realism`): 0 off, always even, nothing is
   kept or read; 1 light, as before 1.6 (mild moods that clear overnight, no background mood); 2 true to life, the
   default; 3 deeply felt, where a lingering mood holds its first morning and the background mood sets in a day
