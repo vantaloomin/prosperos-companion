@@ -40,6 +40,7 @@ from companion.life import (
     moving_in,
     occasions,
     openers,
+    out_moments,
     outings,
     own_family,
     own_plans,
@@ -94,6 +95,8 @@ def record_user(database, body) -> dict:
         outings.note(connection, message, companion, database.now())
         # Still talking as a meetup winds down: it runs on an hour (companion/life/outings.py).
         outings.keep_going(connection, companion, message, parse(database.now()))
+        # Together in person, the world may drop a small moment in after it (companion/life/out_moments.py).
+        out_moments.note(connection, message, companion, database.clock.now())
         # Answering a ring, hanging up, or asking to call (companion/life/calls.py), likewise before the reply.
         calls.note(connection, message, companion, database.now())
         # An answer to a next step they brought up, or one the user brings up (companion/life/steps.py), likewise.

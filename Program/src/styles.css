@@ -2304,6 +2304,9 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .together-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .together-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 2px; }
 .together-item .together-actions .text-button, .together-undo .text-button { padding-left: 0; padding-right: 0; }
+/* Moments when you're out: each as the chat's scene line reads, under the outing they happened on. */
+.together-moments { gap: 2px; margin-top: 4px; }
+.together-moments time { font-variant-numeric: tabular-nums; margin-right: 4px; }
 .admin-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .admin-list > .admin-item { display: grid; gap: 2px; justify-items: start; padding-block: 10px; border-top: 1px solid var(--border); }
 .admin-list > .admin-item:first-child { border-top: 0; padding-top: 0; }

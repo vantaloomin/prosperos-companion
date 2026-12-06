@@ -1,0 +1,1130 @@
+{
+ "about": "Moments when you're out (companion/life/out_moments.py, Hit List #89): small moments the world drops into time together in person. `family` is the place family a moment belongs to (`families` says which place kinds and outing activities each one covers; 'anywhere' fits them all, at home, on the move and away). `tone` is plain, lucky or mishap: the drama level weighs mishaps against lucky ones, and Now and then deals no mishaps. `eras` tags it: any, modern, future (which keeps modern too), jazz-age, industrial (Victorian, steampunk, frontier) and old (fantasy, medieval). Optional: `kinds` (place kinds it fits, when not the whole family), `hours` ([from, to) by the local clock), `seasons`, `sky` (the day's sky must be one of these, companion/world/skies.py) with `turned` (only on the day the sky changed), `earth` (needs open sky or the outdoors nearby: never aboard a ship), `cast` ('friend': someone from the circle walks in; 'local': a townsperson the companion has met who is there; {who} is filled with who they are), `told` (what the companion is told, when it differs) and `weight` (10 is usual). Write a moment that finishes itself (the dog runs off again, the friend joins their own table), is nobody's doing, and never says what the companion or the user does or feels (A/B 2026-11-25, companion-v16-ab).",
+ "repeat_days": 45,
+ "anywhere_share": 0.3,
+ "families": {
+  "eating": {
+   "label": "Eating out",
+   "kinds": [
+    "restaurant",
+    "cafe",
+    "inn"
+   ],
+   "activities": [
+    "dinner",
+    "lunch-out",
+    "coffee"
+   ]
+  },
+  "drinks": {
+   "label": "Drinks and nightlife",
+   "kinds": [
+    "bar",
+    "nightlife",
+    "tavern"
+   ],
+   "activities": [
+    "drinks"
+   ]
+  },
+  "outdoors": {
+   "label": "Outdoors",
+   "kinds": [
+    "park",
+    "garden",
+    "trail",
+    "beach",
+    "square",
+    "docks"
+   ],
+   "activities": [
+    "walk"
+   ]
+  },
+  "culture": {
+   "label": "Culture",
+   "kinds": [
+    "museum",
+    "attraction",
+    "landmark",
+    "venue",
+    "library",
+    "temple",
+    "guildhall",
+    "stadium"
+   ],
+   "activities": [
+    "museum",
+    "show"
+   ]
+  },
+  "shops": {
+   "label": "Shops and markets",
+   "kinds": [
+    "market",
+    "shopping",
+    "workshop"
+   ],
+   "activities": [
+    "market"
+   ]
+  },
+  "active": {
+   "label": "Active",
+   "kinds": [
+    "fitness"
+   ],
+   "activities": [
+    "hobby"
+   ]
+  },
+  "home": {
+   "label": "At home",
+   "kinds": [
+    "home",
+    "your-home"
+   ],
+   "activities": [
+    "dinner-in",
+    "visit-in",
+    "visit-yours",
+    "dinner-yours"
+   ]
+  }
+ },
+ "moments": [
+  {
+   "id": "eat-special-gone",
+   "family": "eating",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "The server comes by to say the kitchen has just run out of the special."
+  },
+  {
+   "id": "eat-birthday-song",
+   "family": "eating",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "A table across the room breaks into a birthday song, and the whole place claps when it ends."
+  },
+  {
+   "id": "eat-wrong-dish",
+   "family": "eating",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "A dish nobody ordered arrives at the table, and the server apologizes and whisks it off to the right one."
+  },
+  {
+   "id": "eat-on-the-house",
+   "family": "eating",
+   "tone": "lucky",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "The server sets down a small plate nobody ordered and says it is on the house."
+  },
+  {
+   "id": "eat-tray-crash",
+   "family": "eating",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "Somewhere behind the counter a tray of glasses goes down with a crash, to a round of applause."
+  },
+  {
+   "id": "eat-candle",
+   "family": "eating",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "restaurant",
+    "inn",
+    "tavern"
+   ],
+   "hours": [
+    17,
+    24
+   ],
+   "text": "The candle on the table gutters and goes out, and someone passing relights it."
+  },
+  {
+   "id": "eat-next-table-leaves",
+   "family": "eating",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "The loud party at the next table gets up and leaves, and the room is suddenly quieter."
+  },
+  {
+   "id": "eat-fresh-bread",
+   "family": "eating",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "The kitchen door swings open and the smell of fresh bread rolls through the room."
+  },
+  {
+   "id": "eat-espresso-shriek",
+   "family": "eating",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age"
+   ],
+   "kinds": [
+    "cafe"
+   ],
+   "text": "The espresso machine shrieks for a long moment, drowning everything out, then goes quiet."
+  },
+  {
+   "id": "eat-last-stew",
+   "family": "eating",
+   "tone": "mishap",
+   "eras": [
+    "old",
+    "industrial"
+   ],
+   "kinds": [
+    "inn",
+    "tavern",
+    "restaurant"
+   ],
+   "text": "The innkeeper calls across the room that the last of the stew is gone."
+  },
+  {
+   "id": "eat-friend-table",
+   "family": "eating",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} comes in with a few others, spots the two of you and waves, then follows them to a table at the back."
+  },
+  {
+   "id": "eat-local-nod",
+   "family": "eating",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "local",
+   "text": "{who} catches sight of the two of you, nods a hello and goes back to what they were doing."
+  },
+  {
+   "id": "drink-band",
+   "family": "drinks",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "The band in the corner starts up."
+  },
+  {
+   "id": "drink-fiddler",
+   "family": "drinks",
+   "tone": "plain",
+   "eras": [
+    "old",
+    "industrial"
+   ],
+   "text": "A fiddler in the corner strikes up a tune."
+  },
+  {
+   "id": "drink-on-the-house",
+   "family": "drinks",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "Two small glasses arrive that nobody ordered, on the house."
+  },
+  {
+   "id": "drink-glass-smash",
+   "family": "drinks",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "text": "A glass smashes somewhere near the bar, and a cheer goes up."
+  },
+  {
+   "id": "drink-everyone-sings",
+   "family": "drinks",
+   "tone": "lucky",
+   "eras": [
+    "modern"
+   ],
+   "text": "A song everyone seems to know comes on, and half the room sings along to the chorus."
+  },
+  {
+   "id": "drink-lights-out",
+   "family": "drinks",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age"
+   ],
+   "text": "The lights go out for a few seconds, to a chorus of groans, then come back on."
+  },
+  {
+   "id": "drink-loud-table",
+   "family": "drinks",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "text": "The next table erupts in laughter loud enough to stop every conversation near it, and takes a while to settle."
+  },
+  {
+   "id": "drink-toast",
+   "family": "drinks",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "Across the room a whole table gets to its feet for a toast, glasses up, and sits back down laughing."
+  },
+  {
+   "id": "drink-quiz",
+   "family": "drinks",
+   "tone": "plain",
+   "eras": [
+    "modern"
+   ],
+   "kinds": [
+    "bar",
+    "tavern"
+   ],
+   "text": "Someone at the bar calls out that the quiz is starting in the back room, and a few tables empty out."
+  },
+  {
+   "id": "drink-friend-bar",
+   "family": "drinks",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} comes in, spots the two of you from the door, raises a hand and joins a group at the far end of the room."
+  },
+  {
+   "id": "drink-friend-hello",
+   "family": "drinks",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} spots the two of you on the way past, stops just long enough to say hello, and is pulled away by the people they came with."
+  },
+  {
+   "id": "drink-local-nod",
+   "family": "drinks",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "local",
+   "text": "{who} catches sight of the two of you, lifts a glass in hello and turns back to their own company."
+  },
+  {
+   "id": "out-loose-dog",
+   "family": "outdoors",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "A loose dog bounds up to the two of you, tail going, gets a pat and tears off again when its owner whistles."
+  },
+  {
+   "id": "out-birds",
+   "family": "outdoors",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "A flock of birds lifts off all at once, wheels overhead and settles again."
+  },
+  {
+   "id": "out-gust",
+   "family": "outdoors",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "A sudden gust of wind sends leaves tumbling past, then drops as quickly as it came."
+  },
+  {
+   "id": "out-rain-starts",
+   "family": "outdoors",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "sky": [
+    "rain"
+   ],
+   "turned": true,
+   "text": "It starts to rain, lightly at first."
+  },
+  {
+   "id": "out-snow-starts",
+   "family": "outdoors",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "sky": [
+    "snow"
+   ],
+   "turned": true,
+   "text": "It starts to snow, a few slow flakes at first."
+  },
+  {
+   "id": "out-thunder",
+   "family": "outdoors",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "sky": [
+    "storm"
+   ],
+   "text": "Thunder rolls somewhere far off."
+  },
+  {
+   "id": "out-sun-breaks",
+   "family": "outdoors",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "sky": [
+    "cloudy"
+   ],
+   "hours": [
+    8,
+    17
+   ],
+   "text": "The cloud breaks, and for a minute the sun is full on everything."
+  },
+  {
+   "id": "out-busker",
+   "family": "outdoors",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "park",
+    "square",
+    "docks",
+    "garden"
+   ],
+   "text": "Someone nearby starts playing something slow and good, and a few people stop to listen."
+  },
+  {
+   "id": "out-ball",
+   "family": "outdoors",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "park",
+    "beach",
+    "square",
+    "garden"
+   ],
+   "text": "A ball rolls past, and a kid chases it down and runs off again."
+  },
+  {
+   "id": "out-bell",
+   "family": "outdoors",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "A bell somewhere starts ringing the hour."
+  },
+  {
+   "id": "out-ducklings",
+   "family": "outdoors",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "park",
+    "garden"
+   ],
+   "seasons": [
+    "spring",
+    "summer"
+   ],
+   "earth": true,
+   "text": "A line of ducklings crosses the path behind their mother and stops everyone for a moment."
+  },
+  {
+   "id": "out-cyclist",
+   "family": "outdoors",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "kinds": [
+    "park",
+    "trail",
+    "square"
+   ],
+   "text": "A cyclist comes through too fast, ringing a bell, and is gone before anyone can say a word."
+  },
+  {
+   "id": "out-big-wave",
+   "family": "outdoors",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "beach"
+   ],
+   "text": "A wave bigger than the rest runs far up the sand and slides back."
+  },
+  {
+   "id": "out-friend-passes",
+   "family": "outdoors",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} goes by on the far side, spots the two of you, waves and keeps walking."
+  },
+  {
+   "id": "cult-tour-group",
+   "family": "culture",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "museum",
+    "attraction",
+    "landmark",
+    "temple"
+   ],
+   "text": "A tour group files through, fills the room for a minute and moves on."
+  },
+  {
+   "id": "cult-guard",
+   "family": "culture",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "kinds": [
+    "museum",
+    "attraction"
+   ],
+   "text": "A guard asks someone nearby to step back from the display, politely, and wanders off."
+  },
+  {
+   "id": "cult-school-group",
+   "family": "culture",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "kinds": [
+    "museum",
+    "attraction",
+    "landmark",
+    "library"
+   ],
+   "text": "A school group streams past in a noisy line and disappears around the corner."
+  },
+  {
+   "id": "cult-room-closed",
+   "family": "culture",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "museum",
+    "attraction"
+   ],
+   "text": "An attendant ropes off the next room for the day, and people turn back."
+  },
+  {
+   "id": "cult-applause",
+   "family": "culture",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "A burst of applause goes up somewhere close and dies away."
+  },
+  {
+   "id": "cult-phone",
+   "family": "culture",
+   "tone": "mishap",
+   "eras": [
+    "modern"
+   ],
+   "text": "Someone's phone goes off loudly a few steps away and is hurriedly silenced."
+  },
+  {
+   "id": "cult-bell",
+   "family": "culture",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "temple",
+    "landmark",
+    "library",
+    "guildhall",
+    "museum"
+   ],
+   "text": "A bell rings somewhere deep in the building."
+  },
+  {
+   "id": "cult-light",
+   "family": "culture",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "museum",
+    "landmark",
+    "temple",
+    "library",
+    "guildhall"
+   ],
+   "hours": [
+    9,
+    17
+   ],
+   "earth": true,
+   "text": "The light through the high windows shifts and falls straight across the room."
+  },
+  {
+   "id": "cult-crowd-cheer",
+   "family": "culture",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "venue",
+    "stadium"
+   ],
+   "text": "A cheer goes up from the crowd all around and takes a moment to settle."
+  },
+  {
+   "id": "cult-friend-across",
+   "family": "culture",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} appears across the room, mouths a hello, waves and moves on with the people they came with."
+  },
+  {
+   "id": "shop-samples",
+   "family": "shops",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "market"
+   ],
+   "text": "A stallholder holds out a tray of samples, free for the taking."
+  },
+  {
+   "id": "shop-last-prices",
+   "family": "shops",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "market"
+   ],
+   "text": "A seller a few stalls down starts calling out the day's last prices."
+  },
+  {
+   "id": "shop-display",
+   "family": "shops",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "shopping",
+    "workshop"
+   ],
+   "text": "Someone knocks a display, and a few things clatter to the floor before a clerk sweeps in to right it."
+  },
+  {
+   "id": "shop-crush",
+   "family": "shops",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "text": "A knot of people squeezes through all at once, and for a moment there is no room to move."
+  },
+  {
+   "id": "shop-fiddle",
+   "family": "shops",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "market",
+    "shopping"
+   ],
+   "text": "Someone nearby starts playing for coins, and a few people stop to listen."
+  },
+  {
+   "id": "shop-markdown",
+   "family": "shops",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age"
+   ],
+   "kinds": [
+    "shopping"
+   ],
+   "text": "A clerk comes through putting half-price tags on a whole rack."
+  },
+  {
+   "id": "shop-cat",
+   "family": "shops",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "shopping",
+    "workshop"
+   ],
+   "text": "A shop cat strolls out from behind the counter, looks everyone over and goes back to sleep in the window."
+  },
+  {
+   "id": "shop-shutter",
+   "family": "shops",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "kinds": [
+    "market"
+   ],
+   "text": "A shutter rattles down on a stall across the way."
+  },
+  {
+   "id": "shop-friend-arms-full",
+   "family": "shops",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} passes with their arms full, calls a hello across the crowd and is carried on by it."
+  },
+  {
+   "id": "shop-local-nod",
+   "family": "shops",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "local",
+   "text": "{who} looks up, nods a hello to the two of you and goes back to what they were doing."
+  },
+  {
+   "id": "act-cheer",
+   "family": "active",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "A cheer goes up from the far side, and a few people turn to look."
+  },
+  {
+   "id": "act-whistle",
+   "family": "active",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "A whistle blows somewhere close, sharp enough to make people jump."
+  },
+  {
+   "id": "act-stray-ball",
+   "family": "active",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "text": "A stray ball comes bouncing through, and someone jogs over to fetch it with an apology."
+  },
+  {
+   "id": "act-music",
+   "family": "active",
+   "tone": "plain",
+   "eras": [
+    "modern"
+   ],
+   "kinds": [
+    "fitness"
+   ],
+   "text": "The music overhead switches to something fast and loud."
+  },
+  {
+   "id": "cult-wave",
+   "family": "culture",
+   "tone": "lucky",
+   "eras": [
+    "modern"
+   ],
+   "kinds": [
+    "stadium"
+   ],
+   "text": "The crowd starts a wave that rolls all the way around and comes back."
+  },
+  {
+   "id": "act-bang",
+   "family": "active",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "kinds": [
+    "fitness",
+    "workshop"
+   ],
+   "text": "Something heavy hits the floor nearby with a bang, and everyone looks over before going back to what they were doing."
+  },
+  {
+   "id": "act-record",
+   "family": "active",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "Someone nearby finishes something hard, and the people around them break into applause."
+  },
+  {
+   "id": "act-water",
+   "family": "active",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "Someone comes round handing out cups of water."
+  },
+  {
+   "id": "act-friend-wave",
+   "family": "active",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "cast": "friend",
+   "text": "{who} goes past on the far side, spots the two of you, waves and carries on."
+  },
+  {
+   "id": "home-door-slam",
+   "family": "home",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "A door slams somewhere in the building."
+  },
+  {
+   "id": "home-music-wall",
+   "family": "home",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age"
+   ],
+   "text": "Music starts up through the wall from next door, loud for a minute, then is turned down."
+  },
+  {
+   "id": "home-lights",
+   "family": "home",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age"
+   ],
+   "text": "The lights go out for a few seconds and come back on."
+  },
+  {
+   "id": "home-rain-window",
+   "family": "home",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "sky": [
+    "rain"
+   ],
+   "turned": true,
+   "text": "Rain starts tapping against the window."
+  },
+  {
+   "id": "home-thunder",
+   "family": "home",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "sky": [
+    "storm"
+   ],
+   "text": "Thunder rolls somewhere far off."
+  },
+  {
+   "id": "home-siren",
+   "family": "home",
+   "tone": "plain",
+   "eras": [
+    "modern",
+    "jazz-age"
+   ],
+   "earth": true,
+   "text": "A siren passes outside and fades."
+  },
+  {
+   "id": "home-bells",
+   "family": "home",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "Bells start ringing somewhere outside, and stop."
+  },
+  {
+   "id": "home-thud",
+   "family": "home",
+   "tone": "mishap",
+   "eras": [
+    "any"
+   ],
+   "text": "Something falls over in another room with a soft thud."
+  },
+  {
+   "id": "home-footsteps",
+   "family": "home",
+   "tone": "mishap",
+   "eras": [
+    "modern",
+    "jazz-age",
+    "industrial"
+   ],
+   "text": "Footsteps thump across the ceiling from the floor above, back and forth, then stop."
+  },
+  {
+   "id": "home-cooking",
+   "family": "home",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "The smell of someone's cooking drifts in from outside."
+  },
+  {
+   "id": "home-bird",
+   "family": "home",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "hours": [
+    6,
+    19
+   ],
+   "text": "A bird lands on the windowsill, looks in and flies off."
+  },
+  {
+   "id": "home-fire",
+   "family": "home",
+   "tone": "plain",
+   "eras": [
+    "old",
+    "industrial",
+    "jazz-age"
+   ],
+   "seasons": [
+    "autumn",
+    "winter"
+   ],
+   "text": "A log in the fire pops and settles."
+  },
+  {
+   "id": "any-clock",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "A clock somewhere strikes the hour."
+  },
+  {
+   "id": "any-laugh",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "Somewhere not far off, someone bursts out laughing."
+  },
+  {
+   "id": "any-quiet",
+   "family": "anywhere",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "For a moment everything goes quiet at once."
+  },
+  {
+   "id": "any-draft",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "A draft moves through, cool for a moment."
+  },
+  {
+   "id": "any-dog-bark",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "A dog starts barking in the distance, and stops."
+  },
+  {
+   "id": "any-moth",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "hours": [
+    19,
+    24
+   ],
+   "seasons": [
+    "spring",
+    "summer",
+    "autumn"
+   ],
+   "earth": true,
+   "text": "A moth circles the nearest light and wanders off."
+  },
+  {
+   "id": "any-bell-far",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "text": "A bell rings somewhere far off."
+  },
+  {
+   "id": "any-cloud",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "hours": [
+    8,
+    17
+   ],
+   "sky": [
+    "cloudy"
+   ],
+   "text": "A cloud passes over, and the light dims and comes back."
+  },
+  {
+   "id": "any-wind",
+   "family": "anywhere",
+   "tone": "plain",
+   "eras": [
+    "any"
+   ],
+   "earth": true,
+   "text": "The wind picks up outside for a moment and dies down."
+  },
+  {
+   "id": "any-song-drifts",
+   "family": "anywhere",
+   "tone": "lucky",
+   "eras": [
+    "any"
+   ],
+   "text": "A snatch of music drifts over from somewhere, and fades."
+  }
+ ]
+}

@@ -1503,8 +1503,14 @@ def listing(connection, companion: dict, now: datetime) -> list[dict]:
     since = (now.astimezone(zone(version['timezone'])).date() - timedelta(days=14)).isoformat()
     found = in_force(connection, companion['active_timeline_id'], since, include_cancelled=True)
     from companion import story_plans  # Under way somewhere the Story can go: it can be played there.
-    from companion.life import our_child  # An evening out with a child at home: who watches them (screen only).
+    from companion.database import settings
+    from companion.life import (
+        our_child,  # An evening out with a child at home: who watches them (screen only).
+        out_moments,  # The small moments the world dropped in while they were out.
+    )
+    odds = bool(settings(connection)['show_odds'])
     shown = [{**where_now(connection, companion, outing, now), 'state': state(outing, version['timezone'], now),
+              'moments': out_moments.for_outing(connection, companion, outing['id'], odds),
               'undo': undoable_home(outing, now) or undoable_cancel(outing, version['timezone'], now),
               'undo_move': onward.undoable(outing, version['timezone'], now),
               'cost_text': money_text(companion, outing).strip(),

@@ -29,7 +29,11 @@ export interface Outing {
   scene?: OutingScene | null
   /** Under way somewhere the Story can go: it can be played there as a scene (companion/story_plans.py). */
   story?: boolean
+  /** Moments when you're out (companion/life/out_moments.py): the small moments the world dropped in, oldest first. */
+  moments?: OutingMoment[]
 }
+/** `time` is the hour on the plan's own clock (the companion's), like `at_time`. `chance` (how likely a moment was by then) and `odds` (this one's own) only with Hidden values > odds on. */
+export interface OutingMoment { id: string; text: string; tone: 'plain' | 'lucky' | 'mishap'; at: string; time: string; chance?: number; odds?: number }
 export interface OutingScene { back: boolean; to: string; kind: string }
 export interface OutingNext { place: OutingPlace; activity: string; at: string; asked: boolean }
 /** `visit` marks a weekend visit with the user across the distance (companion/life/long_distance.py): 'to-you' when they come to stay with you, 'host' when you go to stay with them; 'together' for a trip away together (companion/life/away_together.py); '' for a trip of their own. `undo` is true for a visit called off (or `removed`, taken off as never planned) a little while ago, `home_undo` for a trip together just cut short. `away` says how a trip together travels ('plane', 'steamship', 'tram') and its preposition ('in Lisbon', 'on the garden deck'). */
@@ -162,6 +166,12 @@ export function outingNote(outing: Outing, name: string): string {
   if (outing.state === 'done') return outing.cost_text ? outing.cost_text.replace(/^You paid/, `${name} paid`) : ''
   if (outing.named) return 'You picked the place.'
   return outing.rolls > 0 ? 'You asked for somewhere else.' : ''
+}
+
+/** A moment's odds, for "Why it went this way": how likely any moment was by then, and this one of those that fit. */
+export function momentOdds(moment: Pick<OutingMoment, 'chance' | 'odds'>): string {
+  const percent = (odds: number) => (odds < 0.01 ? 'under 1%' : `${Math.round(odds * 100)}%`)
+  return `By then a moment was ${percent(moment.chance ?? 0)} likely. This one, of those that fit the place and the hour: ${percent(moment.odds ?? 0)}.`
 }
 
 /** Moving on to a second place: "Then drinks at The Owl Bar, around 9:00 PM.", or "Came over from Lupa." once there;

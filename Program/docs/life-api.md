@@ -1427,6 +1427,33 @@ under way the chat gets the scene: the place, the spot inside, dishes and prices
 and the companion talks face to face. When it ends it leaves a shared memory, a moment picture for
 the feed (when an image backend is set up), and the bill comes out of their money (`for: outing`).
 
+### Moments when you're out
+
+While the two of them are together in person (an outing, a visit at either home, days away together; never on a
+call or over text), the world drops in a small moment now and then: the band starts up, a friend of theirs walks in,
+the kitchen runs out of the special ([companion/life/out_moments.py](../companion/life/out_moments.py)). Rules decide
+everything, and on screen it is never called a card:
+
+- **Pacing**: each message the user sends is one exchange. A pressure value climbs with each one (faster when
+  minutes pass between them) and a seeded roll is made against it. Never in the first three exchanges, at most one an
+  hour, and never a second before the companion has answered the first. The Life setting `moments_out` (0 off, 1 now
+  and then, 2 true to life, 3 eventful; Settings > Realism > Moments when you're out) sets how fast it climbs: at
+  twelve exchanges an hour, true to life is about seven dates in ten by the hour and close to certain by two.
+- **What**: a moment from `world/data/out_moments.json` that fits the place family they are at right now (eating
+  out, drinks and nightlife, outdoors, culture, shops and markets, active, at home, or anywhere), the era, the hour,
+  the season and the day's sky. The drama level weighs mishaps against lucky moments, a low mood makes mishaps
+  rarer, and Now and then deals no mishaps. Nothing dealt in the last 45 days comes up again.
+- **True**: a weather moment only on a day whose sky it names, and a "starts to" one only on the day the sky turned;
+  nothing under an open sky aboard a ship; someone walks in only if they could (from the circle: they and the
+  companion know each other, in town, grown up and free right now; from the town: someone the companion has met who
+  is at that place this hour); never a moment that could give away a secret the companion keeps.
+
+A moment is saved in `outing_moments` with the user's message it followed, what the screen shows (`text`), what the
+companion is told (`told`), who walked in, and its odds. `GET /api/life/outings` lists an outing's moments under
+`moments` (`{id, text, tone, at, time}`, oldest first; `time` is the hour on the companion's clock, like the plan's `at_time`), with `chance` (how likely a moment was by then) and `odds` (this
+one's own) when Hidden values > odds is on; Today shows them on the outing under "Why it went this way". Nothing is
+dealt at a wedding, a big day, an evening with their people, a proposal or a drop-in at their work.
+
 ### Trips
 
 Every few weeks a companion with money to spare may book a weekend, or a long weekend around a

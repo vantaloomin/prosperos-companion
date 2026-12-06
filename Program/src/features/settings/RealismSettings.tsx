@@ -13,7 +13,7 @@ import { KITCHEN_LEVELS } from '../character/kitchenText'
 import { WORK_LEVELS } from '../character/workText'
 import { MEDIA_LEVELS } from '../character/mediaText'
 import { HOBBY_LEVELS } from '../character/hobbiesText'
-import { ONWARD_LEVELS, TOGETHER_LEVELS } from '../conversation/whereText'
+import { MOMENT_LEVELS, ONWARD_LEVELS, TOGETHER_LEVELS } from '../conversation/whereText'
 import { ROUGH_PATCH_LEVELS } from '../profile/roughPatchText'
 import { PACE_LEVELS } from '../character/stepsText'
 import { BREAKUPS_HINT } from '../character/breakupText'
@@ -115,6 +115,8 @@ export function PaceSettings({ name }: { name: string }) {
           tip="You can always ask them over or out yourself, and say not now when someone knocks." />
         <SliderRow label="Moving on" levels={ONWARD_LEVELS} value={data.onward_realism} onChange={(onward_realism) => void save({ onward_realism })}
           tip="You can always keep them where they are with Stay longer, or ask to go on somewhere yourself." />
+        <SliderRow label="Moments when you're out" levels={MOMENT_LEVELS} value={data.moments_out} onChange={(moments_out) => void save({ moments_out })}
+          tip="While you are together in person, the world drops in a small moment now and then: the band starts up, a friend of theirs walks in. Never on a call or over text." />
         <SliderRow label="Their love life" levels={LOVE_LIFE_LEVELS} value={data.love_life} onChange={(love_life) => void save({ love_life })}
           tip="Anyone they start seeing joins the people in their life. You can remove them there, or undo it on Today. Someone in a relationship with you only sees other people in an open relationship, or in secret on Drama." />
         <SliderRow label="Growing families" levels={FAMILY_LEVELS} value={data.growing_families} onChange={(growing_families) => void save({ growing_families })}
