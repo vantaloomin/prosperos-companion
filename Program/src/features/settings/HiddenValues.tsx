@@ -36,7 +36,7 @@ export function HiddenValues({ name }: { name: string }) {
     <section className="row-group" aria-labelledby="hidden-values-heading">
       <div className="row-list">
       <SwitchRow label="Show how they're feeling" checked={flag('show_moods')} onChange={(checked) => void save({ show_moods: checked })}
-        tip={`On Today: how ${who} feels and why, how they're doing physically, and how they took what you did lately. In group chats: how each person seems. Off: you only find out from how they talk to you.`} />
+        tip={`On Today: how ${who} feels and why, how they have been underneath for days and what is behind it, how they're doing physically, and how they took what you did lately. In group chats: how each person seems. Off: you only find out from how they talk to you.`} />
       <SwitchRow label="Show who has heard their news" checked={flag('show_news')} onChange={(checked) => void save({ show_news: checked })}
         tip={`"Word getting around" on Today: who has heard ${whose} news so far, and from whom. Off: word still travels, you just aren't told.`} />
       <SwitchRow label="Show the odds behind what happens" checked={flag('show_odds')} onChange={(checked) => void save({ show_odds: checked })}

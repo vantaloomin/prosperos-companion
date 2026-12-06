@@ -249,7 +249,7 @@ def test_how_she_feels_shows_on_today_only_when_turned_on(client, cast, clock, m
     assert ok(client.get('/api/life/reactions')) == []
     show(client, show_moods=True)
     feeling = ok(client.get('/api/today'))['feeling']
-    assert (feeling['text'], feeling['reason']) == ('Seems sad', 'Mira lost the promotion to Dana')
+    assert (feeling['text'], feeling['reason']) == ('Seems sad', 'they lost the promotion to Dana')
 
 
 def stings_billy(client, cast, text) -> tuple | None:

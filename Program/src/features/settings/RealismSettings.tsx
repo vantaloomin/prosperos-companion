@@ -8,6 +8,7 @@ import { CLOSENESS_KEY } from '../memories/closenessText'
 import { ClosenessRows } from '../memories/Closeness'
 import { firstName } from '../watch/watchText'
 import { DRAMA_LEVELS, SHARED_STORY_LEVELS } from '../today/storyText'
+import { MOOD_LEVELS, MOOD_TIP } from '../today/moodText'
 import { LOOKS_LEVELS } from '../character/looksLatelyText'
 import { KITCHEN_LEVELS } from '../character/kitchenText'
 import { WORK_LEVELS } from '../character/workText'
@@ -129,6 +130,7 @@ export function PaceSettings({ name }: { name: string }) {
       </div>
       <h3 className="row-group-label">In chat</h3>
       <div className="row-list">
+        <SliderRow label="Their moods" levels={MOOD_LEVELS} value={data.moods_realism} onChange={(moods_realism) => void save({ moods_realism })} tip={MOOD_TIP} />
         <SliderRow label="Memes and GIFs" levels={MEME_LEVELS} value={data.memes_realism} onChange={(memes_realism) => void save({ memes_realism })}
           tip="Memes need no image backend. Reaction GIFs need your own GIPHY key, in Settings > Pictures." />
         <SliderRow label="Their look in chat" levels={LOOK_LEVELS} value={data.their_look} onChange={(their_look) => void save({ their_look })} tip={LOOK_TIP} />
