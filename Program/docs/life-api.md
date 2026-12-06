@@ -367,6 +367,22 @@ relationship with them, and product words never call it an ambition.
   as it does after one is achieved.
 - **Days.** `agenda.extend` calls `aims.advance` last, after work, pastimes and chapters have moved;
   it walks each day up to today once. A fork keeps each aim as it stood at the cutoff (`copy`).
+- **Chat.** `companion/life/aim_words.py` writes the one line of the "What you are working toward"
+  section, which sits just before "People in your life": the aim, since when, how far along, and
+  what last moved it ("- Making sous chef. You set your mind on it in March and you are gaining
+  ground: last month you wrapped up the autumn menu, and it went well. You are not there yet."). A
+  setback that came last is said as one ("It was set back 3 days ago: ..."), and an aim they
+  achieved stays for a month as done ("... and you got there: 5 days ago you were promoted at
+  work."). The heading tells them to bring it up only when the talk touches it and never to invent
+  a step (A/B of 2026-11-25: brought up 119 of 120 times on a direct question, 0 of 240 on unrelated
+  messages; the setback and achieved lines passed a small check on 2026-12-06).
+- **First texts.** `aim_news` (`aim_words.news_due`): a stage reached today or yesterday, or the aim
+  achieved, opens a conversation, between 9 and 22 their time. The reason says what happened
+  ("Something moved today in what you are working toward (...): you ... That puts you about halfway
+  there, not there yet."), because a bare stage name was read back as a status update. A life
+  chapter that moved it is told as the chapter's own news, and a pastime milestone that moved it
+  shares its key with `hobby_news`, so neither is told twice. With no chat model the text is a
+  template ("Today I ... One step closer to ...").
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
