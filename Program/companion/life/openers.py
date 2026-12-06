@@ -706,7 +706,7 @@ class Openers:
             raise
         except DomainError:
             return fallback, 'template'
-        written = ''.join(text).strip().strip('"').strip()
+        written = texting.unquoted(''.join(text))
         if in_character.applies('', companion['version']['definition']):
             written = in_character.clean(written)
         with self.database.connect() as connection:
