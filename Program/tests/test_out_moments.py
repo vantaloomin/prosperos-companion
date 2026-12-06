@@ -77,8 +77,37 @@ def test_the_bank_is_well_formed():
         assert item['text'].endswith('.') and ('{who}' in item['text']) == bool(item.get('cast')), item['id']
         # Nobody's doing: a moment never says what the companion or the user does ("the two of you" is where it lands).
         assert not re.search(r'\b(?:you|your)\b', item['text'].replace('the two of you', '')), item['id']
-    for family in families:
-        assert sum(item['family'] == family for item in bank['moments']) >= 8, family
+        assert '\u2019' not in item['text'], item['id']  # Straight apostrophes, as the rest of the app writes them.
+    for family in families:  # At least a hundred to a family (project rule for data banks).
+        assert sum(item['family'] == family for item in bank['moments']) >= 100, family
+    texts = [(item['family'], item['text']) for item in bank['moments']]
+    assert len(texts) == len(set(texts))
+
+
+def test_every_kind_of_place_has_gentle_moments_in_every_era():
+    """Wherever they are and whatever the city's era, there is a pool to deal from that does not hang on the hour, the
+    season, the weather or someone walking in, even on Now and then (no mishaps) and aboard a ship."""
+    bank = out_moments.bank()
+    kinds = {family: [*found['kinds']] for family, found in bank['families'].items()}
+    kinds['eating'] += ['tavern', 'market']
+    kinds['outdoors'] += ['landmark']
+    kinds['active'] += ['spot']  # A pastime's own spot (companion/life/hobbies.py).
+    always = [item for item in bank['moments'] if item['tone'] != 'mishap' and not any(
+        item.get(key) for key in ('hours', 'seasons', 'sky', 'earth', 'cast'))]
+    for family, places in kinds.items():
+        for kind in places:
+            for era in ('modern', 'future', 'jazz-age', 'industrial', 'old'):
+                pool = [item for item in always if item['family'] == family and out_moments.in_era(item['eras'], era)
+                        and (not item.get('kinds') or kind in item['kinds'])]
+                assert len(pool) >= 8, (family, kind, era, len(pool))
+
+
+def test_strangers_close_by_are_never_dealt_at_home():
+    item = {'family': 'anywhere', 'public': True}
+    assert out_moments.fits_place(item, {'family': 'eating', 'kind': 'cafe'})
+    assert out_moments.fits_place(item, {'family': None, 'kind': 'scene'})  # On the move, or days away together.
+    assert not out_moments.fits_place(item, {'family': 'home', 'kind': 'your-home'})
+    assert any(found.get('public') for found in out_moments.bank()['moments'])
 
 
 def test_the_family_follows_the_place_they_are_at():
