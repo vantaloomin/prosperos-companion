@@ -253,8 +253,9 @@ def test_someone_they_both_know_walks_in(client, mira, provider, clock, certain,
     assert person['kind'] == 'circle' and person['id'] in known
     first = known[person['id']]['name'].split()[0]
     # The screen says whose friend it is; the companion is told "your".
-    assert moment['text'].startswith(f"{first}, Mira's ") and moment['told'].startswith(f'{first}, your ')
-    assert moment['text'].endswith('then follows them to a table at the back.')
+    assert moment['text'].startswith('Their ') and moment['told'].startswith('Your ')
+    assert f' {first} ' in moment['text'] and "Mira's" not in moment['text']  # The name once, the possessive first.
+    assert moment['text'].endswith('then heads to a table at the back with them.')
 
 
 def test_nobody_walks_in_who_could_not(client, mira, provider, clock, certain, monkeypatch):

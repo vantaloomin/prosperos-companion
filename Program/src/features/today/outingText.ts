@@ -171,7 +171,7 @@ export function outingNote(outing: Outing, name: string): string {
 /** A moment's odds, for "Why it went this way": how likely any moment was by then, and this one of those that fit. */
 export function momentOdds(moment: Pick<OutingMoment, 'chance' | 'odds'>): string {
   const percent = (odds: number) => (odds < 0.01 ? 'under 1%' : `${Math.round(odds * 100)}%`)
-  return `By then a moment was ${percent(moment.chance ?? 0)} likely. This one, of those that fit the place and the hour: ${percent(moment.odds ?? 0)}.`
+  return `A moment was ${percent(moment.chance ?? 0)} likely by then. Of the ones that fit the place and the hour, this one was ${percent(moment.odds ?? 0)}.`
 }
 
 /** Moving on to a second place: "Then drinks at The Owl Bar, around 9:00 PM.", or "Came over from Lupa." once there;

@@ -220,7 +220,7 @@
     "any"
    ],
    "cast": "friend",
-   "text": "{who} comes in with a few others, spots the two of you and waves, then follows them to a table at the back."
+   "text": "{who} comes in with a few others, spots the two of you and waves, then heads to a table at the back with them."
   },
   {
    "id": "eat-local-nod",

@@ -99,6 +99,6 @@ test('under way, the card follows where the chat took them, as the chat strip do
 })
 
 test("a moment's odds say how likely one was by then, and this one of those that fit", () => {
-  assert.equal(momentOdds({ chance: 0.175, odds: 0.0312 }), 'By then a moment was 18% likely. This one, of those that fit the place and the hour: 3%.')
-  assert.equal(momentOdds({ chance: 1, odds: 0.004 }), 'By then a moment was 100% likely. This one, of those that fit the place and the hour: under 1%.')
+  assert.equal(momentOdds({ chance: 0.175, odds: 0.0312 }), 'A moment was 18% likely by then. Of the ones that fit the place and the hour, this one was 3%.')
+  assert.equal(momentOdds({ chance: 1, odds: 0.004 }), 'A moment was 100% likely by then. Of the ones that fit the place and the hour, this one was under 1%.')
 })

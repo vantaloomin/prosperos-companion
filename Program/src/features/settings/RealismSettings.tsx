@@ -93,6 +93,9 @@ export function PaceSettings({ name }: { name: string }) {
         {/* About you and them, so with Their life, after "Things that involve you" (Iris). */}
         <SwitchRow label="Story scenes count" checked={data.story_counts} onChange={(value) => void save({ story_counts: value })}
           tip="Time with them in Story is part of your life together: they remember it, it counts toward closeness, and steps you take there are real. Off: Story stays apart." />
+        {/* Your time with them, so with Their life, after "Story scenes count" (Iris, 2026-12-06). */}
+        <SliderRow label="Moments when you're out" levels={MOMENT_LEVELS} value={data.moments_out} onChange={(moments_out) => void save({ moments_out })}
+          tip="While you're together in person, small things happen now and then: the band starts up, a friend of theirs walks in. Never on a call or over text." />
         {data.weather !== false && <SliderRow label={`Weather in ${world ?? 'this world'}`} levels={WEATHER_LEVELS} fallback={1} value={data.weather_realism} onChange={(weather_realism) => void save({ weather_realism })}
           tip={'Only this world, from tomorrow on. Their plans follow the weather, so a stormy day keeps them in.\n\nIn a real city, turning on their weather in World > Real-world lookups uses the real weather instead.'} />}
         <SliderRow label="Their looks change" levels={LOOKS_LEVELS} value={data.looks_realism} onChange={(looks_realism) => void save({ looks_realism })}
@@ -115,8 +118,6 @@ export function PaceSettings({ name }: { name: string }) {
           tip="You can always ask them over or out yourself, and say not now when someone knocks." />
         <SliderRow label="Moving on" levels={ONWARD_LEVELS} value={data.onward_realism} onChange={(onward_realism) => void save({ onward_realism })}
           tip="You can always keep them where they are with Stay longer, or ask to go on somewhere yourself." />
-        <SliderRow label="Moments when you're out" levels={MOMENT_LEVELS} value={data.moments_out} onChange={(moments_out) => void save({ moments_out })}
-          tip="While you are together in person, the world drops in a small moment now and then: the band starts up, a friend of theirs walks in. Never on a call or over text." />
         <SliderRow label="Their love life" levels={LOVE_LIFE_LEVELS} value={data.love_life} onChange={(love_life) => void save({ love_life })}
           tip="Anyone they start seeing joins the people in their life. You can remove them there, or undo it on Today. Someone in a relationship with you only sees other people in an open relationship, or in secret on Drama." />
         <SliderRow label="Growing families" levels={FAMILY_LEVELS} value={data.growing_families} onChange={(growing_families) => void save({ growing_families })}

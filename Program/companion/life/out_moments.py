@@ -302,8 +302,9 @@ def friend(connection, companion: dict, now: datetime, draws: chance.Draws) -> d
     row = people[draws.die(len(people), 'moment', 'friend') - 1]
     role = circle.said(row['role'] or 'friend', definition)
     first = deck.first_name(row['name'])
+    # The name once and the possessive first: the screen is already the companion's (Iris, 2026-12-06).
     return {'kind': 'circle', 'id': row['id'], 'name': row['name'],
-            'who': f"{first}, {deck.first_name(definition['name'])}'s {role},", 'told': f'{first}, your {role},'}
+            'who': f'Their {role} {first}', 'told': f'Your {role} {first}'}
 
 
 def local(connection, companion: dict, scene: dict, found: dict, now: datetime, draws: chance.Draws) -> dict | None:
@@ -332,8 +333,8 @@ def cast_for(connection, companion: dict, scene: dict, item: dict, found: dict, 
 
 
 def worded(item: dict, person: dict | None) -> tuple[str, str]:
-    """(what the screen shows, what the companion is told). Only someone walking in reads differently: "Mira's close
-    friend" on screen is "your close friend" to Mira."""
+    """(what the screen shows, what the companion is told). Only someone walking in reads differently: "Their close
+    friend Fatima" on screen is "Your close friend Fatima" to the companion."""
     if not person:
         return item['text'], item.get('told') or item['text']
     return item['text'].format(who=person['who']), (item.get('told') or item['text']).format(who=person['told'])
