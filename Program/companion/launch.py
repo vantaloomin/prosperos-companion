@@ -291,11 +291,13 @@ def restore_now(archive: Path, port: int) -> int:
 
 def main(argv=None) -> int:
     args = arguments(argv)
+    # A backup named by a relative path is found from where the user ran this, before the app moves to its own folder.
+    args.restore = args.restore.resolve() if args.restore else None
     os.chdir(ROOT)
     url = f'http://{HOST}:{args.port}/'
     page = DRAFT_PAGE if args.draft else ''
     if args.restore:
-        return restore_now(args.restore.resolve(), args.port)
+        return restore_now(args.restore, args.port)
     if not built():
         installer = {'win32': 'install.bat', 'darwin': 'install.command'}.get(sys.platform, 'npm run build')
         print(f'The interface is not built. Run {installer} first.', flush=True)
