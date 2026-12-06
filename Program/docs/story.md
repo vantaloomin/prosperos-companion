@@ -374,6 +374,41 @@ rules answer, the same ones the dating app reads (`companion/world/dating.py`). 
 - Someone who said yes stays a match when the story's pages are cleared, and when the dating profile is deleted:
   they were never the page's or the app's.
 
+## When you try something
+
+Not everything the user tries works (`companion/story_attempts.py`, Hit List #111). When the user's line tries
+something that might not work, rules roll how it goes, and the narrator only plays it out, as it does an ask.
+
+- **What counts as a try:** said plainly, only things that are a try in themselves ("I pick the lock", "I haggle
+  with the stallholder", "I sneak past the guard", "I bet ten dollars on the grey horse"); with "I try to",
+  "attempt", "trying to" or "see if I can", anything but the user's own thoughts and feelings ("I try to relax" is
+  not a try). Everyday doings said plainly are not ("I climb the stairs", "I order a coffee"), and words in quotes
+  are talk, not the try. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
+  something sneaky, talking someone round, something that takes skill, a matter of luck), 98 to 145 each. Asking
+  someone out is answered by their own rules (above), out-of-character lines try nothing, and talking a companion
+  round is theirs to answer in their own line.
+- **The odds:** Settings > Realism > Their days > **When you try something** (`life_settings.story_odds`): Off (the
+  narrator decides, as before 1.6), Forgiving (70% it works, 20% half works), True to life (50/25, the default)
+  and Hard (35/25); what is left does not work. Luck is 10 points less likely and sneaking 5. Each word that makes
+  it harder ("locked", "heavy", "in one go", "without anyone noticing") takes 15 points off and each that makes it
+  easier ("carefully", "slowly") adds 10, two of each at most; the Persona page naming the thing (a climber
+  climbing) adds 20, and talking round someone the user has met adds 10 for each day after the first, 30 at most.
+  Never under 5% or over 95%. Presets: real life and I pull the strings true to life, drama hard, an easy life
+  forgiving.
+- **The dice are the line's own** (its id and words): Another reply tells the same outcome another way (the reroll
+  note from Hit List #110 keeps it), and an edited line is a new try.
+- **The narrator** is told the outcome in one bracketed line after the user's line (`NOTES`): it works, with no
+  twist that takes it back; it only half works, at the kind's cost (a little hurt, being noticed, only part of it);
+  or it does not work, with what stops it and what happens next, no lucky rescue, and nothing said of how the user
+  feels. Its own rules say a note settles it, and that it tells only what the user could see and hear, never
+  someone's private thoughts. Tested on Claude Haiku, Sonnet and Opus 5.5
+  (`/mnt/project-files/companion-story-attempts/ab/report.md`): told nothing, the reply left the try unresolved in
+  18 of 48; with the note and the rules, the reply's outcome matched the roll in 124 of 144, and private thoughts
+  fell from 12 to 4.
+- **In the story:** when it did not quite work, a line says so after the reply ("It only half worked.", "It
+  didn't work."). With Hidden values > odds on, every try has its line, with the chance ("It worked. The chance it
+  would work was 60%.").
+
 ## Secrets and news in a scene
 
 Everyone in the scene hears what is said there, by the group chat's rules (`companion/story_secrets.py`, with

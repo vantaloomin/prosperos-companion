@@ -159,6 +159,8 @@ def no_storylines(monkeypatch):
     monkeypatch.setattr('companion.life.deck.ACTIVE', False)
     # And the moments the world drops into time together in person (companion/life/out_moments.py), by seeded rolls.
     monkeypatch.setattr('companion.life.out_moments.ACTIVE', False)
+    # And how the user's tries in the Story go (companion/story_attempts.py), by the line's own dice.
+    monkeypatch.setattr('companion.story_attempts.ACTIVE', False)
     # And dreams (companion/life/dreams.py), on seeded nights.
     monkeypatch.setattr('companion.life.dreams.ACTIVE', False)
 

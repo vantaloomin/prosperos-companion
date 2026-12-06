@@ -511,6 +511,9 @@ ADDED_COLUMNS = (
     # Moments when you're out (companion/life/out_moments.py, Settings > Realism): how often the world drops a small
     # moment into time together in person, 0 off, 1 now and then (gentle ones only), 2 true to life, 3 eventful.
     ('life_settings', 'moments_out', 'INTEGER NOT NULL DEFAULT 2 CHECK (moments_out BETWEEN 0 AND 3)'),
+    # It doesn't always work (companion/story_attempts.py, Settings > Realism): how hard the world is on what the user
+    # tries in the Story, 0 off (the narrator decides, as before 1.6), 1 forgiving, 2 true to life, 3 hard.
+    ('life_settings', 'story_odds', 'INTEGER NOT NULL DEFAULT 2 CHECK (story_odds BETWEEN 0 AND 3)'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

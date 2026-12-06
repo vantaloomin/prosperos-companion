@@ -306,6 +306,9 @@ def test_fit_rules_read_the_pastimes_they_keep_how_far_along_they_are_and_a_pet_
         who = aims.who_of(connection, require_current(connection), TODAY)
     by_id = {entry['id']: entry for entry in aims.entries()}
     assert {'cello', 'running'} <= {row['hobby'] for row in who.pastimes}
+    # Only the two from their card: a pastime they take up by themselves is drawn from the life's own random seed, so
+    # it could be the piano (a CI run on PR #690 drew one).
+    who = aims.Who(**{**who.__dict__, 'pastimes': [row for row in who.pastimes if row['hobby'] in ('cello', 'running')]})
     # Money for something a pastime wants is only for someone who keeps that pastime up.
     assert aims.fits(by_id['instrument-worth-playing'], who) and not aims.fits(by_id['kiln'], who)
     assert not aims.fits(by_id['piano-for-the-front-room'], who)
