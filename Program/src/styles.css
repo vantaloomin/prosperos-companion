@@ -121,6 +121,8 @@ a.button { color: inherit; text-decoration: none; }
 .welcome-steps .button, .welcome-steps .text-button { margin-top: 8px; }
 .welcome-steps .text-button { padding-left: 0; }
 .welcome-hardware { text-align: left; width: 100%; }
+/* The other tab once its world has stopped (TabResting): one line that breaks evenly, and the way back. */
+.tab-resting p { margin: 0; max-width: 36em; text-wrap: balance; }
 .welcome-back, .welcome-feels { margin: 0; }
 /* Tappable on a new world's welcome: accent, underlined on hover, 44px tall without moving the line. */
 .text-button.welcome-link { color: var(--accent); min-height: 44px; padding-top: 0; padding-bottom: 0; }

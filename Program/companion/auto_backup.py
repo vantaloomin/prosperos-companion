@@ -13,7 +13,7 @@ import logging
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from companion import backup, worlds
+from companion import backup, world_locks, worlds
 from companion.database import settings
 from companion.errors import DomainError
 
@@ -94,9 +94,13 @@ def back_up(database_path: Path, now: datetime, created_at: str) -> Path:
 
 
 def world_paths(database) -> list[Path]:
+    """The worlds this copy of the app backs up: every world, but for the one open in the user's other tab, which
+    that tab's copy backs up itself, and nothing else (companion/tabs.py)."""
+    if database.follower:
+        return [database.active]
     data = worlds.load(database.root)
     found = [worlds.world_path(database.home, world) for world in data['worlds']] if data else [database.path]
-    return [path for path in found if path.exists()]
+    return [path for path in found if path.exists() and not world_locks.other(path)]
 
 
 def chosen(database) -> str:

@@ -385,6 +385,8 @@ export interface WorkspaceSettings {
   review_required: boolean
   /** The LoRA creator; hidden unless COMPANION_LORA_MAKER is set on the PC (docs/lora.md). */
   lora_maker?: boolean
+  /** This page is the user's other tab, served by the second copy of the app (companion/tabs.py). */
+  other_tab?: boolean
 }
 
 /** The conversation's model profile (GET /api/connection); Settings > Models has the rest. */
@@ -2423,6 +2425,9 @@ export interface World {
   away_since?: string | null
   /** Going back fills in the time away (Settings > Life, catch up on return). */
   catches_up?: boolean
+  /** Open in the user's other tab (companion/tabs.py): where that tab's copy of the app serves its pages, null when
+   * it never said. Null or missing for a world that is not. */
+  elsewhere?: { address: string | null } | null
 }
 /** One moment the Back when sheet offers (companion/back_when.py `moments`): "When you first met", 2019. `age` is the
  * companion's age then, null when it can't be told. */
@@ -2449,6 +2454,9 @@ export interface Persona {
 }
 export interface Worlds {
   active_world_id: string; active_persona_id: string; world: World; persona: Persona; personas: Persona[]
+  /** The user's two tabs (companion/tabs.py): whether this page is the other tab's, and the address of the other
+   * running copy of the app (the main tab's, seen from the other tab); null while this copy is alone. */
+  tabs?: { other: boolean; address: string | null }
 }
 
 /** While you were away (companion/recap.py): a catch-up after a few days without a message. */

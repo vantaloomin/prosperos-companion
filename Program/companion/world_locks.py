@@ -1,6 +1,7 @@
 """World locks: one running copy of the Companion per world (v1.6, several worlds live at once).
 
-Two copies of the app can run on one data folder, each in a world of its own (a second window). They must never
+Two copies of the app can run on one data folder, each in a world of its own (the user's main tab and their other
+tab, companion/tabs.py). They must never
 open the same world: each would run its background life, and texts, events and catch-up would double. So a copy
 that opens a world writes `held.json` beside that world's database, saying who it is, and writes it again every
 BEAT seconds. Another copy may open the world only when the lock is missing or stale: the process that wrote it is
@@ -40,6 +41,9 @@ TOKEN = uuid4().hex
 PORT: list[int | None] = [None]
 # How to stop this copy, set as it starts: a copy whose world another copy took over stops rather than double it.
 EXIT: list = [None]
+# The world a second copy of the app was started to open, for the user's other tab (companion/tabs.py); None in the
+# copy the user launched.
+FOLLOWER: list[str | None] = [None]
 # Windows refuses to read or swap a file for the instant another copy is swapping it in.
 TRIES = 20
 _held = threading.local()
@@ -171,14 +175,14 @@ def other(path: Path) -> dict | None:
     return lock
 
 
-def held_error(lock: dict, message: str = 'That world is open in another window.') -> DomainError:
-    """The page is told where the other copy is, so it can bring that window forward (`address`)."""
+def held_error(lock: dict, message: str = 'That world is open in your other tab.') -> DomainError:
+    """The page is told where the other copy is, so it can bring that tab forward (`address`)."""
     return DomainError(message, 409, 'world_held', {'address': address(lock)})
 
 
 def write(path: Path, world_id: str | None):
     write_json(held_file(path), {'token': TOKEN, 'pid': os.getpid(), 'port': PORT[0], 'world': world_id,
-                                 'beat': time.time()})
+                                 'beat': time.time(), 'follower': FOLLOWER[0] is not None})
 
 
 def take(root: Path, path: Path, world_id: str | None):

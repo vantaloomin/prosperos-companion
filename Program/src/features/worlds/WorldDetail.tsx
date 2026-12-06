@@ -10,18 +10,22 @@ import { Menu, type MenuEntry } from '../../components/Menu'
 import { RowGroup, SwitchRow } from '../../components/Rows'
 import { PersonaForm } from './PersonaForm'
 import { companionsLine, copyLabel, pausedNote, personaName, personaRef, yearBadge } from './worldsText'
+import { elsewhereLine, openLabel, SHOW_LABEL } from './tabsText'
+import { usePhoneStatus } from '../phone/phoneAccess'
 import { useWatchActions } from '../watch/useObserver'
 import type { Run } from './WorldForms'
 
 interface WorldDetailProps {
   world: World; persona: Persona; data: WorldsData; run: Run; store: (data: WorldsData) => void
   onSwitch: () => void; onCopy: () => void; onGone: () => void
+  /** Open it in the user's other tab, and bring that tab forward when it is already there (companion/tabs.py). */
+  onOpenTab: () => void; onShow: () => void
 }
 
 type Asking = '' | 'world' | 'persona'
 
 /** The world picked in the list: its name with ⋯, how it stands, Go there or Just watch, and who you are there. */
-export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy, onGone }: WorldDetailProps) {
+export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy, onGone, onOpenTab, onShow }: WorldDetailProps) {
   const [renaming, setRenaming] = useState(false)
   const head = useRef<HTMLDivElement>(null)
   // Saving or cancelling a rename puts focus back on ⋯, where Rename was (Iris).
@@ -37,12 +41,12 @@ export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy
         {renaming ? <RenameWorld world={world} run={run} store={store} onDone={doneRenaming} /> : <WorldTitle world={world} />}
         <Menu label="World actions" icon={MoreHorizontal} items={items} />
       </div>
-      <WorldLines world={world} />
+      <WorldLines world={world} tabs={data.tabs} />
       {world.paused && <Notice action={<button type="button" className="text-button" onClick={() => void pause(false).then(toMenu)}><Play aria-hidden="true" />Resume</button>}>{pausedNote(world, new Date())}</Notice>}
-      {world.active ? <ActiveWorld world={world} run={run} /> : <div className="form-actions"><span className="label-row">
+      {world.active ? <ActiveWorld world={world} run={run} /> : world.elsewhere ? <Elsewhere world={world} onShow={onShow} /> : <div className="form-actions"><span className="label-row">
         <button type="button" className="button primary" onClick={onSwitch}>{goLabel(persona)}</button>
         <InfoTip id={`go-there-${world.id}`} label={goLabel(persona)} text={`You are ${personaRef(persona)} there. Who you are is set from inside the world.`} />
-      </span></div>}
+      </span><OpenInTab data={data} onOpenTab={onOpenTab} /></div>}
       {world.active && <div id="persona-edit"><PersonaForm key={`${data.persona.id}:${data.world.id}`} persona={data.persona} world={data.world} cityId={data.world.city_id} onSaved={(saved) => { if (saved) store(saved) }} /></div>}
       {asking === 'world' && <ConfirmDialog title={`Delete ${world.name}?`} onClose={() => setAsking('')} actions={<>
         <button type="button" className="button" onClick={() => setAsking('')}>Keep it</button>
@@ -58,6 +62,22 @@ export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy
       </ConfirmDialog>}
     </section>
   )
+}
+
+/** The quiet button beside Go there: the world opens in another browser tab and this one stays where it is. Only on
+ * the computer itself, in a wide window: a phone can't run a second copy of the app (Iris). */
+function OpenInTab({ data, onOpenTab }: { data: WorldsData; onOpenTab: () => void }) {
+  const remote = !!usePhoneStatus().data?.remote
+  const label = openLabel(data.tabs)
+  if (remote || !label) return null
+  return <button type="button" className="text-button desktop-only" onClick={onOpenTab}>{label}</button>
+}
+
+/** A world that is open in the user's other tab: one button to bring that tab forward. */
+function Elsewhere({ world, onShow }: { world: World; onShow: () => void }) {
+  const remote = !!usePhoneStatus().data?.remote
+  if (remote || !world.elsewhere?.address) return null
+  return <div className="form-actions desktop-only"><button type="button" className="button primary" onClick={onShow}>{SHOW_LABEL}</button></div>
 }
 
 /** Going to a world of another persona makes you them there. */
@@ -87,8 +107,9 @@ function useWorldItems({ world, persona, onPause, onRename, onCopy, onDelete }: 
   ]
   items.push(world.paused ? { label: 'Resume this world', icon: Play, onSelect: () => pause(false) } : { label: 'Pause this world', icon: Pause, onSelect: () => pause(true) })
   const deletes: MenuEntry[] = []
-  if (!world.active && !world.first) deletes.push({ label: 'Delete this world', icon: Trash2, onSelect: () => onDelete('world') })
-  if (!persona.active && persona.worlds.every((item) => !item.first)) deletes.push({ label: `Delete ${personaRef(persona)}`, icon: Trash2, onSelect: () => onDelete('persona') })
+  // A world open in the user's other tab stays while it is open there.
+  if (!world.active && !world.first && !world.elsewhere) deletes.push({ label: 'Delete this world', icon: Trash2, onSelect: () => onDelete('world') })
+  if (!persona.active && persona.worlds.every((item) => !item.first && !item.elsewhere)) deletes.push({ label: `Delete ${personaRef(persona)}`, icon: Trash2, onSelect: () => onDelete('persona') })
   return deletes.length ? [...items, 'separator', ...deletes] : items
 }
 
@@ -103,8 +124,8 @@ function WorldTitle({ world }: { world: World }) {
 }
 
 /** Who lives there, and since you were last there and what going back does; a paused world says so in its notice. */
-function WorldLines({ world }: { world: World }) {
-  const note = world.paused ? null : pausedNote(world, new Date())
+function WorldLines({ world, tabs }: { world: World; tabs: WorldsData['tabs'] }) {
+  const note = world.paused ? null : world.elsewhere ? elsewhereLine(tabs) : pausedNote(world, new Date())
   return <>
     <p className="subtle">{companionsLine(world)}{world.watching ? ' · Just watching' : ''}</p>
     {note && <p className="subtle paused-note">{note}</p>}

@@ -117,7 +117,7 @@ def registry(database: Database) -> dict:
 @contextmanager
 def changing(database: Database):
     """The registry as it is now, to change: read, changed and written as one step while no other copy of the app
-    does the same (companion/world_locks.py), so a change made in another window meanwhile is never lost. Nothing is
+    does the same (companion/world_locks.py), so a change made in the other tab meanwhile is never lost. Nothing is
     written when the change fails."""
     with world_locks.registry_lock(database.root):
         data = registry(database)
@@ -127,7 +127,7 @@ def changing(database: Database):
 
 def current(database: Database, data: dict) -> dict:
     """The world this copy of the app is in. `active` in the registry is the world of the copy the user launched;
-    a second window is in a world of its own."""
+    the second copy, for their other tab, is in a world of its own."""
     return found(data['worlds'], database.world or data['active'], 'world')
 
 
@@ -210,6 +210,66 @@ def start(database: Database):
     if moved:
         with changing(database) as data:
             found(data['worlds'], world['id'], 'world')['home'] = world['home']
+
+
+def follower_path(home: Path, world_id: str) -> Path:
+    """The database of the world a second copy of the app was started to open, read without opening anything."""
+    data = load(Path(home).parent)
+    world = data and find(data['worlds'], world_id)
+    require(world is not None, 'That world is no longer here.', 404)
+    return world_path(home, world)
+
+
+def start_follower(database: Database, world_id: str):
+    """At startup in a second copy of the app, for the user's other tab (companion/tabs.py): it holds the world it
+    was started for, opened as a switch into it from the main tab's world would (the user's settings come along), and
+    leaves `active`, the main tab's world, alone."""
+    with changing(database) as data:
+        world = found(data['worlds'], world_id, 'world')
+        world_locks.take(database.root, database.active, world['id'])
+        database.world, database.follower = world['id'], True
+        world['used_at'] = stamp(database.clock.real())
+    source = world_path(database.home, found(data['worlds'], data['active'], 'world'))
+    if source != database.active and source.exists():
+        carry_settings(database.active, source, database.now())
+    mix.load(database)
+    with database.connect(write=True) as connection:
+        moved = settle_home(connection, world)
+        write_persona(connection, found(data['personas'], world['persona_id'], 'persona'), database.now(),
+                      world['home'])
+    if moved:
+        with changing(database) as data:
+            found(data['worlds'], world['id'], 'world')['home'] = world['home']
+
+
+def leave(database: Database):
+    """A second copy of the app hands its world back as it stops: the world waits from now, like one the user left
+    (`paused`). The main tab's world stays the one the user is in."""
+    if not database.follower:
+        return
+    with changing(database) as data:
+        world = find(data['worlds'], database.world)
+        if world:
+            world['left_at'] = stamp(database.clock.real())
+
+
+def other_copy(database: Database, data: dict) -> dict | None:
+    """The lock of the other running copy of the app on this data folder (two at most: the main tab's and the other
+    tab's), or None when this copy is alone."""
+    for world in data['worlds']:
+        if world['id'] != database.world:
+            lock = world_locks.other(world_path(database.home, world))
+            if lock:
+                return lock
+    return None
+
+
+def main_running(database: Database) -> bool:
+    """Whether the copy the user launched is still running, asked by the second copy (companion/tabs.py)."""
+    data = load(database.root)
+    world = data and find(data['worlds'], data.get('active'))
+    lock = world and world_locks.other(world_path(database.home, world))
+    return bool(lock) and not lock.get('follower')
 
 
 # Personas in a world ------------------------------------------------------------------------------------
@@ -359,6 +419,13 @@ def set_paused(database: Database, world_id: str, on: bool) -> dict:
     return view(database)
 
 
+def tabs_view(database: Database, data: dict) -> dict:
+    """The user's two tabs (companion/tabs.py): whether this page is the other tab's, and where the other running
+    copy of the app serves its pages (the main tab's, seen from the other tab), None when this copy is alone."""
+    lock = other_copy(database, data)
+    return {'other': database.follower, 'address': world_locks.address(lock) if lock else None}
+
+
 def world_view(database: Database, data: dict, world: dict, cities: dict[str, dict] | None = None) -> dict:
     if cities is None:
         with database.connect() as connection:
@@ -370,7 +437,7 @@ def world_view(database: Database, data: dict, world: dict, cities: dict[str, di
              'elsewhere': None, **paused(world, here, path)}
     lock = None if here else world_locks.other(path)
     if lock:
-        # Open in another window (companion/world_locks.py): it is running there, not waiting to catch up.
+        # Open in the user's other tab (companion/world_locks.py): it is running there, not waiting to catch up.
         shown |= {'elsewhere': {'address': world_locks.address(lock)}, 'away_since': None, 'catches_up': False}
     return shown
 
@@ -387,16 +454,19 @@ def view(database: Database) -> dict:
                             if world['persona_id'] == persona['id']]}
                 for persona in data['personas']]
     return {'active_world_id': active['id'], 'active_persona_id': active['persona_id'],
-            'world': world_view(database, data, active, cities),
+            'tabs': tabs_view(database, data), 'world': world_view(database, data, active, cities),
             'persona': find(personas, active['persona_id']), 'personas': personas, 'genders': list(GENDERS)}
 
 
 # Switching ------------------------------------------------------------------------------------------------
 
+REPLY_UNDERWAY = 'A reply is still being written. Switch when it has finished.'
+
+
 def busy(state) -> str | None:
     """Why the app cannot leave its world right now, if it cannot."""
     if state.conversation.running or state.groups.rounds:
-        return 'A reply is still being written. Switch when it has finished.'
+        return REPLY_UNDERWAY
     if getattr(state.training, 'active', False):
         return 'A LoRA is training in this world. Switch when it has finished.'
     with state.database.connect() as connection:
@@ -455,8 +525,8 @@ def arrive(database: Database, data: dict, world: dict, left_id: str | None, bir
         if persona and birthday:
             persona['birthday'] = birthday
     world['used_at'] = now
-    # `active` is the world of the copy the user launched: a second window moving on leaves it where it is.
-    if data['active'] == left_id:
+    # `active` is the world of the copy the user launched: their other tab moving on leaves it where it is.
+    if not database.follower and data['active'] == left_id:
         data['active'] = world['id']
     database.world = world['id']
     with database.connect(write=True) as connection:
@@ -476,7 +546,7 @@ def switch(state, world_id: str) -> dict:
     target = world_path(database.home, world)
     require(target.exists(), "That world's folder is missing from the data folder.", 404)
     previous, left_id, birthday = database.path, database.world, birthday_said(database)
-    # This copy holds the world it goes to before it opens it: a world open in another window stays there, and
+    # This copy holds the world it goes to before it opens it: a world open in the other tab stays there, and
     # the page is told where (409 `world_held`, companion/world_locks.py).
     world_locks.take(database.root, target, world['id'])
     try:
@@ -875,14 +945,14 @@ def delete_world(database: Database, world_id: str) -> dict:
 
 
 def deletable(database: Database, data: dict, world_id: str) -> dict:
-    """The world, when it may go: not the one this copy is in, not the first, and not open in another window."""
+    """The world, when it may go: not the one this copy is in, not the first, and not open in the other tab."""
     world = found(data['worlds'], world_id, 'world')
     require(world['id'] != current(database, data)['id'], 'Switch to another world before deleting this one.', 409)
     require(bool(world['folder']), 'The first world holds the others, so it stays. Settings > Start over can empty '
             'it instead.', 409)
     lock = world_locks.other(world_path(database.home, world))
     if lock:
-        raise world_locks.held_error(lock, 'That world is open in another window. Leave it there before deleting it.')
+        raise world_locks.held_error(lock, 'That world is open in your other tab. Leave it there before deleting it.')
     return world
 
 
@@ -894,7 +964,7 @@ def delete_persona(database: Database, persona_id: str) -> dict:
             'Switch to another persona before deleting this one.', 409)
     require(all(world['folder'] for world in theirs), 'This persona lives in the first world, so they stay. '
             'Give that world to another persona first.', 409)
-    for world in theirs:  # None of their worlds goes when one is open in another window.
+    for world in theirs:  # None of their worlds goes when one is open in the other tab.
         deletable(database, data, world['id'])
     for world in theirs:
         delete_world(database, world['id'])
