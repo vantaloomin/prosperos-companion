@@ -3116,3 +3116,54 @@ CREATE TABLE IF NOT EXISTS story_chapters (
   after_seq INTEGER PRIMARY KEY,
   created_at TEXT NOT NULL
 );
+
+-- What they're working toward (companion/life/aims.py, Hit List #91): one long aim per companion at a time, in six
+-- kinds. `aim` is its id in world/data/aims.json, 'own' for their card's own words or 'underway' for a big turn or a
+-- savings goal already going; `source` how it was picked; `stage` 0 just beginning to 4 achieved; `steps` the steps
+-- taken toward the next stage of `per_stage`; `since` when they set their mind on it (a first aim has a head start)
+-- and `picked_on` the day the app picked it; `hold_until` a setback holding it in place. `details` keeps what moves
+-- it (by, serves, done, needs), the pastime it is about and the savings goal it sets.
+CREATE TABLE IF NOT EXISTS aims (
+  id TEXT PRIMARY KEY,
+  timeline_id TEXT NOT NULL REFERENCES timelines(id),
+  aim TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('work', 'craft', 'money', 'learning', 'body', 'people')),
+  text TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('written', 'underway', 'seeded', 'user')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'achieved', 'given_up', 'ended', 'cleared')),
+  stage INTEGER NOT NULL DEFAULT 0 CHECK (stage BETWEEN 0 AND 4),
+  steps INTEGER NOT NULL DEFAULT 0,
+  per_stage INTEGER NOT NULL DEFAULT 1,
+  since TEXT NOT NULL,
+  picked_on TEXT NOT NULL,
+  stage_on TEXT NOT NULL,
+  ended_on TEXT,
+  hold_until TEXT,
+  details TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS aims_timeline ON aims(timeline_id, status);
+
+-- What moved an aim, day by day: the pick, each step, a stage reached, a setback, and how it ended. `stage` is where
+-- the aim stood after it; `text` is what they did, with no subject ("wrapped up the spring menu, and it went well").
+CREATE TABLE IF NOT EXISTS aim_log (
+  id TEXT PRIMARY KEY,
+  timeline_id TEXT NOT NULL REFERENCES timelines(id),
+  aim_id TEXT NOT NULL REFERENCES aims(id),
+  local_date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('picked', 'step', 'stage', 'setback', 'achieved', 'given_up', 'ended', 'cleared')),
+  text TEXT NOT NULL,
+  stage INTEGER NOT NULL DEFAULT 0,
+  details TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS aim_log_day ON aim_log(timeline_id, local_date);
+
+-- The last local date each timeline's aim was walked to, and the quiet spell before the next one is picked.
+CREATE TABLE IF NOT EXISTS aim_days (
+  timeline_id TEXT PRIMARY KEY REFERENCES timelines(id),
+  through TEXT NOT NULL,
+  quiet_until TEXT,
+  updated_at TEXT NOT NULL
+);

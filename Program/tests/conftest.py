@@ -235,6 +235,13 @@ def no_work_life(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_aims(monkeypatch):
+    """What they're working toward (companion/life/aims.py) would tilt unrelated tests' chapters, reviews, pastimes
+    and savings; tests/test_aims.py turns it on."""
+    monkeypatch.setattr('companion.life.aims.ACTIVE', False)
+
+
+@pytest.fixture(autouse=True)
 def no_life_admin(monkeypatch):
     """Seeded appointments, errands and surprises (companion/life/admin.py) would take slots in unrelated tests'
     days; tests/test_life_admin.py turns them on."""

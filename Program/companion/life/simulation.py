@@ -151,6 +151,9 @@ def settings_changed(connection, row: dict, changed: set, now):
         upkeep.settings_changed(connection, now)
     if 'hobbies_realism' in changed:
         hobbies.settings_changed(connection, now, row['hobbies_realism'])
+    if 'aims_realism' in changed and not row['aims_realism']:
+        from companion.life import aims
+        aims.turned_on(connection)
     if {'people_pass_away', 'loss'} & changed:
         from companion.life import loss
         loss.settings_changed(connection)

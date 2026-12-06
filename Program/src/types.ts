@@ -559,6 +559,8 @@ export interface LifeSettings {
   media_realism: number
   /** Hobbies that progress (companion/life/hobbies.py): 0 off, 1 light, 2 true to life, 3 dramatic. */
   hobbies_realism: number
+  /** What they're working toward (companion/life/aims.py): 0 off, 1 light, 2 true to life, 3 dramatic. */
+  aims_realism: number
   /** Memes and GIFs (companion/images/photos.py): how often memes come unasked, 0 never (none at all) to 3 often. */
   memes_realism: number
   /** Inner voice (companion/life/narrator.py): how much of what is on their mind the Watching page tells, 0 to 3. */

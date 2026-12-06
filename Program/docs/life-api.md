@@ -326,6 +326,45 @@ bank (`<kind>.json`, 100+ era-tagged lines at five levels), which becomes a feed
 | POST | `/api/life/hobbies` | `{name, level?}` | the same view |
 | PATCH | `/api/life/hobbies/{id}` | `{level?, kept?, status?: active \| dropped}` | the same view |
 
+### What they're working toward
+
+`companion/life/aims.py` gives each companion one long aim at a time, without a model: making sous
+chef, a place of their own, getting properly good at the cello. It is never about the user or the
+relationship with them, and product words never call it an ambition.
+
+- **The pick.** In this order: a sentence on their card that says what they want (`wanted`, read by
+  rule: "wants to open her own bakery", "is saving up for a motorcycle"); a big turn or a savings
+  goal of their own already under way (`underway`); else a seeded pick from
+  `companion/world/data/aims.json`, among the aims that fit their job, position, pastimes, age,
+  money, era and city (`fits`), weighted by who they are. Their first aim has a head start by their
+  age and how long the world has run. With nothing that fits, the app looks again in a month.
+- **Stages.** `just beginning`, `gaining ground`, `halfway there`, `nearly there`, `achieved`. A
+  stage moves only when something that serves the aim really happens, by the aim's sources (`by`):
+  `work` (a project that went well, a raise, a promotion, a good year), `pastime` (a milestone in
+  the pastime it is about, and with `steady` each month they keep it up), `savings` (another quarter of the money put by) and
+  `turn` (the life chapter it leads to beginning or reaching a stage). Each is a row in `aim_log`;
+  enough steps move a stage, some are worth a whole stage, and an aim with a `done` (a promotion,
+  keys day) waits at nearly there until that happens.
+- **The tilts.** `chapter_facts` gives `chapter:next` its `aim_<kind>` readers (1 helps, 2 the step it
+  takes, 3 the step it has been waiting on), so the chapter the aim leads to is likelier and "Why it went this way"
+  names the aim; `promotion_chance` raises the
+  yearly review's chance of a promotion for an aim at work (kept as a `work:review` outcome);
+  `extra_sessions` adds a session a week to the aim's pastime; `saving` moves a share of their fun
+  money to savings and names the savings goal (`money.household` carries it as `aim`).
+- **Setbacks and endings.** `life_settings.aims_realism`: 0 off (nobody has one, nothing tilts),
+  1 light (no setbacks, never given up), 2 true to life (a rough project, a pay freeze or a pastime
+  let slide now and then holds it in place for a few weeks), 3 dramatic (a setback can cost a stage,
+  and an aim the app picked that nothing has moved for four months may be given up). A life chapter that takes
+  away what the aim needs ends it (`outgrown`: a career change drops "a promotion at work"), logged
+  as let go with the chapter as the reason. A new aim follows after a quiet spell of a few months,
+  as it does after one is achieved.
+- **Days.** `agenda.extend` calls `aims.advance` last, after work, pastimes and chapters have moved;
+  it walks each day up to today once. A fork keeps each aim as it stood at the cutoff (`copy`).
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/life/working-toward` | | `{level, aim: {id, kind, kind_label, text, source, stage, stage_text, since, stage_on, on_hold, lately} \| null, past}` |
+
 ### Wardrobe
 
 `companion/life/wardrobe.py` (piece catalogue in `companion/life/clothing.py`) assembles the

@@ -1,0 +1,39 @@
+{
+  "about": "What they're working toward (companion/life/aims.py): one long aim per companion, in six kinds. `text` reads after \"working toward\" and speaks of the companion as \"their\" (\"a place of their own\"); {hobby} is the pastime it is about, as the pastime is named (\"the cello\"). `by` lists what really has to happen for it to move, first the main one: work (projects that go well, a raise, a promotion, a good year for whoever runs the place), pastime (milestones in one of their pastimes, and with `steady` each month they keep it up: `hobbies` are pastime ids, `hobby_kinds` kinds of pastime, `max_level` the furthest along they can already be), savings (what they put by, toward `saving_for`, written with no pronoun) and turn (a life chapter of a kind in `serves` or `done` beginning or reaching a stage). `serves` are the life chapters it makes likelier (chapter:next in consequences.json). `done` is what finishes it whenever it happens: \"work:promotion\", or \"turn:<chapter kind>:<stage>\" (\"turn:buy_place:moved\"; \"turn:move\" for a chapter that happens in a day); with one, it stays at nearly there until that happens, and without one enough steps finish it. `needs` says who it can be true for: job (has a job), employer (works for someone), owner (runs the place), business (runs a business the app started, business.py), employment (staff, rota or freelance), careers, sectors, ages (in human years), tiers (pay tier 0 to 3), renting, ship (true only aboard a ship or station, false never aboard one), running (big turns of these kinds on their way). `eras` are city eras, or any; the future keeps today's. `months` is how long it takes from scratch, fewest and most. Nothing here is about the user or the relationship with them: Next steps covers that.",
+  "aims": {
+    "work": [
+      {"id": "promotion", "text": "a promotion at work", "by": ["work"], "done": ["work:promotion"], "serves": [], "needs": {"employer": true}, "eras": ["any"], "months": [18, 42]},
+      {"id": "trusted-with-the-big-jobs", "text": "being the one they trust with the big jobs at work", "by": ["work"], "serves": [], "needs": {"employer": true}, "eras": ["any"], "months": [12, 30]},
+      {"id": "place-of-their-own", "text": "opening a place of their own", "by": ["savings", "turn"], "saving_for": "the money to open a place", "done": ["turn:business:open"], "serves": ["business"], "needs": {"employer": true, "ages": [24, 55]}, "eras": ["any"], "months": [24, 48]},
+      {"id": "business-that-lasts", "text": "building the business into something that lasts", "by": ["work"], "serves": [], "needs": {"owner": true, "job": true}, "eras": ["any"], "months": [24, 60]},
+      {"id": "business-on-its-feet", "text": "getting the business properly on its feet", "by": ["turn"], "done": ["turn:business:established"], "serves": [], "needs": {"business": true, "running": ["business"]}, "eras": ["any"], "months": [12, 24]},
+      {"id": "steady-clients", "text": "a steady run of work, without the lean months", "by": ["work"], "serves": [], "needs": {"job": true, "employment": ["freelance"]}, "eras": ["any"], "months": [18, 36]},
+      {"id": "new-line-of-work", "text": "a new line of work altogether", "by": ["turn"], "done": ["turn:career_change:switched"], "serves": ["career_change"], "needs": {"employer": true, "ages": [22, 50]}, "eras": ["any"], "months": [18, 36]}
+    ],
+    "craft": [
+      {"id": "properly-good", "text": "getting properly good at {hobby}", "by": ["pastime"], "hobby_kinds": ["music", "crafts", "art", "games", "growing", "stage", "dance"], "max_level": 2, "serves": [], "eras": ["any"], "months": [12, 30]},
+      {"id": "in-front-of-people", "text": "playing {hobby} in front of people", "by": ["pastime"], "hobby_kinds": ["music"], "serves": [], "eras": ["any"], "months": [12, 30]},
+      {"id": "first-piece-sold", "text": "making something good enough to sell", "by": ["pastime"], "hobby_kinds": ["crafts", "art"], "serves": [], "eras": ["any"], "months": [12, 36]},
+      {"id": "finished-book", "text": "finishing the book they keep starting", "by": ["pastime"], "hobbies": ["writing"], "serves": [], "eras": ["any"], "months": [18, 42]}
+    ],
+    "money": [
+      {"id": "cushion", "text": "six months of money put by", "by": ["savings"], "saving_for": "a six-month cushion", "serves": [], "eras": ["any"], "months": [12, 30]},
+      {"id": "home-of-their-own", "text": "a place of their own to live in", "by": ["savings", "turn"], "saving_for": "a deposit on a place", "done": ["turn:buy_place:moved"], "serves": ["buy_place"], "needs": {"renting": true, "ages": [25, 60], "ship": false}, "eras": ["any"], "months": [24, 60]},
+      {"id": "better-part-of-town", "text": "moving to a better part of town", "by": ["savings", "turn"], "saving_for": "the move across town", "done": ["turn:move"], "serves": ["move"], "needs": {"renting": true, "tiers": [0, 1, 2], "ship": false}, "eras": ["any"], "months": [9, 24]}
+    ],
+    "learning": [
+      {"id": "qualification", "text": "a qualification with their name on it", "by": ["turn"], "done": ["turn:school:graduated"], "serves": ["school"], "needs": {"ages": [18, 55]}, "eras": ["any"], "months": [9, 36]},
+      {"id": "real-conversation", "text": "holding a real conversation in {hobby}", "by": ["pastime"], "hobbies": ["spanish", "french", "japanese", "korean", "italian", "sign-language", "latin"], "max_level": 3, "serves": [], "eras": ["any"], "months": [12, 36]},
+      {"id": "from-the-ground-up", "text": "learning {hobby} from the ground up", "by": ["pastime"], "hobby_kinds": ["music", "crafts", "art", "games", "words", "growing", "stage", "dance", "sport", "outdoors"], "max_level": 0, "serves": [], "eras": ["any"], "months": [9, 24]}
+    ],
+    "body": [
+      {"id": "long-race", "text": "a long race, start to finish", "by": ["pastime"], "hobbies": ["running", "cycling", "swimming", "rowing"], "serves": [], "needs": {"ages": [18, 70]}, "eras": ["modern"], "months": [9, 24]},
+      {"id": "stronger-than-ever", "text": "being stronger than they have ever been", "by": ["pastime"], "hobbies": ["lifting", "climbing", "boxing", "martial-arts", "swimming", "rowing", "fencing", "riding", "archery", "acrobatics", "parkour"], "serves": [], "needs": {"ages": [18, 65]}, "eras": ["any"], "months": [12, 30]},
+      {"id": "kept-up-all-year", "steady": true, "text": "keeping {hobby} up for a whole year without letting it slide", "by": ["pastime"], "hobby_kinds": ["sport", "dance", "outdoors"], "serves": [], "eras": ["any"], "months": [12, 14]}
+    ],
+    "people": [
+      {"id": "somewhere-that-feels-like-theirs", "text": "living somewhere that feels like theirs", "by": ["turn", "savings"], "saving_for": "the move", "done": ["turn:move"], "serves": ["move"], "needs": {"renting": true, "ship": false}, "eras": ["any"], "months": [9, 24]},
+      {"id": "long-trip", "text": "the money for a long trip somewhere they have never been", "by": ["savings"], "saving_for": "a long trip away", "serves": [], "needs": {"ship": false}, "eras": ["modern", "jazz-age", "victorian", "steampunk"], "months": [9, 24]}
+    ]
+  }
+}

@@ -568,6 +568,8 @@ class LifeSettingsUpdate(Input):
     guests_realism: int | None = Field(default=None, ge=0, le=3)
     # Hobbies that progress (companion/life/hobbies.py): 0 off, 1 light, 2 true to life, 3 dramatic.
     hobbies_realism: int | None = Field(default=None, ge=0, le=3)
+    # What they're working toward (companion/life/aims.py): 0 off, 1 light, 2 true to life, 3 dramatic.
+    aims_realism: int | None = Field(default=None, ge=0, le=3)
     memes_realism: int | None = Field(default=None, ge=0, le=3)
     # Inner voice (companion/life/narrator.py): 0 just what happened, 1 a few thoughts, 2 true to life, 3 everything.
     inner_voice: int | None = Field(default=None, ge=0, le=3)
