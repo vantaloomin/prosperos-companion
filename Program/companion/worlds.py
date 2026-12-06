@@ -10,6 +10,11 @@ lives in `worlds.json` beside the first world. Switching points the app's one Da
 (`Database.use`); what belongs to the user rather than to a world (model connections, image backends, voices,
 settings, their own cities, paired phones) is carried over from the world they leave, so it follows them.
 
+More than one copy of the app can run on one data folder, each in a world of its own (companion/world_locks.py): a
+copy holds the world it is in, no other copy may open it meanwhile, and every change to `worlds.json` is read, made
+and written in one step (`changing`). `active` in the registry is the world of the copy the user launched, which a
+fresh launch opens; the world a copy is in is `database.world` (`current`).
+
 "The world exists outside of User" (Vanta, 2026-10-08): nobody sets anything up. An existing workspace silently
 becomes the first world, with a persona made from what the app already knows about the user; a new persona or
 world arrives ready in the city the user picked (the form starts on a featured one the app picks), and the user
@@ -18,14 +23,27 @@ create, not a townsperson). Becoming a townsperson is the exception: that world 
 circle.
 """
 import json
-import os
 import re
 import shutil
 import sqlite3
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
-from companion import backup, cast, characters, dating, library, lore, observer, restore, story, workspace, world_year
+from companion import (
+    backup,
+    cast,
+    characters,
+    dating,
+    library,
+    lore,
+    observer,
+    restore,
+    story,
+    workspace,
+    world_locks,
+    world_year,
+)
 from companion.clock import AppClock, parse, stamp, zone
 from companion.database import Database, identifier, optional
 from companion.errors import require
@@ -56,10 +74,7 @@ def registry_path(root: Path) -> Path:
 
 
 def load(root: Path) -> dict | None:
-    try:
-        data = json.loads(registry_path(root).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return None
+    data = world_locks.read_json(registry_path(root))
     if not isinstance(data, dict) or not data.get('worlds') or not data.get('personas'):
         return None
     return data
@@ -67,10 +82,7 @@ def load(root: Path) -> dict | None:
 
 def save(root: Path, data: dict):
     """Written whole and swapped in, so a crash never leaves half a registry."""
-    path = registry_path(root)
-    partial = path.with_name(path.name + '.partial')
-    partial.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding='utf-8')
-    os.replace(partial, path)
+    world_locks.write_json(registry_path(root), data, indent=2)
 
 
 def world_path(home: Path, world: dict) -> Path:
@@ -100,6 +112,23 @@ def registry(database: Database) -> dict:
     data = load(database.root)
     require(data is not None, 'The list of worlds could not be read. Restart the Companion.', 409)
     return data
+
+
+@contextmanager
+def changing(database: Database):
+    """The registry as it is now, to change: read, changed and written as one step while no other copy of the app
+    does the same (companion/world_locks.py), so a change made in another window meanwhile is never lost. Nothing is
+    written when the change fails."""
+    with world_locks.registry_lock(database.root):
+        data = registry(database)
+        yield data
+        save(database.root, data)
+
+
+def current(database: Database, data: dict) -> dict:
+    """The world this copy of the app is in. `active` in the registry is the world of the copy the user launched;
+    a second window is in a world of its own."""
+    return found(data['worlds'], database.world or data['active'], 'world')
 
 
 # The first world ----------------------------------------------------------------------------------------
@@ -135,7 +164,7 @@ def follow_first_companion(database: Database):
     started in Baltimore whose first companion lives in Haddon Harbor becomes "Haddon Harbor"). A name the user gave
     it stays."""
     data = load(database.root)
-    world = data and find(data['worlds'], data.get('active'))
+    world = data and find(data['worlds'], database.world or data.get('active'))
     if not world:
         return
     with database.connect() as connection:
@@ -145,37 +174,42 @@ def follow_first_companion(database: Database):
     named = known and re.fullmatch(rf"{re.escape(known['name'])}(?: \d+)?", world['name'])
     if count != 1 or not named or city['id'] == world.get('city_id'):
         return
-    others = {**data, 'worlds': [item for item in data['worlds'] if item['id'] != world['id']]}
-    world |= {'name': unique_name(others, city['name']), 'city_id': city['id']}
-    with database.connect(write=True) as connection:
-        # A home the app picked moves with the world's city; one the user picked stays.
-        if settle_home(connection, world):
-            write_persona(connection, found(data['personas'], world['persona_id'], 'persona'), database.now(),
-                          world['home'])
-    save(database.root, data)
+    with changing(database) as data:
+        world = found(data['worlds'], world['id'], 'world')
+        others = {**data, 'worlds': [item for item in data['worlds'] if item['id'] != world['id']]}
+        world |= {'name': unique_name(others, city['name']), 'city_id': city['id']}
+        with database.connect(write=True) as connection:
+            # A home the app picked moves with the world's city; one the user picked stays.
+            if settle_home(connection, world):
+                write_persona(connection, found(data['personas'], world['persona_id'], 'persona'), database.now(),
+                              world['home'])
 
 
 def start(database: Database):
-    """At startup: the registry (made on the first run of this version) and the world the user was last in."""
-    data = load(database.root)
-    if data is None:
-        data = first_registry(database)
+    """At startup: the registry (made on the first run of this version) and the world the user was last in, which
+    this copy of the app now holds (companion/world_locks.py). A world another running copy holds is not opened."""
+    with world_locks.registry_lock(database.root):
+        data = load(database.root)
+        if data is None:
+            data = first_registry(database)
+        world = find(data['worlds'], data.get('active')) or next(item for item in data['worlds'] if not item['folder'])
+        path = world_path(database.home, world)
+        if not path.exists():  # A world folder removed by hand: back to the first world.
+            world = next(item for item in data['worlds'] if not item['folder'])
+            path = database.home
+        world_locks.take(database.root, path, world['id'])
+        data['active'] = database.world = world['id']
         save(database.root, data)
-    world = find(data['worlds'], data.get('active')) or next(item for item in data['worlds'] if not item['folder'])
-    path = world_path(database.home, world)
-    if not path.exists():  # A world folder removed by hand: back to the first world.
-        world = next(item for item in data['worlds'] if not item['folder'])
-        path = database.home
-    data['active'] = database.world = world['id']
-    save(database.root, data)
     if path != database.path:
         database.use(path)
     mix.load(database)
     with database.connect(write=True) as connection:
-        if restored_home(connection, world) | settle_home(connection, world):
-            save(database.root, data)
+        moved = restored_home(connection, world) | settle_home(connection, world)
         write_persona(connection, found(data['personas'], world['persona_id'], 'persona'), database.now(),
                       world['home'])
+    if moved:
+        with changing(database) as data:
+            found(data['worlds'], world['id'], 'world')['home'] = world['home']
 
 
 # Personas in a world ------------------------------------------------------------------------------------
@@ -228,14 +262,12 @@ def settle_home(connection, world: dict) -> bool:
     return where.settle(world, world_city(connection, world, cities), cities)
 
 
-def read_back(database: Database, data: dict):
-    """A birthday the user mentioned in chat was saved in the world; the persona keeps it when they leave."""
-    world = found(data['worlds'], data['active'], 'world')
-    persona = found(data['personas'], world['persona_id'], 'persona')
+def birthday_said(database: Database) -> str:
+    """A birthday the user mentioned in chat was saved in the world; the persona keeps it when they leave
+    (`arrive`)."""
     with database.connect() as connection:
         life = optional(connection, 'SELECT user_birthday FROM life_settings WHERE id=1')
-    if life and life['user_birthday']:
-        persona['birthday'] = life['user_birthday']
+    return life['user_birthday'] if life and life['user_birthday'] else ''
 
 
 # Views ----------------------------------------------------------------------------------------------------
@@ -305,7 +337,7 @@ def set_paused(database: Database, world_id: str, on: bool) -> dict:
     data = registry(database)
     world = found(data['worlds'], world_id, 'world')
     change = workspace.hold if on else workspace.release
-    if world['id'] == data['active']:
+    if world['id'] == current(database, data)['id']:
         with database.connect(write=True) as connection:
             change(connection, database.now())
         return view(database)
@@ -331,18 +363,21 @@ def world_view(database: Database, data: dict, world: dict, cities: dict[str, di
     if cities is None:
         with database.connect() as connection:
             cities = where.known_cities(connection)
-    return {**world, 'active': world['id'] == data['active'], 'first': not world['folder'],
-            'companions': companions_in(world_path(database.home, world)),
-            'watching': watching_in(world_path(database.home, world)),
-            'year': world_year.year_in(world_path(database.home, world), database.clock.real()),
-            'back_when': back_when_in(world_path(database.home, world)),
-            'home': where.view(world.get('home'), cities),
-            **paused(world, world['id'] == data['active'], world_path(database.home, world))}
+    path, here = world_path(database.home, world), world['id'] == current(database, data)['id']
+    shown = {**world, 'active': here, 'first': not world['folder'], 'companions': companions_in(path),
+             'watching': watching_in(path), 'year': world_year.year_in(path, database.clock.real()),
+             'back_when': back_when_in(path), 'home': where.view(world.get('home'), cities),
+             'elsewhere': None, **paused(world, here, path)}
+    lock = None if here else world_locks.other(path)
+    if lock:
+        # Open in another window (companion/world_locks.py): it is running there, not waiting to catch up.
+        shown |= {'elsewhere': {'address': world_locks.address(lock)}, 'away_since': None, 'catches_up': False}
+    return shown
 
 
 def view(database: Database) -> dict:
     data = registry(database)
-    active = found(data['worlds'], data['active'], 'world')
+    active = current(database, data)
     with database.connect() as connection:
         cities = where.known_cities(connection)
         here = city_of(connection)
@@ -408,33 +443,53 @@ def recover(state):
     state.images.wake()
 
 
-def switch(state, world_id: str) -> dict:
-    database = state.database
-    data = registry(database)
-    world = found(data['worlds'], world_id, 'world')
-    if world['id'] == data['active']:
-        return view(database)
-    reason = busy(state)
-    require(reason is None, reason or '', 409)
-    target = world_path(database.home, world)
-    require(target.exists(), "That world's folder is missing from the data folder.", 404)
-    read_back(database, data)
-    previous = database.path
-    restore.settle(previous)
-    database.use(target)
-    mix.load(database)
-    carry_settings(target, previous, database.now())
+def arrive(database: Database, data: dict, world: dict, left_id: str | None, birthday: str):
+    """The registry and the world as this copy arrives in `world` from the one it left."""
     # The registry orders worlds by real time: a world in a past year would otherwise sort as used long ago. The world
     # they leave catches up from now when they go back (`paused`).
     now = stamp(database.clock.real())
-    found(data['worlds'], data['active'], 'world')['left_at'] = now
-    data['active'], world['used_at'] = world['id'], now
+    left = find(data['worlds'], left_id)
+    if left:
+        left['left_at'] = now
+        persona = find(data['personas'], left['persona_id'])
+        if persona and birthday:
+            persona['birthday'] = birthday
+    world['used_at'] = now
+    # `active` is the world of the copy the user launched: a second window moving on leaves it where it is.
+    if data['active'] == left_id:
+        data['active'] = world['id']
     database.world = world['id']
     with database.connect(write=True) as connection:
         settle_home(connection, world)
         write_persona(connection, found(data['personas'], world['persona_id'], 'persona'), database.now(),
                       world['home'])
-    save(database.root, data)
+
+
+def switch(state, world_id: str) -> dict:
+    database = state.database
+    data = registry(database)
+    world = found(data['worlds'], world_id, 'world')
+    if world['id'] == current(database, data)['id']:
+        return view(database)
+    reason = busy(state)
+    require(reason is None, reason or '', 409)
+    target = world_path(database.home, world)
+    require(target.exists(), "That world's folder is missing from the data folder.", 404)
+    previous, left_id, birthday = database.path, database.world, birthday_said(database)
+    # This copy holds the world it goes to before it opens it: a world open in another window stays there, and
+    # the page is told where (409 `world_held`, companion/world_locks.py).
+    world_locks.take(database.root, target, world['id'])
+    try:
+        restore.settle(previous)
+        database.use(target)
+    except BaseException:
+        world_locks.release(target)
+        raise
+    mix.load(database)
+    carry_settings(target, previous, database.now())
+    with changing(database) as data:
+        arrive(database, data, found(data['worlds'], world_id, 'world'), left_id, birthday)
+    world_locks.release(previous)
     recover(state)
     return view(database)
 
@@ -551,8 +606,7 @@ def create_world(database: Database, persona_id: str | None = None, name: str | 
     if year is not None:
         world_year.check(year, database.clock.real().date())
     data = registry(database)
-    active = found(data['worlds'], data['active'], 'world')
-    persona = found(data['personas'], persona_id or active['persona_id'], 'persona')
+    persona = found(data['personas'], persona_id or current(database, data)['persona_id'], 'persona')
     world_id = identifier()
     with database.connect() as connection:
         if city_id == SOMEWHERE_NEW:
@@ -563,15 +617,15 @@ def create_world(database: Database, persona_id: str | None = None, name: str | 
     home = where.picked(city, world_id)
     try:
         build(database, path, persona, city['id'], world_id, town, town_mix, home, watch, year)
+        timestamp = database.now()
+        with changing(database) as data:
+            world = {'id': world_id, 'name': (name or '').strip()[:80] or unique_name(data, city['name']),
+                     'persona_id': persona['id'], 'folder': folder, 'city_id': city['id'], 'home': home,
+                     'created_at': timestamp, 'used_at': timestamp}
+            data['worlds'].append(world)
     except BaseException:
         shutil.rmtree(path.parent, ignore_errors=True)
         raise
-    timestamp = database.now()
-    world = {'id': world_id, 'name': (name or '').strip()[:80] or unique_name(data, city['name']),
-             'persona_id': persona['id'], 'folder': folder, 'city_id': city['id'], 'home': home,
-             'created_at': timestamp, 'used_at': timestamp}
-    data['worlds'].append(world)
-    save(database.root, data)
     return world_view(database, data, world)
 
 
@@ -646,17 +700,23 @@ def become(state, key: str) -> dict:
         sheet = {**sheet, 'age': ages.town_age(connection, sheet, today)}  # Birthdays since the town began count.
     town = place_data.get('town', '')
     persona = persona_for(place_data, sheet, today, database.now())
-    data = registry(database)
-    data['personas'].append(persona)
-    save(database.root, data)
+    add_persona(database, persona)
     try:
         world = create_world(database, persona['id'], sheet['full'], place_data['id'], town)
     except BaseException:
-        data = registry(database)
-        data['personas'] = [item for item in data['personas'] if item['id'] != persona['id']]
-        save(database.root, data)
+        drop_persona(database, persona['id'])
         raise
     return switch(state, world['id'])
+
+
+def add_persona(database: Database, persona: dict):
+    with changing(database) as data:
+        data['personas'].append(persona)
+
+
+def drop_persona(database: Database, persona_id: str):
+    with changing(database) as data:
+        data['personas'] = [item for item in data['personas'] if item['id'] != persona_id]
 
 
 # Personas -------------------------------------------------------------------------------------------------
@@ -698,15 +758,11 @@ def create_persona(database: Database, body) -> dict:
 
 def with_world(database: Database, persona: dict, city_id: str | None) -> dict:
     """A persona joins the list with a new world of their own in `city_id`; neither stays if the world fails."""
-    data = registry(database)
-    data['personas'].append(persona)
-    save(database.root, data)
+    add_persona(database, persona)
     try:
         world = create_world(database, persona['id'], city_id=city_id)
     except BaseException:
-        data = registry(database)
-        data['personas'] = [item for item in data['personas'] if item['id'] != persona['id']]
-        save(database.root, data)
+        drop_persona(database, persona['id'])
         raise
     return {**persona, 'worlds': [world]}
 
@@ -726,19 +782,18 @@ def copy_persona(database: Database, persona_id: str, city_id: str | None) -> di
 
 
 def update_persona(database: Database, persona_id: str, body) -> dict:
-    data = registry(database)
-    persona = found(data['personas'], persona_id, 'persona')
     changes = body.model_dump(exclude_unset=True)
     if 'name' in changes:
         changes['name'] = (changes['name'] or '').strip()
-    if 'pets' in changes:
-        changes['pets'] = pets.persona_entries(persona.get('pets') or [], changes['pets'] or [],
-                                               database.clock.now().date())
-    persona.update({key: '' if value is None and key not in ('age', 'lifespan') else value
-                    for key, value in changes.items()})
-    check_kind(database, persona)
-    save(database.root, data)
-    active = found(data['worlds'], data['active'], 'world')
+    with changing(database) as data:
+        persona = found(data['personas'], persona_id, 'persona')
+        if 'pets' in changes:
+            changes['pets'] = pets.persona_entries(persona.get('pets') or [], changes['pets'] or [],
+                                                   database.clock.now().date())
+        persona.update({key: '' if value is None and key not in ('age', 'lifespan') else value
+                        for key, value in changes.items()})
+        check_kind(database, persona)
+        active = current(database, data)
     if active['persona_id'] == persona_id:
         with database.connect(write=True) as connection:
             write_persona(connection, persona, database.now(), active.get('home'))
@@ -747,18 +802,17 @@ def update_persona(database: Database, persona_id: str, body) -> dict:
 
 def update_world(database: Database, world_id: str, body) -> dict:
     """Rename a world, or give it to another persona."""
-    data = registry(database)
-    world = found(data['worlds'], world_id, 'world')
-    if body.name is not None:
-        require(body.name.strip(), 'Give the world a name.', 422)
-        world['name'] = body.name.strip()[:80]
-    if body.persona_id is not None:
-        persona = found(data['personas'], body.persona_id, 'persona')
-        world['persona_id'] = persona['id']
-        if world['id'] == data['active']:
-            with database.connect(write=True) as connection:
-                write_persona(connection, persona, database.now(), world.get('home'))
-    save(database.root, data)
+    with changing(database) as data:
+        world = found(data['worlds'], world_id, 'world')
+        if body.name is not None:
+            require(body.name.strip(), 'Give the world a name.', 422)
+            world['name'] = body.name.strip()[:80]
+        if body.persona_id is not None:
+            persona = found(data['personas'], body.persona_id, 'persona')
+            world['persona_id'] = persona['id']
+            if world['id'] == current(database, data)['id']:
+                with database.connect(write=True) as connection:
+                    write_persona(connection, persona, database.now(), world.get('home'))
     return view(database)
 
 
@@ -782,19 +836,17 @@ def home_choices(database: Database, world_id: str, city_id: str | None = None) 
 
 def change_home(database: Database, world_id: str, body) -> dict:
     """The user moves: a city they can live in from this world and a neighbourhood there (blank lets the app pick)."""
-    data = registry(database)
-    world = found(data['worlds'], world_id, 'world')
-    with database.connect(write=True) as connection:
+    with changing(database) as data, database.connect(write=True) as connection:
+        world = found(data['worlds'], world_id, 'world')
         cities = where.known_cities(connection)
         city = cities.get(body.city_id)
         require(city is not None, 'That city is no longer here.', 404)
         where.change(world, world_city(connection, world, cities), city, body.neighbourhood or '')
-        if world['id'] == data['active']:
+        if world['id'] == current(database, data)['id']:
             write_persona(connection, found(data['personas'], world['persona_id'], 'persona'), database.now(),
                           world['home'])
             from companion.life import long_distance
             long_distance.settle_all(connection, database.clock.now())  # Visits planned for the old home.
-    save(database.root, data)
     return view(database)
 
 
@@ -811,30 +863,40 @@ def set_aside(database: Database, world: dict) -> str:
 def delete_world(database: Database, world_id: str) -> dict:
     """A world goes with everything in it, after a backup. Not the one the user is in, nor the first world, whose
     folder holds all the others (Start over empties it instead)."""
-    data = registry(database)
-    world = found(data['worlds'], world_id, 'world')
-    require(world['id'] != data['active'], 'Switch to another world before deleting this one.', 409)
-    require(bool(world['folder']), 'The first world holds the others, so it stays. Settings > Start over can empty '
-            'it instead.', 409)
+    world = deletable(database, registry(database), world_id)
     if world_path(database.home, world).exists():
         set_aside(database, world)
-    shutil.rmtree(database.root / world['folder'], ignore_errors=True)
-    data['worlds'].remove(world)
-    save(database.root, data)
+    # The backup can take a while, so the world is checked again as it goes: no window opened it meanwhile.
+    with changing(database) as data:
+        world = deletable(database, data, world_id)
+        shutil.rmtree(database.root / world['folder'], ignore_errors=True)
+        data['worlds'].remove(world)
     return view(database)
+
+
+def deletable(database: Database, data: dict, world_id: str) -> dict:
+    """The world, when it may go: not the one this copy is in, not the first, and not open in another window."""
+    world = found(data['worlds'], world_id, 'world')
+    require(world['id'] != current(database, data)['id'], 'Switch to another world before deleting this one.', 409)
+    require(bool(world['folder']), 'The first world holds the others, so it stays. Settings > Start over can empty '
+            'it instead.', 409)
+    lock = world_locks.other(world_path(database.home, world))
+    if lock:
+        raise world_locks.held_error(lock, 'That world is open in another window. Leave it there before deleting it.')
+    return world
 
 
 def delete_persona(database: Database, persona_id: str) -> dict:
     data = registry(database)
     persona = found(data['personas'], persona_id, 'persona')
     theirs = [world for world in data['worlds'] if world['persona_id'] == persona_id]
-    require(all(world['id'] != data['active'] for world in theirs),
+    require(all(world['id'] != current(database, data)['id'] for world in theirs),
             'Switch to another persona before deleting this one.', 409)
     require(all(world['folder'] for world in theirs), 'This persona lives in the first world, so they stay. '
             'Give that world to another persona first.', 409)
+    for world in theirs:  # None of their worlds goes when one is open in another window.
+        deletable(database, data, world['id'])
     for world in theirs:
         delete_world(database, world['id'])
-    data = registry(database)
-    data['personas'] = [item for item in data['personas'] if item['id'] != persona['id']]
-    save(database.root, data)
+    drop_persona(database, persona['id'])
     return view(database)
