@@ -471,9 +471,9 @@ def beats_due(connection, companion: dict, now: datetime) -> list:
         if story['beats'][last['beat']].get('via') == 'plan':
             found += invitation(connection, companion, row, index, last, story, told, names, here)
         elif last['on'] >= (here.date() - timedelta(days=1)).isoformat():
+            # How a plan went is told the day after it, of the day it was (`days`).
             found.append(Trigger(trigger_key(row, index), 'storyline',
-                                 f'Something just happened in your life: {told} Tell the user, the way you would '
-                                 'text a friend. Do not add what happens next.',
+                                 storylines.news_reason(told, days(row)[index], here.date()),
                                  storylines.fill(last['share'], row, names, definition)))
     return found
 

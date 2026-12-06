@@ -682,6 +682,32 @@ def test_the_context_follows_an_invitation_to_how_it_went(client, clock, only, m
     assert shared_storylines.OPEN not in line and line.count('Then, on ') == 2
 
 
+def test_how_a_plan_went_is_texted_as_the_day_it_was(client, clock, only, monkeypatch):
+    """The beat comes the day after the plan: its text says which day, or the lunch of the day before was told as that
+    day's (tester 2026-12-06)."""
+    plan_started(client, clock, only, monkeypatch)
+    _trigger, outing = invited(client, clock)
+    to_morning(clock, (date.fromisoformat(outing['local_date']) - clock.now().date()).days + 1)
+    advance(client, clock)
+    clock.advance(timedelta(hours=12))
+    with client.app.state.database.connect() as connection:
+        found = [trigger for trigger in openers.candidates(connection, current(connection), clock.now())
+                 if trigger.key.startswith('storyline:') and trigger.key.endswith(':2')]
+    day = date.fromisoformat(outing['local_date'])
+    assert len(found) == 1 and found[0].reason.startswith(
+        f'Something happened in your life yesterday, {day:%A} {day:%B} {day.day} (not today): The user came along')
+    assert 'as something from yesterday' in found[0].reason and 'just happened' not in found[0].reason
+
+
+def test_news_of_today_just_happened_and_older_news_names_its_day():
+    today = date(2026, 12, 6)
+    assert storylines.news_reason('Kaito is better.', '2026-12-06', today).startswith(
+        'Something just happened in your life: Kaito is better.')
+    older = storylines.news_reason('Kaito is better.', '2026-12-03', today)
+    assert older.startswith('Something happened in your life on Thursday December 3 (not today): Kaito is better.')
+    assert 'as something from Thursday.' in older
+
+
 def test_the_context_says_a_plan_was_called_off(client, clock, only, monkeypatch):
     plan_started(client, clock, only, monkeypatch)
     _trigger, outing = invited(client, clock)
