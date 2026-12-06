@@ -2,7 +2,8 @@
 chats and in their own chat with the user, who they're not speaking to, and walking out (docs/group-chat.md, "Moods").
 
 Every companion has at most one current mood (`moods`): a feeling (calm, happy, excited, annoyed, hurt, angry,
-anxious, sad), an intensity from 1 to 3 and, for some, who it is about. All by rules, never a model:
+anxious, sad, and since 1.6 lonely, proud, nervous, content, wistful), an intensity from 1 to 3 and, for some, who it
+is about. All by rules, never a model:
 
 - Events lead. Finding out a secret that was kept from them (companion/secrets.py) hurts, toward whoever it is
   about: hurt 2, or furious (angry 3) for someone with a temper. A storyline beat of their own that turned out badly
@@ -25,7 +26,11 @@ anxious, sad), an intensity from 1 to 3 and, for some, who it is about. All by r
   companion/life/lingering.py for the ones read from their life) holds through the day, carries over a night or two
   and drops a step each morning. Everyday moods still clear overnight.
 - Under it sits a background mood that lasts days and has a cause (companion/life/background_mood.py): a slammed
-  week, a cold, money tight, a grey week, or a good stretch. Hidden values shows it with its cause.
+  week, a cold, money tight, a grey week, or a good stretch. Hidden values shows it with its cause, and their own
+  chat gets it as a second line (`chat_lines`) that gives them a true reason when asked how they are.
+- Five quieter shades come from their own day (companion/life/shades.py): nervous before an exam, a review or the
+  user meeting their people; proud after a milestone or a promotion; wistful on an anniversary; lonely after a quiet
+  stretch; content on an easy evening. Content is tracked and shown but never sent to a chat (`UNSAID`).
 - Settings > Realism > In chat > Their moods (`level`, life_settings.moods_realism) scales it: off, always even;
   light, mild moods that clear overnight and no background mood, as before 1.6; true to life; deeply felt, where
   moods linger a morning longer and the background mood sets in sooner.
@@ -54,7 +59,11 @@ from companion.database import decode, many, optional
 from companion.life import pets, storylines
 from companion.world import perception
 
-FEELINGS = ('calm', 'happy', 'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad')
+FEELINGS = ('calm', 'happy', 'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad', 'lonely', 'proud', 'nervous',
+            'content', 'wistful')
+# Tracked and shown in Hidden values, never sent to a chat: content reads the same as no mood at all (the 1.6 wording
+# test), so its line would be tokens for nothing.
+UNSAID = ('calm', 'content')
 FADE = timedelta(hours=3)
 # Their moods (Settings > Realism > In chat): off, light, true to life (the default), deeply felt.
 OFF, LIGHT, TRUE_TO_LIFE, DEEPLY_FELT = range(4)
@@ -82,7 +91,8 @@ TEMPER = re.compile(r"\b(?:hot[- ]?tempered|short[- ]tempered|quick[- ]tempered|
 SHEET_FIELDS = ('identity', 'personality', 'voice', 'background', 'flaws')
 ADVERB = {1: 'a bit ', 2: '', 3: 'really '}
 PREPOSITION = {'annoyed': 'with', 'hurt': 'by', 'angry': 'at', 'happy': 'with', 'excited': 'about',
-               'anxious': 'about', 'sad': 'about'}
+               'anxious': 'about', 'sad': 'about', 'lonely': 'without', 'proud': 'of', 'nervous': 'about',
+               'content': 'with', 'wistful': 'about'}
 
 
 # Who has a temper ----------------------------------------------------------------------------------------
@@ -189,8 +199,10 @@ def day_moods(connection, companion: dict, now) -> list[dict]:
             found.append(((SHIFT_FEELINGS[shift['key']], 1), f'{first_of(companion)} {text}'))
     moods = [{'holder': key, 'feeling': feeling, 'intensity': intensity, 'target': None, 'reason': reason,
               'furious_replies': 0, 'since': None} for (feeling, intensity), reason in found]
-    from companion.life import lingering
-    return moods + lingering.moods(connection, companion, now, level(connection))  # Big things from the last days.
+    from companion.life import lingering, shades
+    chosen = level(connection)
+    # Big things from the last days, then the quieter shades of today (lonely, proud, nervous, content, wistful).
+    return moods + lingering.moods(connection, companion, now, chosen) + shades.moods(connection, companion, now, chosen)
 
 
 def first_of(companion: dict) -> str:
@@ -338,7 +350,9 @@ def text(mood: dict | None, labels: dict[str, str]) -> str:
     """"Seems angry at Sally", "Seems a bit sad"; "Seems calm" without a mood."""
     if not mood or mood['feeling'] == 'calm':
         return 'Seems calm'
-    word = 'furious' if furious(mood) else f"{ADVERB[mood['intensity']]}{mood['feeling']}"
+    # Content is plain "Seems content": there is no being a bit content.
+    adverb = '' if mood['feeling'] == 'content' else ADVERB[mood['intensity']]
+    word = 'furious' if furious(mood) else f"{adverb}{mood['feeling']}"
     target = labels.get(mood['target']) if mood['target'] else None
     return f"Seems {word}" + (f" {'at' if mood['feeling'] == 'angry' else PREPOSITION[mood['feeling']]} {target}"
                               if target else '')
@@ -358,7 +372,7 @@ def view(connection, key: str, labels: dict[str, str], now) -> dict:
 def lines(connection, speaker: str, members: list[dict], now) -> list[tuple[str, str]]:
     """The speaker's own mood for their group section, and who they're not speaking to."""
     mood = current(connection, speaker, now)
-    if not mood or mood['feeling'] == 'calm':
+    if not mood or mood['feeling'] in UNSAID:
         return []
     labels = {stay['member']: stay['name'] for stay in members}
     target = labels.get(mood['target'])
@@ -444,7 +458,7 @@ def hurtful(text: str, pattern: re.Pattern = HURTFUL, negation: re.Pattern | Non
     return None
 
 
-LOW = ('sad', 'hurt', 'annoyed', 'angry', 'anxious')
+LOW = ('sad', 'hurt', 'annoyed', 'angry', 'anxious', 'lonely', 'nervous')
 # Without a temper, what the user says hurts at most this much: a bit cooler, never sulking or ignoring.
 USER_LIMIT = 1
 STYLE = {
@@ -456,7 +470,18 @@ STYLE = {
     'angry': ('irritated', 'angry: curt'),
     'happy': ('in a good mood', 'in a great mood: warmer and more playful'),
     'excited': ('excited', 'excited and eager to share'),
+    # The five shades of 1.6 (companion/life/shades.py), in the words that passed the wording test.
+    'lonely': ('a little lonely today', 'lonely: glad of the company and slower to let the conversation end'),
+    'proud': ('quietly pleased with yourself', 'proud of yourself: lighter and surer than usual'),
+    'nervous': ('a bit nervous', 'nervous: jumpy and scattered, your mind keeps going back to it'),
+    'content': ('settled and at ease', 'content: unhurried and warm, with nothing to prove'),
+    'wistful': ('a little wistful', 'wistful: softer and slower, half your mind on how things used to be'),
 }
+# The background mood's line, under the mood of the moment or on its own (companion/life/background_mood.py), and
+# how each one leans.
+UNDER = ('- {opening} been {label} (why: {cause}). It sits under whatever else you feel: {lean}. Leave it unsaid '
+         'unless it comes up.')
+UNDER_OPENING = {True: 'Under that, for a few days now, you have', False: 'For a few days now you have'}
 
 
 def from_user(connection, key: str, text: str, now) -> bool:
@@ -607,11 +632,19 @@ def from_reply(connection, key: str, text: str, now) -> bool:
 
 
 def chat_lines(connection, companion: dict, now) -> list[tuple[str, str]]:
-    """A one-to-one reply's note on how they feel right now and how it colors their tone."""
-    key = f"companion:{companion['id']}"
-    mood = current(connection, key, now)
-    if not mood or mood['feeling'] == 'calm':
-        return []
+    """A one-to-one reply's note on how they feel right now and how it colors their tone, and under it the mood
+    that has sat in the background for days. Content is left unsaid (`UNSAID`)."""
+    mood = current(connection, f"companion:{companion['id']}", now)
+    lines = [] if not mood or mood['feeling'] in UNSAID else [moment_line(connection, mood)]
+    from companion.life import background_mood
+    under = background_mood.current(connection, companion, now)
+    if under:
+        lines.append((f"mood:under:{under['key']}", UNDER.format(
+            opening=UNDER_OPENING[bool(lines)], label=under['label'], cause=under['cause'], lean=under['lean'])))
+    return lines
+
+
+def moment_line(connection, mood: dict) -> tuple[str, str]:
     mild, strong = STYLE[mood['feeling']]
     feel = strong if mood['intensity'] >= 2 else mild
     if mood['target'] == USER:
@@ -620,9 +653,9 @@ def chat_lines(connection, companion: dict, now) -> list[tuple[str, str]]:
         about = f" with {labels_name(connection, mood['target'])}"
     else:
         about = ''
-    return [(f"mood:{mood['feeling']}:{mood['intensity']}:{mood['target']}",
-             f"- You're {feel}{about} (why: {mood['reason']}). Let it show in how you write "
-             '(shorter, blunter, messier, whatever fits you), not just in what you say. Never explain it unless asked.')]
+    return (f"mood:{mood['feeling']}:{mood['intensity']}:{mood['target']}",
+            f"- You're {feel}{about} (why: {mood['reason']}). Let it show in how you write "
+            '(shorter, blunter, messier, whatever fits you), not just in what you say. Never explain it unless asked.')
 
 
 def labels_name(connection, key: str) -> str:

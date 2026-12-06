@@ -19,7 +19,7 @@ from companion.life import storylines
 # The strongest start is 3 and deeply felt holds it a morning longer, so nothing reaches back further than this.
 NIGHTS = 3
 # Work life (companion/life/work.py `work_events`): how each leaves them, as (feeling, how strong it starts).
-WORK = {'laid-off': ('sad', 3), 'promotion': ('happy', 2)}
+WORK = {'laid-off': ('sad', 3), 'promotion': ('proud', 2)}
 # A beat of a dramatic or soap opera storyline that went well or badly (companion/life/storylines.py LEVELS).
 BIG_STORIES = ('dramatic', 'soap opera')
 STORY = {'bad': ('sad', 2), 'good': ('happy', 1)}

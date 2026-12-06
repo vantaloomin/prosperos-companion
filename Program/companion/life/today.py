@@ -139,14 +139,21 @@ def feeling(connection, companion: dict, now) -> dict:
 
 
 AGREE = {'was': 'were', 'is': 'are', 'has': 'have'}
+# A cause is kept as their chat is told it ("the user"); on the card the user is "you".
+USER_WORDS = (('the user meets ', 'you meet '), ('the user ', 'you '))
 
 
 def named_once(reason: str | None, first: str) -> str | None:
     """A cause as it reads on their own card, where their name is already above it: "Mira was laid off" becomes
-    "they were laid off" and "Mira's cat Bo died" becomes "their cat Bo died". Only a name that opens the cause is
-    swapped, and one before a verb that would no longer agree ("Mira misses…") is left as it is."""
+    "they were laid off", "Mira's cat Bo died" becomes "their cat Bo died" and "the user meets Mira's family" becomes
+    "you meet their family". A name before a verb that would no longer agree ("Mira misses…") is left as it is."""
     if not reason or not first:
         return reason
+    for said, shown in USER_WORDS:
+        if reason.startswith(said):
+            reason = f'{shown}{reason[len(said):]}'
+            break
+    reason = reason.replace(f" {first}'s ", ' their ')
     if reason.startswith(f"{first}'s "):
         return f'their {reason[len(first) + 3:]}'
     if not reason.startswith(f'{first} '):

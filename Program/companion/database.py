@@ -523,6 +523,8 @@ WIDENED_CHECKS = (
     ('self_facts', 'message_id TEXT REFERENCES messages(id)'),
     # An owner's good and flat years in place of a review (companion/life/work.py `owners_year`).
     ('work_events', "'new-job', 'good-year', 'flat-year')"),
+    # The five quieter shades of 1.6 (companion/life/shades.py).
+    ('moods', "'lonely', 'proud', 'nervous', 'content', 'wistful')"),
 )
 
 
