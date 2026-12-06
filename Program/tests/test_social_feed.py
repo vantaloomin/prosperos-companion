@@ -686,3 +686,36 @@ def test_nobody_posts_a_cheerful_entry_on_the_day_of_their_breakup(client, city,
                 "'[]', 'x')", (identifier(), timeline, subject, f'test:{day}', day, f'{day}T18:00:00Z'))
         after = social.friend_posts(connection, timeline, people, since, clock.now())
     assert after and subject not in {post['author'] for post in after}
+
+
+def test_their_own_posts_wait_until_they_are_apart_from_the_user():
+    """Sett put up a status in the middle of a lunch date (tester, 2026-12-06): a post that falls while the two are
+    together goes up after they part, after the next stretch too when one runs into another."""
+    at = datetime(2026, 12, 5, 11, 30, tzinfo=UTC)
+    lunch = (datetime(2026, 12, 5, 11, 0, tzinfo=UTC), datetime(2026, 12, 5, 13, 0, tzinfo=UTC))
+    after = (datetime(2026, 12, 5, 13, 10, tzinfo=UTC), datetime(2026, 12, 5, 15, 0, tzinfo=UTC))
+    assert social.apart([], stamp(at)) == stamp(at)
+    assert social.apart([after], stamp(at)) == stamp(at)
+    assert social.apart([lunch], stamp(at)) == stamp(lunch[1] + social.AFTER_TOGETHER)
+    assert social.apart([lunch, after], stamp(at)) == stamp(after[1] + social.AFTER_TOGETHER)
+
+
+def test_no_status_or_question_goes_up_during_a_plan_with_the_user(client, city, clock, monkeypatch):
+    monkeypatch.setattr(social, 'STATUS_CHANCE', 1.0)
+    monkeypatch.setattr(social, 'QUESTION_CHANCE', 1.0)
+    with client.app.state.database.connect(write=True) as connection:
+        companion = current(connection)
+        tz = zone(companion['version']['timezone'])
+        day = clock.now().astimezone(tz).date()
+        # Out together all of their waking day.
+        connection.execute("INSERT INTO messages (id, timeline_id, seq, role, text, status, active, character_version_id, "
+                           "memory_revision, created_at) VALUES ('ask', ?, 1, 'user', 'walk all day?', 'complete', 1, ?, "
+                           "0, ?)", (companion['active_timeline_id'], companion['active_version_id'], stamp(clock.now())))
+        connection.execute(
+            "INSERT INTO outings (id, companion_id, message_id, local_date, at_time, until_time, activity, place, named, "
+            "cost, created_at) VALUES ('all-day', ?, 'ask', ?, '07:00', '23:30', 'walk', '{}', 0, 0, ?)",
+            (companion['id'], day.isoformat(), stamp(clock.now())))
+        posts = social.day_posts(connection, companion, {}, clock.now() - timedelta(hours=1), clock.now())
+    own = [post for post in posts if post['kind'] in ('status', 'question')]
+    assert own and all(datetime.fromisoformat(post['occurs_at']).astimezone(tz).time() >= datetime.strptime(
+        '23:55', '%H:%M').time() for post in own)

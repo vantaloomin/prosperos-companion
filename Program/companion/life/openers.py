@@ -292,8 +292,8 @@ def finished(connection, companion, now) -> list[Trigger]:
 
 def storyline_news(connection, companion, now) -> list[Trigger]:
     """A beat in a storyline that happened today or yesterday (companion/life/storylines.py)."""
-    return [Trigger(key, 'storyline', f"Something just happened in your life: {beat['text']} Tell the user, the "
-                    'way you would text a friend. Do not add what happens next.', beat['share'])
+    today = storylines.local_today(companion, now)
+    return [Trigger(key, 'storyline', storylines.news_reason(beat['text'], beat['on'], today), beat['share'])
             for key, beat in storylines.fresh_beats(connection, companion, now)]
 
 
@@ -706,7 +706,7 @@ class Openers:
             raise
         except DomainError:
             return fallback, 'template'
-        written = ''.join(text).strip().strip('"').strip()
+        written = texting.unquoted(''.join(text))
         if in_character.applies('', companion['version']['definition']):
             written = in_character.clean(written)
         with self.database.connect() as connection:

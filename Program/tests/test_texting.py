@@ -177,3 +177,14 @@ def test_out_loud_drops_the_habits_and_puts_capitals_back():
     said = texting.spoken("*leans back* i'm starving. what's good?\n\n“the ziti,” she said. see https://Example.com/a")
     assert said == "*Leans back* I'm starving. What's good?\n\n“The ziti,” she said. See https://Example.com/a"
     assert texting.spoken('Already has Capitals, so i stay') == 'Already has Capitals, so i stay'
+
+
+def test_only_quote_marks_around_the_whole_message_are_taken_off():
+    """A first text that ended on a quote lost its closing mark ('i told her "yeah, that's the one', tester
+    2026-12-06): only a pair around all of it goes."""
+    assert texting.unquoted('  "So?? How did the bank interview go?"\n') == 'So?? How did the bank interview go?'
+    ending = 'kiri asked who the girl was. i told her "yeah, that\'s the one"'
+    assert texting.unquoted(ending) == ending
+    both = '"no thorns" she said. then "promise"'
+    assert texting.unquoted(both) == both
+    assert texting.unquoted('"') == '"' and texting.unquoted('') == ''

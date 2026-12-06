@@ -16,7 +16,7 @@ import random
 import re
 from datetime import date, datetime, time, timedelta
 
-from companion import consequences, secrets
+from companion import consequences, secrets, texting
 from companion.clock import app_now, stamp, zone
 from companion.database import decode, many, optional
 from companion.life import deck, money, storylines
@@ -288,7 +288,7 @@ def unpolished(connection) -> dict | None:
 
 
 def usable(text: str, first: str) -> str | None:
-    text = ' '.join(text.strip().strip('"').split())
+    text = ' '.join(texting.unquoted(text).split())
     if not text or len(text) > LIMIT or CLOCK.search(text) or first.casefold() not in text.casefold():
         return None
     return text

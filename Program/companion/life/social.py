@@ -51,6 +51,8 @@ STATUS_CHANCE, QUESTION_CHANCE, HAPPENING_CHANCE, CITY_CHANCE = 0.55, 0.2, 0.5, 
 MAX_COMMENTS = 3
 # Reactions and comments arrive within this long of the post.
 REACTION_WINDOW = timedelta(hours=8)
+# A post they would make while with the user goes up this long after the two part (`apart`).
+AFTER_TOGETHER = timedelta(minutes=25)
 HOT_F, COLD_F = 86, 40
 SICK = {'sick', 'under the weather'}
 LINES = json.loads((catalog.DATA / 'feed_lines.json').read_text(encoding='utf-8'))
@@ -355,6 +357,7 @@ def day_posts(connection, companion, people, since, now) -> list[dict]:
     days = local_dates(since, now, timezone)
     fits = fits_world(connection, definition)
     said = Said(connection, timeline_id)
+    together = with_user(connection, companion, days[0])
     for day in days:
         local_date, prefix = day.isoformat(), f'{timeline_id}:{day.isoformat()}'
         facts = day_facts(connection, timeline_id, local_date)
@@ -362,7 +365,7 @@ def day_posts(connection, companion, people, since, now) -> list[dict]:
         facts['culture'] = culture_picks(connection, now, definition) if day == days[-1] else {}
         grieving = loss.raw_or_heavy(connection, timeline_id, day)
         if unit(prefix, 'status') < STATUS_CHANCE:
-            occurs_at = at(day, timezone, f'status:{prefix}', 8, 22)
+            occurs_at = apart(together, at(day, timezone, f'status:{prefix}', 8, 22))
             result.append(said.post('status', f'status:{prefix}', occurs_at, lambda recent: (
                 {'text': pick(prefix, 'line', list(STATUS['grief'])), 'tone': 'down'} if grieving else
                 dict(zip(('text', 'tone'), status_text(prefix, day, facts, definition, fits, recent),
@@ -370,7 +373,7 @@ def day_posts(connection, companion, people, since, now) -> list[dict]:
         if grieving:
             continue  # Only a quiet status while grief is raw or heavy.
         if unit(prefix, 'question') < QUESTION_CHANCE:
-            occurs_at = at(day, timezone, f'question:{prefix}', 12, 21)
+            occurs_at = apart(together, at(day, timezone, f'question:{prefix}', 12, 21))
             result.append(said.post('question', f'question:{prefix}', occurs_at, lambda _recent: question_content(
                 prefix, [item for item in QUESTIONS if fits(' '.join([item[0], *item[1]]), item[0])], said.asked)))
         result += celebrations(prefix, day, timezone, facts, people)
@@ -380,6 +383,33 @@ def day_posts(connection, companion, people, since, now) -> list[dict]:
     return result + love_life.feed_posts(connection, companion, days, timezone) + \
         wedding.feed_posts(connection, companion, days, timezone) + \
         aim_words.feed_posts(connection, companion, days, timezone)
+
+
+def with_user(connection, companion: dict, since: date) -> list[tuple[datetime, datetime]]:
+    """When they are with the user from `since` on: plans together (out, at one of their places) and time together in
+    the Story (companion/story_visits.py), as (start, end)."""
+    from companion import story_visits
+    from companion.life import outings
+    timezone = companion['version']['timezone']
+    found = [outings.window(outing, timezone) for outing in outings.in_force(
+        connection, companion['active_timeline_id'], (since - timedelta(days=1)).isoformat())]
+    for visit in many(connection, 'SELECT started_at, last_at, ended_at FROM story_visits WHERE timeline_id=? AND '
+                      'COALESCE(ended_at, last_at)>=?', (companion['active_timeline_id'], since.isoformat())):
+        found.append((parse(visit['started_at']), parse(visit['ended_at']) if visit['ended_at']
+                      else parse(visit['last_at']) + story_visits.IDLE))
+    return found
+
+
+def apart(together: list[tuple[datetime, datetime]], occurs_at: str) -> str:
+    """Their own post waits until they are apart: Sett put up a status in the middle of a lunch date (tester,
+    2026-12-06). Nobody updates their feed with the user right beside them."""
+    moment = parse(occurs_at)
+    for _ in together:  # The end of one stretch can fall inside the next.
+        inside = [end for start, end in together if start <= moment < end]
+        if not inside:
+            break
+        moment = max(inside) + AFTER_TOGETHER
+    return stamp(moment)
 
 
 class Said:

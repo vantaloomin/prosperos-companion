@@ -426,7 +426,7 @@ class Conversation:
             LOG.exception('Another version of a first text failed unexpectedly.')
             status = 'incomplete' if ''.join(text) else 'failed'
             error = troubleshoot.describe("Couldn't finish", 'the message', failure, str(logs.file_path()))
-        written = ''.join(text).strip().strip('"').strip()
+        written = texting.unquoted(''.join(text))
         if status == 'complete' and not written:
             status, error = 'failed', error or 'The model returned no text.'
         self.finish(prepared['attempt_id'], written if status == 'complete' else ''.join(text), status, error)

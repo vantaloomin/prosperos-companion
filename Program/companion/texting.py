@@ -30,6 +30,16 @@ SENTENCE_START = re.compile(r'(^|[.!?]\s+|\n\s*|(?:^|(?<=\s))["\u201c*]\s*)([a-z
 LITTLE_I = re.compile(r"\bi(?=\b(?!\.\w)|')")
 
 
+def unquoted(text: str) -> str:
+    """A model's message without the quote marks it sometimes wraps the whole of it in. Only a pair around all of it
+    goes: stripping every quote mark off both ends cut the closing one off a message that ended on a quote
+    ('i told her "yeah, that's the one', tester 2026-12-06)."""
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] == '"' and '"' not in text[1:-1]:
+        return text[1:-1].strip()
+    return text
+
+
 def style(definition: dict) -> dict:
     return {'bursts': False, 'lowercase': False, 'typos': False, **(definition.get('texting') or {})}
 
