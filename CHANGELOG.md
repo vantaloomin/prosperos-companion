@@ -111,6 +111,10 @@
   day ("yesterday ... (not today)"), A/B-tested; `social.apart` holds the companion's own status and question posts
   until 25 minutes after a plan together or a Story visit ends; `texting.unquoted` strips only a pair of quote marks
   around the whole message.
+- **A small context keeps what matters (#695):** `memory/packing.py` fills a full context by importance (who you are to
+  each other, plans ahead, their people and townsfolk, then recalled memories and the newest turns); a prompt that fits
+  is unchanged byte for byte. Story and group lines fit in an 8K context, and someone met in the block still under way
+  is in the notes. A/B-tested. At 8K a chat keeps about 5 to 9 turns instead of 20.
 - **A text and its quick correction get one reply (#694):** at work or out, a second text before a held reply shows
   drops that reply unseen (`pacing`), so one reply answers both at the time the first would have shown, and it can be
   rerolled; replies still being written are stopped.
