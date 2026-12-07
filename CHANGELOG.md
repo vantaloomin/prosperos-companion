@@ -76,7 +76,7 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
-## v1.6.0 "Sounds and Sweet Airs" (2026-12-06)
+## v1.6.0 "Sounds and Sweet Airs" (2026-12-07)
 
 - **What they're working toward (#681, #683, #684, #688):** one long aim per companion (`life/aims.py`, tables
   `aims`, `aim_log`, `aim_days`, `GET`/`PUT /api/life/working-toward`). Picked by rule: card words, then a running big
