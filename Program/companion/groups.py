@@ -514,14 +514,16 @@ def cast_text(connection, group_id: str, now=None) -> str:
 
 
 def shared_part(connection, group: dict, member: str, budget: int, until_seq: int | None,
-                now=None) -> tuple[str, list[dict]]:
-    """The group rules, the cast and the transcript; returns the text and the messages trimmed from it."""
+                now=None, own: int = 0) -> tuple[str, list[dict]]:
+    """The group rules, the cast and the transcript; returns the text and the messages trimmed from it. `own` is the
+    room the speaker needs for themself (memory/context.py `own_room`): the transcript takes its share of the budget,
+    and less in a context too small for both."""
     rows = visible(connection, group['id'], member, until_seq)
-    start = window(rows, int(budget * TRANSCRIPT_SHARE))
+    opening = '\n\n'.join((prompt_library.text(connection, 'group-rules'), cast_text(connection, group['id'], now)))
+    start = window(rows, min(int(budget * TRANSCRIPT_SHARE), budget - token_estimate(opening) - own))
     kept = rows[start:]
     transcript = '## The group chat so far\n' + ('\n'.join(line(row) for row in kept) or '(No messages yet.)')
-    rules = prompt_library.text(connection, 'group-rules')
-    return '\n\n'.join((rules, cast_text(connection, group['id'], now), transcript)), rows[:start]
+    return f'{opening}\n\n{transcript}', rows[:start]
 
 
 def group_lines(connection, group: dict, stay: dict, now) -> list[tuple[str, str]]:
@@ -574,12 +576,13 @@ def prompt(connection, group: dict, companion: dict, stay: dict, now, config: di
     """One speaker's request: the shared part, then their private sections, then the turn (by default, their
     next message; a group starting a conversation passes its own)."""
     budget = config['context_tokens'] - config['max_output_tokens']
-    shared, trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now)
     earlier = visible(connection, group['id'], stay['member'], until_seq)
+    previous = earlier[-2]['created_at'] if len(earlier) > 1 else None
+    own = context.own_room(connection, companion, now, budget, {'previous': previous})
+    shared, trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now, own)
     private = context.build(connection, companion, now, max(budget - token_estimate(shared), 1000), group={
         'older': recall_rows(trimmed, group, title(connection, group)), 'query': query,
-        'lines': group_lines(connection, group, stay, now), 'shared': shared,
-        'previous': earlier[-2]['created_at'] if len(earlier) > 1 else None})
+        'lines': group_lines(connection, group, stay, now), 'shared': shared, 'previous': previous})
     turn = turn or TURN.format(name=stay['name'], group=title(connection, group))
     # What changes with every message goes with the turn, so the system prompt stays cacheable.
     return {'system': f"{shared}\n\n{private['system']}", 'shared': shared, 'note': private['note'], 'turn': turn,
