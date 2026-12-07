@@ -229,3 +229,32 @@ def test_start_the_scene_turns_to_a_companion_who_is_already_here(client, barkee
     ok(client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': 'patterson-park'}))
     refused = client.post('/api/story/begin', json={'client_id': 'story-0002'})
     assert refused.status_code == 409 and refused.json()['detail'] == 'Nobody you know is here to turn to.'
+
+
+def test_in_a_small_context_the_scene_so_far_gives_way_to_who_they_are(client, barkeep, provider):
+    """Their character, the user's boundaries and the clock are required; what has been said so far used to take its
+    share of the budget first, and in a small context their line then failed with "Required character guidance and
+    boundaries do not fit the model context"."""
+    from companion import story
+    from companion.database import one
+    from companion.memory import context
+    from companion.memory.budget import token_estimate
+    at_work(client)
+    for index in range(12):
+        script(provider, f'Rain, hour {index}. ' + 'The rain goes on against the glass. ' * 12, '"Mm," Mira says.')
+        say(client, f'Garden talk {index}. ' + 'I tell her about the garden. ' * 12, f'story-1{index:02d}')
+    database = client.app.state.database
+    with database.connect() as connection:
+        view = story.scene(connection, database.clock.now())
+        item = view['companions'][0]
+        user = one(connection, "SELECT * FROM story_messages WHERE role='user' ORDER BY seq DESC LIMIT 1")
+        needed = context.own_room(connection, item['companion'], view['now'], 0, {'in_person': True, 'previous': None})
+        rules = token_estimate(story_cast.shared_part(connection, view, item, [], 0, story.seen)[0])
+        # A budget the old share would overfill: 40% for the scene so far leaves less than the character needs.
+        config = {'context_tokens': int(needed * 1.5) + rules + 500, 'max_output_tokens': 500}
+        roomy = story_cast.prompt(connection, view, item, {**config, 'context_tokens': 200_000}, user, story.seen)
+        tight = story_cast.prompt(connection, view, item, config, user, story.seen)
+    said = tight['messages'][0]['content']
+    assert 'You are Mira. For this whole conversation you are Mira' in tight['system']
+    assert 'Garden talk 11.' in said and 'Garden talk 0.' not in said  # The newest lines stay, the oldest go.
+    assert 'Garden talk 0.' in roomy['messages'][0]['content']

@@ -290,13 +290,17 @@ def lower(text: str) -> str:
 
 def counts(connection, timeline_id: str, now, before: str | None = None) -> dict[str, list[dict]]:
     """Each townsperson's meetings, oldest first: those that happened by `now` when given, else every
-    meeting still on the agenda (for the next ones being planned), optionally only before `before`."""
-    happened = "AND agenda.status='happened' AND met.met_at<=? " if now is not None else ''
+    meeting still on the agenda (for the next ones being planned), optionally only before `before`.
+    A meeting is stamped with the end of the block it is in, and the block's summary already tells it while the block
+    is going: so by `now` a meeting in the block under way has happened too. Without that the companion was out
+    with someone their notes did not have yet (tester, 2026-12-06: "who's Kiri?" on the evening they met)."""
+    happened = ("AND ((agenda.status='happened' AND met.met_at<=?) OR "
+                "(agenda.status='upcoming' AND agenda.starts_at<=? AND met.met_at>?)) ") if now is not None else ''
     earlier = 'AND agenda.starts_at<? ' if before else ''
     rows = many(connection, 'SELECT met.*, agenda.entry FROM townsfolk_encounters met JOIN life_agenda agenda ON '
                 'agenda.timeline_id=met.timeline_id AND agenda.slot_key=met.slot_key AND agenda.subject=\'companion\' '
                 f'WHERE met.timeline_id=? {happened}{earlier}ORDER BY met.met_at',
-                (timeline_id, *([stamp(now)] if now is not None else []), *([before] if before else [])))
+                (timeline_id, *([stamp(now)] * 3 if now is not None else []), *([before] if before else [])))
     result: dict[str, list[dict]] = {}
     for row in rows:
         recorded = ((decode(row['entry']) or {}).get('townsfolk') or {}).get('key') if row['entry'] else None

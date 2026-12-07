@@ -7,6 +7,7 @@ from conftest import send, set_life
 
 from companion import groups
 from companion.characters import by_id, insert_version
+from companion.clock import stamp
 from companion.database import identifier
 from companion.models import CharacterDefinition
 from companion.providers.chat import Chunk
@@ -248,6 +249,30 @@ def test_the_transcript_drops_old_lines_in_chunks(client, cast):
     # Messages added afterwards keep the same start until a whole chunk has to go.
     assert groups.window(rows + rows[:3], budget) in (start, start + groups.CHUNK)
     assert groups.window(rows[:10], budget) == 0
+
+
+def test_in_a_small_context_the_transcript_gives_way_to_who_the_speaker_is(client, cast):
+    """The speaker's character is required; the transcript used to take its share first, and a small context then
+    failed with "Required character guidance and boundaries do not fit the model context"."""
+    from companion.memory import context
+    group = start(client, [cast['Mira'], cast['Billy']])
+    database = client.app.state.database
+    with database.connect() as connection:
+        chat = groups.require_group(connection, group['id'])
+        for index in range(78):  # With the line that opens the group, 19 past the last whole chunk.
+            groups.add_line(connection, group['id'], stamp(database.clock.now()), 'user', 'User',
+                            f'Message number {index}. ' + 'word ' * 60)
+        stay = groups.current_members(connection, group['id'])[0]
+        speaker = by_id(connection, groups.companion_of(stay['member']))
+        needed = context.own_room(connection, speaker, database.clock.now(), 0, {'previous': None})
+        opening = groups.token_estimate(groups.shared_part(connection, chat, stay['member'], 0, 0)[0])
+        config = {'context_tokens': int(needed * 1.5) + opening + 500, 'max_output_tokens': 500}
+        tight = groups.prompt(connection, chat, speaker, stay, database.clock.now(), config, 99, 'Hi')
+        roomy = groups.prompt(connection, chat, speaker, stay, database.clock.now(),
+                              {**config, 'context_tokens': 200_000}, 99, 'Hi')
+    assert f"You are {stay['name']}." in tight['system']
+    assert 'Message number 77.' in tight['shared'] and 'Message number 0.' not in tight['shared']
+    assert 'Message number 0.' in roomy['shared']
 
 
 def test_replies_need_a_model_and_a_failed_one_can_be_tried_again(client, companion, provider):
