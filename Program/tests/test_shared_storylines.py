@@ -805,7 +805,7 @@ def test_it_stays_on_today_a_week_and_then_the_scrapbook_keeps_it(client, clock,
     # Told beat by beat; a plan needs no line of its own, the beat after it says they came.
     assert 'keeps asking who Mira is always texting.' in entry['text']  # First name, and the name once.
     assert 'who wants to meet you. You came along for drinks' in entry['text'] and 'You went.' not in entry['text']
-    assert 'Costa' not in entry['text']
+    assert 'Mira Costa' not in entry['text']  # The friend's seeded name can be a Costa too.
     assert '{' not in entry['text']
     # One the user ended is not kept.
     assert client.post(f"/api/life/storylines/{row['id']}/end").status_code == 200
