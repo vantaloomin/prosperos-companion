@@ -88,7 +88,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Windows shards take 41 to 44 minutes now; one hit the old 45-minute limit on a release-branch run.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
