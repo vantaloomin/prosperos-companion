@@ -8,6 +8,7 @@ from test_network import build
 from test_social_circle import make
 
 from companion.characters import require_current
+from companion.clock import parse
 from companion.database import decode
 from companion.life import body, encounters, network
 from companion.world import catalog, couples, dating, generators, naming, townsfolk
@@ -287,6 +288,20 @@ def test_the_companion_runs_into_townsfolk_and_learns_more_each_time(client, clo
     for (_key, line), person in zip(lines, recent, strict=True):
         # "They are trying to": a random "how they come across" line can say "trying to" too.
         assert person['full'] in line and ('They are trying to' in line) == bool(person['goal'])
+
+
+def test_someone_met_in_the_block_still_going_is_already_known(client, clock, chatty):
+    """A meeting is stamped with the end of its block, and the block's summary tells it from the start: their line
+    is in the companion's notes while the block is going, not only once it is over."""
+    make(client, 'Warm and curious.')
+    met = next(row for row in build(client) if row['entry'] and row['entry'].get('townsfolk'))
+    key, starts, ends = met['entry']['townsfolk']['key'], parse(met['starts_at']), parse(met['ends_at'])
+    with client.app.state.database.connect() as connection:
+        companion = require_current(connection)
+        before = encounters.context_lines(connection, companion, starts - timedelta(minutes=1))
+        during = encounters.context_lines(connection, companion, starts + (ends - starts) / 2)
+    assert key not in [found for found, _line in before]
+    assert [found for found, _line in during] == [key] and "You've crossed paths once" in during[0][1]
 
 
 def test_no_townsfolk_when_off(client):
