@@ -37,6 +37,9 @@ ARRIVED = '{name} is here with you, for {what}.'
 # The narrator's line under the scene while a plan is being played.
 PLAN = ('The plan: the user and {name} came here together for {what}, until about {until}. They planned it; they did '
         'not meet here by chance, and neither is surprised to see the other.')
+# The same at the companion's own home (companion/story_homes.py): the user came over.
+PLAN_HOME = ("The plan: the user has come over to {name}'s home for {what}, until about {until}. They planned it, "
+             'and neither is surprised to see the other.')
 ALONG = ('- {full}, {name}\'s {role}, here with them for the evening. {met} {manner} You voice {first}, as you do '
          'everyone but {name}.')
 MET = {True: 'It is the first time {first} is meeting the user.', False: '{first} has met the user before.'}
@@ -50,6 +53,10 @@ TOGETHER = ('You are {name}, in person with the user at {place}. You are here to
             'It is a plan the two of you made.')
 CAME = ('You came here together. Neither of you is surprised to see the other: this is the time you set aside for '
         'each other.')
+TOGETHER_HOME = ('You are {name}, in person with the user at your own home. The user has come over: {what}, until '
+                 'about {until}. It is a plan the two of you made.')
+CAME_HOME = ('The user came over as planned. Neither of you is surprised to see the other: this is the time you set '
+             'aside for each other.')
 PEOPLE = 'Here with you: {people}.{first} The narrator speaks for them; you speak only as yourself.'
 
 
@@ -66,6 +73,20 @@ def place_of(plan: dict, data: dict | None) -> dict | None:
     """The city place a plan is at, or None: at home, at their family's, on the move, or in a city that is gone."""
     found = catalog.find(data, plan['place'].get('id') or '') if data else None
     return found if found and found in data['places'] else None
+
+
+def at(connection, companion: dict, plan: dict, data: dict | None) -> dict | None:
+    """Where the story goes to play a plan: the city place it is at, or the companion's own home for a visit at
+    their place (companion/story_homes.py)."""
+    from companion import story_homes
+    if data and plan['place'].get('id') == outings.HOME:
+        return story_homes.place(connection, data, companion)
+    return place_of(plan, data)
+
+
+def hosted(item: dict, place: dict | None) -> bool:
+    """Whether a place is the home of this companion in the scene."""
+    return bool(place) and place.get('host') == item['id']
 
 
 def placed(plan: dict, data: dict | None) -> tuple[dict, str] | None:
@@ -98,7 +119,7 @@ def playable(connection, companion: dict, outing: dict) -> bool:
     """Whether Today can offer to play this outing in the Story: under way, somewhere in their city."""
     if not ACTIVE or outing.get('state') != 'now':
         return False
-    return place_of(outing, outings.city_data(connection, companion['version']['definition'])) is not None
+    return at(connection, companion, outing, outings.city_data(connection, companion['version']['definition'])) is not None
 
 
 def find(connection, outing_id: str, now: datetime) -> tuple[dict, dict]:
@@ -162,8 +183,9 @@ def narrator_people(connection, present: list[dict]) -> list[str]:
 
 
 def narrator_plan(present: list[dict]) -> list[str]:
-    return [PLAN.format(name=item['name'], what=what(item['plan'], TOLD), until=item['plan']['until_time'])
-            for item in present if item.get('plan')]
+    return [(PLAN_HOME if hosted(item, item.get('place')) else PLAN).format(
+        name=item['name'], what=what(item['plan'], TOLD), until=item['plan']['until_time'])
+        for item in present if item.get('plan')]
 
 
 # What the companion is told -----------------------------------------------------------------------
@@ -176,6 +198,9 @@ def own_lines(connection, item: dict, place: dict, now: datetime) -> list[tuple[
     lines = [(f"story:{place['id']}", TOGETHER.format(name=item['name'], place=place['name'], what=outings.what(plan),
                                                      until=plan['until_time'])),
              ('story:came', CAME)]
+    if hosted(item, place):
+        lines = [(f"story:{place['id']}", TOGETHER_HOME.format(name=item['name'], what=outings.what(plan),
+                                                              until=plan['until_time'])), ('story:came', CAME_HOME)]
     if people(plan):
         first = ' It is the first time they are meeting the user.' if plan['place'].get('first') else ''
         lines.append(('story:people', PEOPLE.format(people=their_people.people_text(people(plan)), first=first)))

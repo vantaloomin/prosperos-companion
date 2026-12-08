@@ -161,7 +161,7 @@ function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => vo
       <p><MapPin aria-hidden="true" /> <strong>{whereText(scene)}</strong></p>
       <p className="subtle">{sceneTime(scene.local_time)}{scene.weather ? ` · ${scene.weather}` : ''}</p>
       {!!scene.place.spots?.length && <p className="subtle">{spotsText(scene.place.spots)}</p>}
-      <p>{aroundText(scene.around, scene.place.home)}</p>
+      <p>{aroundText(scene.around, scene.place.home, scene.place.host_name)}</p>
       {scene.plan && <p className="story-plan">{planText(scene.plan)}</p>}
       {scene.plan?.storyline && <p>Part of a storyline.</p>}
       {moving ? <GoElsewhere scene={scene} onDone={() => setMoving(false)} onMove={onMove} />
@@ -193,6 +193,9 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
       <label>Place
         <select value={place} onChange={(event) => setPlace(event.target.value)}>
           {here && <option value={here.id}>{here.name}</option>}
+          {!!scene.homes?.length && <optgroup label="People you know">
+            {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
+          </optgroup>}
           {placeGroups(scene.places).map(([hood, places]) => (
             <optgroup key={hood} label={hood}>
               {places.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}

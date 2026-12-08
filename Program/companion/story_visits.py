@@ -41,6 +41,9 @@ DOING = {story_cast.AT_WORK: 'at work there'}
 # companion is told "the user's place" (memory/records.py as_told).
 AT_YOURS = 'your place'
 CAME_HOME = "you were at the user's place with them"
+# A companion's own home (companion/story_homes.py): the user came over, however the two got there.
+CAME_THEIRS = 'the user was over at your place with you'
+NOW_THEIRS = '- Right now the user is over at your place with you, in person. {talk}'
 TOLD = ('- {when}, {came}, and the two of you spent time together in person. It really happened, and you remember '
         'it. You are apart again now, texting.')
 # A plan played in the Story (companion/story_plans.py): the 'together' section already says what and where, and
@@ -84,7 +87,15 @@ def header(visit: dict) -> str:
     """The line in their chat's header while a visit goes on, worded as an outing's is (companion/life/status.py):
     'Together at Club Charles', 'At your place'."""
     from companion.life.together import TOGETHER_AT
+    if at_theirs(visit):
+        return f"At {visit['place_name']}"  # "At Sett's place", as a visit asked for in the chat reads.
     return 'At your place' if visit['place_name'] == AT_YOURS else f"{TOGETHER_AT}{visit['place_name']}"
+
+
+def at_theirs(visit: dict) -> bool:
+    """Whether a visit was at the companion's own home (companion/story_homes.py)."""
+    from companion import story_homes
+    return bool(visit.get('place_id')) and story_homes.host_id(visit['place_id']) == visit.get('companion_id')
 
 
 # While the scene goes on ----------------------------------------------------------------------------
@@ -285,7 +296,7 @@ def told_text(visit: dict, lines: list[dict], now: datetime, timezone) -> str:
     if visit['outing_id']:
         text = TOLD_PLAN.format(when=when, place=visit['place_name'])
     else:
-        came = CAME_HOME if visit['place_name'] == AT_YOURS else CAME[visit['came']].format(
+        came = CAME_THEIRS if at_theirs(visit) else CAME_HOME if visit['place_name'] == AT_YOURS else CAME[visit['came']].format(
             place=visit['place_name'], doing=DOING.get(visit['doing'], 'there on your own time'))
         text = TOLD.format(when=when, came=came)
     if not lines:
@@ -298,7 +309,9 @@ def now_text(visit: dict, lines: list[dict]) -> str:
     """What their chat is told while the visit is going on: where the two of them are right now, in person, and the
     latest of what was said there."""
     from companion.life.outings import IN_PERSON
-    if visit['place_name'] == AT_YOURS:
+    if at_theirs(visit):
+        text = NOW_THEIRS.format(talk=IN_PERSON)
+    elif visit['place_name'] == AT_YOURS:
         text = NOW_HOME.format(talk=IN_PERSON)
     else:
         came = NOW_CAME[visit['came']].format(doing=DOING.get(visit['doing'], 'there on your own time'))

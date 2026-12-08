@@ -205,9 +205,10 @@ def build(connection, companion: dict, now) -> dict:
     if theirs:
         theirs = {**theirs, 'drop_by': drop_by.offer(connection, companion, now, 'home')}
     yours = your_pin(connection, data, hoods)
-    if yours and scene == yours['id']:  # The story is at their own home.
-        yours = {**yours, 'pins': sorted({*yours['pins'], 'scene'})}
     homes = [pin for pin in (theirs, yours) if pin] + known_pins(connection, companion, data, hoods, now)
+    # The story is at a home: the user's own, or a companion's (companion/story_homes.py; theirs is '~home' here).
+    at = '~home' if scene == f"~companion:{companion['id']}" else scene
+    homes = [{**pin, 'pins': sorted({*pin['pins'], 'scene'})} if pin['id'] == at else pin for pin in homes]
     next_to = neighbours(list(hoods.values()))
     return {'city': {'id': data['id'], 'name': data['name'], 'lat': data['lat'], 'lon': data['lon'], 'real': real(data),
                      'enclosed': data.get('enclosed') is True},

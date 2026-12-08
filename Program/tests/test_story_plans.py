@@ -69,8 +69,8 @@ def test_a_plan_is_played_only_while_it_is_under_way_and_where_the_story_can_go(
     assert early.status_code == 409 and early.json()['detail'] == "That plan isn't under way right now."
     assert client.post('/api/story/plan', json={'outing_id': 'nope'}).status_code == 404
     clock.instant = clock.now().replace(hour=19, minute=10)
-    with client.app.state.database.connect(write=True) as connection:  # At their place: nowhere the story goes.
-        connection.execute('UPDATE outings SET place=? WHERE id=?', (encode({**outing['place'], 'id': '~home', 'kind': 'home'}), outing['id']))
+    with client.app.state.database.connect(write=True) as connection:  # At a venue the city has no place for.
+        connection.execute('UPDATE outings SET place=? WHERE id=?', (encode({**outing['place'], 'id': '~big-day', 'kind': 'venue'}), outing['id']))
     assert ok(client.get('/api/life/outings'))['outings'][0]['story'] is False
     home = client.post('/api/story/plan', json={'outing_id': outing['id']})
     assert home.status_code == 409 and home.json()['detail'] == "This plan isn't somewhere your story can go."

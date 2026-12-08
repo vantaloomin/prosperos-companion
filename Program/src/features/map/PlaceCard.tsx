@@ -26,7 +26,8 @@ export function PlaceCard({ inline, place, city, hoods, enclosed, companion, onC
   const name = companion.version.name
   const goThere = async () => {
     try {
-      await api('/story/scene', { city_id: city, place_id: place.id }, 'PUT')
+      // Their own home is '~home' on their map; the story knows each companion's home by their id.
+      await api('/story/scene', { city_id: city, place_id: place.id === '~home' ? `~companion:${companion.id}` : place.id }, 'PUT')
       void client.invalidateQueries({ queryKey: ['story'] })
       go('story')
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'The story could not move there.') }
@@ -99,10 +100,13 @@ function PlaceDetails({ place, name, timezone, goThere, suggest, go, visit }: De
 }
 
 /** What to do next: drop by (theirs or their work), an invitation, and going there in the user's own story; for the
- * user's own home, where to change it and going home in their story; nothing for someone else's home. */
+ * user's own home, where to change it and going home in their story; for another companion's home, going there in
+ * the story; nothing for anyone else's home. */
 function NextSteps({ place, name, goThere, suggest, visit }: Omit<DetailsProps, 'timezone' | 'go'>) {
   const home = place.id === '~home'
   if (place.id === '~you') return <YourHome here={place.pins.includes('scene')} goThere={goThere} />
+  // Another companion's home is somewhere the story can go (companion/story_homes.py); anyone else's is not.
+  if (!home && place.id.startsWith('~companion:')) return place.pins.includes('scene') ? null : <button type="button" className="button" onClick={goThere}>Go there in your story</button>
   if (!home && isHome(place)) return null
   return <>
     {place.drop_by && <DropBy place={place} name={name} visit={visit} />}
@@ -289,14 +293,14 @@ function DropBy({ place, name, visit }: { place: MapPlace; name: string; visit: 
 }
 
 /** An invitation draft: for their own home (`home` is their name), dinner at their place (they cook). Beside Drop by
- * (`quiet`), the invitation is the second button. Under it, moving the user's own story there: not for a home, and
- * not where the story already is. */
+ * (`quiet`), the invitation is the second button. Under it, moving the user's own story there (their home too,
+ * companion/story_homes.py): not where the story already is. */
 function PlaceAction({ name, home, here, goThere, suggest, quiet }: { name: string; home: string | null; here: boolean; goThere: () => void; suggest: () => void; quiet: boolean }) {
   return <>
     <div className="map-action">
       <button type="button" className={quiet ? 'button' : 'button primary'} onClick={suggest}>{home !== null ? `Suggest dinner at ${home}'s place` : 'Suggest going together'}</button>
       <InfoTip id="map-suggest-tip" label="the invitation" text={suggestHint(name)} />
     </div>
-    {home === null && !here && <button type="button" className="button" onClick={goThere}>Go there in your story</button>}
+    {!here && <button type="button" className="button" onClick={goThere}>Go there in your story</button>}
   </>
 }
