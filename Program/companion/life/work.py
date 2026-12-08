@@ -7,8 +7,9 @@ running project, picked from a bank by the kind of work they do and their city's
 their review day, pay goes up by what their country and era give (US raises of a few percent, none in Camelot most
 years); now and then that is a promotion, and on True to life and up a raise can be frozen. A storyline promotion
 (companion/life/storylines.py) is a promotion here too. Vacation days follow the country and era (eleven in the US,
-twenty-five in the UK, none in Victorian London): a week in the summer and long weekends spread over the year, which
-the agenda shows as days off and trips (companion/life/trips.py) can use.
+twenty-five in the UK, none in Victorian London) until the user sets their own number on the Character page
+(`time_off`): a week in the summer and long weekends spread over the year, which the agenda shows as days off and
+trips (companion/life/trips.py) can use. Whoever runs the place is never short of a day for a trip away together.
 
 A slammed week puts a late night or two on the shared calendar (companion/life/admin.py, source 'work'), right after
 work. It clashes with plans the user makes the way an appointment does: on True to life and Dramatic it holds its
@@ -216,6 +217,16 @@ def rules(city: dict | None) -> dict:
         return found['countries'].get(country) and {**found['modern'], **found['countries'][country]} \
             or found['modern']
     return found['old' if group == 'old' else 'industrial' if group == 'industrial' else 'us-1920s']
+
+
+def time_off(definition: dict, city: dict | None) -> tuple[int, bool]:
+    """(paid days off a year, whether more is theirs to take). The user's own number on the Character page comes
+    first; else the days their country and era give. Whoever runs the place answers to nobody about a day off, so a
+    trip away is never short of days (a tester: "2 days vacation per year? he runs the place")."""
+    own = (definition.get('money') or {}).get('vacation')
+    if own is not None:
+        return int(own), False
+    return int(rules(city).get('vacation') or 0), position.held(definition, city) == 'owner'
 
 
 def works(definition: dict) -> bool:
@@ -537,7 +548,7 @@ def vacation_days(connection, companion: dict, year: int, found: dict | None = N
     rule = rules(city)
     closed = frozenset(item['date'] for item in generators.holidays(city, date(year, 1, 1), date(year, 12, 31))
                        if item['kind'] == 'public') if city else frozenset()
-    plan = vacation_plan(f'vacation:{timeline_id}:{found["career"]}', year, int(rule.get('vacation') or 0),
+    plan = vacation_plan(f'vacation:{timeline_id}:{found["career"]}', year, time_off(definition, city)[0],
                          workdays(definition), tuple(rule.get('vacation_month') or ()), closed, found['started_on'])
     hunting = hunt_span(found)
     plan = [day for day in plan if not hunting or not hunting[0] <= day <= hunting[1]]
@@ -576,16 +587,19 @@ def moved(plan: list[str], trips: list[tuple[str, list[str]]]) -> list[str]:
 
 def spare_vacation(connection, companion: dict, year: int, today: date) -> int:
     """Vacation days a trip away together could still take that year: those not planned at all, and planned ones
-    still to come that no trip has (a trip moves them). Without work life, as many as it needs."""
+    still to come that no trip has (a trip moves them). Without work life, or for whoever runs the place, as many as
+    it needs."""
     found = state(connection, companion['active_timeline_id']) if ACTIVE else None
     if not found or not level(connection):
         return 365
     city = outings.city_data(connection, companion['version']['definition'])
     closed = frozenset(item['date'] for item in generators.holidays(city, date(year, 1, 1), date(year, 12, 31))
                        if item['kind'] == 'public') if city else frozenset()
+    allowance, own = time_off(companion['version']['definition'], city)
+    if own:
+        return 365
     current = vacation_days(connection, companion, year, found)
     trips = {day for _booked, covered in away_days(connection, companion, year, closed) for day in covered}
-    allowance = int(rules(city).get('vacation') or 0)
     return max(0, allowance - len(current)) + sum(1 for day in current if day > today.isoformat() and day not in trips)
 
 
@@ -1198,8 +1212,9 @@ def overview(connection, companion: dict, now: datetime, show_meter: bool = Fals
     if show_meter and chosen:
         used = sum(day < today.isoformat() for day in days)
         city = outings.city_data(connection, companion['version']['definition'])
+        allowance, own = time_off(companion['version']['definition'], city)
         meter = {'vacation_total': len(days), 'vacation_used': used, 'pay_percent': round(found['pay'] * 100),
-                 'allowance': int(rules(city).get('vacation') or 0), 'level': chosen}
+                 'allowance': allowance, 'own_time': own, 'level': chosen}
     return {'state': state_lines, 'workload': week if chosen and found['status'] == 'working' else None,
             'status': found['status'], 'project': found['project'], 'started_on': found['started_on'],
             'tenure': tenure(found['started_on'], today), 'employer': found['employer'],

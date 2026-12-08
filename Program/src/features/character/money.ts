@@ -36,6 +36,27 @@ export function positionGuessLabel(guess: Position | '' | undefined): string {
   return found ? `Picked for them: ${found.label.charAt(0).toLowerCase()}${found.label.slice(1)}` : 'Picked for them'
 }
 
+/** The Vacation days picker's choices (companion/life/work.py `time_off`): presets, never a free number (Iris's
+ * number controls). A number saved outside them (an import) is listed too, so the picker shows what is set. */
+export function vacationChoices(set: number | null | undefined): number[] {
+  const presets = [0, 5, 10, 15, 20, 25, 30, 40]
+  return set === null || set === undefined || presets.includes(set) ? presets : [...presets, set].sort((one, other) => one - other)
+}
+
+/** "None", "1 day a year", "25 days a year". */
+export function vacationLabel(days: number): string {
+  return days === 0 ? 'None' : `${days} ${days === 1 ? 'day' : 'days'} a year`
+}
+
+/** The Vacation days picker's default, as Position reads (Iris): "Picked for them: 10 days a year", "Picked for
+ * them: none", "Picked for them: whenever they like" for whoever runs the place; just "Picked for them" before the
+ * app has read them. */
+export function vacationGuessLabel(guess: { days: number; own_time: boolean } | undefined): string {
+  if (!guess) return 'Picked for them'
+  if (guess.own_time) return 'Picked for them: whenever they like'
+  return `Picked for them: ${vacationLabel(guess.days).toLowerCase()}`
+}
+
 /** The Work picker's "Something else": work the user writes in (companion/life/money.py OWN). */
 export const OWN_WORK = 'own'
 

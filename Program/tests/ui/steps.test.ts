@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PACE_LEVELS, apartStep, askText, howText, movingText, newcomerText, ownAnswerLabel, pendingStepText, plannedText, rollLabel, stepDate } from '../../src/features/character/stepsText.ts'
+import { PACE_LEVELS, apartStep, askText, canDate, dateLabel, howText, movingText, newcomerText, ownAnswerLabel, pendingStepText, plannedText, rollLabel, stepDate } from '../../src/features/character/stepsText.ts'
 
 test('the Relationship pace slider has four steps', () => {
   assert.deepEqual(PACE_LEVELS.map((level) => level.label), ['Only when you bring it up', 'Slow', 'True to life', 'Fast'])
@@ -73,4 +73,14 @@ test('living apart again ends the steps with since when and who moved (Iris, v0.
   assert.match(apartStep({ apart: { since: '2026-09-19', by: 'them' } }, 'Mira Costa'), / · Mira moved$/)
   assert.doesNotMatch(apartStep({ apart: { since: '2026-09-19', by: null } }, 'Mira'), /moved/)
   assert.equal(apartStep({ apart: null }, 'Mira'), '')
+})
+
+test('a step of the ladder can be given its date; starting a family and a move still waiting cannot', () => {
+  const ladder_steps = [{ step: 'dating', label: 'Dating' }, { step: 'moving_in', label: 'Living together' }]
+  assert.equal(canDate({ ladder_steps }, 'dating'), true)
+  assert.equal(canDate({ ladder_steps }, 'family'), false)
+  assert.equal(canDate({ ladder_steps, moving_in: null }, 'moving_in'), true)
+  const moving = { status: 'moved' as const, plan: 'yours' as const, city: 'Baltimore', place: 'Canton', home: '', move_on: null, moved_on: '2026-11-01', consequence_id: null, joins: true }
+  assert.equal(canDate({ ladder_steps, moving_in: moving }, 'moving_in'), false)
+  assert.equal(dateLabel('Exclusive'), 'Change the date of Exclusive')
 })

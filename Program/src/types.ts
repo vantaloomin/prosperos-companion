@@ -258,6 +258,8 @@ export interface MoneySetup {
   home?: HomeTenure
   /** Where they stand at work (companion/life/position.py); empty is the app's pick. */
   position?: Position | ''
+  /** Paid days off a year (companion/life/work.py time_off); null is the app's pick. */
+  vacation?: number | null
 }
 
 /** Runs the place, manages people, or works for someone (companion/life/position.py). */
@@ -632,6 +634,8 @@ export interface StepsView {
   can_fall?: boolean
   steps?: { step: string; label: string; on: string; how: 'start' | 'history' | 'them' | 'you' | 'set' | 'confession' }[]
   ladder_steps?: { step: string; label: string }[]
+  /** Their local day: the latest a step's date can be set to. */
+  today?: string
   /** Only with Hidden values' odds on. */
   planned?: { step: string; due_on: string; consequence_id: string | null; topic: string } | null
   asks?: { id: string; step: string; side: 'them' | 'you'; status: 'open' | 'yes' | 'not_yet' | 'no' | 'lapsed'; topic: string; on: string; consequence_id: string | null }[]
@@ -2600,7 +2604,7 @@ export interface WorkLifeView {
   events: WorkEvent[]
   level: number
   /** Only with Hidden values' home-life meters on. */
-  meter: { vacation_total: number; vacation_used: number; allowance: number; pay_percent: number; level: number } | null
+  meter: { vacation_total: number; vacation_used: number; allowance: number; own_time?: boolean; pay_percent: number; level: number } | null
   /** Same days every week, shifts that change weekly, or freelance gigs (companion/life/shifts.py). */
   hours: 'staff' | 'rota' | 'freelance'
   /** Where they stand at work, null for a student, a freelancer or between jobs (companion/life/position.py). */

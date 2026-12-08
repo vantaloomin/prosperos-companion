@@ -150,3 +150,15 @@ def test_what_family_calls_someone_and_stories_are_not_her_facts(client, app, co
     send(client, 'do you call her mom or ma?', 'self-model-20')
     read(app)
     assert facts(client) == [('Detail', 'pink and fluffy', 'noted')]
+
+
+def test_a_detail_that_only_names_the_thing_again_is_not_kept(client, app, connected, provider):
+    """Tester on 1.6.0: "i'm doing it in the good chain" became "Chain: good chain"."""
+    provider.respond = respond("if i'm eating salt-crusted fish with you, i'm doing it in the good chain. it's gold, "
+                               'thick as my thumb',
+                               [{'message': 1, 'category': 'detail', 'subject': 'chain', 'value': 'good chain'},
+                                {'message': 1, 'category': 'detail', 'subject': 'chain', 'value': 'gold, thick as my thumb'},
+                                {'message': 1, 'category': 'likes', 'subject': 'to hear', 'value': 'to hear'}])
+    send(client, 'what are you wearing tonight?', 'self-model-21')
+    read(app)
+    assert facts(client) == [('Detail', 'gold, thick as my thumb', 'noted')]

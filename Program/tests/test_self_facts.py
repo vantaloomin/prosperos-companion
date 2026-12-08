@@ -37,6 +37,15 @@ def test_reactions_to_the_conversation_are_not_tastes():
     assert keys('i just like going to games, eating overpriced food') == [('likes', 'going to games', 'going to games')]
 
 
+def test_liking_what_was_just_said_is_not_a_taste():
+    # A tester on 1.6.0: "fridge full of the good stuff, that's what i like to hear" became "Likes: to hear".
+    for text in ("fridge full of the good stuff, that's what i like to hear", "that's what i love to see",
+                 "i hate to say it but he's right", "that's the part i hate most", 'i love to hear it'):
+        assert keys(text) == [], text
+    assert keys('i love to dance') == [('likes', 'to dance', 'to dance')]
+    assert keys('i like to cook on sundays') == [('likes', 'to cook on sundays', 'to cook on sundays')]
+
+
 def test_never_having_a_reason_or_a_chance_is_not_something_never_tried():
     for text in ("i've never had a reason to try", "i've never had the chance", 'I have never had time for it'):
         assert keys(text) == [], text
