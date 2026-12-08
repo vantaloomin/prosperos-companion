@@ -31,6 +31,7 @@ from companion.events import committed
 from companion.life import (
     agenda,
     ages,
+    aim_words,
     big_days,
     body,
     breakups,
@@ -59,6 +60,7 @@ from companion.life import (
     network,
     occasions,
     our_child,
+    out_moments,
     outings,
     own_plans,
     pacing,
@@ -98,6 +100,7 @@ from companion.memory import (
     history,
     look_back,
     own_words,
+    packing,
     pairs,
     people,
     sides,
@@ -230,6 +233,11 @@ HEADINGS = {
             # Hobbies that progress (companion/life/hobbies.py): changes when a milestone or a dry spell comes.
             'hobbies': 'Your pastimes (fictional, yours; when one comes up, keep to how far along you are and how '
                        'often you go, and never invent a big achievement that is not listed)',
+            # What they are working toward (companion/life/aim_words.py): changes when a step or a stage comes.
+            'aim': 'What you are working toward (fictional, yours: one long aim that takes months or years. It comes '
+                   'up when the talk touches it, the way anyone mentions what they want, and stays out of it '
+                   'otherwise. Keep to how far along you are, say so only when asked, and never invent a step that '
+                   'is not listed)',
             'circle': 'People in your life (fictional supporting characters, not the user)',
             # The other companions they know (companion/memory/pairs.py): changes when a stage does.
             'known_companions': 'People you know who also know the user (fictional, with their own lives; you know '
@@ -357,18 +365,25 @@ class Packet:
     hidden: re.Pattern | None = None
     # What to change in the finished reply (companion/memory/own_words.py `plan`).
     tidy: dict | None = None
+    # Everything required and offered, in order: what a context too small for all of it is packed again from
+    # (companion/memory/packing.py).
+    offers: list = field(default_factory=list)
 
     def require(self, section, identity, text):
         self.used += token_estimate(text)
         if self.used > self.budget:
             raise DomainError('Required character guidance and boundaries do not fit the model context. '
                               'Increase the context allowance or shorten them.', 422, 'context_limit')
+        self.offers.append(packing.Offer(section, identity, text, token_estimate(text), len(self.offers), True))
         self.place(section, identity, text)
 
-    def offer(self, section, identity, text) -> bool:
+    def offer(self, section, identity, text, rank: tuple | None = None) -> bool:
+        """True when it went in. `rank` says which lines of a section stay when the context is too small for the
+        section (lowest first, `packing.repack`); without it, the ones offered first."""
         if self.hidden is not None and text and self.hidden.search(text):
             return False
         cost = token_estimate(text)
+        self.offers.append(packing.Offer(section, identity, text, cost, len(self.offers), rank=rank))
         if self.used + cost > self.budget:
             self.omitted.setdefault(section.rstrip('+'), []).append(identity)
             return False
@@ -1022,7 +1037,8 @@ def offer_daily(packet, connection, version, now):
 
 def offer_kitchen_and_media(packet, connection, timeline_id, version, now):
     """Drawn about once a day: their kitchen (companion/life/kitchen.py) and what they are reading, watching and
-    listening to (companion/life/media.py), and their pastimes (companion/life/hobbies.py)."""
+    listening to (companion/life/media.py), their pastimes (companion/life/hobbies.py) and what they are working
+    toward (companion/life/aim_words.py)."""
     for identity, text in kitchen.context_lines(connection, timeline_id, version['definition'], None, now,
                                                 version['timezone']):
         packet.offer('kitchen', identity, text)
@@ -1032,6 +1048,8 @@ def offer_kitchen_and_media(packet, connection, timeline_id, version, now):
     for identity, text in hobbies.context_lines(connection, timeline_id, now, version['timezone'],
                                                 version['definition']):
         packet.offer('hobbies', identity, text)
+    for identity, text in aim_words.context_lines(connection, timeline_id, now, version['timezone']):
+        packet.offer('aim', identity, text)
 
 
 def offer_home(packet, connection, companion, today: str):
@@ -1121,23 +1139,52 @@ def build(connection, companion, now: datetime, budget: int, until_seq: int | No
     return {**built, 'family': family}
 
 
+def required_parts(connection, companion, now: datetime, known: tuple, group: dict | None, adult) -> list[tuple]:
+    """What no reply goes without, as (section, identity, text): the character, the user's boundaries and the clock.
+    `known` is the boundaries and the recent turns."""
+    boundaries, recent = known
+    version = companion['version']
+    today = now.astimezone(zone(version['timezone'])).date().isoformat()
+    # A group chat is texts; a scene in the Story is in person (companion/story_cast.py), as an outing or a call is.
+    texts = not group.get('in_person') if group is not None else not (
+        together.in_person(connection, companion, now) or calls.on_call(connection, companion, now))
+    character = character_text(version, connection, intimate=adult, day=today, texts=texts)
+    previous = recent[-2]['created_at'] if len(recent) > 1 else (group or {}).get('previous')
+    return [('character', version['id'], f'{character}\n{PICTURES}' if texts else character),
+            *(('boundaries', memory['id'], memory_text(memory)) for memory in boundaries),
+            ('time', 'clock', clock_text(connection, companion, now, previous, group))]
+
+
+# Beside the transcript of a group chat or a Story scene, the share of the budget a speaker keeps for their own notes
+# on top of what they cannot go without.
+OWN_SHARE = 0.1
+
+
+def own_room(connection, companion, now: datetime, budget: int, group: dict) -> int:
+    """The room a speaker in a group chat or a Story scene needs for themself: their character, the user's
+    boundaries and the clock, which a reply cannot go without, and a share for their own notes. The transcript used to
+    take its share of the budget first, and where the rest was smaller than the character the line failed with
+    "Required character guidance and boundaries do not fit" (a Story line at 8,000 tokens with a 1,000 reply, on a
+    tester's world, 2026-12-06): now the transcript is what gives way (companion/groups.py, companion/story_cast.py)."""
+    boundaries = partition(told(eligible(connection, companion, companion['active_timeline_id'], stamp(now)),
+                                companion))['boundaries']
+    family = sides.family_reply(connection, companion, [], group, None)
+    adult = sides.adult_lines(connection, companion, [], group, None, family)
+    with families.family_reply(family):
+        parts = required_parts(connection, companion, now, (boundaries, []), group, adult)
+    return sum(token_estimate(text) for _section, _identity, text in parts) + int(budget * OWN_SHARE)
+
+
 def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict) -> dict:
     """The rest of `build`: everything offered to the packet, in order, and the packet rendered."""
     messages, recent, older, groups = turns
     semantic, outside, photo, group = extra['semantic'], extra['outside'], extra['photo'], extra['group']
     timeline_id, version = companion['active_timeline_id'], companion['version']
     today = now.astimezone(zone(version['timezone'])).date().isoformat()
-    # A group chat is texts; a scene in the Story is in person (companion/story_cast.py), as an outing or a call is.
-    texts = not group.get('in_person') if group is not None else not (
-        together.in_person(connection, companion, now) or calls.on_call(connection, companion, now))
-    character = character_text(version, connection, intimate=extra['adult'], day=today, texts=texts)
-    packet.require('character', version['id'], f'{character}\n{PICTURES}' if texts else character)
+    for part in required_parts(connection, companion, now, (groups['boundaries'], recent), group, extra['adult']):
+        packet.require(*part)
     if who := persona_text(connection, date.fromisoformat(today), version['definition']):
         packet.offer('persona', 'persona', who)
-    for memory in groups['boundaries']:
-        packet.require('boundaries', memory['id'], memory_text(memory))
-    previous = recent[-2]['created_at'] if len(recent) > 1 else (group or {}).get('previous')
-    packet.require('time', 'clock', clock_text(connection, companion, now, previous, group))
     if today := day_text(connection, companion, now):
         packet.offer('time', 'day', today)
     for identity, text in so_far.lines(connection, companion, now):
@@ -1167,7 +1214,8 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     for section in ('profile', 'commitments', 'temporary'):
         for memory in groups[section]:
             packet.offer(f'{section}+' if fresh(memory, since) else section, memory['id'],
-                         memory_text(memory, stamp(now), version['timezone']))
+                         memory_text(memory, stamp(now), version['timezone']),
+                         packing.memory_rank(section, memory, stamp(now)))
     offer_daily(packet, connection, version, now)
     people.offer(packet, connection, companion, groups['people'], groups['boundaries'], now, since)
     offer_life(packet, connection, companion, now)
@@ -1191,7 +1239,29 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     spare = offer_earlier(packet, extra['talk'], known, groups, version['timezone'])
     offer_recalled(packet, connection, companion, now, groups['recallable'], (messages, older, spare, known), query,
                    semantic)
+    conversation = repacked(packet, conversation, recent, groups['profile'], query, version['timezone'])
+    if group is None:  # A moment while they were out, after the user's words it followed (companion/life/out_moments.py).
+        conversation = out_moments.woven(connection, timeline_id, conversation)
     return render(packet, conversation)
+
+
+# The most lines about the user that come back as recalled memories when the system prompt had no room for them.
+USER_FACTS_RECALLED = RECALL_LIMIT // 2
+
+
+def repacked(packet, conversation: list[dict], recent: list[dict], profile: list[dict], query: str,
+             timezone: str) -> list[dict]:
+    """The turns the reply is given. When not everything fit, what matters most is kept instead of what was offered
+    first (companion/memory/packing.py). What is known about the user is the longest list, so the lines of it the
+    system prompt then has no room for are looked through for the message being answered, as older memories are."""
+    if not packing.ACTIVE or not packet.omitted:
+        return conversation
+
+    def more(left_out: set[str]) -> list[tuple[str, str]]:
+        memories = [memory for memory in profile if memory['id'] in left_out and not memory['pinned']]
+        return recalled(memories, [], query, timezone=timezone)[:USER_FACTS_RECALLED]
+    return packing.repack(packet, recent, set(HEADINGS) | {'character'}, (RECENT_MESSAGES, WINDOW_STEP),
+                          {'library': library.MOST_PASSAGES, 'lore_now': lore.MAX_TRIGGERED}, more)
 
 
 def offer_earlier(packet, talk: tuple, known: set[str] | None, groups: dict, timezone: str) -> list[dict]:

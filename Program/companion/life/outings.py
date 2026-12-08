@@ -1158,7 +1158,7 @@ def money_text(companion: dict, outing: dict) -> str:
 def finish_due(connection, companion: dict, now: datetime) -> int:
     """Outings on this timeline that have ended: kept as a memory, and marked done (the bill is read from the
     outing by money.household). Cheap: no model."""
-    from companion.life import together
+    from companion.life import moment_marks, together
     from companion.memory import records
     timezone = companion['version']['timezone']
     # From the oldest one still planned, however long ago: after a long absence it still finishes.
@@ -1174,8 +1174,9 @@ def finish_due(connection, companion: dict, now: datetime) -> int:
         if together.turned_away(outing, timezone):
             connection.execute("UPDATE outings SET status='done' WHERE id=?", (outing['id'],))
             continue
-        fields = {**memory_text(outing, companion['version']['definition']['name'].split()[0]),
-                  'layer': 'shared_experience',
+        said = memory_text(outing, companion['version']['definition']['name'].split()[0])
+        # A moment the world dropped in while they were there stays with it (companion/life/moment_marks.py).
+        fields = {**moment_marks.in_memory(connection, companion, outing, said), 'layer': 'shared_experience',
                   'stated_at': stamp(min(now, window(outing, timezone)[1])), 'applies_from': None, 'applies_until': None}
         memory, _created = records.insert(connection, companion, fields, now=stamp(now), origin='automatic',
                                           sources=(outing['message_id'],))
@@ -1503,8 +1504,14 @@ def listing(connection, companion: dict, now: datetime) -> list[dict]:
     since = (now.astimezone(zone(version['timezone'])).date() - timedelta(days=14)).isoformat()
     found = in_force(connection, companion['active_timeline_id'], since, include_cancelled=True)
     from companion import story_plans  # Under way somewhere the Story can go: it can be played there.
-    from companion.life import our_child  # An evening out with a child at home: who watches them (screen only).
+    from companion.database import settings
+    from companion.life import (
+        our_child,  # An evening out with a child at home: who watches them (screen only).
+        out_moments,  # The small moments the world dropped in while they were out.
+    )
+    odds = bool(settings(connection)['show_odds'])
     shown = [{**where_now(connection, companion, outing, now), 'state': state(outing, version['timezone'], now),
+              'moments': out_moments.for_outing(connection, companion, outing['id'], odds),
               'undo': undoable_home(outing, now) or undoable_cancel(outing, version['timezone'], now),
               'undo_move': onward.undoable(outing, version['timezone'], now),
               'cost_text': money_text(companion, outing).strip(),

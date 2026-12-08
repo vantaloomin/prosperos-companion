@@ -21,7 +21,7 @@ import type { Phase } from './activity'
 import { TurnView } from './TurnView'
 import { EditDialog, ReplyEditDialog, TimelinePanel } from './Timelines'
 import { useCurrentTimeline } from './useTimelines'
-import { applyChosen, applyFinished, endsOlderHistory, followUpAfter, groupTurns, liveFor, mergeMessages, replyAnnouncement, streamingIds, turnKey, latestUser } from './turns'
+import { applyChosen, applyFinished, endsOlderHistory, followUpAfter, groupTurns, liveFor, mergeMessages, replyAnnouncement, streamingIds, turnKey, latestUser, lastUserMessage, newestScene, answerShown, answersBeingWritten, type RemovedScene } from './turns'
 import { useReplyStream } from './useReplyStream'
 import { loadBack } from './search'
 import { useDraft } from './useDraft'
@@ -41,7 +41,7 @@ import { ChatSidebar } from '../chats/ChatSidebar'
 import { openNewGroup } from '../chats/newGroupStore'
 import { readThrough } from '../chats/chatText'
 import { useMarkRead } from '../chats/useChats'
-import { takeArrival } from '../worlds/arrival'
+import { takeArrival, takeNote } from '../worlds/arrival'
 import { pinnedIn, useSetVoicePin, useVoicePins, VoiceActions } from './voicePins'
 import { useChatLook } from './useTheirLook'
 import { notesBefore, notesAfter } from './lookNotes'
@@ -62,6 +62,13 @@ const JUMP_PAGE = 500
 /** "Dana changed their colors.": a muted line where the app changed their look, never a message. */
 function LookNotes({ notes }: { notes: { text: string; at: string }[] }) {
   return <>{notes.map((note) => <p key={note.at} className="group-note look-note" role="note">{note.text}</p>)}</>
+}
+
+/** "Now in Givardon, opened from your main tab.": once, as one of the app's own lines under the chat so far, after
+ * the main tab moved this one to another world (src/features/worlds/tabs.ts). */
+function MovedNote() {
+  const [text] = useState(takeNote)
+  return text ? <p className="group-note look-note" role="note">{text}</p> : null
 }
 
 /** Time spent together in the Story, at the point in the chat it happened (companion/story_visits.py): the scene is
@@ -86,7 +93,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
   const [live, setLive] = useState<Record<string, string>>({})
   const [phases, setPhases] = useState<Record<string, Phase>>({})
   const [announcement, setAnnouncement] = useState('')
-  const [notice, setNotice] = useState<{ tone: 'info' | 'error'; text: string; settings?: boolean } | null>(arrival)
+  const [notice, setNotice] = useState<ChatNotice | null>(arrival)
   const [exhausted, setExhausted] = useState(false)
   const [declining, setDeclining] = useState<Message | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
@@ -174,7 +181,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
     // The retry button leaves while the new reply is written; the message box is where Escape stops it.
     document.getElementById('composer-text')?.focus()
     const only = profileId ? `&profile_id=${encodeURIComponent(profileId)}` : ''
-    try { accept(await api<SendResult>(`/conversation/messages/${userId}/alternatives?wait=false${only}`, {})) } catch (error) { fail(error) }
+    try { accept(await api<SendResult>(`/conversation/messages/${userId}/alternatives?wait=false${only}`, {})); return true } catch (error) { fail(error); return false }
   }
   const choose = async (version: Message) => {
     update((current) => applyChosen(current, version))
@@ -206,6 +213,35 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
     const request = { messageId: message.id, text: message.text, layer: 'shared_experience', from: message.role === 'companion' ? name : undefined }
     try { sessionStorage.setItem(REMEMBER_KEY, JSON.stringify(request)) } catch { /* The form opens empty. */ }
     go('memories')
+  }
+  // A moment that was wrong for the scene (companion/life/out_moments.py): out of the chat and out of what they are
+  // told. On the newest message they answer again without it; an older reply stays as it was said. Undo puts the
+  // line back, and the answer that was showing with it.
+  const sceneOf = (messageId: string, moment?: Message['moment']) => {
+    update((current) => current.map((item) => item.id === messageId ? { ...item, moment } : item))
+    void client.invalidateQueries({ queryKey: TOGETHER_KEY })
+  }
+  const removeScene = async (message: Message) => {
+    const moment = message.moment
+    if (!moment) return
+    try {
+      await api(`/life/moments/${moment.id}/remove`, {})
+      sceneOf(message.id)
+      const newest = message.id === lastUserMessage(messages)
+      const undo: RemovedScene = { messageId: message.id, moment, answer: newest ? answerShown(messages, message.id) : undefined }
+      // Asked first: a reply on its way clears the notice, and this one has to stay for its Undo.
+      if (newest && !await retry(message.id)) return
+      setNotice({ tone: 'info', text: newest ? `Removed. ${name} answers again without it.` : 'Removed.', undo })
+    } catch (error) { fail(error) }
+  }
+  const restoreScene = async ({ messageId, moment, answer }: RemovedScene) => {
+    setNotice(null)
+    try {
+      await api(`/life/moments/${moment.id}/restore`, {})
+      sceneOf(messageId, moment)
+      await Promise.all(answersBeingWritten(messages, messageId).map(stop))
+      if (answer) await choose(answer)
+    } catch (error) { fail(error) }
   }
   const voicePins = useVoicePins()
   const setVoicePin = useSetVoicePin()
@@ -247,14 +283,15 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
   }
 
   // Stable handlers and turns, so a streaming reply re-renders its own turn rather than the whole transcript.
-  const handlers = useRef({ retry, choose, stop, remember, moment, toggleVoice })
-  useEffect(() => { handlers.current = { retry, choose, stop, remember, moment, toggleVoice } })
+  const handlers = useRef({ retry, choose, stop, remember, moment, toggleVoice, removeScene })
+  useEffect(() => { handlers.current = { retry, choose, stop, remember, moment, toggleVoice, removeScene } })
   const turnActions = useMemo(() => ({
     retry: (id: string, profileId?: string) => void handlers.current.retry(id, profileId),
     choose: (version: Message) => void handlers.current.choose(version),
     stop: (id: string) => void handlers.current.stop(id),
     remember: (message: Message) => void handlers.current.remember(message),
     moment: (message: Message) => handlers.current.moment(message),
+    removeScene: (message: Message) => void handlers.current.removeScene(message),
     decline: setDeclining,
     edit: setEditing,
     branch: setBranching,
@@ -280,7 +317,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
       <ChatSidebar style={chat.style} retroDark={chat.retroDark} go={go} />
       <section ref={section} className={`conversation chat-${chat.style}${chat.retroDark ? ' retro-dark' : ''}${look.className}`} style={look.style}
         data-their-font={look.font} aria-label={`Conversation with ${name}`}>
-        <ConversationTop companion={companion} go={go} onJump={jumpTo} timeline={timeline} stage={chat.style === 'novel'} photoId={latestPhotoId(messages)} />
+        <ConversationTop companion={companion} go={go} onJump={jumpTo} timeline={timeline} stage={chat.style === 'novel'} photoId={latestPhotoId(messages)} scene={newestScene(turns)} />
         {following.map((id) => <ReplyFollower key={id} id={id} onText={onText} onPhase={onPhase} onDone={onDone} onLost={onLost} />)}
         <div className="transcript" ref={transcript} onScroll={scroll.onScroll} data-start={starting ? '' : undefined} role="log" aria-label="Messages" aria-live="off" tabIndex={0}>
           <div className="reading-column">
@@ -294,12 +331,13 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
               <Fragment key={turnKey(turn)}>
                 <LookNotes notes={notesBefore(look.changes, turns, index)} />
                 <StoryVisitNotes visits={notesBefore(visits, turns, index)} go={go} />
-                <TurnView turn={turn} name={name} live={liveFor(turn, live)} isLatest={turnKey(turn) === latestUserId} busy={turnKey(turn) === latestUserId && streaming} onRetry={turnActions.retry} onChoose={turnActions.choose} onStop={turnActions.stop} onRemember={turnActions.remember} onDecline={turnActions.decline} onEdit={turnActions.edit} onBranch={turnActions.branch} onMoment={turnActions.moment} bursts={!!companion.version.definition.texting?.bursts && !together} highlight={found?.id} newest={!turn.user && turn === turns.at(-1)} followUp={turnKey(turn) === latestUserId ? followUp : undefined} />
+                <TurnView turn={turn} name={name} live={liveFor(turn, live)} isLatest={turnKey(turn) === latestUserId} busy={turnKey(turn) === latestUserId && streaming} onRetry={turnActions.retry} onChoose={turnActions.choose} onStop={turnActions.stop} onRemember={turnActions.remember} onDecline={turnActions.decline} onEdit={turnActions.edit} onBranch={turnActions.branch} onMoment={turnActions.moment} onRemoveScene={turnActions.removeScene} bursts={!!companion.version.definition.texting?.bursts && !together} highlight={found?.id} newest={!turn.user && turn === turns.at(-1)} followUp={turnKey(turn) === latestUserId ? followUp : undefined} />
                 {endsOlderHistory(turns, index) && <p className="history-end subtle">Older history from an old chat ends here</p>}
               </Fragment>
             ))}
             <LookNotes notes={notesAfter(look.changes, turns)} />
             <StoryVisitNotes visits={notesAfter(visits, turns)} go={go} />
+            <MovedNote />
             </VoiceActions.Provider>
           </div>
           {scroll.away && <div className="jump-latest"><button type="button" className="icon-button" aria-label="Jump to the newest messages" onClick={scroll.toLatest}><ArrowDown aria-hidden="true" /></button></div>}
@@ -309,7 +347,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
         <AwayRecap name={name} />
         <WhereStrip name={name} />
         <ApartStrip name={name} />
-        <ConversationNotice notice={notice} go={go} />
+        <ConversationNotice notice={notice} go={go} onUndo={(removed) => void restoreScene(removed)} />
         <MessageDialogs name={name} editing={editing} branching={branching} onClose={() => { setEditing(null); setBranching(null) }} onNotice={(text) => setNotice({ tone: 'info', text })}
           onReworded={(id, text) => {
             // A stopped reply that was edited became the finished one, so the turn reloads to show it as kept.
@@ -324,7 +362,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
   )
 }
 
-function ConversationTop({ companion, go, onJump, timeline, stage, photoId }: { companion: Companion; go: (view: View) => void; onJump: (result: SearchResult) => Promise<boolean>; timeline: string | null; stage: boolean; photoId: string | null }) {
+function ConversationTop({ companion, go, onJump, timeline, stage, photoId, scene }: { companion: Companion; go: (view: View) => void; onJump: (result: SearchResult) => Promise<boolean>; timeline: string | null; stage: boolean; photoId: string | null; scene?: string }) {
   const [open, setOpen] = useState<'search' | 'timelines' | null>(null)
   const searchButton = useReturnFocus<HTMLButtonElement>(open === 'search')
   const pick = async (result: SearchResult) => { if (await onJump(result)) setOpen(null) }
@@ -334,7 +372,7 @@ function ConversationTop({ companion, go, onJump, timeline, stage, photoId }: { 
       timeline={timeline} onTimelines={() => toggle('timelines')} onGroups={() => openNewGroup([companion.id])} onBack={() => go('chats')} onProfile={() => go('feed')} />
     {open === 'search' && <ConversationSearch name={companion.version.name} onPick={(result) => void pick(result)} onClose={() => setOpen(null)} />}
     {open === 'timelines' && <TimelinePanel name={companion.version.name} onClose={() => setOpen(null)} />}
-    {stage && <NovelStage name={companion.version.name} photoId={photoId} />}
+    {stage && <NovelStage name={companion.version.name} photoId={photoId} scene={scene} />}
   </>
 }
 
@@ -346,11 +384,16 @@ function MessageDialogs({ name, editing, branching, onClose, onNotice, onReworde
   return null
 }
 
-function ConversationNotice({ notice, go }: { notice: { tone: 'info' | 'error'; text: string; settings?: boolean } | null; go: (view: View) => void }) {
+type ChatNotice = { tone: 'info' | 'error'; text: string; settings?: boolean; undo?: RemovedScene }
+
+function ConversationNotice({ notice, go, onUndo }: { notice: ChatNotice | null; go: (view: View) => void; onUndo: (removed: RemovedScene) => void }) {
   if (!notice) return null
+  const undo = notice.undo
+  const action = notice.settings ? <button type="button" className="text-button" onClick={() => go('settings/models')}>Open Settings</button>
+    : undo ? <button type="button" className="text-button" onClick={() => onUndo(undo)}>Undo</button> : undefined
   return (
     <div className="conversation-notice">
-      <Notice tone={notice.tone} action={notice.settings ? <button type="button" className="text-button" onClick={() => go('settings/models')}>Open Settings</button> : undefined}>{notice.text}</Notice>
+      <Notice tone={notice.tone} action={action}>{notice.text}</Notice>
     </div>
   )
 }

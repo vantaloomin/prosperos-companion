@@ -137,9 +137,14 @@ def match_someone(client, profile=PROFILE) -> dict:
     raise AssertionError('Nobody liked the user back.')
 
 
-def test_after_a_dry_spell_the_deck_shows_someone_who_would_say_yes_next(client, clock):
+def test_after_a_dry_spell_the_deck_shows_someone_who_would_say_yes_next(client, clock, monkeypatch):
     """Each person still answers by their own rules; after app.DRY_SPELL likes in a row that were not returned, the
-    app puts a yes first. Without it this deck has 8 misses in a row. Passes neither count nor end the spell."""
+    app puts a yes first. Passes neither count nor end the spell."""
+    # The deck's order is seeded per user, and some seeds gave yeses often enough that no spell ever came: only about
+    # two in five of the people who would say yes still do, so misses run long without the rule.
+    says_yes = dating.says_yes
+    monkeypatch.setattr(dating, 'says_yes', lambda sheet, found, mine: says_yes(sheet, found, mine)
+                        and townsfolk.generators.unit(sheet['key'], 'dry-spell-test') < 0.4)
     state = ok(client.put('/api/dating/profile', json=PROFILE))
     assert state['words']['missed'] == 'No match with {name} this time.'
     misses = longest = 0

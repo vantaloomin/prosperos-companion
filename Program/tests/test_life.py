@@ -416,9 +416,14 @@ def test_the_shipped_city_data_is_the_default_world(tmp_path, clock, provider, m
         client.post('/api/companion', json={'name': 'Mira', 'timezone': 'America/New_York',
                                             'location': 'Fells Point, Baltimore'})
         set_life(client, catch_up_max_events=6, catch_up_lookback_hours=96, phrase_with_model=False)
-        clock.advance(timedelta(days=4))
-        reconcile(client)
-        placed = [event for event in all_events(client) if event['details']['place']]
+        # The timeline id seeds the days, so now and then four days hold no event at a place: walk on a few more.
+        placed = []
+        for _ in range(4):
+            clock.advance(timedelta(days=4))
+            reconcile(client)
+            placed = [event for event in all_events(client) if event['details']['place']]
+            if placed:
+                break
         assert placed
         for event in placed:
             assert event['details']['place']['city'] == 'Baltimore'
@@ -469,6 +474,23 @@ def test_interests_make_matching_activities_more_likely(monkeypatch):
     assert bookish > plain * 1.8
     assert composer.leanings({'interests': ['party planning', 'artichokes'], 'life_themes': ['team building']}) == set()
     assert composer.leanings({'interests': ['art'], 'life_themes': ['learning to bake']}) == {'museum', 'home-cooking'}
+
+
+def test_a_lunch_break_only_falls_in_a_shift_that_runs_over_noon(monkeypatch):
+    """An evening shift took "a proper lunch break" and met a stranger there, and the companion talked of her all
+    evening (QonCat, 2026-12-06)."""
+    monkeypatch.setattr(composer, 'QUIET_SHARE', 0)
+    world = StaticWorld([])
+
+    def picks(start, end):
+        block = {'key': 'shift', 'label': 'Shift', 'kind': 'work', 'start': start, 'end': end}
+        return {composer.compose({'key': f'shift@{n}', 'local_date': '2026-12-06', 'block': block}, {'name': 'Sett'},
+                                 world, f'seed-{n}')['activity'] for n in range(200)}
+
+    assert 'lunch-out' in picks('09:00', '17:00')
+    assert 'lunch-out' in picks('12:00', '20:00')
+    for start, end in (('16:00', '00:30'), ('15:00', '23:00'), ('22:00', '06:00'), ('06:00', '11:30')):
+        assert 'lunch-out' not in picks(start, end), (start, end)
 
 
 def test_catch_up_work_leaves_the_event_loop_free_for_chat(app, life, clock, monkeypatch):

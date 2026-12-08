@@ -800,11 +800,13 @@ def view(row: dict, names: dict, definition: dict, today: str, you=False, clock:
             'with_you': shared(row['story'])}
 
 
-def visible(connection, companion, now, include_ended=False, you=False, shown=False, with_you=True) -> list[dict]:
+def visible(connection, companion, now, include_ended=False, you=False, shown=False, with_you=True,
+            started_from: str = '') -> list[dict]:
     """Storylines with at least one beat that has happened, newest first; `you` tells them to the companion. Babies
     and children (companion/life/families.py) only reach a prompt while the adult side is off; `shown` is for the
     screens, which always list them. `with_you` False leaves out the ones the user is part of
-    (companion/life/shared_storylines.py), for readers that pass a beat on in words written about other people."""
+    (companion/life/shared_storylines.py), for readers that pass a beat on in words written about other people.
+    `started_from` keeps to the ones that began on or after that day."""
     from companion.life import families
     timeline_id, definition = companion['active_timeline_id'], companion['version']['definition']
     local = now.astimezone(zone(companion['version']['timezone']))
@@ -812,7 +814,7 @@ def visible(connection, companion, now, include_ended=False, you=False, shown=Fa
     names = {row['id']: named(row) for row in circle.people(connection, timeline_id, include_removed=True)}
     status = '' if include_ended else "AND status='running' "
     rows = many(connection, f'SELECT * FROM storylines WHERE timeline_id=? {status}AND started_on<=? '
-                'ORDER BY started_on DESC', (timeline_id, today))
+                'AND started_on>=? ORDER BY started_on DESC', (timeline_id, today, started_from))
     if not shown and families.withheld(connection):
         rows = [row for row in rows if row['story'] not in FAMILY]
     if not with_you:
@@ -847,6 +849,20 @@ def recall_items(connection, companion, now) -> list[dict]:
              'text': ' Then: '.join(beat_['text'] for beat_ in item['beats'])}
             for item in visible(connection, companion, now, you=True)
             if not item['unfolding'] and item['beats'][-1]['on'] < pinned]
+
+
+def news_reason(told: str, day: str, today: date) -> str:
+    """Why a first text tells a beat: one of today "just happened"; one from an earlier day names it. The lunch the two
+    had the day before, sent the next evening as "just happened", was told as that day's in 8 replies of 8 on the
+    tester's world, with Sett at work and her at home; 0 of 16 with the day named (A/B, tester 2026-12-06)."""
+    if day >= today.isoformat():
+        return f'Something just happened in your life: {told} Tell the user, the way you would text a friend. Do not ' \
+            'add what happens next.'
+    then = date.fromisoformat(day)
+    named = f'{then:%A} {then:%B} {then.day}'
+    when, short = (f'yesterday, {named}', 'yesterday') if (today - then).days == 1 else (f'on {named}', then.strftime('%A'))
+    return f'Something happened in your life {when} (not today): {told} Tell the user, the way you would text a ' \
+        f'friend, as something from {short}. Do not add what happens next.'
 
 
 def fresh_beats(connection, companion, now) -> list[tuple[str, dict]]:

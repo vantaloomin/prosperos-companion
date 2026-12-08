@@ -29,6 +29,7 @@ from companion import (
     text_models,
     timelines,
     workspace,
+    world_locks,
     worlds,
 )
 from companion.almanac.context import city_for
@@ -85,7 +86,8 @@ def db(request: Request):
 
 @router.get('/health')
 def health():
-    return {'app_id': APP_ID, 'version': VERSION}
+    # `copy` is this running copy, so another copy can tell who answers here (companion/world_locks.py).
+    return {'app_id': APP_ID, 'version': VERSION, 'copy': world_locks.TOKEN}
 
 
 @router.post('/logs/open-folder')
@@ -108,7 +110,7 @@ def update_settings(request: Request, body: SettingsUpdate):
 
 def features(request: Request) -> dict:
     """Switches the interface reads with the settings; they are set on the PC, not saved here."""
-    return {'lora_maker': request.app.state.lora_maker}
+    return {'lora_maker': request.app.state.lora_maker, 'other_tab': db(request).follower}
 
 
 @router.post('/pause')

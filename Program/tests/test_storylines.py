@@ -127,7 +127,11 @@ def test_ending_one_takes_it_out_of_today_and_the_context(client, social, clock,
     item = client.get('/api/life/storylines').json()[0]
     assert client.post(f"/api/life/storylines/{item['id']}/end").json() == []
     assert client.post(f"/api/life/storylines/{item['id']}/end").status_code == 409
-    assert item['beats'][0]['text'] not in client.get('/api/context/preview').json()['prompt']
+    # Only the storylines section: a first beat that is an evening with someone is also tonight's agenda entry, and
+    # "Your day so far" keeps telling what happened that evening (seed-dependent, failed now and then in CI).
+    system = client.get('/api/context/preview').json()['prompt']
+    section = system.split('## What is going on')[1].split('\n## ')[0] if '## What is going on' in system else ''
+    assert item['beats'][0]['text'] not in section
 
 
 def test_unwanted_advances_at_work_is_soap_opera_only():

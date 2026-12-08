@@ -13,6 +13,7 @@ import logging
 from dataclasses import dataclass, field
 
 from companion import (
+    another_way,
     authors_note,
     in_character,
     logs,
@@ -40,6 +41,7 @@ from companion.life import (
     moving_in,
     occasions,
     openers,
+    out_moments,
     outings,
     own_family,
     own_plans,
@@ -94,6 +96,8 @@ def record_user(database, body) -> dict:
         outings.note(connection, message, companion, database.now())
         # Still talking as a meetup winds down: it runs on an hour (companion/life/outings.py).
         outings.keep_going(connection, companion, message, parse(database.now()))
+        # Together in person, the world may drop a small moment in after it (companion/life/out_moments.py).
+        out_moments.note(connection, message, companion, database.clock.now())
         # Answering a ring, hanging up, or asking to call (companion/life/calls.py), likewise before the reply.
         calls.note(connection, message, companion, database.now())
         # An answer to a next step they brought up, or one the user brings up (companion/life/steps.py), likewise.
@@ -144,10 +148,11 @@ def history(database, before_seq=None, limit=100) -> dict:
         rows = many(connection, 'SELECT * FROM messages WHERE timeline_id=? AND seq<? AND superseded_at IS NULL '
                     'ORDER BY seq DESC LIMIT ?',
                     (companion['active_timeline_id'], before_seq or 2 ** 62, limit))
+        shown = out_moments.decorate(connection, companion['active_timeline_id'],
+                                     [message_view(row) for row in reversed(rows)])
         return {'timeline_id': companion['active_timeline_id'],
                 'messages': reply_versions.mark_first_texts(connection, voice_notes.decorate(
-                    connection, pictures.decorate(connection, photos.decorate(
-                        connection, [message_view(row) for row in reversed(rows)]))))}
+                    connection, pictures.decorate(connection, photos.decorate(connection, shown))))}
 
 
 SEARCH_LIMIT = 50
@@ -168,12 +173,19 @@ def search(database, query: str, limit=SEARCH_LIMIT) -> dict:
             "WHERE message.timeline_id=? AND message.redacted_at IS NULL AND message.text<>'' "
             "AND message.superseded_at IS NULL "
             "AND parent.redacted_at IS NULL ORDER BY message.seq DESC", (companion['active_timeline_id'],))
+        moments = out_moments.shown_with(connection, companion['active_timeline_id'])
         results = []
         for row in rows:
+            # A moment while they were out is part of the transcript: found under the message it followed
+            # (`role` 'moment'), ahead of that message since it came after it.
+            moment = moments.get(row['id'])
+            if moment and needle in moment['text'].casefold():
+                results.append({**dict(row), 'role': 'moment', 'text': moment['text']})
             if needle in row['text'].casefold():
                 results.append(dict(row))
-                if len(results) == limit:
-                    break
+            if len(results) >= limit:
+                break
+        results = results[:limit]
         return {'query': query.strip(), 'results': results, 'more': len(results) == limit}
 
 
@@ -258,7 +270,8 @@ class Conversation:
 
     def user_view(self, user) -> dict:
         with self.database.connect() as connection:
-            [view] = pictures.decorate(connection, [message_view(user)])
+            [view] = pictures.decorate(connection, out_moments.decorate(
+                connection, user['timeline_id'], [message_view(user)]))
             return view
 
     async def send(self, body, wait: bool = True) -> dict:
@@ -347,10 +360,10 @@ class Conversation:
         if prepared['connection'] != 'ready':
             self.after_turn()
             return {'message': self.user_view(user), 'reply': None, 'connection': prepared['connection']}
-        for unread in prepared['unread']:
-            # Dropped before the model started on it: the reply to this text answers both.
-            if unread in self.running:
-                self.running[unread].task.cancel()
+        for dropped in prepared['dropped']:
+            # Dropped unseen, often before the model started on it: the reply to this text answers both.
+            if dropped in self.running:
+                self.running[dropped].task.cancel()
         live = self.start(prepared)
         if wait:
             try:
@@ -383,8 +396,10 @@ class Conversation:
                 (attempt_id, root['timeline_id'], next_seq(connection, root['timeline_id']),
                  companion['active_version_id'], settings(connection)['memory_revision'], self.database.now(),
                  root['id']))
+            earlier = another_way.versions(connection, root['id'])
         prepared = {'attempt_id': attempt_id, 'config': config, 'root': root, 'reason': first['reason'],
-                    'definition': companion['version']['definition']}
+                    'definition': companion['version']['definition'],
+                    'another_way': another_way.chat(earlier, 'take on this text you sent them')}
         live = self.start(prepared, self.write_first_text)
         if wait:
             try:
@@ -411,7 +426,7 @@ class Conversation:
             LOG.exception('Another version of a first text failed unexpectedly.')
             status = 'incomplete' if ''.join(text) else 'failed'
             error = troubleshoot.describe("Couldn't finish", 'the message', failure, str(logs.file_path()))
-        written = ''.join(text).strip().strip('"').strip()
+        written = texting.unquoted(''.join(text))
         if status == 'complete' and not written:
             status, error = 'failed', error or 'The model returned no text.'
         self.finish(prepared['attempt_id'], written if status == 'complete' else ''.join(text), status, error)
@@ -425,6 +440,8 @@ class Conversation:
                                    prepared['config']['context_tokens'] - prepared['config']['max_output_tokens'],
                                    root['seq'] - 1)
             ask = prompt_library.text(connection, 'first-texts', reason=prepared['reason'])
+            if prepared.get('another_way'):  # How the earlier versions went (companion/another_way.py).
+                ask = f"{ask}\n\n{prepared['another_way']}"
             revision = settings(connection)['memory_revision']
         with self.database.connect(write=True) as connection:
             connection.execute('UPDATE messages SET memory_revision=?, character_version_id=?, receipt=? WHERE id=?',
@@ -488,6 +505,9 @@ class Conversation:
             held, unread = self.read_later(connection, companion, user, attempt_id, held) if read_later and \
                 held == pacing.NOT_HELD else (held, [])
             held = pacing.join(connection, user['timeline_id'], held, now)
+            # Another reply is told how the earlier versions went, to take a different turn (companion/another_way.py).
+            another = another_way.chat(another_way.replies(connection, user, follow_up)) \
+                if again and not in_character.out_of_character(user['text']) else None
             note = None
             if held['held_line']:
                 # Busy: a holding text now, which stays, and the full reply later as a message of its own.
@@ -507,7 +527,7 @@ class Conversation:
                  settings(connection)['memory_revision'], now, held['held_until'],
                  follow_up['held_line'] if follow_up else held['held_line'], follow_up and follow_up['id']))
         return {'connection': 'ready', 'attempt_id': attempt_id, 'config': config, 'user': user,
-                'instruction': held['instruction'], 'note': note, 'dropped': [*dropped, *unread], 'unread': unread,
+                'instruction': held['instruction'], 'another_way': another, 'note': note, 'dropped': [*dropped, *unread], 'unread': unread,
                 'read_at': held['held_until'] if attempt_id in self.unread else None,
                 'definition': companion['version']['definition']}
 
@@ -516,12 +536,13 @@ class Conversation:
         held, and still drops a full reply promised after a holding text: it answers the same message."""
         timeline_id, now = user['timeline_id'], self.database.now()
         if again:
-            _held, dropped = pacing.take_over(connection, timeline_id, dict(pacing.NOT_HELD), now)
+            _held, dropped = pacing.take_over(connection, timeline_id, dict(pacing.NOT_HELD), now, self.unread)
             instruction = pacing.FOLLOW_UP.format(line=follow_up['held_line']) if follow_up else None
             return {**pacing.NOT_HELD, 'instruction': instruction}, dropped
-        held, dropped = pacing.take_over(
-            connection, timeline_id, pacing.hold(connection, companion, self.database.clock.now(), attempt_id,
-                                                 user['text']), now)
+        found = pacing.hold(connection, companion, self.database.clock.now(), attempt_id, user['text'])
+        # Free, replies still waiting to be read are dropped by the reading wait (read_later); busy, by this.
+        held, dropped = pacing.take_over(connection, timeline_id, found, now,
+                                         self.unread if pacing.free(found) else ())
         return held, [*dropped, *held.pop('dropped', ())]  # A reply waiting for morning, when this woke them.
 
     def read_later(self, connection, companion, user, attempt_id, held) -> tuple[dict, list[str]]:
@@ -591,9 +612,10 @@ class Conversation:
             key = key_for(self.vault, prepared['config'])
             with self.scheduler.foreground_work():
                 packet = await self.assemble(prepared, step)
-                if prepared.get('instruction'):
-                    # Busy: a quick note now, or the full reply after a holding text (companion/life/pacing.py).
-                    packet = context.add_note(packet, prepared['instruction'])
+                # Busy: a quick note now, or the full reply after a holding text (companion/life/pacing.py); then,
+                # on Another reply, how the earlier versions went (companion/another_way.py).
+                for note in filter(None, (prepared.get('instruction'), prepared.get('another_way'))):
+                    packet = context.add_note(packet, note)
                 if in_character.out_of_character(prepared['user']['text']):
                     note = in_character.OUT_OF_CHARACTER_NOTE.format(
                         name=definition.get('name', 'the character'), model=default_name(prepared['config']))

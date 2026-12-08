@@ -292,16 +292,20 @@ def scene_part(view: dict, item: dict, seen) -> str:
     return '## The scene\n' + '\n'.join(lines)
 
 
-def shared_part(connection, view: dict, item: dict, rows: list[dict], budget: int, seen) -> tuple[str, str]:
+def shared_part(connection, view: dict, item: dict, rows: list[dict], budget: int, seen,
+                own: int = 0) -> tuple[str, str]:
     """What everyone in the scene is told: the rules, which stay the same from turn to turn, and the scene with what
-    has been said so far, which changes with every line."""
-    kept = window(rows, int(budget * TRANSCRIPT_SHARE))
+    has been said so far, which changes with every line. `own` is the room the speaker needs for themself
+    (memory/context.py `own_room`): what has been said so far takes its share of the budget, and less in a context
+    too small for both."""
+    rules, scene = prompt_library.text(connection, 'story-companion', name=item['name']), scene_part(view, item, seen)
+    room = min(int(budget * TRANSCRIPT_SHARE), budget - token_estimate(f'{rules}\n\n{scene}') - own)
+    kept = window(rows, room)
     tags = story_private.tags(rows, view, seen)  # What was for one person alone says so, for everyone who reads it.
     unheard = story_private.unheard(rows, view, item, seen)  # What was not for them, they do not read.
     transcript = '## The scene so far\n' + ('\n'.join(line(row, tags, unheard) for row in kept) or
                                             '(Nothing has been said yet.)')
-    return (prompt_library.text(connection, 'story-companion', name=item['name']),
-            f'{scene_part(view, item, seen)}\n\n{transcript}')
+    return rules, f'{scene}\n\n{transcript}'
 
 
 def story_lines(connection, view: dict, item: dict, rows: list[dict], now: datetime) -> list[tuple[str, str]]:
@@ -354,17 +358,20 @@ def prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -
     their notes, so no two turns began alike and a service that reuses the start of a prompt (Claude's API by its
     marks, a local model by itself) read the whole of it again for every line (real-model run of 1.5.2: 22 of 26
     companion turns reused nothing; A/B 2026-11-27)."""
-    from companion import story_visits  # Imported here: it reads this module.
+    from companion import story_moments, story_visits  # Imported here: they read this module.
     budget = config['context_tokens'] - config['max_output_tokens']
     rows = visible(connection, item['id'])
-    rules, scene = shared_part(connection, view, item, rows, budget, seen)
+    own = context.own_room(connection, item['companion'], view['now'], budget, {'in_person': True, 'previous': None})
+    rules, scene = shared_part(connection, view, item, rows, budget, seen, own)
     shared = f'{rules}\n\n{scene}'
     private = context.build(connection, item['companion'], view['now'], max(budget - token_estimate(shared), 1000),
                             group={'older': [], 'query': user['text'], 'previous': None, 'shared': shared,
                                    'in_person': True, 'section': 'story',
                                    'lines': story_lines(connection, view, item, rows, view['now'])
                                    # A relationship step the user's line just settled (companion/story_visits.py).
-                                   + story_visits.fresh_lines(connection, item['companion'], user, view['now'])})
+                                   + story_visits.fresh_lines(connection, item['companion'], user, view['now'])
+                                   # A moment the world dropped in after the user's line (companion/story_moments.py).
+                                   + story_moments.lines(connection, item['companion'], user)})
     turn = TURN.format(name=item['name'])
     return {'system': f"{rules}\n\n{private['system']}", 'turn': turn,
             'messages': [{'role': 'user',

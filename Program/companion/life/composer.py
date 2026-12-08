@@ -231,10 +231,20 @@ def fits(key: str, hour: int) -> bool:
     return low <= hour < high
 
 
+def over_lunch(block: dict) -> bool:
+    """Whether the block runs over noon, so a lunch break falls inside it. An evening shift has no lunch break: one
+    from 4 PM to half past midnight took "a proper lunch break" and met someone there, and in chat the companion was
+    still at that lunch all evening (QonCat, 2026-12-06)."""
+    start, end = block_hour(block), int((block.get('end') or '23:59')[:2])
+    end = end + 24 if end < start else end
+    return start <= 12 < end
+
+
 def timely(options, block: dict) -> list:
     """The options that fit the time of day; a social block before the evening is coffee or a walk with someone."""
     hour = block_hour(block)
-    fitting = [option for option in options if fits(option.key, hour)]
+    fitting = [option for option in options if fits(option.key, hour) and (option.key != 'lunch-out' or
+                                                                          over_lunch(block))]
     if block.get('kind') == 'social' and hour < DAYTIME:
         keys = {option.key for option in fitting}
         fitting += [option for option in DAYTIME_SOCIAL if option.key not in keys]

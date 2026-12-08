@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from companion.characters import for_timeline
 from companion.clock import stamp, zone
 from companion.database import decode, encode, many, optional, settings
-from companion.life import ages, money, network, town_personality
+from companion.life import ages, moment_marks, money, network, town_personality
 from companion.world import couples, generators, intimacy, life_details, newcomers, perception, townsfolk, turnover
 
 ACTIVE = True
@@ -290,19 +290,26 @@ def lower(text: str) -> str:
 
 def counts(connection, timeline_id: str, now, before: str | None = None) -> dict[str, list[dict]]:
     """Each townsperson's meetings, oldest first: those that happened by `now` when given, else every
-    meeting still on the agenda (for the next ones being planned), optionally only before `before`."""
-    happened = "AND agenda.status='happened' AND met.met_at<=? " if now is not None else ''
+    meeting still on the agenda (for the next ones being planned), optionally only before `before`.
+    A meeting is stamped with the end of the block it is in, and the block's summary already tells it while the block
+    is going: so by `now` a meeting in the block under way has happened too. Without that the companion was out
+    with someone their notes did not have yet (tester, 2026-12-06: "who's Kiri?" on the evening they met)."""
+    happened = ("AND ((agenda.status='happened' AND met.met_at<=?) OR "
+                "(agenda.status='upcoming' AND agenda.starts_at<=? AND met.met_at>?)) ") if now is not None else ''
     earlier = 'AND agenda.starts_at<? ' if before else ''
     rows = many(connection, 'SELECT met.*, agenda.entry FROM townsfolk_encounters met JOIN life_agenda agenda ON '
                 'agenda.timeline_id=met.timeline_id AND agenda.slot_key=met.slot_key AND agenda.subject=\'companion\' '
                 f'WHERE met.timeline_id=? {happened}{earlier}ORDER BY met.met_at',
-                (timeline_id, *([stamp(now)] if now is not None else []), *([before] if before else [])))
+                (timeline_id, *([stamp(now)] * 3 if now is not None else []), *([before] if before else [])))
     result: dict[str, list[dict]] = {}
     for row in rows:
         recorded = ((decode(row['entry']) or {}).get('townsfolk') or {}).get('key') if row['entry'] else None
         if recorded == row['key']:
             result.setdefault(row['key'], []).append({'place': row['place'], 'local_date': row['local_date'],
                                                       'met_at': row['met_at']})
+    # Someone who walked in while the companion was out with the user (companion/life/moment_marks.py).
+    for key, found in moment_marks.meetings(connection, timeline_id, now, before).items():
+        result[key] = sorted(result.get(key, []) + found, key=lambda meeting: meeting['met_at'])
     return result
 
 

@@ -23,7 +23,7 @@ from companion.clock import parse, stamp, zone
 from companion.database import decode, many, optional, settings
 from companion.errors import require
 from companion.images import photos
-from companion.life import ages, breakups, occasions, our_child, shared_storylines, steps, wedding
+from companion.life import ages, aim_words, breakups, occasions, our_child, shared_storylines, steps, wedding
 from companion.memory import closeness
 
 QUOTE_LIMIT = 280
@@ -240,6 +240,8 @@ def their_year(connection, companion, period, name) -> dict | None:
     items += ages.milestones_between(connection, companion, period['start'], period['end'])
     # The pair's own children's milestones (companion/life/our_child.py).
     items += our_child.scrapbook_items(connection, companion, period['start'], period['end'])
+    # What they are working toward: each stage reached, getting there, letting it go (companion/life/aim_words.py).
+    items += aim_words.year_items(connection, companion, low, high, name)
     if not items:
         return None
     return {'kind': 'their-year', 'title': f"{name}'s year", 'items': sorted(items, key=lambda item: item['date'])}

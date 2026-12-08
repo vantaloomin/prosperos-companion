@@ -309,7 +309,9 @@ function StoryLines({ messages, chapters, headed, lookFor, onEdit }: Pick<LogPro
 function MoveLine({ message, time }: { message: StoryMessage; time: ReactNode }) {
   const words = useEraWords()
   const gone = goneFrom(message)
-  return <p className="story-move">{message.text} {time}{gone && <> · <a className="text-button inline" href={`#chat/${gone}`}>{say(words, 'message_to', message.name ?? '')}</a></>}</p>
+  // The last word keeps the time beside it, so "· 12:09 PM" never sits on a line by itself (Iris, PR #690).
+  const at = message.text.lastIndexOf(' ')
+  return <p className="story-move">{message.text.slice(0, at + 1)}<span className="story-keep">{message.text.slice(at + 1)} {time}</span>{gone && <> · <a className="text-button inline" href={`#chat/${gone}`}>{say(words, 'message_to', message.name ?? '')}</a></>}</p>
 }
 
 function StoryLine({ message, began, look, onEdit }: { message: StoryMessage; began?: string; look?: CSSProperties; onEdit: (line: StoryMessage) => void }) {

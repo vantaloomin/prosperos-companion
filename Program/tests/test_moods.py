@@ -17,8 +17,23 @@ from companion.providers.chat import Chunk
 def cast(client, companion, connected, provider):
     """Mira (the main character); Billy, who has a temper; Sally, who doesn't."""
     provider.respond = by_speaker
-    return {'Mira': companion['id'], 'Billy': companion_named(client, 'Billy Hart', 'Hot-tempered and loyal.'),
-            'Sally': companion_named(client, 'Sally Moss', 'Easygoing and kind.')}
+    found = {'Mira': companion['id'], 'Billy': companion_named(client, 'Billy Hart', 'Hot-tempered and loyal.'),
+             'Sally': companion_named(client, 'Sally Moss', 'Easygoing and kind.')}
+    # Comfortable with the user, where their words land as they always did (moods.landing; tests/test_mood_nudges.py
+    # covers the rest).
+    for companion_id in found.values():
+        comfortable(client, companion_id)
+    return found
+
+
+def comfortable(client, companion_id, level=3):
+    """Holds this companion's closeness at a stage (3 is Comfortable)."""
+    from companion.memory import closeness
+    database = client.app.state.database
+    with database.connect(write=True) as connection:
+        timeline_id = connection.execute('SELECT active_timeline_id FROM companions WHERE id=?',
+                                         (companion_id,)).fetchone()[0]
+        closeness.save(connection, timeline_id, database.now(), held_level=level)
 
 
 def key(companion_id):
@@ -249,7 +264,7 @@ def test_how_she_feels_shows_on_today_only_when_turned_on(client, cast, clock, m
     assert ok(client.get('/api/life/reactions')) == []
     show(client, show_moods=True)
     feeling = ok(client.get('/api/today'))['feeling']
-    assert (feeling['text'], feeling['reason']) == ('Seems sad', 'Mira lost the promotion to Dana')
+    assert (feeling['text'], feeling['reason']) == ('Seems sad', 'they lost the promotion to Dana')
 
 
 def stings_billy(client, cast, text) -> tuple | None:

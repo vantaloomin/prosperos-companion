@@ -235,3 +235,11 @@ export const ONWARD_LEVELS = [
   { label: 'True to life', hint: 'About two in five move on, more often when the first place closes for the night: dinner, then drinks around the corner.' },
   { label: 'Often', hint: 'Most meetups move on to a second place, as long as they have the time after.' },
 ]
+
+/** The Moments when you're out slider's steps (Settings > Realism, companion/life/out_moments.py): how often the world drops a small moment into time together in person. */
+export const MOMENT_LEVELS = [
+  { label: 'Off', hint: 'Dates hold only what the two of you say and do.' },
+  { label: 'Now and then', hint: 'A moment on some long dates, gentle ones only.' },
+  { label: 'True to life', hint: 'About one on an hour-long date, and close to certain on a two-hour one.' },
+  { label: 'Eventful', hint: 'More often, up to one an hour, with more people walking in.' },
+]

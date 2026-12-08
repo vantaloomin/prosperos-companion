@@ -85,9 +85,13 @@ def test_someone_met_before_can_be_run_into(client, parties, clock, monkeypatch)
     make(client, 'Outgoing, the life of the party.')
     build(client)
     monkeypatch.setattr(network, 'RUN_IN_CHANCE', 1)
-    clock.instant = clock.now() + timedelta(days=7)
-    rows = build(client)
-    ran = [row for row in rows if row['entry'] and row['entry'].get('ran_into')]
+    # A run-in needs a seeded leisure, errand or social block with a place after the gathering; a week can lack one.
+    ran = []
+    for _week in range(4):
+        clock.instant = clock.now() + timedelta(days=7)
+        ran = [row for row in build(client) if row['entry'] and row['entry'].get('ran_into')]
+        if ran:
+            break
     assert ran and 'Ran into ' in ran[0]['entry']['summary']
 
 

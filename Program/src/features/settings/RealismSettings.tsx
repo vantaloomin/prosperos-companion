@@ -8,12 +8,15 @@ import { CLOSENESS_KEY } from '../memories/closenessText'
 import { ClosenessRows } from '../memories/Closeness'
 import { firstName } from '../watch/watchText'
 import { DRAMA_LEVELS, SHARED_STORY_LEVELS } from '../today/storyText'
+import { MOOD_LEVELS, MOOD_TIP } from '../today/moodText'
 import { LOOKS_LEVELS } from '../character/looksLatelyText'
 import { KITCHEN_LEVELS } from '../character/kitchenText'
 import { WORK_LEVELS } from '../character/workText'
 import { MEDIA_LEVELS } from '../character/mediaText'
 import { HOBBY_LEVELS } from '../character/hobbiesText'
-import { ONWARD_LEVELS, TOGETHER_LEVELS } from '../conversation/whereText'
+import { AIM_LEVELS } from '../character/aimsText'
+import { MOMENT_LEVELS, ONWARD_LEVELS, TOGETHER_LEVELS } from '../conversation/whereText'
+import { TRY_LEVELS, TRY_TIP } from '../story/storyText'
 import { ROUGH_PATCH_LEVELS } from '../profile/roughPatchText'
 import { PACE_LEVELS } from '../character/stepsText'
 import { BREAKUPS_HINT } from '../character/breakupText'
@@ -93,6 +96,11 @@ export function PaceSettings({ name }: { name: string }) {
         {/* About you and them, so with Their life, after "Things that involve you" (Iris). */}
         <SwitchRow label="Story scenes count" checked={data.story_counts} onChange={(value) => void save({ story_counts: value })}
           tip="Time with them in Story is part of your life together: they remember it, it counts toward closeness, and steps you take there are real. Off: Story stays apart." />
+        {/* Your time with them, so with Their life, after "Story scenes count" (Iris, 2026-12-06). */}
+        <SliderRow label="Moments when you're out" levels={MOMENT_LEVELS} value={data.moments_out} onChange={(moments_out) => void save({ moments_out })}
+          tip="While you're together in person, small things happen now and then: the band starts up, a friend of theirs walks in. Never on a call or over text." />
+        {/* Your own story, so with Story scenes count and Moments when you're out (Hit List #111). */}
+        <SliderRow label="When you try something" levels={TRY_LEVELS} value={data.story_odds} onChange={(story_odds) => void save({ story_odds })} tip={TRY_TIP} />
         {data.weather !== false && <SliderRow label={`Weather in ${world ?? 'this world'}`} levels={WEATHER_LEVELS} fallback={1} value={data.weather_realism} onChange={(weather_realism) => void save({ weather_realism })}
           tip={'Only this world, from tomorrow on. Their plans follow the weather, so a stormy day keeps them in.\n\nIn a real city, turning on their weather in World > Real-world lookups uses the real weather instead.'} />}
         <SliderRow label="Their looks change" levels={LOOKS_LEVELS} value={data.looks_realism} onChange={(looks_realism) => void save({ looks_realism })}
@@ -105,6 +113,8 @@ export function PaceSettings({ name }: { name: string }) {
         </SwitchRow>
         <SliderRow label="Their pastimes" levels={HOBBY_LEVELS} value={data.hobbies_realism} onChange={(hobbies_realism) => void save({ hobbies_realism })}
           tip="Pastimes from their interests, and ones you add, are never given up on their own." />
+        <SliderRow label="What they're working toward" levels={AIM_LEVELS} value={data.aims_realism} onChange={(aims_realism) => void save({ aims_realism })}
+          tip="Each has one long aim, picked from what their Character page says they want. It moves only when something real helps it along." />
         <SliderRow label="Reading, watching, listening" levels={MEDIA_LEVELS} value={data.media_realism} onChange={(media_realism) => void save({ media_realism })} />
         <SwitchRow label="Let their days go off plan" checked={data.day_shifts} onChange={(value) => void save({ day_shifts: value })}
           tip="Now and then they run late, stay late, have plans fall through, have something come up or get a surprise visit. Rolled with fixed dice, so a day never changes after the fact. Off: every day goes as planned." />
@@ -129,6 +139,7 @@ export function PaceSettings({ name }: { name: string }) {
       </div>
       <h3 className="row-group-label">In chat</h3>
       <div className="row-list">
+        <SliderRow label="Their moods" levels={MOOD_LEVELS} value={data.moods_realism} onChange={(moods_realism) => void save({ moods_realism })} tip={MOOD_TIP} />
         <SliderRow label="Memes and GIFs" levels={MEME_LEVELS} value={data.memes_realism} onChange={(memes_realism) => void save({ memes_realism })}
           tip="Memes need no image backend. Reaction GIFs need your own GIPHY key, in Settings > Pictures." />
         <SliderRow label="Their look in chat" levels={LOOK_LEVELS} value={data.their_look} onChange={(their_look) => void save({ their_look })} tip={LOOK_TIP} />

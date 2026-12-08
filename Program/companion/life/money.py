@@ -529,28 +529,32 @@ def affordable(definition: dict, activity_key: str, local_date: str) -> bool:
     return cost(found, activity_key) <= left_on(found, date.fromisoformat(local_date))
 
 
-def goal_since(setup: dict, day: date) -> date:
-    """When saving for the goal began: their own goal's start, else the start of this half of the year."""
+def goal_since(setup: dict, day: date, aim: dict | None = None) -> date:
+    """When saving for the goal began: their own goal's start, else when they set their mind on what they are
+    working toward (`aim`, companion/life/aims.py `saving`), else the start of this half of the year."""
     half = date(day.year, 1 if day.month <= 6 else 7, 1)
+    aimed = aim.get('since') if aim and not setup.get('saving_for') else None
     try:
-        since = date.fromisoformat(setup.get('goal_since') or '') if setup.get('saving_for') else half
+        since = date.fromisoformat(aimed or setup.get('goal_since') or '') if aimed or setup.get('saving_for') else half
     except ValueError:
         since = date(day.year, day.month, 1)
     return min(since, day)
 
 
-def goal(found: Profile, setup: dict, day: date, drawn: float = 0.0) -> dict:
+def goal(found: Profile, setup: dict, day: date, drawn: float = 0.0, aim: dict | None = None) -> dict:
     """What they are saving for and how far along they are, less what big buys took from savings meanwhile
-    (`drawn`: an engagement ring, their share of a wedding). Without a goal of their own, one is seeded for each half
-    of the year, sized so steady saving just about reaches it."""
+    (`drawn`: an engagement ring, their share of a wedding). Without a goal of their own, it is what they are working
+    toward when that takes money (`aim`: its label, amount and since when, companion/life/aims.py), else one is seeded
+    for each half of the year, sized so steady saving just about reaches it."""
     half = date(day.year, 1 if day.month <= 6 else 7, 1)
     custom = bool(setup.get('saving_for'))
-    since = goal_since(setup, day)
+    aimed = aim if aim and aim.get('label') and not custom else {}
+    since = goal_since(setup, day, aimed)
     rng = random.Random(f'{found.seed}:goal:{half.isoformat()}')
     options = goals(found)
-    label = setup['saving_for'] if custom else rng.choice(options)
+    label = setup['saving_for'] if custom else aimed.get('label') or rng.choice(options)
     cycles = 26 if found.cycle_days == 14 else 52
-    amount = float(setup.get('goal') or 0) if custom else 0
+    amount = float(setup.get('goal') or 0) if custom else float(aimed.get('amount') or 0)
     amount = amount or found.saving * found.per_cycle * cycles / 2 * rng.uniform(0.8, 1.3)
     saved = max(saved_since(found, since, day) - drawn, 0)
     return {'label': label, 'amount': round(amount, 2), 'saved': round(min(saved, amount), 2),
@@ -648,6 +652,7 @@ def household(connection, timeline_id: str, definition: dict, day: date) -> dict
     `purchases`. None before the home exists or where money does not apply."""
     from companion.life import (  # all build from this budget, so import late
         admin,
+        aims,
         big_days,
         big_turns,
         expecting,
@@ -688,18 +693,20 @@ def household(connection, timeline_id: str, definition: dict, day: date) -> dict
               *our_child.purchases(connection, timeline_id, start, day)]
     # Raises, promotions and time between jobs (companion/life/work.py), or a pension once retired (big_turns.py);
     # what big buys took from savings since the goal began (`drawn_from`).
-    drawn = drawn_since(connection, timeline_id, drawn_from(connection, definition, day), day)
+    # An aim that takes money (companion/life/aims.py) moves some of their fun money to savings and names the goal.
+    aim = aims.saving(connection, timeline_id, day)
+    drawn = drawn_since(connection, timeline_id, drawn_from(connection, definition, day, aim), day)
     return {'costs': costs, 'purchases': sorted(bought, key=lambda item: item['date']),
             'pay': big_turns.pay(connection, timeline_id, day, work.pay(connection, timeline_id, day, start)),
-            'drawn': drawn}
+            'drawn': drawn, 'aim': aim}
 
 
-def drawn_from(connection, definition: dict, day: date) -> date:
+def drawn_from(connection, definition: dict, day: date, aim: dict | None = None) -> date:
     """When big buys start counting against the savings goal: when the goal began, but never before the world's
     first day on v0.14 (the town's start, companion/life/ages.py: the upgrade day for an older world), so a ring or a
     wedding from v0.13 doesn't empty the goal at the upgrade."""
     from companion.life import ages
-    since, began = goal_since(definition.get('money') or {}, day), ages.town_began(connection)
+    since, began = goal_since(definition.get('money') or {}, day, aim), ages.town_began(connection)
     return max(since, began) if began else since
 
 
@@ -724,7 +731,7 @@ def on_hand(connection, timeline_id: str, definition: dict, day: date) -> float 
         return None
     home = household(connection, timeline_id, definition, day)
     if home:
-        found = with_home(found, home['costs'], home.get('pay'))
+        found = with_home(found, home['costs'], home.get('pay'), home.get('aim'))
     since = day - timedelta(days=SAVED_DAYS)
     drawn = drawn_since(connection, timeline_id, since, day)
     return max(saved_since(found, since, day) - drawn, 0.0)
@@ -752,9 +759,10 @@ def monthly_share(found: Profile) -> float:
     return found.income if found.period == 'month' else found.income * 52 / 12
 
 
-def with_home(found: Profile, costs: dict, pay: dict | None = None) -> Profile:
+def with_home(found: Profile, costs: dict, pay: dict | None = None, aim: dict | None = None) -> Profile:
     """The budget with the home's rent (when it names one in this city's money) and its upkeep, and their pay after
-    raises, or what they live on between jobs (`pay`, from work.pay)."""
+    raises, or what they live on between jobs (`pay`, from work.pay). An aim that takes money (`aim`,
+    companion/life/aims.py `saving`) puts a share of their fun money by instead."""
     if pay and pay.get('factor'):
         found = replace(found, income=found.income * pay['factor'])
     rent = found.value
@@ -764,7 +772,9 @@ def with_home(found: Profile, costs: dict, pay: dict | None = None) -> Profile:
     month = monthly_share(found)
     upkeep = sum(UPKEEP.get(kind, 0) for kind in [*costs.get('pets', ()), *costs.get('vehicles', ())]) * month
     upkeep *= 1 if found.period == 'month' else 12 / 52
-    return housed(found, rent, found.tenure if found.tenure_set else home_tenure(costs), upkeep)
+    found = housed(found, rent, found.tenure if found.tenure_set else home_tenure(costs), upkeep)
+    moved = found.fun * (aim or {}).get('shift', 0)
+    return replace(found, fun=found.fun - moved, saving=found.saving + moved) if moved else found
 
 
 def home_tenure(costs: dict) -> str:
@@ -796,7 +806,7 @@ def snapshot(definition: dict, local_date: str, home: dict | None = None) -> dic
     `household`: with it, rent and upkeep come from their home and its purchases count as spending."""
     found = profile(definition)
     if found and home:
-        found = with_home(found, home['costs'], home.get('pay'))
+        found = with_home(found, home['costs'], home.get('pay'), home.get('aim'))
     if not found:
         city = city_for(definition)
         reason = 'Money follows a home city with rents and prices. Pick one in Character.'
@@ -836,7 +846,7 @@ def snapshot(definition: dict, local_date: str, home: dict | None = None) -> dic
         'tight': left < found.fun_cycle * TIGHT, 'flush': left > found.fun_cycle * 0.75,
         'splurge': happened(current.splurge, day), 'surprise': happened(current.surprise, day),
         'cant_afford': [OUTING_NAMES[key] for key in COSTS if cost(found, key) > left and key != 'birthday'],
-        'goal': goal(found, setup, day, home.get('drawn', 0.0) if home else 0.0),
+        'goal': goal(found, setup, day, home.get('drawn', 0.0) if home else 0.0, home.get('aim') if home else None),
         'text': {'income': amount(found.income, currency), 'rent': amount(found.rent, currency),
                  'essentials': amount(found.essentials, currency), 'fun': amount(found.fun, currency),
                  'upkeep': amount(found.upkeep, currency), 'owner_costs': amount(found.owner_costs, currency),

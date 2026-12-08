@@ -100,6 +100,7 @@ def begins(connection, companion: dict, day: date) -> bool:
 
 def facts(connection, companion: dict, day: date) -> dict:
     """What the engine reads for the next chapter."""
+    from companion.life import aims
     timeline_id, definition = companion['active_timeline_id'], companion['version']['definition']
     me = pairs.companion_key(companion['id'])
     return {'drama': storylines.drama(connection), 'mood': consequences.total(connection, timeline_id, me, 'mood',
@@ -108,11 +109,13 @@ def facts(connection, companion: dict, day: date) -> dict:
             'sheet': {group for group in consequences.WORDS if consequences.sheet_has(definition, group)},
             'friends': len(friends(connection, timeline_id)), 'love_life': love_life.level(connection),
             'card': int(love_life.card_lately(connection, companion, day)),
-            **big_turns.facts(connection, companion, day)}
+            # What they are working toward makes the chapters it leads to likelier (companion/life/aims.py).
+            **aims.chapter_facts(connection, timeline_id, day), **big_turns.facts(connection, companion, day)}
 
 
 def begin(connection, companion: dict, world, day: date, now) -> dict | None:
     """Pick a chapter with the engine, make its change and record it."""
+    from companion.life import aims
     timeline_id, definition = companion['active_timeline_id'], companion['version']['definition']
     seed = f'chapter:{timeline_id}:{day.isoformat()}'
     plans = plans_for(connection, companion, world, day, seed)
@@ -120,7 +123,7 @@ def begin(connection, companion: dict, world, day: date, now) -> dict | None:
         return None
     found = facts(connection, companion, day)
     found.update({f'can_{kind}': int(kind in plans) for kind in KINDS})
-    names = {'name': definition['name'].split()[0], 'a': 'someone', 'b': ''}
+    names = {'name': definition['name'].split()[0], 'a': 'someone', 'b': '', 'aim': aims.name(connection, timeline_id, day, definition)}
     labels = [plans[kind]['title'] if kind in plans else option['label'].format(**names)
               for kind, option in zip(KINDS, consequences.tables()[CHOICE]['options'], strict=True)]
     # Caring for a parent and a health turn leave marks (money and worry) on the companion.

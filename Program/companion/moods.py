@@ -2,7 +2,8 @@
 chats and in their own chat with the user, who they're not speaking to, and walking out (docs/group-chat.md, "Moods").
 
 Every companion has at most one current mood (`moods`): a feeling (calm, happy, excited, annoyed, hurt, angry,
-anxious, sad), an intensity from 1 to 3 and, for some, who it is about. All by rules, never a model:
+anxious, sad, and since 1.6 lonely, proud, nervous, content, wistful), an intensity from 1 to 3 and, for some, who it
+is about. All by rules, never a model:
 
 - Events lead. Finding out a secret that was kept from them (companion/secrets.py) hurts, toward whoever it is
   about: hurt 2, or furious (angry 3) for someone with a temper. A storyline beat of their own that turned out badly
@@ -15,11 +16,25 @@ anxious, sad), an intensity from 1 to 3 and, for some, who it is about. All by r
   engine, their day going off plan. Everyday moods stay mild.
 - The user's words move it a step (`from_user`): care or an apology lifts a low mood, words that sting build up by
   the Rough patches slider (`stung`: a bit irritable first on true to life, then a little hurt, angry only with a
-  temper), and teasing never stings (`teasing`). Their own chat gets it as a per-reply note (`chat_lines`) that
+  temper), and teasing never stings (`teasing`). How hard they land fits who hears them (`landing`, 1.6): their
+  stress and warmth sliders, how close the two are, and Their moods on deeply felt. It never goes past the ladder. Their own chat gets it as a per-reply note (`chat_lines`) that
   colors their tone.
 - Talking it through clears it (`from_reply`): when they are upset with the user and their own reply says it's
   alright now ("I understand", "we're good", the phrases that accept an apology), it's made up and they're calm.
 - It fades a step every `FADE` and resets overnight, their time.
+- Big things linger (Hit List #92, "Their moods" on true to life and up): a mood from a big event (finding out a
+  secret, losing a job, a promotion, a breakup, a hard turn in a storyline; `since` on the mood, and
+  companion/life/lingering.py for the ones read from their life) holds through the day, carries over a night or two
+  and drops a step each morning. Everyday moods still clear overnight.
+- Under it sits a background mood that lasts days and has a cause (companion/life/background_mood.py): a slammed
+  week, a cold, money tight, a grey week, or a good stretch. Hidden values shows it with its cause, and their own
+  chat gets it as a second line (`chat_lines`) that gives them a true reason when asked how they are.
+- Five quieter shades come from their own day (companion/life/shades.py): nervous before an exam, a review or the
+  user meeting their people; proud after a milestone or a promotion; wistful on an anniversary; lonely after a quiet
+  stretch; content on an easy evening. Content is tracked and shown but never sent to a chat (`UNSAID`).
+- Settings > Realism > In chat > Their moods (`level`, life_settings.moods_realism) scales it: off, always even;
+  light, mild moods that clear overnight and no background mood, as before 1.6; true to life; deeply felt, where
+  moods linger a morning longer and the background mood sets in sooner.
 - Only someone with a temper gets angry: a temper the user wrote into their character ("hot-tempered", "quick to
   anger"), or the temper flaw a townsperson came with. Anyone else tops out at annoyed or hurt.
 
@@ -35,7 +50,7 @@ Moods are a hidden value: the people panel and Today show them only with the wor
 """
 import random
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from functools import cache
 
 from companion import consequences
@@ -45,8 +60,15 @@ from companion.database import decode, many, optional
 from companion.life import pets, storylines
 from companion.world import perception
 
-FEELINGS = ('calm', 'happy', 'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad')
+FEELINGS = ('calm', 'happy', 'excited', 'annoyed', 'hurt', 'angry', 'anxious', 'sad', 'lonely', 'proud', 'nervous',
+            'content', 'wistful')
+# Tracked and shown in Hidden values, never sent to a chat: content reads the same as no mood at all (the 1.6 wording
+# test), so its line would be tokens for nothing.
+UNSAID = ('calm', 'content')
 FADE = timedelta(hours=3)
+# Their moods (Settings > Realism > In chat): off, light, true to life (the default), deeply felt.
+OFF, LIGHT, TRUE_TO_LIFE, DEEPLY_FELT = range(4)
+DEFAULT_LEVEL = TRUE_TO_LIFE
 WALK_OUT_REPLIES = 3
 NUDGE_LIMIT = 2
 IGNORES = ('hurt', 'angry')
@@ -70,7 +92,8 @@ TEMPER = re.compile(r"\b(?:hot[- ]?tempered|short[- ]tempered|quick[- ]tempered|
 SHEET_FIELDS = ('identity', 'personality', 'voice', 'background', 'flaws')
 ADVERB = {1: 'a bit ', 2: '', 3: 'really '}
 PREPOSITION = {'annoyed': 'with', 'hurt': 'by', 'angry': 'at', 'happy': 'with', 'excited': 'about',
-               'anxious': 'about', 'sad': 'about'}
+               'anxious': 'about', 'sad': 'about', 'lonely': 'without', 'proud': 'of', 'nervous': 'about',
+               'content': 'with', 'wistful': 'about'}
 
 
 # Who has a temper ----------------------------------------------------------------------------------------
@@ -101,6 +124,23 @@ def capped(feeling: str, intensity: int, has_temper: bool) -> tuple[str, int]:
 
 # Reading and writing ----------------------------------------------------------------------------------------
 
+def level(connection) -> int:
+    """The Their moods slider: 0 off, 1 light, 2 true to life, 3 deeply felt."""
+    row = optional(connection, 'SELECT moods_realism FROM life_settings WHERE id=1')
+    return row['moods_realism'] if row and row['moods_realism'] in range(4) else DEFAULT_LEVEL
+
+
+def lingers(chosen: int) -> bool:
+    """Whether big things carry over a night at this level."""
+    return chosen >= TRUE_TO_LIFE
+
+
+def eased(nights: int, chosen: int) -> int:
+    """How many steps a lingering mood has dropped after this many nights: one each morning, and on deeply felt the
+    first morning leaves it as it was."""
+    return max(0, nights - 1) if chosen >= DEEPLY_FELT else nights
+
+
 def local_day(connection, key: str, instant) -> str:
     companion = by_id(connection, key.removeprefix('companion:')) if key.startswith('companion:') else None
     timezone = zone(companion['version']['timezone']) if companion else zone('UTC')
@@ -108,13 +148,23 @@ def local_day(connection, key: str, instant) -> str:
 
 
 def stored(connection, key: str, now) -> dict | None:
-    """The mood as it stands now: faded a step per FADE since it last changed, gone overnight."""
+    """The mood as it stands now. An everyday one fades a step per FADE since it last changed and is gone overnight;
+    one from something big (`since`) holds through the day and drops a step each morning. None with moods off."""
     row = optional(connection, 'SELECT * FROM moods WHERE holder=?', (key,))
-    if row is None or row['day'] != local_day(connection, key, now):
+    chosen = level(connection)
+    if row is None or not chosen:
+        return None
+    nights = (date.fromisoformat(local_day(connection, key, now)) - date.fromisoformat(row['day'])).days
+    lasting = bool(row['since']) and lingers(chosen) and row['feeling'] != 'calm'
+    if nights < 0 or nights and not lasting:
         return None
     if row['feeling'] == 'calm':
         return row  # Cheered up: it lasts the day.
-    intensity = row['intensity'] - int((now - parse(row['updated_at'])) / FADE)
+    if lasting:
+        intensity = row['intensity'] - eased(nights, chosen)
+    else:
+        # Words that landed hard (`landing`) take twice as long to fade.
+        intensity = row['intensity'] - int((now - parse(row['updated_at'])) / (FADE * (2 if row['weight'] else 1)))
     return {**row, 'intensity': intensity} if intensity > 0 else None
 
 
@@ -149,8 +199,12 @@ def day_moods(connection, companion: dict, now) -> list[dict]:
         if shift.get('key') in SHIFT_FEELINGS and shift.get('text'):
             text = shift['text'].format(friend=(shift.get('friend') or {}).get('name', 'a friend'))
             found.append(((SHIFT_FEELINGS[shift['key']], 1), f'{first_of(companion)} {text}'))
-    return [{'holder': key, 'feeling': feeling, 'intensity': intensity, 'target': None, 'reason': reason,
-             'furious_replies': 0} for (feeling, intensity), reason in found]
+    moods = [{'holder': key, 'feeling': feeling, 'intensity': intensity, 'target': None, 'reason': reason,
+              'furious_replies': 0, 'since': None} for (feeling, intensity), reason in found]
+    from companion.life import lingering, shades
+    chosen = level(connection)
+    # Big things from the last days, then the quieter shades of today (lonely, proud, nervous, content, wistful).
+    return moods + lingering.moods(connection, companion, now, chosen) + shades.moods(connection, companion, now, chosen)
 
 
 def first_of(companion: dict) -> str:
@@ -161,7 +215,7 @@ def first_of(companion: dict) -> str:
 def from_today(connection, key: str, now) -> dict | None:
     """With nothing else going on: how their own day leaves them (`day_moods`), the strongest first."""
     companion = by_id(connection, key.removeprefix('companion:')) if key.startswith('companion:') else None
-    if companion is None:
+    if companion is None or not level(connection):
         return None
     found = day_moods(connection, companion, now)
     return max(found, key=lambda mood: mood['intensity']) if found else None
@@ -172,14 +226,22 @@ def current(connection, key: str, now) -> dict | None:
     return stored(connection, key, now) or from_today(connection, key, now)
 
 
-def save(connection, key: str, feeling: str, intensity: int, target: str | None, reason: str, now):
+def save(connection, key: str, feeling: str, intensity: int, target: str | None, reason: str, now,
+         since: str | None = None, weight: int = 0):
+    """Sets someone's mood. `since` marks one from something big, as the local day it began (True for today): it
+    lingers over a night or two (`stored`). `weight` 1 marks one the user's words left on someone they land hard on
+    (`landing`): it fades half as fast. Nothing is kept with moods off."""
+    if not level(connection):
+        return
     feeling, intensity = capped(feeling, intensity, temper(connection, key) > 0)
+    today = local_day(connection, key, now)
     connection.execute(
-        'INSERT INTO moods (holder, feeling, intensity, target, reason, day, furious_replies, updated_at) '
-        'VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT(holder) DO UPDATE SET feeling=excluded.feeling, '
+        'INSERT INTO moods (holder, feeling, intensity, target, reason, day, furious_replies, updated_at, since, '
+        'weight) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?) ON CONFLICT(holder) DO UPDATE SET feeling=excluded.feeling, '
         'intensity=excluded.intensity, target=excluded.target, reason=excluded.reason, day=excluded.day, '
-        'furious_replies=0, updated_at=excluded.updated_at',
-        (key, feeling, intensity, target, reason[:300], local_day(connection, key, now), stamp(now)))
+        'furious_replies=0, updated_at=excluded.updated_at, since=excluded.since, weight=excluded.weight',
+        (key, feeling, intensity, target, reason[:300], today, stamp(now), today if since is True else since,
+         int(weight > 0)))
 
 
 def furious(mood: dict | None) -> bool:
@@ -201,7 +263,8 @@ def found_out(connection, secret: dict, member: str, now):
     if target is None:
         return
     feeling, intensity = ('angry', 3) if temper(connection, member) else ('hurt', 2)
-    save(connection, member, feeling, intensity, target, f"found out {secret['statement'].rstrip('.')}", now)
+    # Something big: it lingers a night or two.
+    save(connection, member, feeling, intensity, target, f"found out {secret['statement'].rstrip('.')}", now, since=True)
     from companion.life import rough_patches  # A secret about the user coming out can start a rough patch.
     rough_patches.found_out(connection, secret, member, now)
 
@@ -227,6 +290,8 @@ def named(sentence: str, members: list[dict], author: str) -> str | None:
 def nudge(connection, author: str, text: str, members: list[dict], now) -> bool:
     """A reply of theirs names a feeling and another member in one sentence: that feeling toward them moves a
     step, never past NUDGE_LIMIT. Returns whether it moved."""
+    if not level(connection):
+        return False
     for sentence in SENTENCE.split(text or ''):
         if JOKING.search(sentence):
             continue
@@ -241,7 +306,7 @@ def nudge(connection, author: str, text: str, members: list[dict], now) -> bool:
         intensity = mood['intensity'] + 1 if same else 1
         name = next(stay['name'] for stay in members if stay['member'] == target)
         save(connection, author, feeling, intensity, target, f'said they were {feeling} {PREPOSITION[feeling]} '
-             f'{name}', now)
+             f'{name}', now, since=mood['since'] if same else None)
         return True
     return False
 
@@ -289,23 +354,29 @@ def text(mood: dict | None, labels: dict[str, str]) -> str:
     """"Seems angry at Sally", "Seems a bit sad"; "Seems calm" without a mood."""
     if not mood or mood['feeling'] == 'calm':
         return 'Seems calm'
-    word = 'furious' if furious(mood) else f"{ADVERB[mood['intensity']]}{mood['feeling']}"
+    # Content is plain "Seems content": there is no being a bit content.
+    adverb = '' if mood['feeling'] == 'content' else ADVERB[mood['intensity']]
+    word = 'furious' if furious(mood) else f"{adverb}{mood['feeling']}"
     target = labels.get(mood['target']) if mood['target'] else None
     return f"Seems {word}" + (f" {'at' if mood['feeling'] == 'angry' else PREPOSITION[mood['feeling']]} {target}"
                               if target else '')
 
 
 def view(connection, key: str, labels: dict[str, str], now) -> dict:
+    """How someone seems right now, for the screens: `since` is the day a lingering mood began, when that was before
+    today."""
     mood = current(connection, key, now)
+    since = mood.get('since') if mood and mood['feeling'] != 'calm' else None
     return {'feeling': mood['feeling'] if mood else 'calm', 'intensity': mood['intensity'] if mood else 0,
             'text': text(mood, labels), 'reason': mood['reason'] if mood else None,
+            'since': since if since and since < local_day(connection, key, now) else None,
             'ignoring': labels.get(mood['target']) if mood and ignores(mood, mood['target']) else None}
 
 
 def lines(connection, speaker: str, members: list[dict], now) -> list[tuple[str, str]]:
     """The speaker's own mood for their group section, and who they're not speaking to."""
     mood = current(connection, speaker, now)
-    if not mood or mood['feeling'] == 'calm':
+    if not mood or mood['feeling'] in UNSAID:
         return []
     labels = {stay['member']: stay['name'] for stay in members}
     target = labels.get(mood['target'])
@@ -391,7 +462,7 @@ def hurtful(text: str, pattern: re.Pattern = HURTFUL, negation: re.Pattern | Non
     return None
 
 
-LOW = ('sad', 'hurt', 'annoyed', 'angry', 'anxious')
+LOW = ('sad', 'hurt', 'annoyed', 'angry', 'anxious', 'lonely', 'nervous')
 # Without a temper, what the user says hurts at most this much: a bit cooler, never sulking or ignoring.
 USER_LIMIT = 1
 STYLE = {
@@ -403,14 +474,25 @@ STYLE = {
     'angry': ('irritated', 'angry: curt'),
     'happy': ('in a good mood', 'in a great mood: warmer and more playful'),
     'excited': ('excited', 'excited and eager to share'),
+    # The five shades of 1.6 (companion/life/shades.py), in the words that passed the wording test.
+    'lonely': ('a little lonely today', 'lonely: glad of the company and slower to let the conversation end'),
+    'proud': ('quietly pleased with yourself', 'proud of yourself: lighter and surer than usual'),
+    'nervous': ('a bit nervous', 'nervous: jumpy and scattered, your mind keeps going back to it'),
+    'content': ('settled and at ease', 'content: unhurried and warm, with nothing to prove'),
+    'wistful': ('a little wistful', 'wistful: softer and slower, half your mind on how things used to be'),
 }
+# The background mood's line, under the mood of the moment or on its own (companion/life/background_mood.py), and
+# how each one leans.
+UNDER = ('- {opening} been {label} (why: {cause}). It sits under whatever else you feel: {lean}. Leave it unsaid '
+         'unless it comes up.')
+UNDER_OPENING = {True: 'Under that, for a few days now, you have', False: 'For a few days now you have'}
 
 
 def from_user(connection, key: str, text: str, now) -> bool:
     """The user's message nudges the companion's mood, by rules: words that sting hurt (anger needs a temper),
     care lifts a low mood a step back toward calm. At most one step a message; jokes, teasing and negations don't
     count. Returns whether it moved."""
-    if not text or JOKING.search(text):
+    if not text or JOKING.search(text) or not level(connection):
         return False
     if sentence := hurtful(text):
         if teasing(connection, key, text, sentence):
@@ -421,11 +503,41 @@ def from_user(connection, key: str, text: str, now) -> bool:
         return False
     if not KIND.search(text) and not (mood['target'] == USER and apologises(text)):
         return False
-    if mood['intensity'] <= 1:
+    # Care from someone whose words land hard lifts it two steps.
+    left = mood['intensity'] - (2 if landing(connection, key, now) > 0 else 1)
+    if left <= 0:
         save(connection, key, 'calm', 1, None, 'you cheered them up', now)
     else:
-        save(connection, key, mood['feeling'], mood['intensity'] - 1, mood['target'], mood['reason'], now)
+        save(connection, key, mood['feeling'], left, mood['target'], mood['reason'], now, since=mood.get('since'),
+             weight=mood.get('weight', 0))
     return True
+
+
+# Nudges that fit them (Hit List #92): how hard the user's words land depends on who hears them and who says them.
+# Someone steady takes less to heart and someone who feels everything more (their "How they handle stress" slider);
+# words from someone they barely know weigh less and from someone close more (the closeness stage); someone warm
+# gives a jab the benefit of the doubt; and Their moods on deeply felt adds one. Light is as before 1.6.
+DISTANT, CLOSE = 2, 4  # Closeness stages: up to "Getting to know each other", and from "Close".
+SOFT, PLAIN, HARD = -1, 0, 1
+
+
+def landing(connection, key: str, now, sting: bool = False) -> int:
+    """How hard the user's words land on them: SOFT, PLAIN or HARD. What it changes stays inside the Rough patches
+    ladder (`stung`): soft, a sting never gets past the ladder's first step; hard, the hurt or anger past that first
+    step fades half as fast, and care lifts a low mood two steps where it lifts one."""
+    companion = by_id(connection, key.removeprefix('companion:')) if key.startswith('companion:') else None
+    chosen = level(connection)
+    if chosen < TRUE_TO_LIFE or companion is None or not companion.get('active_timeline_id'):
+        return PLAIN
+    from companion.memory import closeness
+    from companion.world import personality
+    traits = personality.levels_of(companion['version']['definition'].get('personality_sliders') or {})
+    stage = closeness.state(connection, companion, now)['level']
+    total = (traits.get('stress', personality.MIDDLE) - personality.MIDDLE) + (stage >= CLOSE) - (stage <= DISTANT) \
+        + (chosen >= DEEPLY_FELT)
+    if sting and traits.get('warmth', personality.MIDDLE) > personality.MIDDLE:
+        total -= 1
+    return max(SOFT, min(HARD, total))
 
 
 # Teasing, not stinging (Vanta's tester, 2026-11-09: a shared joke from day one made Sett angry halfway through a date).
@@ -486,12 +598,18 @@ def stung(connection, key: str, now) -> bool:
         steps += [(top[0], level) for level in range(1, top[1] + 1)]
     else:
         steps.append((ladder[-1], 1))
+    weight = landing(connection, key, now, sting=True)
+    if weight < PLAIN:
+        steps = steps[:1]  # It lands softly: never past the first step.
     mood = stored(connection, key, now)
     at = (mood['feeling'], mood['intensity']) if mood and mood['target'] == USER else None
     nxt = steps[steps.index(at) + 1] if at in steps[:-1] else (None if at in steps else steps[0])
     if nxt is None:
         return False
-    save(connection, key, nxt[0], nxt[1], USER, 'something you said stung', now)
+    # The first step is a warning and fades as it always did, so words build up no faster than before; only past it
+    # does a sting that landed hard take longer to pass.
+    save(connection, key, nxt[0], nxt[1], USER, 'something you said stung', now,
+         weight=weight if nxt != steps[0] else PLAIN)
     return True
 
 
@@ -546,18 +664,27 @@ def from_reply(connection, key: str, text: str, now) -> bool:
             or len((text or '').split()) < MADE_UP_WORDS or not made_up(text)):
         return False
     if mood['intensity'] > 1 and NOT_YET.search(rough_patches.plain(text)):
-        save(connection, key, mood['feeling'], mood['intensity'] - 1, USER, mood['reason'], now)
+        save(connection, key, mood['feeling'], mood['intensity'] - 1, USER, mood['reason'], now, since=mood['since'],
+             weight=mood['weight'])
     else:
         save(connection, key, 'calm', 1, None, 'you talked it through', now)
     return True
 
 
 def chat_lines(connection, companion: dict, now) -> list[tuple[str, str]]:
-    """A one-to-one reply's note on how they feel right now and how it colors their tone."""
-    key = f"companion:{companion['id']}"
-    mood = current(connection, key, now)
-    if not mood or mood['feeling'] == 'calm':
-        return []
+    """A one-to-one reply's note on how they feel right now and how it colors their tone, and under it the mood
+    that has sat in the background for days. Content is left unsaid (`UNSAID`)."""
+    mood = current(connection, f"companion:{companion['id']}", now)
+    lines = [] if not mood or mood['feeling'] in UNSAID else [moment_line(connection, mood)]
+    from companion.life import background_mood
+    under = background_mood.current(connection, companion, now)
+    if under:
+        lines.append((f"mood:under:{under['key']}", UNDER.format(
+            opening=UNDER_OPENING[bool(lines)], label=under['label'], cause=under['cause'], lean=under['lean'])))
+    return lines
+
+
+def moment_line(connection, mood: dict) -> tuple[str, str]:
     mild, strong = STYLE[mood['feeling']]
     feel = strong if mood['intensity'] >= 2 else mild
     if mood['target'] == USER:
@@ -566,9 +693,9 @@ def chat_lines(connection, companion: dict, now) -> list[tuple[str, str]]:
         about = f" with {labels_name(connection, mood['target'])}"
     else:
         about = ''
-    return [(f"mood:{mood['feeling']}:{mood['intensity']}:{mood['target']}",
-             f"- You're {feel}{about} (why: {mood['reason']}). Let it show in how you write "
-             '(shorter, blunter, messier, whatever fits you), not just in what you say. Never explain it unless asked.')]
+    return (f"mood:{mood['feeling']}:{mood['intensity']}:{mood['target']}",
+            f"- You're {feel}{about} (why: {mood['reason']}). Let it show in how you write "
+            '(shorter, blunter, messier, whatever fits you), not just in what you say. Never explain it unless asked.')
 
 
 def labels_name(connection, key: str) -> str:

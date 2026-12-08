@@ -114,7 +114,32 @@ def test_asleep_it_waits_until_morning_and_later_replies_keep_their_order(client
     assert send(client, 'Evening', 'client-text-06')['reply']['held_until'] is None
 
 
-def test_a_reply_shown_at_once_shows_earlier_held_ones(client, office, provider, clock, monkeypatch):
+def test_a_quick_correction_gets_one_reply_that_answers_both(client, office, provider, clock, monkeypatch):
+    """A reply written now and shown later (at work) is dropped unseen when they write again before it shows: one
+    reply, at the time the first would have shown, answers the text and its correction, and it can be rerolled."""
+    way(monkeypatch, 'later')
+    clock.instant = clock.now().replace(hour=10)
+    says(provider, 'luna, always first (written before your correction)')
+    first = send(client, 'Luna is always first.', 'client-text-13')
+    clock.advance(timedelta(minutes=1))
+    says(provider, 'minie outranks you now?')
+    second = send(client, 'I mean Minie is always first.', 'client-text-14')
+    assert second['dropped'] == [first['reply']['id']] and 'follow_up' not in second
+    reply = second['reply']
+    assert reply['reply_to'] == second['message']['id'] and reply['held_until'] == first['reply']['held_until']
+    assert 'Answer them together in one reply' in provider.requests[-1]['prompt']
+    sent = [message['content'] for message in provider.requests[-1]['messages']]
+    assert not any('before your correction' in text for text in sent)
+    clock.advance(timedelta(hours=1))
+    messages = client.get('/api/conversation').json()['messages']
+    assert [message['text'] for message in messages] == ['Luna is always first.', 'I mean Minie is always first.',
+                                                          'minie outranks you now?']
+    says(provider, 'another take')
+    again = client.post(f"/api/conversation/messages/{second['message']['id']}/alternatives")
+    assert again.status_code == 200, again.text
+
+
+def test_writing_again_once_they_are_free_answers_everything_at_once(client, office, provider, clock, monkeypatch):
     way(monkeypatch, 'later')
     clock.instant = clock.now().replace(hour=16, minute=50)
     says(provider, 'at work reply')
@@ -123,10 +148,10 @@ def test_a_reply_shown_at_once_shows_earlier_held_ones(client, office, provider,
     clock.instant = clock.now().replace(hour=16, minute=55)
     set_life(client, paced_replies=False)
     says(provider, 'here')
-    send(client, 'Ping again', 'client-text-08')
+    result = send(client, 'Ping again', 'client-text-08')
+    assert result['dropped'] == [held['id']] and result['reply']['held_until'] is None
     messages = client.get('/api/conversation').json()['messages']
-    first = next(message for message in messages if message['id'] == held['id'])
-    assert parse(first['held_until']) <= clock.now()
+    assert [message['text'] for message in messages] == ['Ping', 'Ping again', 'here']
 
 
 def test_a_held_reply_is_announced_when_it_shows(client, office, provider, clock, monkeypatch):
@@ -177,3 +202,14 @@ def test_out_loud_drops_the_habits_and_puts_capitals_back():
     said = texting.spoken("*leans back* i'm starving. what's good?\n\n“the ziti,” she said. see https://Example.com/a")
     assert said == "*Leans back* I'm starving. What's good?\n\n“The ziti,” she said. See https://Example.com/a"
     assert texting.spoken('Already has Capitals, so i stay') == 'Already has Capitals, so i stay'
+
+
+def test_only_quote_marks_around_the_whole_message_are_taken_off():
+    """A first text that ended on a quote lost its closing mark ('i told her "yeah, that's the one', tester
+    2026-12-06): only a pair around all of it goes."""
+    assert texting.unquoted('  "So?? How did the bank interview go?"\n') == 'So?? How did the bank interview go?'
+    ending = 'kiri asked who the girl was. i told her "yeah, that\'s the one"'
+    assert texting.unquoted(ending) == ending
+    both = '"no thorns" she said. then "promise"'
+    assert texting.unquoted(both) == both
+    assert texting.unquoted('"') == '"' and texting.unquoted('') == ''

@@ -22,6 +22,9 @@ export interface Message {
   completed_at: string | null
   /** For a message copied into an alternate timeline, the message it was first written as. */
   origin_id?: string | null
+  /** On a message of the user's while the two of them were together in person: the small moment the world dropped in
+   * right after it (companion/life/out_moments.py), shown as a scene line under the message. */
+  moment?: { id: string; text: string }
   /** A reply held while the companion was busy shows at this time (companion/life/pacing.py). */
   held_until?: string | null
   /** The holding text sent before this full reply ("in a meeting, give me a bit"), kept as its own message. */
@@ -113,7 +116,8 @@ export interface TimelineList { active_id: string; timelines: Timeline[]; stoppe
 
 export interface History { timeline_id: string; messages: Message[] }
 
-export interface SearchResult { id: string; seq: number; role: 'user' | 'companion'; text: string; status: Message['status']; reply_to: string | null; created_at: string }
+/** `role` 'moment': a moment while they were out, found under the user's message it followed (`id`). */
+export interface SearchResult { id: string; seq: number; role: 'user' | 'companion' | 'moment'; text: string; status: Message['status']; reply_to: string | null; created_at: string }
 export interface SearchResults { query: string; results: SearchResult[]; more: boolean }
 
 export interface SendResult {
@@ -385,6 +389,8 @@ export interface WorkspaceSettings {
   review_required: boolean
   /** The LoRA creator; hidden unless COMPANION_LORA_MAKER is set on the PC (docs/lora.md). */
   lora_maker?: boolean
+  /** This page is the user's other tab, served by the second copy of the app (companion/tabs.py). */
+  other_tab?: boolean
 }
 
 /** The conversation's model profile (GET /api/connection); Settings > Models has the rest. */
@@ -559,6 +565,8 @@ export interface LifeSettings {
   media_realism: number
   /** Hobbies that progress (companion/life/hobbies.py): 0 off, 1 light, 2 true to life, 3 dramatic. */
   hobbies_realism: number
+  /** What they're working toward (companion/life/aims.py): 0 off, 1 light, 2 true to life, 3 dramatic. */
+  aims_realism: number
   /** Memes and GIFs (companion/images/photos.py): how often memes come unasked, 0 never (none at all) to 3 often. */
   memes_realism: number
   /** Inner voice (companion/life/narrator.py): how much of what is on their mind the Watching page tells, 0 to 3. */
@@ -571,6 +579,10 @@ export interface LifeSettings {
   /** Getting together (companion/life/together.py): how often they suggest meeting up, invite you over and drop by, 0 never on their own to 3 often. */
   together_realism: number
   onward_realism: number
+  /** Moments when you're out (companion/life/out_moments.py): 0 off, 1 now and then, 2 true to life, 3 eventful. */
+  moments_out: number
+  /** When you try something in the Story (companion/story_attempts.py): 0 off (the narrator decides), 1 forgiving, 2 true to life, 3 hard. */
+  story_odds: number
   /** Weather (companion/world/skies.py), kept in this world only like its drama: 0 gentle, 1 true to life, 2 stormy. */
   weather_realism: number
   /** Whether this world has weather for the Weather step: false aboard a ship or station, or in a city with no climate. */
@@ -602,6 +614,8 @@ export interface LifeSettings {
   politics_realism: number
   /** Storylines you are part of (companion/life/shared_storylines.py): 0 off, 1 now and then, 2 true to life, 3 often. */
   shared_storylines: number
+  /** Their moods (companion/moods.py): 0 off, 1 light, 2 true to life, 3 deeply felt. */
+  moods_realism: number
   /** Trolls and snark on posts (companion/life/social.py): 0 off, 1 rivals only, 2 snarky, 3 trolls. */
   trolls_realism: number
 }
@@ -830,8 +844,9 @@ export interface Today {
   paused_at: string | null
   clock_behind: boolean
   mood: AbsenceMood | null
-  /** How they feel right now (companion/moods.py); only with Hidden values > Show how they're feeling on. */
-  feeling?: GroupMood | null
+  /** How they feel right now (companion/moods.py) and how they have been underneath for days
+   * (companion/life/background_mood.py); only with Hidden values > Show how they're feeling on. */
+  feeling?: (GroupMood & { background?: BackgroundMood | null }) | null
   last_seen_at: string | null
   /** Their day where they live: its weather and tomorrow's (companion/world/skies.py; observed where looked up). */
   day: { date: string; body: BodyState | null; weather?: DayWeather | null; tomorrow?: DayWeather | null; temperature_unit?: TemperatureUnit }
@@ -1777,6 +1792,20 @@ export interface HobbiesView {
   can_add: boolean
 }
 
+/** One thing that moved their aim (aim_log): `by_you` when the player set that stage by hand. */
+export interface AimStep { on: string; kind: 'step' | 'stage' | 'setback' | 'achieved' | 'given_up' | 'ended' | 'cleared'; text: string; stage: number; by_you: boolean }
+/** What a companion is working toward (GET /api/life/working-toward, companion/life/aims.py). `moves` is false when
+ * nothing in their life moves it on and it stays where the player sets it. */
+export interface Aim {
+  id: string; kind: string; kind_label: string; text: string; source: 'written' | 'underway' | 'seeded' | 'user'
+  stage: number; stage_text: string; since: string; stage_on: string; on_hold: boolean; moves: boolean; lately: AimStep[]
+}
+export interface PastAim { id: string; kind: string; text: string; status: 'achieved' | 'ended' | 'given_up' | 'cleared'; since: string; ended_on: string }
+/** `stages` names each stage, the last being achieved; `undo` is the aim the player ended today, to bring back. */
+export interface AimsView { level: number; aim: Aim | null; stages: string[]; past: PastAim[]; undo: string | null }
+/** One change at a time (PUT /api/life/working-toward). */
+export interface AimChange { text?: string; stage?: number; another?: boolean; clear?: boolean; restore?: string }
+
 export interface KitchenView {
   today: string
   diet: string
@@ -2198,13 +2227,26 @@ export interface ModelCallLog {
 }
 
 export interface GroupMood {
-  feeling: 'calm' | 'happy' | 'excited' | 'annoyed' | 'hurt' | 'angry' | 'anxious' | 'sad'
+  feeling: 'calm' | 'happy' | 'excited' | 'annoyed' | 'hurt' | 'angry' | 'anxious' | 'sad' | 'lonely' | 'proud' | 'nervous'
+    | 'content' | 'wistful'
   intensity: number
   /** "Seems angry at Sally". */
   text: string
   reason: string | null
+  /** The local day a mood from something big began, when that was before today: it lingers a night or two. */
+  since?: string | null
   /** Who they aren't speaking to right now, by the chat's name for them. */
   ignoring: string | null
+}
+
+/** The slower mood under the mood of the moment, with its cause (companion/life/background_mood.py). */
+export interface BackgroundMood {
+  key: 'cold' | 'slammed' | 'run_down' | 'money' | 'grey' | 'payday' | 'sunny' | 'slow'
+  /** "worn down", "in a good stretch". */
+  label: string
+  tone: 'low' | 'good'
+  /** "a slammed week at work". */
+  reason: string
 }
 
 export interface GroupMessage {
@@ -2405,6 +2447,9 @@ export interface World {
   away_since?: string | null
   /** Going back fills in the time away (Settings > Life, catch up on return). */
   catches_up?: boolean
+  /** Open in the user's other tab (companion/tabs.py): where that tab's copy of the app serves its pages, null when
+   * it never said. Null or missing for a world that is not. */
+  elsewhere?: { address: string | null } | null
 }
 /** One moment the Back when sheet offers (companion/back_when.py `moments`): "When you first met", 2019. `age` is the
  * companion's age then, null when it can't be told. */
@@ -2431,6 +2476,9 @@ export interface Persona {
 }
 export interface Worlds {
   active_world_id: string; active_persona_id: string; world: World; persona: Persona; personas: Persona[]
+  /** The user's two tabs (companion/tabs.py): whether this page is the other tab's, and the address of the other
+   * running copy of the app (the main tab's, seen from the other tab); null while this copy is alone. */
+  tabs?: { other: boolean; address: string | null }
 }
 
 /** While you were away (companion/recap.py): a catch-up after a few days without a message. */

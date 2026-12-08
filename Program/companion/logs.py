@@ -36,15 +36,16 @@ class Redact(logging.Filter):
         return True
 
 
-def config(directory: Path | None = None) -> dict:
-    """A logging configuration for uvicorn.Config(log_config=...)."""
+def config(directory: Path | None = None, name: str = 'companion.log') -> dict:
+    """A logging configuration for uvicorn.Config(log_config=...). The second copy of the app, for the user's other
+    tab, writes a file of its own (`name`, companion/tabs.py): two programs cannot roll one log over."""
     folder = (directory or data_dir()) / 'logs'
     folder.mkdir(parents=True, exist_ok=True)
     handlers = {
         'console': {'class': 'logging.StreamHandler', 'formatter': 'plain', 'filters': ['redact'],
                     'stream': 'ext://sys.stderr'},
         'file': {'class': 'logging.handlers.RotatingFileHandler', 'formatter': 'stamped', 'filters': ['redact'],
-                 'filename': str(folder / 'companion.log'), 'maxBytes': 1 << 20, 'backupCount': 3,
+                 'filename': str(folder / name), 'maxBytes': 1 << 20, 'backupCount': 3,
                  'encoding': 'utf-8'},
     }
     logger = {'handlers': ['console', 'file'], 'level': 'INFO', 'propagate': False}

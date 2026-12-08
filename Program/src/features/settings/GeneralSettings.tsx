@@ -24,7 +24,7 @@ import { useWorkspace, type Save } from './useWorkspace'
  * reasons behind a "?" where a value follows a rule. Chat style is a row of small pictures. The version and the
  * community link close the page.
  */
-export function GeneralSettings() {
+export function GeneralSettings({ otherTab = false }: { otherTab?: boolean }) {
   const { data, save, setError, setPending, problem } = useWorkspace()
   if (!data) return <SectionError problem={problem} />
   return <>
@@ -33,7 +33,7 @@ export function GeneralSettings() {
     <ChatStyleRows />
     <WorldRows data={data} save={save} onPaused={(saved) => setPending({ paused: saved.paused, paused_at: saved.paused_at })} onError={setError} />
     <OocRows data={data} save={save} />
-    <AboutRows />
+    <AboutRows updates={!otherTab} />
   </>
 }
 
@@ -150,7 +150,7 @@ function OocRows({ data, save }: { data: Settings; save: Save }) {
 
 /** The version with Check for updates (it asks GitHub only when pressed; nothing about you is sent), and the
  * community Discord. */
-function AboutRows() {
+function AboutRows({ updates }: { updates: boolean }) {
   const health = useQuery({ queryKey: ['health'], queryFn: () => api<{ version: string }>('/health'), staleTime: Infinity })
   const [found, setFound] = useState<Found | null>(null)
   const [busy, setBusy] = useState(false)
@@ -169,9 +169,9 @@ function AboutRows() {
     <RowGroup id="updates-heading">
       <div className="setting-row">
         <span className="setting-row-label">{version ? `Version ${version}` : 'Version'}</span>
-        <button type="button" className="text-button" aria-disabled={busy} title="Asks GitHub for the newest release. Nothing about you is sent." onClick={() => void check()}>
+        {updates && <button type="button" className="text-button" aria-disabled={busy} title="Asks GitHub for the newest release. Nothing about you is sent." onClick={() => void check()}>
           <RefreshCw size={15} aria-hidden="true" className={busy ? 'spin' : undefined} />{busy ? 'Checking…' : 'Check for updates'}
-        </button>
+        </button>}
       </div>
       <a className="setting-row settings-link-row" href={COMMUNITY_URL} target="_blank" rel="noreferrer noopener">
         <span className="setting-row-label">Dreamers AI Hub<span className="visually-hidden"> (Discord, opens in a new tab)</span></span><ExternalLink aria-hidden="true" />

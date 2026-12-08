@@ -10,6 +10,8 @@ import { CopyPersona, NewWorld, type Run } from './WorldForms'
 import { WorldDetail } from './WorldDetail'
 import { enter, useWorlds, WORLDS_KEY } from './useWorlds'
 import { companionsLine, copyLabel, personaName, personaRef, personaTitle, worldTag } from './worldsText'
+import { openInTab, showTab, type TabResult } from './tabs'
+import { blockedLine, elsewhereTag } from './tabsText'
 
 /** What the detail side shows: the world picked in the list, a new persona, or a new world or copy for a persona. */
 type Pane = { kind: 'world'; id: string } | { kind: 'persona' } | { kind: 'new-world' | 'copy'; persona: string }
@@ -25,6 +27,8 @@ export function Worlds() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [pane, setPane] = useState<Pane | null>(null)
+  // A tab the browser would not open or show: the way there as a link.
+  const [blocked, setBlocked] = useState<{ name: string; address: string } | null>(null)
   // A copy just made (Iris): its group lights up briefly.
   const [arrived, setArrived] = useState('')
   const run: Run = async (action) => {
@@ -33,6 +37,13 @@ export function Worlds() {
     try { await action() } catch (failure) { setError(failure instanceof Error ? failure.message : 'That did not work. Try again.') } finally { setBusy('') }
   }
   const switchTo = (path: string, label: string) => { setBusy(label); return run(async () => { await api(path, {}); enter() }) }
+  const reached = (name: string, result: TabResult) => setBlocked(result.blocked ? { name, address: result.address } : null)
+  // The world opens in the user's other tab (companion/tabs.py); this tab stays where it is.
+  const openTab = (world: World) => {
+    setBusy(world.name)
+    return run(async () => { reached(world.name, await openInTab(world, worlds.data?.tabs)); await client.invalidateQueries({ queryKey: WORLDS_KEY }) })
+  }
+  const show = (world: World) => { if (world.elsewhere?.address) reached(world.name, showTab(world.elsewhere.address, !!worlds.data?.tabs?.other)) }
   const store = (data: WorldsData) => client.setQueryData(WORLDS_KEY, data)
   const loaded = !!worlds.data
   useEffect(() => { if (loaded && window.history.state?.focus === 'persona-home') toHomeCity() }, [loaded])
@@ -54,14 +65,15 @@ export function Worlds() {
           <button type="button" className="icon-button" aria-label="New persona" title="New persona" aria-pressed={shown.kind === 'persona'} onClick={() => setPane({ kind: 'persona' })}><UserRoundPlus aria-hidden="true" /></button>
         </header>
         {data.personas.map((persona) => (
-          <PersonaGroup key={persona.id} persona={persona} tag={worldTag(persona, data.personas)} pane={shown} arrived={arrived === persona.id}
+          <PersonaGroup tabs={data.tabs} key={persona.id} persona={persona} tag={worldTag(persona, data.personas)} pane={shown} arrived={arrived === persona.id}
             onPick={showWorld} onNewWorld={() => setPane({ kind: 'new-world', persona: persona.id })} />
         ))}
       </div>
       <div className="worlds-detail" aria-live="polite">
         {busy && <Notice>Opening {busy}…</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
-        <Detail pane={shown} data={data} run={run} store={store} switchTo={switchTo} onPane={setPane} onCopied={copied} />
+        {blocked && <Notice action={<a className="text-button" href={blocked.address} target="_blank" rel="noreferrer" onClick={() => setBlocked(null)}>Open {blocked.name}<span className="visually-hidden"> (opens in a new tab)</span></a>}>{blockedLine(blocked.name)}</Notice>}
+        <Detail pane={shown} data={data} run={run} store={store} switchTo={switchTo} openTab={openTab} show={show} onPane={setPane} onCopied={copied} />
       </div>
     </section>
   )
@@ -70,10 +82,11 @@ export function Worlds() {
 interface DetailProps {
   pane: Pane; data: WorldsData; run: Run; store: (data: WorldsData) => void
   switchTo: (path: string, label: string) => Promise<void>; onPane: (pane: Pane | null) => void; onCopied: (id: string) => void
+  openTab: (world: World) => Promise<void>; show: (world: World) => void
 }
 
 /** The right side: the picked world with who you are there, or the form for something new. */
-function Detail({ pane, data, run, store, switchTo, onPane, onCopied }: DetailProps) {
+function Detail({ pane, data, run, store, switchTo, openTab, show, onPane, onCopied }: DetailProps) {
   const client = useQueryClient()
   const back = () => onPane(null)
   if (pane.kind === 'persona') {
@@ -87,6 +100,7 @@ function Detail({ pane, data, run, store, switchTo, onPane, onCopied }: DetailPr
   const world = found?.world ?? data.world
   return <WorldDetail key={world.id} world={world} persona={persona} data={data} run={run} store={store}
     onSwitch={() => void switchTo(`/worlds/${world.id}/switch`, world.name)}
+    onOpenTab={() => void openTab(world)} onShow={() => show(world)}
     onCopy={() => onPane({ kind: 'copy', persona: persona.id })} onGone={back} />
 }
 
@@ -103,10 +117,10 @@ function findWorld(data: WorldsData, id: string): { world: World; persona: Perso
   return null
 }
 
-interface PersonaGroupProps { persona: Persona; tag: string; pane: Pane; arrived: boolean; onPick: (id: string) => void; onNewWorld: () => void }
+interface PersonaGroupProps { persona: Persona; tabs: WorldsData['tabs']; tag: string; pane: Pane; arrived: boolean; onPick: (id: string) => void; onNewWorld: () => void }
 
 /** One persona's worlds in the list: their name, each world (a check on the one you are in) and New world. */
-function PersonaGroup({ persona, tag, pane, arrived, onPick, onNewWorld }: PersonaGroupProps) {
+function PersonaGroup({ persona, tabs, tag, pane, arrived, onPick, onNewWorld }: PersonaGroupProps) {
   const adding = pane.kind === 'new-world' && pane.persona === persona.id
   return (
     <section className={arrived ? 'worlds-group arrived' : 'worlds-group'} aria-label={tag ? `${personaTitle(persona)} (${tag})` : personaTitle(persona)}>
@@ -116,7 +130,7 @@ function PersonaGroup({ persona, tag, pane, arrived, onPick, onNewWorld }: Perso
           <li key={world.id}>
             <button type="button" className={pane.kind === 'world' && pane.id === world.id ? 'chat-row world-pick current' : 'chat-row world-pick'} aria-current={pane.kind === 'world' && pane.id === world.id ? 'true' : undefined} onClick={() => onPick(world.id)}>
               <span className="portrait" aria-hidden="true"><Globe /></span>
-              <span className="chat-row-text"><strong>{world.name}</strong><span className="chat-row-preview">{companionsLine(world)}{world.paused ? ' · Paused' : ''}</span></span>
+              <span className="chat-row-text"><strong>{world.name}</strong><span className="chat-row-preview">{companionsLine(world)}{world.paused ? ' · Paused' : ''}{elsewhereTag(world, tabs)}</span></span>
               {world.active && <Check className="world-here" aria-label="You are here" />}
             </button>
           </li>

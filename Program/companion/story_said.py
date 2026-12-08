@@ -134,7 +134,7 @@ def feeling_lines(connection, companion: dict, now: datetime) -> list[tuple[str,
         return []
     found = []
     mood = moods.current(connection, key(companion), now)
-    if mood and mood['feeling'] != 'calm':
+    if mood and mood['feeling'] not in moods.UNSAID:
         mild, strong = moods.STYLE[mood['feeling']]
         about = (' with the user' if mood['target'] == moods.USER else
                  f" with {moods.labels_name(connection, mood['target'])}" if mood['target'] else '')

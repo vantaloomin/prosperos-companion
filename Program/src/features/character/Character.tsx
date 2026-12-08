@@ -52,6 +52,7 @@ import { Lore } from './Lore'
 import { Library } from './Library'
 import { Voice } from './Voice'
 import { Steps } from './Steps'
+import { WorkingToward } from './WorkingToward'
 import { Family } from './Family'
 import { LifeLately } from './LifeLately'
 import { TheirLook } from './TheirLook'
@@ -199,6 +200,7 @@ function SavedSections({ companion, details, go }: { companion: Companion; detai
     <RowGroup className="character-folds">
       <Steps name={name} />
       <Family name={name} />
+      <WorkingToward name={name} />
       <TheirLook name={name} />
       <Voice name={name} />
     </RowGroup>

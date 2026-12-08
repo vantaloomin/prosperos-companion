@@ -326,6 +326,84 @@ bank (`<kind>.json`, 100+ era-tagged lines at five levels), which becomes a feed
 | POST | `/api/life/hobbies` | `{name, level?}` | the same view |
 | PATCH | `/api/life/hobbies/{id}` | `{level?, kept?, status?: active \| dropped}` | the same view |
 
+### What they're working toward
+
+`companion/life/aims.py` gives each companion one long aim at a time, without a model: making sous
+chef, a place of their own, getting properly good at the cello. It is never about the user or the
+relationship with them, and product words never call it an ambition.
+
+- **The pick.** In this order: a sentence on their card that says what they want (`wanted`, read by
+  rule: "wants to open her own bakery", "is saving up for a motorcycle"); a big turn or a savings
+  goal of their own already under way (`underway`); else a seeded pick from
+  `companion/world/data/aims.json` (100 or more of each kind, with versions for each era and for
+  life aboard a ship), among the aims that fit their job, position, career, pastimes and how far
+  along they are in them, age, money, era and city (`fits`). The seeded pick chooses the kind first,
+  leaning by who they are (`lean`), so a kind with more entries is no likelier; then an aim of that
+  kind, likelier the closer it is to their own life: one that names their career or line of work, a
+  pastime of theirs by name, their era (`weight`). Their first aim has a head start by their
+  age and how long the world has run. With nothing that fits, the app looks again in a month.
+- **Stages.** `just beginning`, `gaining ground`, `halfway there`, `nearly there`, `achieved`. A
+  stage moves only when something that serves the aim really happens, by the aim's sources (`by`):
+  `work` (a project that went well, a raise, a promotion, a good year), `pastime` (a milestone in
+  the pastime it is about, and with `steady` each month they keep it up), `savings` (another quarter of the money put by) and
+  `turn` (the life chapter it leads to beginning or reaching a stage). Each is a row in `aim_log`;
+  enough steps move a stage, some are worth a whole stage, and an aim with a `done` (a promotion,
+  keys day) waits at nearly there until that happens. An aim that is one thing done ("a full
+  marathon") carries a `finish` line, which is what the log tells on the day enough steps finish it.
+  Reaching a stage today or yesterday leaves them proud for a night or two (`Walk.proud`, saved
+  through `companion/moods.py`), unless something heavier is on them.
+- **The tilts.** `chapter_facts` gives `chapter:next` its `aim_<kind>` readers (1 helps, 2 the step it
+  takes, 3 the step it has been waiting on), so the chapter the aim leads to is likelier and "Why it went this way"
+  names the aim; `promotion_chance` raises the
+  yearly review's chance of a promotion for an aim at work (kept as a `work:review` outcome);
+  `extra_sessions` adds a session a week to the aim's pastime; `saving` moves a share of their fun
+  money to savings and names the savings goal (`money.household` carries it as `aim`).
+- **Setbacks and endings.** `life_settings.aims_realism`: 0 off (nobody has one, nothing tilts),
+  1 light (no setbacks, never given up), 2 true to life (a rough project, a pay freeze or a pastime
+  let slide now and then holds it in place for a few weeks), 3 dramatic (a setback can cost a stage,
+  and an aim the app picked that nothing has moved for four months may be given up). A life chapter that takes
+  away what the aim needs ends it (`outgrown`: a career change drops "a promotion at work"), logged
+  as let go with the chapter as the reason. A new aim follows after a quiet spell of a few months,
+  as it does after one is achieved.
+- **Days.** `agenda.extend` calls `aims.advance` last, after work, pastimes and chapters have moved;
+  it walks each day up to today once. A fork keeps each aim as it stood at the cutoff (`copy`).
+- **Chat.** `companion/life/aim_words.py` writes the one line of the "What you are working toward"
+  section, which sits just before "People in your life": the aim, since when, how far along, and
+  what last moved it ("- Making sous chef. You set your mind on it in March and you are gaining
+  ground: last month you wrapped up the autumn menu, and it went well. You are not there yet."). A
+  setback that came last is said as one ("It was set back 3 days ago: ..."), and an aim they
+  achieved stays for a month as done ("... and you got there: 5 days ago you were promoted at
+  work."). The heading tells them to bring it up only when the talk touches it and never to invent
+  a step (A/B of 2026-11-25: brought up 119 of 120 times on a direct question, 0 of 240 on unrelated
+  messages; the setback and achieved lines passed a small check on 2026-12-06).
+- **First texts.** `aim_news` (`aim_words.news_due`): a stage reached today or yesterday, or the aim
+  achieved, opens a conversation, between 9 and 22 their time. The reason says what happened
+  ("Something moved today in what you are working toward (...): you ... That puts you about halfway
+  there, not there yet."), because a bare stage name was read back as a status update. A life
+  chapter that moved it is told as the chapter's own news, and a pastime milestone that moved it
+  shares its key with `hobby_news`, so neither is told twice. With no chat model the text is a
+  template ("Today I ... One step closer to ...").
+- **Our year so far and the Feed.** Each stage they reach, the day they get there and an aim they
+  let go of are lines of their year (`aim_words.year_items`: "Nell got halfway to a place of their
+  own", "Nell got there: a promotion at work"). The day they get there is also a post of their own
+  in the Feed that evening (`aim_words.feed_posts`: "I did it. I was promoted at work.").
+- **The player's changes** (`companion/life/aim_changes.py`, the Character page's "What they're
+  working toward" row). One change at a time: `text` puts the aim in the player's own words (it
+  keeps its stage and since when; what moves it is read from the new words the way the card's are,
+  and with nothing in their life to move it, it stays where the player sets it, `moves: false`;
+  with no aim, the words become one); `stage` sets how far along it is (4 ends it as achieved);
+  `another` picks something else from the bank; `clear` lets it go, and something new follows
+  after a quiet spell; `restore` undoes an aim the player ended today (`undo` in the view names
+  it). A change by hand is on the log with `by: user` and is never news: no first text, no Feed
+  post, no line in their year, no proud mood. After new words, the steps so far keep the words
+  they had (`words` on the log row): they stay in their year as they were and are no longer said
+  of the aim in chat.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/life/working-toward` | | `{level, aim: {id, kind, kind_label, text, source, stage, stage_text, since, stage_on, on_hold, moves, lately: [{on, kind, text, stage, by_you}]} \| null, stages, past, undo}` |
+| PUT | `/api/life/working-toward` | one of `{text}`, `{stage}`, `{another: true}`, `{clear: true}`, `{restore: id}` | the same view |
+
 ### Wardrobe
 
 `companion/life/wardrobe.py` (piece catalogue in `companion/life/clothing.py`) assembles the
@@ -1075,6 +1153,12 @@ day is not work, and a shifted day (see Day disruptions) counts as it ended up. 
 shows while the app is in the background is announced like a first message, unless the user has
 written since.
 
+Writing again before a held reply shows (one written now and shown later, or the full reply after a
+holding text) drops that reply unseen (the response's `dropped`): it was written without the new words.
+The reply to the new message answers everything they said since, so a text and its quick correction get
+one reply, which can be rerolled like any other. It shows when the dropped one would have, or at once if
+they are free by now.
+
 ### Waking them
 
 Asleep is never a wall (`companion/life/waking.py`). A second text while the first reply is still waiting
@@ -1426,6 +1510,83 @@ The plan becomes an agenda block with `with_user: true` (no busy hold, no away l
 under way the chat gets the scene: the place, the spot inside, dishes and prices, and the weather,
 and the companion talks face to face. When it ends it leaves a shared memory, a moment picture for
 the feed (when an image backend is set up), and the bill comes out of their money (`for: outing`).
+
+### Moments when you're out
+
+While the two of them are together in person (an outing, a visit at either home, days away together; never on a
+call or over text), the world drops in a small moment now and then: the band starts up, a friend of theirs walks in,
+the kitchen runs out of the special ([companion/life/out_moments.py](../companion/life/out_moments.py)). Rules decide
+everything, and on screen it is never called a card:
+
+- **Pacing**: each message the user sends is one exchange. A pressure value climbs with each one (faster when
+  minutes pass between them) and a seeded roll is made against it. Never in the first three exchanges, at most one an
+  hour, and never a second before the companion has answered the first. The Life setting `moments_out` (0 off, 1 now
+  and then, 2 true to life, 3 eventful; Settings > Realism > Moments when you're out) sets how fast it climbs: at
+  twelve exchanges an hour, true to life is about seven dates in ten by the hour and close to certain by two.
+- **What**: a moment from `world/data/out_moments.json` that fits the place family they are at right now (eating
+  out, drinks and nightlife, outdoors, culture, shops and markets, active, at home, or anywhere), the era, the hour,
+  the season and the day's sky. The drama level weighs mishaps against lucky moments, a low mood makes mishaps
+  rarer, and Now and then deals no mishaps. Nothing dealt in the last 45 days comes up again.
+- **True**: a weather moment only on a day whose sky it names, and a "starts to" one only on the day the sky turned;
+  nothing under an open sky aboard a ship; someone walks in only if they could (from the circle: they and the
+  companion know each other, in town, grown up and free right now; from the town: someone the companion has met who
+  is at that place this hour); a moment with strangers close by (`public`) never at someone's home; never a moment
+  that could give away a secret the companion keeps.
+- **The bank**: over a hundred moments in each family, one to a line. Each is tagged by era (`any`, or the eras it
+  belongs to) and, where it is not for the whole family, by the place kinds it fits (the fish stall at a market, the
+  interval bell at a venue). A moment finishes itself, is nobody's doing, and never says what the companion or the
+  user does or feels. `tests/test_out_moments.py` keeps a pool for every place kind in every era that does not hang
+  on the hour, the season, the weather or someone walking in.
+
+A moment is saved in `outing_moments` with the user's message it followed, what the screen shows (`text`), what the
+companion is told (`told`), who walked in, and its odds. `GET /api/life/outings` lists an outing's moments under
+`moments` (`{id, text, tone, at, time}`, oldest first; `time` is the hour on the companion's clock, like the plan's
+`at_time`), with `chance` (how likely a moment was by then) and `odds` (this one's own) when Hidden values > odds is
+on; Today shows them on the outing under "Why it went this way". Nothing is
+dealt at a wedding, a big day, an evening with their people, a proposal or a drop-in at their work.
+
+**In chat.** The moment is part of the conversation, as a line of its own between the user's message and the reply
+it led to (the 1.6 wording test settled the words; `out_moments.NOW` and `KEPT`):
+
+- The companion is told once, in brackets after the user's words in the message being answered: what happened, that
+  the user saw it too and it is nobody's doing, to react once in their own way and still answer, and to add nothing
+  that comes next. Another reply to the same message is told the same. Afterwards the moment stays with that message
+  as a short bracketed line, never as a line in the companion's own turn. Someone who walks in is "Their close friend
+  Michael" on screen and "Your close friend Michael" to the companion.
+- A user message's view carries `moment` (`{id, text}`) while it has one. The chat shows it as a scene line under
+  the message in every chat style (a caption on the stage in Visual novel as well), plain text and part of the
+  transcript: the chat export has it as a note line, and conversation search finds it (a result with `role`
+  `moment` whose `id` is the user's message).
+- `POST /api/life/moments/{id}/remove` takes a moment out of the chat (`{id, removed: true}`; 404 when it is not
+  in this chat). The line goes, the companion is no longer told about it, and the outing on Today stops listing it.
+  It still counts for pacing, so another does not come straight after. `POST /api/life/moments/{id}/restore` puts
+  it back (`{id, text, removed: false}`). The chat offers it as "Remove what happened" on the reply that followed,
+  asks for another reply when that reply is the newest (the earlier answer stays in the pager), and its notice has
+  Undo, which puts the line back and shows the earlier answer again.
+
+**What it leaves** ([companion/life/moment_marks.py](../companion/life/moment_marks.py)). The marks come from the
+record, never from what a reply said about the moment:
+
+- The plan's memory says it after its own sentence, in quotes so its present tense reads as the line from the
+  scene: "Went out together for dinner at Ouzo Bay on Sunday, December 6. A moment from it: “The server comes by to
+  say the kitchen has just run out of the special.”" ("Moments from it:" for more than one.) Someone who walked in
+  is the companion's by name ("Mira's close friend Fatima ... spots you and Mira"), so the companion reads it the
+  right way round.
+- Their Feed post about the evening opens with the first one in their own voice, and their caption is the verdict:
+  "The server comes by to say the kitchen has just run out of the special. Good company." A sad day (a funeral)
+  adds nothing.
+- A townsperson who walked in has met the companion once more: `encounters.counts` counts it with the meetings from
+  their own days, so Around town and what they know of that person move as with any meeting.
+
+A moment the user took out of the chat leaves none of these.
+
+**In the Story** ([companion/story_moments.py](../companion/story_moments.py)). A plan played as a Story scene gets
+the same moments, by the same pacing and bank; each line the user writes in the scene is one exchange (the line the
+app says to start the scene is not). Chat and Story share one plan's limits: one moment an hour between them, and
+nothing dealt lately comes up again. Nothing new shows on screen: the narrator is told the moment in brackets after
+the user's line (`TELL`) and tells it in their own words, and the companion's notes for their own line say it
+happened (`SEEN`), so they react to it. Saved in `story_moments` by the user's Story line; Today lists it on the
+plan with the chat's.
 
 ### Trips
 

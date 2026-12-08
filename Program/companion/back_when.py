@@ -79,7 +79,7 @@ def facts(database, companion_id: str | None = None) -> dict:
 
 def persona_of(database) -> dict:
     data = worlds.registry(database)
-    world = worlds.found(data['worlds'], data['active'], 'world')
+    world = worlds.current(database, data)
     return worlds.found(data['personas'], world['persona_id'], 'persona')
 
 
@@ -192,14 +192,14 @@ def build(state, year: int, from_history: bool = False, companion_id: str | None
         rows = their_rows(connection, companion)
         names = file_names(connection, companion['id'])
     data = worlds.registry(database)
-    active = worlds.found(data['worlds'], data['active'], 'world')
+    active = worlds.current(database, data)
     world = worlds.create_world(database, persona['id'], worlds.unique_name(data, NAME.format(year=year)),
                                 active.get('city_id'), year=year)
     try:
         path = worlds.world_path(database.home, world)
         copy_files(database.path.parent, path.parent, names)
         made = Database(path, AppClock(database.clock.base))
-        settle(made, found, rows, year, from_history, data['active'])
+        settle(made, found, rows, year, from_history, active['id'])
     except BaseException:
         discard(database, world)
         raise
@@ -218,9 +218,8 @@ def copy_files(source, target, names: list[str]):
 def discard(database, world: dict):
     """A Back when world that could not be made goes, with its folder."""
     shutil.rmtree(worlds.world_path(database.home, world).parent, ignore_errors=True)
-    data = worlds.registry(database)
-    data['worlds'] = [item for item in data['worlds'] if item['id'] != world['id']]
-    worlds.save(database.root, data)
+    with worlds.changing(database) as data:
+        data['worlds'] = [item for item in data['worlds'] if item['id'] != world['id']]
 
 
 def settle(made: Database, found: dict, rows: dict, year: int, from_history: bool, from_world: str):

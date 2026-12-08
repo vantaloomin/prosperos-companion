@@ -10,7 +10,7 @@ from test_story_cast import at_work, script
 from test_story_pursuit import PROFILE, someone
 from test_together import mira
 
-from companion import story_pursuit
+from companion import another_way, story_pursuit
 from companion.database import decode, encode
 from companion.memory.context import NOTE_CLOSE
 
@@ -31,8 +31,11 @@ def test_another_reply_tells_the_latest_reply_again_in_its_place(client, clock, 
     retold = ok(client.post('/api/story/retry'))
     assert retold['message']['id'] == sent['message']['id'] and retold['reply']['id'] != sent['reply']['id']
     assert lines(client) == [('user', 'Mh.. good evening...'), ('narrator', 'The server nods toward the garden.')]
-    # The narrator is asked for the same line again, without the reply it gave before.
-    assert provider.requests[-1]['messages'][-1]['content'].endswith(f'{NOTE_CLOSE}\nMh.. good evening...')
+    # The narrator is asked for the same line again, without the reply it gave before in the story, and told only
+    # how it began, to tell it another way (companion/another_way.py).
+    assert provider.requests[-1]['messages'][-1]['content'].endswith(
+        f'{NOTE_CLOSE}\nMh.. good evening...\n\n{another_way.narrator(["A man waves you over."])}')
+    assert 'The earlier telling began "A man waves you over."' in provider.requests[-1]['messages'][-1]['content']
     assert 'met_before' not in retold['reply'] and 'met_before' not in retold['message']
 
 
@@ -111,9 +114,12 @@ def test_a_yes_told_again_is_said_again_and_an_ask_edited_away_is_no_match(clien
     assert asked['replies'][1]['text'] == f'{name} said yes.'
     provider.replies = [[Chunk(f'{name} laughs. "Yes. Yes, I would."'), Chunk('', 'stop')]]
     retold = ok(client.post('/api/story/retry'))
-    # Their rules answer the same way: the narrator is told yes again, not that it was said before.
-    assert provider.requests[-1]['messages'][-1]['content'].endswith(story_pursuit.NOTES['yes'].format(
-        name=sheet['full'], first=name, status=''))
+    # Their rules answer the same way: the narrator is told yes again, not that it was said before; the line that
+    # asks for another way comes last and keeps the outcome (companion/another_way.py).
+    yes = story_pursuit.NOTES['yes'].format(name=sheet['full'], first=name, status='')
+    assert provider.requests[-1]['messages'][-1]['content'].endswith(
+        f'{yes}\n\n{another_way.narrator([asked["replies"][0]["text"]])}')
+    assert 'same outcome of anything tried' in provider.requests[-1]['messages'][-1]['content']
     assert [row['text'] for row in retold['replies']] == [f'{name} laughs. "Yes. Yes, I would."', f'{name} said yes.']
     with client.app.state.database.connect() as connection:
         assert story_pursuit.matched(connection, sheet['key'])

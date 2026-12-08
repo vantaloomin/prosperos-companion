@@ -17,15 +17,18 @@ narrator's reply comes first, then each companion's own line, written by their o
 from datetime import datetime
 
 from companion import (
+    another_way,
     authors_note,
     in_character,
     prompt_library,
     safety,
     secrets,
     story_again,
+    story_attempts,
     story_cast,
     story_chapters,
     story_cut,
+    story_moments,
     story_people,
     story_plans,
     story_private,
@@ -77,6 +80,10 @@ How to narrate:
 at most, then stop where the user can act.
 - Never decide what the user says, does, thinks or feels. Describe, voice the people, and leave the next move \
 to them.
+- Not everything the user tries works. When a note says how something the user tries goes, that is settled: \
+play it out as told.
+- Tell only what the user could see, hear or notice. Never narrate what someone else is privately thinking or \
+feeling; show it in what they do and say.
 - The scene below is fact: the place, the hour, the weather and who is there. Only the people listed are \
 present, apart from unnamed passers-by. Each keeps their own job, mood and manner, and is busy if their \
 listing says so.
@@ -554,16 +561,23 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
     chat = model_messages(rows, max(budget, 2000), {item['id']: item['pronouns'] for item in view['companions']},
                           story_private.tags(rows, view, skip=latest['id']))
     chat = noted(chat, scene_, '' if aside else authors_note.prompt_text(connection, 'story'))
-    ask = None
+    ask = tried = None
     if not aside:
         # What the line whispers or shows to one person is for them alone (companion/story_private.py).
         chat = story_private.after(chat, None if latest.get('hidden') else story_private.read(
             latest['text'], view['companions'], view['people']))
+        chat = story_moments.after(connection, chat, latest, view['companions'])  # What the world dropped in.
         chat = story_cast.after(chat, view['companions'])  # A companion there answers for themself.
         # Someone the user asks out answers by their own rules; the narrator plays it out (story_pursuit.py).
         ask = story_pursuit.ask(connection, view, latest['text'])
         chat = story_pursuit.after(chat, ask)
-    return {'system': system, 'messages': chat, 'people': view['people'], 'view': view, 'ask': ask,
+        # Anything else the line tries goes as fixed dice say; the narrator plays it out (story_attempts.py).
+        tried = story_attempts.attempt(connection, view, latest, asked=ask is not None)
+        chat = story_attempts.after(chat, tried)
+        # Told again: how the earlier tellings began, the last of the brackets (companion/another_way.py).
+        chat = another_way.after(chat, another_way.narrator(
+            another_way.told(story_again.tellings(latest)[0], 'narrator')))
+    return {'system': system, 'messages': chat, 'people': view['people'], 'view': view, 'ask': ask, 'tried': tried,
             'city_id': view['city']['id'], 'day': datetime.fromisoformat(view['local_time']).date()}
 
 
@@ -619,11 +633,12 @@ async def narrate(state, user: dict) -> tuple[dict, dict]:
         before = story_again.met(connection, [person['sheet']['key'] for person in packet['people']])
         if status == 'complete' and not in_character.out_of_character(user['text']):
             story_people.note_exchange(connection, packet['people'], packet['city_id'], user['text'], text,
-                                       database.now(), packet['day'])
+                                       database.now(), packet['day'], beside=bool(packet['view']['companions']))
         told = add(connection, database.now(), 'narrator', text, user, reply_to=user['id'], status=status, error=error,
                    cut=cut)
         if status == 'complete':
             story_pursuit.settle(connection, add, packet['ask'], user, packet['city_id'], database.now(), packet['day'])
+            story_attempts.settle(connection, add, packet['tried'], user, database.now())
             story_again.keep(connection, told, before)
         return told, packet['view']
 
@@ -639,6 +654,10 @@ async def speak(state, user: dict, item: dict) -> dict:
         steer = authors_note.prompt_text(connection, 'story')
         # Secrets they know that someone here must not find out: their line is checked (companion/story_secrets.py).
         watch = story_secrets.watched(connection, view, item)
+    # Told again: their earlier lines, to take a different turn (companion/another_way.py).
+    again = another_way.own(another_way.told(story_again.tellings(user)[0], story_cast.ROLE, item['id']))
+    if again:
+        packet = story_secrets.noted(packet, again)
     if steer:  # The story's author's note, last of the notes, right before the turn.
         packet = story_secrets.noted(packet, steer)
     active = in_character.applies(user['text'], item['companion']['version']['definition'])
@@ -711,6 +730,8 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
             story_private.mark(connection, user, view)  # Who a whisper was for stays on the line.
             # Time with a companion counts (companion/story_visits.py): read before anyone answers the line.
             story_visits.said(connection, user, view, database.clock.now())
+            # A plan played as a scene gets moments as the chat does (companion/story_moments.py).
+            story_moments.note(connection, user, view['companions'], database.clock.now())
             # Everyone in the scene hears it (companion/story_secrets.py).
             story_secrets.sync(connection, view, database.clock.now())
             story_secrets.heard(connection, user, view)

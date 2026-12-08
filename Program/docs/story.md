@@ -122,6 +122,15 @@ An edited line is read as a new line is by the companions there (memories, steps
 companion felt about the old words stays felt, a relationship step the old words settled stays settled, and a
 memory they left stays until the new words correct it or the user removes it.
 
+A telling is told how the earlier ones went, so it takes a different turn rather than the same one in other words
+(Hit List #110, `companion/another_way.py`): the narrator gets a last bracket after the user's line with how each
+earlier telling began (at most the newest three), and to keep the same facts and the same outcome of anything tried
+(a yes to being asked out stays a yes); each companion gets their own earlier lines, quoted, before their turn. The
+same is done in a chat: Another reply quotes the reply's earlier versions in this reply's notes, and another
+version of a text they sent first quotes the earlier ones in its ask. No extra model call is made. Nothing of it is
+sent for the first reply, for a message out of character, or once the story or the chat has gone on (A/B in
+project files companion-reroll-turn-ab, 2026-12-06).
+
 **Edit on a reply** changes the narrator's reply or a companion's own line in place, anywhere in the story, and
 nothing is written again: every later reply reads the new wording. With a mouse, Edit shows under the reply while it
 is hovered (and for the keyboard while it has focus); on a touch screen the reply is pressed and held for a sheet
@@ -189,6 +198,14 @@ they come up counts as one meeting. Up to eight sentences of narration that name
 notes. The next time they are in the scene, the narrator is told the user has met them, how often and
 when, along with the latest notes, so they remember the user however far back the story has been
 trimmed. The screen then shows their given name ("Dana, the barista").
+
+While a companion is in the scene, the narrator only sets the place around the two of them, so someone it
+merely names ("At the far end, Dana nurses a drink") is a bystander and has met nobody. There a person is
+met once the user uses their name, or a sentence of the narration that names them has speech in it
+(`story_people.voiced`). Whoever the user does meet with a companion in the scene has met that companion
+too: Who knows who links them ("met at Club Charles"), read from when the first and the latest meeting
+were and when the companion was there (`story_people.along`, `story_visits`), with nothing more kept. It
+needs "Story scenes count" on, since that is what keeps a companion's time in the scene.
 
 The list is the user's alone. It is not the companion's `townsfolk_encounters`, and a townsperson keeps no
 memories of their own. Under "People you've met" each person shows how often the user has met them and
@@ -356,6 +373,41 @@ rules answer, the same ones the dating app reads (`companion/world/dating.py`). 
   The companion already there steps back and stays in the same world.
 - Someone who said yes stays a match when the story's pages are cleared, and when the dating profile is deleted:
   they were never the page's or the app's.
+
+## When you try something
+
+Not everything the user tries works (`companion/story_attempts.py`, Hit List #111). When the user's line tries
+something that might not work, rules roll how it goes, and the narrator only plays it out, as it does an ask.
+
+- **What counts as a try:** said plainly, only things that are a try in themselves ("I pick the lock", "I haggle
+  with the stallholder", "I sneak past the guard", "I bet ten dollars on the grey horse"); with "I try to",
+  "attempt", "trying to" or "see if I can", anything but the user's own thoughts and feelings ("I try to relax" is
+  not a try). Everyday doings said plainly are not ("I climb the stairs", "I order a coffee"), and words in quotes
+  are talk, not the try. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
+  something sneaky, talking someone round, something that takes skill, a matter of luck), 98 to 145 each. Asking
+  someone out is answered by their own rules (above), out-of-character lines try nothing, and talking a companion
+  round is theirs to answer in their own line.
+- **The odds:** Settings > Realism > Their days > **When you try something** (`life_settings.story_odds`): Off (the
+  narrator decides, as before 1.6), Forgiving (70% it works, 20% half works), True to life (50/25, the default)
+  and Hard (35/25); what is left does not work. Luck is 10 points less likely and sneaking 5. Each word that makes
+  it harder ("locked", "heavy", "in one go", "without anyone noticing") takes 15 points off and each that makes it
+  easier ("carefully", "slowly") adds 10, two of each at most; the Persona page naming the thing (a climber
+  climbing) adds 20, and talking round someone the user has met adds 10 for each day after the first, 30 at most.
+  Never under 5% or over 95%. Presets: real life and I pull the strings true to life, drama hard, an easy life
+  forgiving.
+- **The dice are the line's own** (its id and words): Another reply tells the same outcome another way (the reroll
+  note from Hit List #110 keeps it), and an edited line is a new try.
+- **The narrator** is told the outcome in one bracketed line after the user's line (`NOTES`): it works, with no
+  twist that takes it back; it only half works, at the kind's cost (a little hurt, being noticed, only part of it);
+  or it does not work, with what stops it and what happens next, no lucky rescue, and nothing said of how the user
+  feels. Its own rules say a note settles it, and that it tells only what the user could see and hear, never
+  someone's private thoughts. Tested on Claude Haiku, Sonnet and Opus 5.5
+  (`/mnt/project-files/companion-story-attempts/ab/report.md`): told nothing, the reply left the try unresolved in
+  18 of 48; with the note and the rules, the reply's outcome matched the roll in 124 of 144, and private thoughts
+  fell from 12 to 4.
+- **In the story:** when it did not quite work, a line says so after the reply ("It only half worked.", "It
+  didn't work."). With Hidden values > odds on, every try has its line, with the chance ("It worked. The chance it
+  would work was 60%.").
 
 ## Secrets and news in a scene
 

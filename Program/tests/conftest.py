@@ -94,6 +94,12 @@ def no_storylines(monkeypatch):
     # Likewise the ones the user is part of (companion/life/shared_storylines.py), which a quiet-spell floor starts
     # for sure; tests/test_shared_storylines.py turns them on.
     monkeypatch.setattr('companion.life.shared_storylines.ACTIVE', False)
+    # And the background mood (companion/life/background_mood.py), which reads a week's weather, work and money off
+    # their life; tests/test_deeper_moods.py turns it on.
+    monkeypatch.setattr('companion.life.background_mood.ACTIVE', False)
+    # And the quieter shades of a day (companion/life/shades.py): nervous before a review, wistful on an
+    # anniversary, lonely after quiet days; tests/test_mood_shades.py turns them on.
+    monkeypatch.setattr('companion.life.shades.ACTIVE', False)
     # Likewise a birthday seeded by the companion's id (companion/life/occasions.py).
     monkeypatch.setattr('companion.life.occasions.SEEDED', False)
     # And replies held while the companion is busy (companion/life/pacing.py), on by default in the app.
@@ -151,6 +157,10 @@ def no_storylines(monkeypatch):
     monkeypatch.setattr('companion.life.expecting.FIRST_TEXTS', False)
     # And the Life deck's small moments (companion/life/deck.py), drawn on seeded days.
     monkeypatch.setattr('companion.life.deck.ACTIVE', False)
+    # And the moments the world drops into time together in person (companion/life/out_moments.py), by seeded rolls.
+    monkeypatch.setattr('companion.life.out_moments.ACTIVE', False)
+    # And how the user's tries in the Story go (companion/story_attempts.py), by the line's own dice.
+    monkeypatch.setattr('companion.story_attempts.ACTIVE', False)
     # And dreams (companion/life/dreams.py), on seeded nights.
     monkeypatch.setattr('companion.life.dreams.ACTIVE', False)
 
@@ -226,6 +236,13 @@ def no_work_life(monkeypatch):
     monkeypatch.setattr('companion.life.work.ACTIVE', False)
     # And shifts and gigs (companion/life/shifts.py); tests/test_shifts.py turns them on.
     monkeypatch.setattr('companion.life.shifts.ACTIVE', False)
+
+
+@pytest.fixture(autouse=True)
+def no_aims(monkeypatch):
+    """What they're working toward (companion/life/aims.py) would tilt unrelated tests' chapters, reviews, pastimes
+    and savings; tests/test_aims.py turns it on."""
+    monkeypatch.setattr('companion.life.aims.ACTIVE', False)
 
 
 @pytest.fixture(autouse=True)

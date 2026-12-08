@@ -568,6 +568,8 @@ class LifeSettingsUpdate(Input):
     guests_realism: int | None = Field(default=None, ge=0, le=3)
     # Hobbies that progress (companion/life/hobbies.py): 0 off, 1 light, 2 true to life, 3 dramatic.
     hobbies_realism: int | None = Field(default=None, ge=0, le=3)
+    # What they're working toward (companion/life/aims.py): 0 off, 1 light, 2 true to life, 3 dramatic.
+    aims_realism: int | None = Field(default=None, ge=0, le=3)
     memes_realism: int | None = Field(default=None, ge=0, le=3)
     # Inner voice (companion/life/narrator.py): 0 just what happened, 1 a few thoughts, 2 true to life, 3 everything.
     inner_voice: int | None = Field(default=None, ge=0, le=3)
@@ -603,6 +605,12 @@ class LifeSettingsUpdate(Input):
     politics_realism: int | None = Field(default=None, ge=0, le=3)
     # Storylines you are part of (companion/life/shared_storylines.py): 0 off, 1 now and then, 2 true to life, 3 often.
     shared_storylines: int | None = Field(default=None, ge=0, le=3)
+    # Their moods (companion/moods.py): 0 off, 1 light, 2 true to life, 3 deeply felt.
+    moods_realism: int | None = Field(default=None, ge=0, le=3)
+    # Moments when you're out (companion/life/out_moments.py): 0 off, 1 now and then, 2 true to life, 3 eventful.
+    moments_out: int | None = Field(default=None, ge=0, le=3)
+    # When you try something in the Story (companion/story_attempts.py): 0 off, 1 forgiving, 2 true to life, 3 hard.
+    story_odds: int | None = Field(default=None, ge=0, le=3)
     # Trolls and snark on posts (companion/life/social.py): 0 off, 1 rivals only, 2 snarky, 3 trolls.
     trolls_realism: int | None = Field(default=None, ge=0, le=3)
     # Breaks and breakups (companion/life/breakups.py): on for real life and drama, off for an easy life.
