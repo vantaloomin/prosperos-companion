@@ -63,6 +63,19 @@ export function stepDate(day: string): string {
     .replace(/ /g, '\u00a0')
 }
 
+/** Whether the user can say when a step happened: a step of the ladder itself (starting a family sits beside it),
+ * and not Living together while the move into a shared home sets its day. */
+export function canDate(view: Pick<StepsView, 'ladder_steps' | 'moving_in'>, step: string): boolean {
+  if (!view.ladder_steps?.some((item) => item.step === step)) return false
+  return !(step === 'moving_in' && view.moving_in?.joins)
+}
+
+/** The pencil beside a step: "Change when you became Exclusive" reads oddly for "Said I love you", so it names the
+ * step plainly. */
+export function dateLabel(label: string): string {
+  return `Change the date of ${label}`
+}
+
 /** "Mira plans to bring up meeting their people around Oct 28, 2026." */
 export function plannedText(planned: NonNullable<StepsView['planned']>, name: string): string {
   const who = firstName(name)

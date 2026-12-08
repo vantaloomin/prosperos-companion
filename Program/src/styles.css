@@ -2763,6 +2763,15 @@ p.breakup-line { align-items: center; }
   .steps-panel .why-it-went .text-button { min-height: 44px; }
 }
 .steps-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; }
+/* The pencil beside a step's date, and the date box it opens under the step. */
+.steps-list .step-date-edit { width: 24px; height: 24px; margin-left: 2px; vertical-align: -5px; }
+.steps-list .step-date-edit svg { width: 14px; height: 14px; }
+.step-date-form { margin: 6px 0 4px; align-items: center; }
+.step-date-form input { flex: 0 1 180px; }
+@media (max-width: 720px) {
+  .steps-list .step-date-edit { width: 44px; height: 44px; margin: -10px 0 -10px -6px; vertical-align: middle; }
+  .step-date-form input { flex: 1 1 100%; }
+}
 /* Wanting children (companion/life/parenthood.py): room under the last toggle, as under the steps list. */
 .family-panel .toggle { margin-bottom: 24px; }
 .family-panel { min-width: 0; }

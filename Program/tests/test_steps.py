@@ -642,3 +642,104 @@ def test_a_clear_answer_opens_the_message():
     assert steps.clear('haha sure') == 'yes' and steps.clear('no. not ready for that') == 'no'
     assert steps.clear('lol ok so my day was awful') is None
     assert steps.clear('my day was long, ok whatever') is None
+
+
+def becomes(client, relationship):
+    """The user changes what they are on the Character page."""
+    companion = client.get('/api/companion').json()['companion']
+    response = client.post('/api/companion/versions', json={
+        'definition': {**companion['version']['definition'], 'relationship': relationship}, 'note': '',
+        'expected_version_id': companion['active_version_id']})
+    assert response.status_code == 200, response.text
+
+
+def test_a_romance_set_weeks_in_starts_the_day_it_was_set(client, provider, clock, monkeypatch):
+    # A tester (1.6.0): "Something else" for six weeks, a couple since last night. Set to Romance, it read "Together 6
+    # weeks, in love" with three steps dated to the first talk, "where the app started you".
+    make(client, monkeypatch, relationship='other')
+    says(provider)
+    send(client, 'sorry, wrong number!', 'client-turned-1')
+    clock.advance(timedelta(days=42))
+    close(client, 5)
+    becomes(client, 'romance')
+    found = view(client)
+    today = clock.now().date().isoformat()
+    assert found['text'] == 'Together 1 day, exclusive' and found['today'] == today
+    assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
+        ('dating', today, 'set'), ('exclusive', today, 'set')]
+    says(provider)
+    send(client, 'hey you', 'client-turned-2')
+    assert f'Together since {steps.long_date(today)}.' in prompt(provider)
+    # Not close yet, it is dating; back to something else and to a romance again, it is the romance it was.
+    becomes(client, 'other')
+    assert view(client)['ladder'] is None
+    clock.advance(timedelta(days=3))
+    becomes(client, 'romance')
+    assert [(item['step'], item['on']) for item in view(client)['steps']] == [('dating', today), ('exclusive', today)]
+
+
+def test_a_romance_set_weeks_in_between_two_not_close_yet_is_dating(client, provider, clock, monkeypatch):
+    make(client, monkeypatch, relationship='mentor')
+    says(provider)
+    send(client, 'hello!', 'client-turned-3')
+    clock.advance(timedelta(days=42))
+    close(client, 2)
+    becomes(client, 'romance')
+    assert view(client)['text'] == 'Dating for 1 day'
+
+
+def test_a_romance_set_on_the_first_day_still_counts_from_the_first_talk(client, provider, clock, monkeypatch):
+    make(client, monkeypatch, relationship='other')
+    says(provider)
+    send(client, 'hello!', 'client-turned-4')
+    becomes(client, 'romance')
+    clock.advance(timedelta(days=20))
+    found = view(client)
+    assert found['text'] == 'Dating for 2 weeks' and found['steps'][0]['how'] == 'start'
+
+
+def test_a_late_romance_the_app_dated_to_the_first_talk_moves_to_the_day_it_was_set(client, provider, clock, monkeypatch):
+    make(client, monkeypatch, relationship='other')
+    says(provider)
+    send(client, 'hello!', 'client-turned-5')
+    talked = clock.now().date()
+    clock.advance(timedelta(days=42))
+    becomes(client, 'romance')
+    turned = clock.now().date()
+    clock.advance(timedelta(days=1))
+    with client.app.state.database.connect(write=True) as connection:  # As 1.6.0 started it, then the user's own pick.
+        companion = current(connection)
+        stamp = (clock.now() - timedelta(days=1)).isoformat()
+        for key, how, day in (('dating', 'start', talked), ('exclusive', 'set', turned)):
+            steps.insert_step(connection, companion['active_timeline_id'], 'romance', key, day, how, stamp)
+    found = view(client)
+    assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
+        ('dating', turned.isoformat(), 'set'), ('exclusive', turned.isoformat(), 'set')]
+    assert found['text'] == 'Together 1 day, exclusive'
+
+
+def test_saying_when_a_step_happened(client, clock, monkeypatch):
+    make(client, monkeypatch)
+    view(client)
+    clock.advance(timedelta(days=30))
+    client.put('/api/life/steps', json={'step': 'love'})
+    today = clock.now().date()
+    day = (today - timedelta(days=1)).isoformat()
+    found = client.put('/api/life/steps', json={'dated': 'exclusive', 'on': day}).json()
+    # The step has the user's day; the one after it was later already, and the one before was earlier.
+    assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
+        ('dating', (today - timedelta(days=30)).isoformat(), 'start'), ('exclusive', day, 'set'),
+        ('love', today.isoformat(), 'set')]
+    # The steps stay in order: the first one moved after the others takes them with it, and has a date of its own.
+    found = client.put('/api/life/steps', json={'dated': 'dating', 'on': today.isoformat()}).json()
+    assert [(item['on'], item['how']) for item in found['steps']] == [(today.isoformat(), 'set')] * 3
+    week = (today - timedelta(days=7)).isoformat()
+    found = client.put('/api/life/steps', json={'dated': 'love', 'on': week}).json()
+    assert [item['on'] for item in found['steps']] == [week] * 3 and found['text'] == 'Together 7 days, in love'
+    with client.app.state.database.connect() as connection:
+        days = [item['on'] for item in steps.anniversaries(connection, current(connection),
+                                                           today + timedelta(days=358), 0)]
+    assert days == [week] * 3
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    assert client.put('/api/life/steps', json={'dated': 'love', 'on': tomorrow}).status_code == 422
+    assert client.put('/api/life/steps', json={'dated': 'key', 'on': week}).status_code == 422
