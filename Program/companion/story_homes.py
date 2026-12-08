@@ -169,4 +169,5 @@ def nobody_line(connection, home: dict, now: datetime) -> str:
 
 def first_line(home: dict, where: str, own: bool, their: str = 'their') -> str:
     line = OWN.format(where=where) if own else THEIRS.format(name=home['host_name'], where=where, their=their)
-    return f"{line} {home.get('summary') or ''}".rstrip()
+    about = (home.get('summary') or '').strip().rstrip('.')  # "a studio in a rowhouse in Fells Point"
+    return f'{line} It is {about}.' if about else line
