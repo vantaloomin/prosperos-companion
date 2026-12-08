@@ -38,6 +38,7 @@ from companion.life import (
     big_days,
     breakups,
     calls,
+    firsts,
     moving_in,
     occasions,
     openers,
@@ -100,6 +101,8 @@ def record_user(database, body) -> dict:
         out_moments.note(connection, message, companion, database.clock.now())
         # Answering a ring, hanging up, or asking to call (companion/life/calls.py), likewise before the reply.
         calls.note(connection, message, companion, database.now())
+        # A first kiss while they are together in person is kept as a memory (companion/life/firsts.py).
+        firsts.note(connection, message, companion, database.clock.now())
         # An answer to a next step they brought up, or one the user brings up (companion/life/steps.py), likewise.
         steps.note(connection, message, companion, database.now())
         # A no to a big day they asked the user along to (companion/life/big_days.py): fine, and remembered.
@@ -796,6 +799,7 @@ class Conversation:
                 own_plans.note(connection, finished, companion, self.database.now())
                 outings.note(connection, finished, companion, self.database.now())
                 wedding.after_reply(connection, finished, companion, self.database.clock.now())
+                firsts.note(connection, finished, companion, self.database.clock.now())  # Their line may be the kiss.
                 # Talking it through: their reply saying it's alright now clears being upset with the user.
                 moods.from_reply(connection, f"companion:{companion['id']}", text, self.database.clock.now())
             return status == 'complete' and spoken
