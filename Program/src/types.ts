@@ -2058,6 +2058,8 @@ export interface StoryPlace {
   spots?: string[]
   /** The user's own home (companion/story.py HOME), with no neighbourhood in a city that has none. */
   home?: boolean
+  /** A companion's own home (companion/story_homes.py): their id and first name. */
+  host?: string | null; host_name?: string | null
 }
 /** Where the user lives, for "Go home": the city and the place id the story takes for it; `here` once it is there. */
 export interface StoryHome { city_id: string; place_id: string; name: string; here: boolean }
@@ -2068,6 +2070,8 @@ export interface StoryScene {
   local_time: string
   weather: string
   places: StoryPlace[]
+  /** The homes of the companions who live in this city ("Sett's place"), places the story can go to. */
+  homes?: { id: string; name: string; neighborhood: string }[]
   /** Who is around, as the user would see them ("the barista there"); never names they have not been given.
    * A companion who is here comes first, by name. */
   around: string[]

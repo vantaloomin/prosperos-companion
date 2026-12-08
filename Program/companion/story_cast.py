@@ -115,9 +115,11 @@ def work_place(connection, companion: dict, data: dict, block: dict, now: dateti
 def placed_now(connection, companion: dict, data: dict | None, now: datetime) -> tuple[tuple[dict, str] | None, dict | None]:
     """((city place, what they are doing there) or None, their plan with the user under way or None). A plan under
     way is where they are, whatever the rest of their day says (companion/story_plans.py)."""
+    from companion import story_homes
     plan = story_plans.under_way(connection, companion, now)
     found = story_plans.placed(plan, data) if plan else place_now(connection, companion, data, now) if data else None
-    return found, plan
+    # Nowhere else by their day, they are home: a place the story can go to as well (companion/story_homes.py).
+    return found or story_homes.at_home(connection, companion, data, plan, now), plan
 
 
 def everyone(connection) -> list[tuple[dict, bool]]:
@@ -283,6 +285,7 @@ def scene_part(view: dict, item: dict, seen) -> str:
         [other['name'] for other in view['companions'] if other['id'] != item['id']]
     from companion import story  # Imported here: it reads this module.
     lines = [story.home_line(place, view['city']['name']) if place.get('home') else
+             story.their_line(place, view['city']['name'], item) if place.get('host') else
              f"Place: {place['name']}, a {place['kind']} in {place['neighborhood']}, {view['city']['name']}. "
              f"{place['summary']}".rstrip(),
              f"Local time: {moment:%A} {moment.day} {moment:%B}, {moment:%H:%M} ({part})."]
@@ -329,12 +332,18 @@ def story_lines(connection, view: dict, item: dict, rows: list[dict], now: datet
 
 def chance_lines(connection, view: dict, item: dict) -> list[tuple[str, str]]:
     """With no plan between them: where they are and why, and who came to whom."""
-    from companion import story  # Imported here: it reads this module.
+    from companion import (
+        story,  # Imported here: it reads this module.
+        story_homes,
+    )
     place = view['place']
     doing = 'at work here' if item['doing'] == AT_WORK else 'here on your own time'
     at = story.HOME_TOLD if place.get('home') else place['name']  # Their own home is not "Your home" to a companion.
     lines = [(f"story:{place['id']}", f"You are {item['name']}, in person with the user at {at}. "
               f"You are {doing}.")]
+    if place.get('host') == item['id']:  # At their own home (companion/story_homes.py).
+        lines = [(f"story:{place['id']}", f"You are {item['name']}, in person with the user at your own home. "
+                  f"{story_homes.OWN_DOING.get(item['doing'], story_homes.OWN_DOING[story_homes.AT_HOME])}")]
     stay = optional(connection, 'SELECT since_seq FROM story_cast WHERE companion_id=?', (item['id'],))
     if here_first(connection, stay['since_seq'] if stay else 0):
         lines.append(('story:came', 'You were here first. The user has come in; you did not know they were coming.'))

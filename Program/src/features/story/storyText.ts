@@ -67,8 +67,9 @@ export function grouped(around: string[]): string[] {
 }
 
 /** "Nobody you would notice is here.", "The barista is here.", "A regular and two neighbors are here."; at the
- * user's own home, where there are no passers-by, "It's just you." */
-export function aroundText(around: string[], home = false): string {
+ * user's own home, where there are no passers-by, "It's just you."; at a companion's, "Sett isn't in." */
+export function aroundText(around: string[], home = false, host: string | null = null): string {
+  if (!around.length && host) return `${host} isn't in.`  // At a companion's home (companion/story_homes.py).
   if (!around.length) return home ? "It's just you." : 'Nobody you would notice is here.'
   const names = grouped(around).map((who, index) => index ? who : who[0].toUpperCase() + who.slice(1))
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
@@ -167,6 +168,7 @@ export function openingAction(companion?: StoryCompanion, plan?: StoryPlan | nul
 export function companionLine(companion: StoryCompanion, city: string): string {
   if (companion.here) return companion.plan ? `Here with you for ${companion.plan.what}` : 'Here with you'
   if (!companion.place) return 'Not out right now'
+  if (companion.place.id.startsWith('~companion:') && !companion.plan) return 'At home now'
   if (companion.plan) return `At ${companion.place.name} for ${companion.plan.what} with you`
   return `Now at ${companion.place.name}${companion.city && companion.city !== city ? `, ${companion.city}` : ''}`
 }

@@ -28,6 +28,7 @@ from companion import (
     story_cast,
     story_chapters,
     story_cut,
+    story_homes,
     story_moments,
     story_people,
     story_plans,
@@ -155,9 +156,12 @@ def home_place(connection, data: dict) -> dict | None:
 
 
 def place_of(connection, data: dict, place_id: str | None) -> dict | None:
-    """A place the story can be at in this city: one the city has, or the user's own home."""
+    """A place the story can be at in this city: one the city has, the user's own home, or a companion's
+    (companion/story_homes.py)."""
     if place_id == HOME:
         return home_place(connection, data)
+    if story_homes.host_id(place_id):
+        return story_homes.found(connection, data, place_id)
     place = catalog.find(data, place_id) if place_id else None
     return place if place in data['places'] else None
 
@@ -178,7 +182,17 @@ def walked(connection, data: dict, place: dict) -> dict:
     place the city has, or home. The people they know by name are not the user when a line opens on one."""
     names = tuple(row['name'].split()[0] for row in story_people.known(connection).values() if row['name']) + \
         tuple(companion['version']['definition']['name'].split()[0] for companion, _main in story_cast.everyone(connection))
-    return scene_now.story_place(data, place, messages(connection, MOVES_READ), home_place(connection, data), names)
+    return scene_now.story_place(data, place, messages(connection, MOVES_READ), home_place(connection, data), names,
+                                 theirs(connection, data))
+
+
+def theirs(connection, data: dict) -> dict:
+    """The companions' homes a line can walk the story to (companion/story_homes.py), by first name; '' is "your
+    place" or "his place" with no name: the home of the one companion who is with the user."""
+    homes = {home['host_name']: home for home in story_homes.everyones(connection, data)}
+    cast = many(connection, 'SELECT companion_id FROM story_cast')
+    with_them = [home for home in homes.values() if len(cast) == 1 and home['host'] == cast[0]['companion_id']]
+    return homes | ({'': with_them[0]} if with_them else {})
 
 
 def place_now(connection) -> tuple[str, dict]:
@@ -194,8 +208,8 @@ def local_moment(data: dict, now: datetime) -> datetime:
 
 def present(connection, data: dict, place_id: str, moment: datetime) -> list[dict]:
     """Who the townsfolk rules put at the place now. Companions are not among them: they are in the scene in
-    their own right (companion/story_cast.py). Nobody's day takes them into the user's own home."""
-    if place_id == HOME:
+    their own right (companion/story_cast.py). Nobody's day takes them into the user's own home, or a companion's."""
+    if place_id == HOME or story_homes.host_id(place_id):
         return []
     companion = current(connection)
     cast = encounters.town_cast(connection, companion, data) if companion else encounters.NO_CAST
@@ -222,11 +236,16 @@ def scene(connection, now: datetime) -> dict:
     hood = townsfolk.neighborhood_name(data, place['neighborhood'])
     home = home_spot(connection)
     # Their own home has only the rooms they named on the map; anywhere else gets its kind's spots.
-    spots = place.get('spots') or [] if place.get('home') else inside.for_place(place, data.get('era'))
+    spots = place.get('spots') or [] if place.get('home') or place.get('host') else inside.for_place(place, data.get('era'))
     return {'city': {'id': data['id'], 'name': data['name'], 'era': data.get('era', 'modern')},
             'place': {'id': place['id'], 'name': place['name'], 'kind': place['kind'], 'summary': place.get('summary', ''),
                       'neighborhood': hood, 'spots': inside.names([inside.placed(spot) for spot in spots]),
-                      'home': bool(place.get('home'))},
+                      'home': bool(place.get('home')),
+                      # A companion's own home (companion/story_homes.py): whose it is.
+                      'host': place.get('host'), 'host_name': place.get('host_name')},
+            # Who is in when the one who lives there is not, for the narrator.
+            'nobody': story_homes.nobody_line(connection, place, now) if place.get('host') else '',
+            'homes': story_homes.everyones(connection, data),
             # Where "Go home" goes, in whichever city that is; `here` once the story is there.
             'home': home and home | {'here': place['id'] == HOME and home['city_id'] == data['id']},
             'local_time': moment.isoformat(timespec='minutes'), 'weather': agenda.weather_text(weather, temperature.chosen(connection)) if weather else '',
@@ -275,6 +294,7 @@ def scene_text(view: dict) -> str:
     moment = datetime.fromisoformat(view['local_time'])
     when = f"{moment:%A} {moment.day} {moment:%B}" + (f", {moment.year}" if data.get('era', 'modern') == 'modern' else '')
     lines = [home_line(place, data['name']) if place.get('home') else
+             their_line(place, data['name']) if place.get('host') else
              f"Place: {place['name']}, a {place['kind']} in {place['neighborhood']}, {data['name']}. {place['summary']}",
              f"City: {data['summary']}" + ('' if townsfolk.modern(data) else f" The era is {data['era']}."),
              f"Local time: {when}, {moment.strftime('%H:%M')} ({townsfolk.part_of_day(moment.hour * 60 + moment.minute)})."]
@@ -285,7 +305,7 @@ def scene_text(view: dict) -> str:
     lines.append('Who is here (their names are for you; the user knows only the names of people they have met):')
     lines += story_cast.narrator_lines(view['companions']) + view['along'] + \
         [person_line(person, {'id': place['id']}, data, view['known'].get(person['sheet']['key']))
-         for person in view['people']] or [NOBODY_HOME if place.get('home') else '- Nobody the story knows; only passers-by.']
+         for person in view['people']] or [nobody(view)]
     if view['companions']:
         lines.append(story_cast.beside(view['companions']))
     lines += story_plans.narrator_plan(view['companions'])  # They came together, on purpose.
@@ -303,12 +323,31 @@ def home_line(place: dict, city: str) -> str:
     return AT_HOME.format(home=HOME_TOLD[0].upper() + HOME_TOLD[1:], where=where_)
 
 
+def their_line(place: dict, city: str, reader: dict | None = None) -> str:
+    """The scene's first line at a companion's home (companion/story_homes.py): for the narrator, or for a companion
+    there (`reader`), whose own home it may be."""
+    where_ = f"{place['neighborhood']}, {city}" if place['neighborhood'] else city
+    host = next((item for item in (reader,) if item and item['id'] == place['host']), None)
+    return story_homes.first_line(place, where_, host is not None)
+
+
+def nobody(view: dict) -> str:
+    """Who is here, for the narrator, when nobody the story knows is."""
+    place = view['place']
+    if place.get('host'):
+        return view['nobody']
+    return NOBODY_HOME if place.get('home') else '- Nobody the story knows; only passers-by.'
+
+
 def scene_view(view: dict) -> dict:
     """The scene for the screen: what the user can see, never the names of people they have not met."""
     data = view['data']
     return {key: view[key] for key in ('city', 'place', 'local_time', 'weather', 'home')} | {
         'places': [{'id': item['id'], 'name': item['name'], 'kind': item['kind'],
                     'neighborhood': townsfolk.neighborhood_name(data, item['neighborhood'])} for item in data['places']],
+        # The homes of the companions who live in this city (companion/story_homes.py), for "Go somewhere else".
+        'homes': [{'id': item['id'], 'name': item['name'],
+                   'neighborhood': townsfolk.neighborhood_name(data, item['neighborhood'])} for item in view['homes']],
         # A companion is someone the user knows: by name, and first.
         'around': [item['name'] for item in view['companions']] + story_plans.seen(view['companions'])
         + [seen(person, view) for person in view['people']],
@@ -421,7 +460,7 @@ def find(database, key: str) -> dict:
     require(person is not None, "You haven't met them in your story.", 404)
     place = person['place']
     doing = f" ({person['doing']})" if person.get('doing') else ''
-    require(place is not None and not place['id'].startswith('~'),
+    require(place is not None and (not place['id'].startswith('~') or story_homes.host_id(place['id'])),
             f"{person['name'].split()[0]} isn't anywhere you can go right now{doing}.", 409)
     return move(database, place['city_id'], place['id'])
 
@@ -454,7 +493,7 @@ def play(database, outing_id: str) -> dict:
             data = city_data(connection, newcomers.city_for(connection, companion['version']['definition'])['id'])
         except DomainError:
             data = None
-        place = story_plans.place_of(plan, data)
+        place = story_plans.at(connection, companion, plan, data)
     require(place is not None, "This plan isn't somewhere your story can go.", 409)
     return move(database, data['id'], place['id'])
 
@@ -487,6 +526,8 @@ def arrival(data: dict, place: dict) -> str:
     """The story's own line for a place picked: "You arrive at Lupa, Fells Point, Baltimore.", or "You're home."
     (Iris, 2026-11-26: the header says where)."""
     hood = townsfolk.neighborhood_name(data, place['neighborhood'])
+    if place.get('host'):  # "You arrive at Sett's place, Fells Point."
+        return f"You arrive at {place['name']}, {hood}."
     return "You're home." if place.get('home') else f"You arrive at {place['name']}, {hood}, {data['name']}."
 
 

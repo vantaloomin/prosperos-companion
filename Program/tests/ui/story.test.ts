@@ -48,6 +48,12 @@ test('who is around reads as a sentence', () => {
   assert.equal(aroundText([]), 'Nobody you would notice is here.')
   assert.equal(aroundText([], true), "It's just you.")
   assert.equal(aroundText(['Mira'], true), 'Mira is here.')
+  // At a companion's own home (companion/story_homes.py): they are in, or they are not.
+  assert.equal(aroundText([], false, 'Mira'), "Mira isn't in.")
+  assert.equal(aroundText(['Mira'], false, 'Mira'), 'Mira is here.')
+  const atHome = { key: 'companion:m', id: 'm', name: 'Mira', main: true, here: false, doing: 'at home here, on their own time', city: 'Baltimore', place: { id: '~companion:m', name: "Mira's place", city_id: 'baltimore' }, plan: null }
+  assert.equal(companionLine(atHome, 'Baltimore'), 'At home now')
+  assert.equal(companionLine({ ...atHome, here: true }, 'Baltimore'), 'Here with you')
   assert.equal(aroundText(['the barista']), 'The barista is here.')
   assert.equal(aroundText(['the barista', 'a regular', 'a neighbor']), 'The barista, a regular and a neighbor are here.')
 })
