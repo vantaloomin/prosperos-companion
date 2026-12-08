@@ -106,7 +106,7 @@ function NextSteps({ place, name, goThere, suggest, visit }: Omit<DetailsProps, 
   const home = place.id === '~home'
   if (place.id === '~you') return <YourHome here={place.pins.includes('scene')} goThere={goThere} />
   // Another companion's home is somewhere the story can go (companion/story_homes.py); anyone else's is not.
-  if (!home && place.id.startsWith('~companion:')) return place.pins.includes('scene') ? null : <button type="button" className="button" onClick={goThere}>Go there in your story</button>
+  if (!home && place.id.startsWith('~companion:')) return place.pins.includes('scene') ? null : <button type="button" className="button" onClick={goThere}>Go there in Story</button>
   if (!home && isHome(place)) return null
   return <>
     {place.drop_by && <DropBy place={place} name={name} visit={visit} />}
@@ -268,7 +268,7 @@ function YourHome({ here, goThere }: { here: boolean; goThere: () => void }) {
   return <>
     <p className="subtle">Where you live in this world. The app picked it; you can change it.</p>
     <a className="button" href="#worlds" onClick={change}>Change where you live</a>
-    {!here && <button type="button" className="button" onClick={goThere}>Go home in your story</button>}
+    {!here && <button type="button" className="button" onClick={goThere}>Go home in Story</button>}
   </>
 }
 
@@ -298,9 +298,11 @@ function DropBy({ place, name, visit }: { place: MapPlace; name: string; visit: 
 function PlaceAction({ name, home, here, goThere, suggest, quiet }: { name: string; home: string | null; here: boolean; goThere: () => void; suggest: () => void; quiet: boolean }) {
   return <>
     <div className="map-action">
-      <button type="button" className={quiet ? 'button' : 'button primary'} onClick={suggest}>{home !== null ? `Suggest dinner at ${home}'s place` : 'Suggest going together'}</button>
+      <button type="button" className={quiet ? 'button' : 'button primary'} onClick={suggest}>{home !== null ? `Suggest dinner at ${home.split(' ')[0]}'s place` : 'Suggest going together'}</button>
       <InfoTip id="map-suggest-tip" label="the invitation" text={suggestHint(name)} />
     </div>
-    {!here && <button type="button" className="button" onClick={goThere}>Go there in your story</button>}
+    {/* Beside the buttons with a "?" it leaves that column empty, so the three line up (Iris, 2026-12-08). */}
+    {!here && (home !== null ? <div className="map-action no-tip"><button type="button" className="button" onClick={goThere}>Go there in Story</button></div>
+      : <button type="button" className="button" onClick={goThere}>Go there in Story</button>)}
   </>
 }

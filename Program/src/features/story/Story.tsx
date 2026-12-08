@@ -193,7 +193,7 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
       <label>Place
         <select value={place} onChange={(event) => setPlace(event.target.value)}>
           {here && <option value={here.id}>{here.name}</option>}
-          {!!scene.homes?.length && <optgroup label="People you know">
+          {!!scene.homes?.length && <optgroup label="Homes">
             {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
           </optgroup>}
           {placeGroups(scene.places).map(([hood, places]) => (
