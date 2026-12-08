@@ -43,18 +43,25 @@ NOT_NOW = re.compile(r"\b(?:\w+'d|wants?|wanted|wanna|could|can|may|might|almost
 # After it: a kiss told about, not one happening ("we kissed last night").
 TOLD_AFTER = re.compile(r"\b(?:yesterday|last (?:night|time|week)|earlier|ago|the other (?:day|night)|back then|that "
                         r"(?:night|day|time))\b", re.IGNORECASE)
+# Who it is between: the two of them ("kisses you", "I kiss her", "their lips meet"), not "the couple at the next table".
+THEM = re.compile(r"\b(?:you|your|yours|him|her|hers|them|their|they|we|us|our)\b", re.IGNORECASE)
 # Asked for, not done: "Kiss me.", "Please, kiss me", "Just kiss me already".
 ASKED = re.compile(r"(?:^|[,;:]|\b(?:please|just|now|so))[\s*]*$", re.IGNORECASE)
 NEAR = 40  # How far after the kiss its place is named: "kisses the back of her hand".
 
 
-def kissed(text: str) -> bool:
-    """Whether a line has the two of them kiss, right there: read from what is done, never from what is said."""
+def kissed(text: str, name: str = '') -> bool:
+    """Whether a line has the two of them kiss, right there: read from what is done, never from what is said.
+    `name` is the companion's first name, for a line that names them ("I kiss Mira")."""
     for sentence in SENTENCE.split(QUOTED.sub(' ', (text or '').replace('’', "'"))):
         found = KISS.search(sentence)
-        if found and not sentence.rstrip(' *').endswith('?') and here_and_now(sentence, found):
+        if found and not sentence.rstrip(' *').endswith('?') and between(sentence, name) and here_and_now(sentence, found):
             return True
     return False
+
+
+def between(sentence: str, name: str) -> bool:
+    return bool(THEM.search(sentence) or (name and re.search(rf'\b{re.escape(name)}\b', sentence, re.IGNORECASE)))
 
 
 def here_and_now(sentence: str, found: re.Match) -> bool:
@@ -65,6 +72,10 @@ def here_and_now(sentence: str, found: re.Match) -> bool:
         not TOLD_AFTER.search(after)
 
 
+def first_name(companion: dict) -> str:
+    return companion['version']['definition']['name'].split()[0]
+
+
 def allowed(companion: dict) -> bool:
     from companion.world import intimacy
     definition = companion['version']['definition']
@@ -73,9 +84,10 @@ def allowed(companion: dict) -> bool:
 
 
 def known(connection, companion: dict, subject: str) -> bool:
-    """Whether it was kept before, whatever became of the memory since (edited, ended, set aside)."""
+    """Whether it was kept before and is still there in any form (edited, ended, set aside). One the user deleted
+    is gone for good, so a kiss read wrongly can be deleted and the real first one is still noticed."""
     from companion.memory.records import subject_key
-    subject = subject.format(name=companion['version']['definition']['name'].split()[0])
+    subject = subject.format(name=first_name(companion))
     return optional(connection, 'SELECT 1 FROM memories WHERE companion_id=? AND timeline_id=? AND subject_key=?',
                     (companion['id'], companion['active_timeline_id'], subject_key(subject))) is not None
 
@@ -83,7 +95,7 @@ def known(connection, companion: dict, subject: str) -> bool:
 def keep(connection, companion: dict, subject: str, value: str, timestamp: str, sources=()) -> dict | None:
     """The shared memory of a first, once for each companion."""
     from companion.memory import records
-    name = companion['version']['definition']['name'].split()[0]
+    name = first_name(companion)
     if known(connection, companion, subject):
         return None
     fields = {'layer': 'shared_experience', 'subject': subject.format(name=name), 'value': value.replace('{name}', name),
@@ -94,7 +106,7 @@ def keep(connection, companion: dict, subject: str, value: str, timestamp: str, 
 
 def first_kiss(connection, companion: dict, text: str, place: str, now: datetime, sources=()) -> dict | None:
     """A line said or done while the two are together in person: their first kiss, if it has one."""
-    if not allowed(companion) or not kissed(text):
+    if not allowed(companion) or not kissed(text, first_name(companion)):
         return None
     where = f' at {place}' if place else ''
     return keep(connection, companion, KISS_SUBJECT, KISS_VALUE.replace('{where}', where), stamp(now), sources)
@@ -103,7 +115,8 @@ def first_kiss(connection, companion: dict, text: str, place: str, now: datetime
 def note(connection, message: dict, companion: dict, now: datetime) -> dict | None:
     """A chat message of either of them, read while they are together in person (companion/life/together.py)."""
     from companion.life import together
-    if message.get('status', 'complete') != 'complete' or not allowed(companion) or not kissed(message['text']):
+    if message.get('status', 'complete') != 'complete' or not allowed(companion) or \
+            not kissed(message['text'], first_name(companion)):
         return None
     outing = together.together_now(connection, companion, now)
     if not outing and not together.in_person(connection, companion, now):

@@ -45,6 +45,8 @@ NOT_KISSES = (
     'What would you do if I kissed you?',
     'She thinks about kissing you and looks away.',
     'How was work today?',
+    'The couple at the next table kisses, and somebody whistles.',
+    'I watch Dana kiss Luis goodbye at the door.',
 )
 
 
@@ -61,7 +63,9 @@ def test_a_kiss_is_read_from_what_is_done_not_from_what_is_said():
     for text in KISSES:
         assert firsts.kissed(text), text
     for text in NOT_KISSES:
-        assert not firsts.kissed(text), text
+        assert not firsts.kissed(text, 'Mira'), text
+    assert firsts.kissed('I lean across the bar and kiss Mira.', 'Mira')
+    assert not firsts.kissed('I lean across the bar and kiss Mira.')
 
 
 def test_a_first_kiss_while_they_are_over_is_kept_once(client, monkeypatch, provider, clock):
