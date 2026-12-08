@@ -259,6 +259,17 @@ def worked_out_position(request: Request, city_id: str, body: PayAsk):
     return {'position': position.guess(definition, career) if position.standing(definition, career) else ''}
 
 
+@router.post('/cities/{city_id}/vacation')
+def worked_out_vacation(request: Request, city_id: str, body: PayAsk):
+    """The paid days off a year the app gives them in this city, for the Vacation days picker's "Picked for them",
+    whatever number the user set; `own_time` for whoever runs the place, who takes days off when they like."""
+    definition, data = {**body.model_dump(), 'home_city': city_id}, city(request, city_id)
+    career = work.career_of(definition, data)
+    # Read like the Position picker beside it: the form has no week yet, so `position.held` cannot tell they work.
+    own = position.standing(definition, career) and position.of(definition, career) == 'owner'
+    return {'days': int(work.rules(data).get('vacation') or 0), 'own_time': own}
+
+
 @router.get('/cities/{city_id}/sources')
 def read_sources(request: Request, city_id: str):
     return catalog.sources(city(request, city_id))

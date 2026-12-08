@@ -20,9 +20,9 @@ test('the numbers behind work read as words', () => {
 test('days taken where there is no allowance are not "2 of 2 days" (a tester on 1.6.0)', () => {
   // A weekend away took two workdays of someone who runs the place, in a city with no paid vacation.
   assert.equal(meterText({ vacation_total: 2, vacation_used: 2, allowance: 0, own_time: true, pay_percent: 100 }),
-    'Time off: 2 days taken this year. They run the place, so they take days off when they like. Pay: the same as where they started.')
+    'Days off: 2 days taken this year. They run the place, so they take days off when they like. Pay: the same as where they started.')
   assert.equal(meterText({ vacation_total: 1, vacation_used: 1, allowance: 0, pay_percent: 100 }),
-    'Time off: 1 day taken this year. No paid vacation where they live. Pay: the same as where they started.')
+    'Days off: 1 day taken this year. No paid vacation where they live. Pay: the same as where they started.')
 })
 
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { careersFor, guessLabel, payDraft, payPlaceholder, payText, readPay, todayIso, workChoices, workHint } from '../../src/features/character/money.ts'
+import { careersFor, guessLabel, payDraft, payPlaceholder, payText, readPay, todayIso, vacationChoices, vacationGuessLabel, vacationLabel, workChoices, workHint } from '../../src/features/character/money.ts'
 import { completeDefinition } from '../../src/features/character/definition.ts'
 import { boughtFor, costsText, cycleText, goalText, moodOfMoney, ownerText, paydayText, rentText, workText } from '../../src/features/today/moneyText.ts'
 import type { MoneyView } from '../../src/types.ts'
@@ -122,4 +122,15 @@ test('a home owned outright pays no rent, and owners pay taxes and repairs on to
 test('weekly pay is not said twice', () => {
   assert.equal(cycleText({ ...budget, period: 'week' }), '')
   assert.equal(cycleText(budget), 'Paid every other Friday.')
+})
+
+test('the vacation days picker shows what was picked for them', () => {
+  assert.equal(vacationGuessLabel(undefined), 'Picked for them')
+  assert.equal(vacationGuessLabel({ days: 10, own_time: false }), 'Picked for them: 10 days a year')
+  assert.equal(vacationGuessLabel({ days: 0, own_time: false }), 'Picked for them: none')
+  assert.equal(vacationGuessLabel({ days: 0, own_time: true }), 'Picked for them: whenever they like')
+  assert.equal(vacationLabel(1), '1 day a year')
+  // A number saved outside the presets (an import) is still listed, so the picker shows what is set.
+  assert.deepEqual(vacationChoices(12), [0, 5, 10, 12, 15, 20, 25, 30, 40])
+  assert.equal(vacationChoices(null).includes(12), false)
 })

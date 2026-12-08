@@ -57,7 +57,7 @@ function StepsFold({ name, view, breakup: breakupView, save, error }: FoldProps)
   // On a break or broken up (companion/life/breakups.py) the summary says so, and the steps wait.
   const apart = isApart(breakup.data)
   const hint = apartHint(breakup.data) ||
-    `Picked and moved on by the app, as ${who} brings things up and you answer. Set it yourself any time; moving it back takes the later steps back. The pencil beside a step changes its date.`
+    `Picked and moved on by the app, as ${who} brings things up and you answer. Set it yourself any time; moving it back takes the later steps back.`
   return (
     <FoldRow summary={`You and ${who}`} value={stepsValue(view, breakup.data)}>
       <StepsLead name={name} view={view} breakup={breakup.data} />

@@ -48,6 +48,15 @@ export function vacationLabel(days: number): string {
   return days === 0 ? 'None' : `${days} ${days === 1 ? 'day' : 'days'} a year`
 }
 
+/** The Vacation days picker's default, as Position reads (Iris): "Picked for them: 10 days a year", "Picked for
+ * them: none", "Picked for them: whenever they like" for whoever runs the place; just "Picked for them" before the
+ * app has read them. */
+export function vacationGuessLabel(guess: { days: number; own_time: boolean } | undefined): string {
+  if (!guess) return 'Picked for them'
+  if (guess.own_time) return 'Picked for them: whenever they like'
+  return `Picked for them: ${vacationLabel(guess.days).toLowerCase()}`
+}
+
 /** The Work picker's "Something else": work the user writes in (companion/life/money.py OWN). */
 export const OWN_WORK = 'own'
 

@@ -629,3 +629,17 @@ def test_whoever_runs_the_place_is_never_short_of_a_day_off(client, monkeypatch,
     assert 15 <= len(days) <= 20
     revise(vacation=0, position='staff')
     assert time_off(client) == (0, False, 0)
+
+
+def test_the_form_shows_the_days_off_the_app_picked(client):
+    # The Vacation days picker's "Picked for them: 10 days a year": the app's pick, whatever number the user set, and
+    # it follows the position set on the form.
+    def asked(identity, money=None, city='baltimore'):
+        body = {'name': 'Sett', 'identity': identity, 'money': money or {}}
+        return client.post(f'/api/world/cities/{city}/vacation', json=body).json()
+    usual = asked('Theo tends bar downtown.')
+    assert usual == {'days': work.rules(catalog.city('baltimore'))['vacation'], 'own_time': False}
+    assert asked('Theo tends bar downtown.', {'vacation': 40}) == usual
+    assert asked('Sett is the Boss: the man who runs the underground fighting pits.')['own_time'] is True
+    assert asked('Theo tends bar downtown.', {'position': 'owner'})['own_time'] is True
+    assert asked('Sett is the Boss: the man who runs the pits.', {'position': 'staff'})['own_time'] is False

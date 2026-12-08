@@ -81,9 +81,9 @@ export function yearOn(day: string): string {
  * never "2 of 2 days" (a tester read that as two days a year). */
 function vacationText(meter: { vacation_total: number; vacation_used: number; allowance?: number; own_time?: boolean }): string {
   const taken = `${meter.vacation_used} ${meter.vacation_used === 1 ? 'day' : 'days'} taken this year`
-  if (meter.own_time) return `Time off: ${taken}. They run the place, so they take days off when they like.`
+  if (meter.own_time) return `Days off: ${taken}. They run the place, so they take days off when they like.`
   const allowance = meter.allowance ?? meter.vacation_total
-  if (!allowance) return meter.vacation_used ? `Time off: ${taken}. No paid vacation where they live.` : 'No paid vacation where they live.'
+  if (!allowance) return meter.vacation_used ? `Days off: ${taken}. No paid vacation where they live.` : 'No paid vacation where they live.'
   return `Vacation: ${meter.vacation_used} of ${Math.max(allowance, meter.vacation_total)} days used this year.`
 }
 

@@ -3,7 +3,7 @@ import { api } from '../../api'
 import type { CareerSummary, CharacterDefinition, CitySummary, Employment, HomeTenure, MoneySetup, Position, SpendingStyle } from '../../types'
 import { Field, TextInput } from '../../components/Fields'
 import { useWorkspaceSettings } from '../../companion'
-import { guessLabel, OWN_WORK, POSITIONS, positionGuessLabel, todayIso, vacationChoices, vacationLabel, workChoices, workHint } from './money'
+import { guessLabel, OWN_WORK, POSITIONS, positionGuessLabel, todayIso, vacationChoices, vacationGuessLabel, vacationLabel, workChoices, workHint } from './money'
 import { useSettled } from './useSettled'
 import { PayField } from './PayField'
 
@@ -62,6 +62,18 @@ function usePositionGuess(definition: CharacterDefinition) {
   })
 }
 
+/** The paid days off the app gives them, for "Picked for them" (companion/life/work.py `time_off`): it follows the
+ * position set here, so whoever is made to run the place reads "whenever they like". */
+function useVacationGuess(definition: CharacterDefinition) {
+  const { name, identity, background, routine, appearance, personality, home_city: homeCity, money } = useSettled(definition)
+  const body = { name, identity, background, routine, appearance, personality, money: { ...money, vacation: null } }
+  return useQuery({
+    queryKey: ['vacation-guess', homeCity, body], enabled: homeCity !== '',
+    queryFn: () => api<{ days: number; own_time: boolean }>(`/world/cities/${encodeURIComponent(homeCity)}/vacation`, body),
+    staleTime: Infinity, placeholderData: (previous) => previous,
+  })
+}
+
 /** Their home city's era, for the words the pickers use. */
 function useEra(homeCity: string): string | undefined {
   const cities = useQuery({ queryKey: ['cities'], queryFn: () => api<CitySummary[]>('/world/cities'), staleTime: Infinity })
@@ -98,12 +110,14 @@ function PositionField({ definition, onChange }: { definition: CharacterDefiniti
 
 /** Paid days off a year: the app's pick (where and when they live) until the user sets a number (companion/life/work.py
  * `time_off`). */
-function VacationField({ value, onChange }: { value: number | null | undefined; onChange: (vacation: number | null) => void }) {
+function VacationField({ definition, onChange }: { definition: CharacterDefinition; onChange: (vacation: number | null) => void }) {
+  const guess = useVacationGuess(definition).data
+  const value = definition.money.vacation
   return (
-    <Field label="Vacation days" hint="Left as picked for them, they get what people where and when they live get. Whoever runs the place takes days off when they like.">
+    <Field label="Vacation days" hint="Left as picked for them, it’s what’s usual where and when they live. Whoever runs the place takes days off when they like.">
       {(id, hint) => (
         <select id={id} aria-describedby={hint} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}>
-          <option value="">Picked for them</option>
+          <option value="">{vacationGuessLabel(definition.home_city ? guess : undefined)}</option>
           {vacationChoices(value).map((days) => <option key={days} value={days}>{vacationLabel(days)}</option>)}
         </select>
       )}
@@ -158,7 +172,7 @@ export function MoneyFields({ definition, onChange }: Props) {
         )}
       </Field>
       <PositionField definition={definition} onChange={(position) => set({ position })} />
-      <VacationField value={money.vacation} onChange={(vacation) => set({ vacation })} />
+      <VacationField definition={definition} onChange={(vacation) => set({ vacation })} />
       <Field label="Home" hint="Left as picked for them, their words, age and pay decide.">
         {(id, hint) => (
           <select id={id} aria-describedby={hint} value={money.home ?? ''} onChange={(event) => set({ home: event.target.value as HomeTenure })}>
