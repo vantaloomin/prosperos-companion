@@ -137,6 +137,7 @@ def said(connection, user: dict, view: dict, now: datetime) -> None:
     target = meant_for(view['companions'], spoken_to, user['text'])
     if target:
         from companion.life import steps
+        first_kiss(connection, target['companion'], user['text'], now)
         steps.said_in_person(connection, target['companion'], user, last_line(connection, target['id'], user['seq']))
     # What it tells them is remembered, and the one it is meant for feels it (companion/story_said.py).
     story_said.user_line(connection, user, [item for item in view['companions'] if item['id'] in spoken_to], target, now)
@@ -176,6 +177,17 @@ def heard(connection, line: dict, now: datetime) -> None:
                            'ended_at IS NULL', (line['seq'], stamp(now), line['speaker']))
         if counts(connection) and (companion := by_id(connection, line['speaker'])):
             story_said.their_line(connection, companion, line, now)
+            first_kiss(connection, companion, line['text'], now)
+
+
+def first_kiss(connection, companion: dict, text: str, now: datetime) -> None:
+    """A line of either of them while the companion is in the scene with the user: a first kiss in it is kept as a
+    shared memory, with where it was (companion/life/firsts.py)."""
+    from companion.life import firsts
+    visit = optional(connection, 'SELECT place_name FROM story_visits WHERE companion_id=? AND ended_at IS NULL',
+                     (companion['id'],))
+    if visit:
+        firsts.first_kiss(connection, companion, text, visit['place_name'], now)
 
 
 def fresh_lines(connection, companion: dict, user: dict, now: datetime) -> list[tuple[str, str]]:
