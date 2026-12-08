@@ -588,3 +588,44 @@ def test_a_late_night_that_cannot_move_names_tomorrow_or_the_date_it_has_to_happ
     assert 'by Tuesday, November 3, and Sett' in admin.stuck_text(companion, {**item, 'deadline': '2026-11-03'}, now)
     assert admin.stuck_text(companion, {**item, 'deadline': None}, now) == \
         'There is no free time for it in the next two weeks.'
+
+
+def time_off(client):
+    client.put('/api/settings', json={'show_home_meters': True})
+    meter = client.get('/api/life/work').json()['work']['meter']
+    with connect(client, write=False) as connection:
+        spare = work.spare_vacation(connection, require_current(connection), 2026, date(2026, 10, 5))
+    return meter['allowance'], meter.get('own_time'), spare
+
+
+def test_whoever_runs_the_place_is_never_short_of_a_day_off(client, monkeypatch, provider):
+    # A tester (1.6.0): her pit boss, in a city with no paid vacation, read "2 of 2 days used this year" after a
+    # weekend away with her ("2 days vacation per YEAR? he runs the place").
+    monkeypatch.setattr(work, 'ACTIVE', True)
+    response = client.post('/api/companion', json={
+        'name': 'Osric', 'timezone': 'UTC', 'schedule': WEEKDAYS, 'home_city': 'Camelot',
+        'identity': 'Osric keeps the accounts at a tavern in Camelot.', 'personality': 'Steady',
+        'money': {'position': 'staff'}})
+    assert response.status_code == 200, response.text
+    reconcile(client)
+    assert time_off(client) == (0, False, 0)
+
+    def revise(**money):
+        current = client.get('/api/companion').json()['companion']
+        definition = current['version']['definition']
+        changed = client.post('/api/companion/versions', json={
+            'definition': {**definition, 'money': {**definition['money'], **money}}, 'note': '',
+            'expected_version_id': current['active_version_id']})
+        assert changed.status_code == 200, changed.text
+
+    revise(position='owner')
+    assert time_off(client) == (0, True, 365)
+    # The user's own number comes first, for whoever it is: then it is an allowance like any other.
+    revise(vacation=20)
+    allowance, own, spare = time_off(client)
+    assert (allowance, own) == (20, False) and 0 < spare <= 20
+    with connect(client, write=False) as connection:
+        days = work.vacation_days(connection, require_current(connection), 2027)
+    assert 15 <= len(days) <= 20
+    revise(vacation=0, position='staff')
+    assert time_off(client) == (0, False, 0)

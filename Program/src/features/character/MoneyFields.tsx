@@ -3,7 +3,7 @@ import { api } from '../../api'
 import type { CareerSummary, CharacterDefinition, CitySummary, Employment, HomeTenure, MoneySetup, Position, SpendingStyle } from '../../types'
 import { Field, TextInput } from '../../components/Fields'
 import { useWorkspaceSettings } from '../../companion'
-import { guessLabel, OWN_WORK, POSITIONS, positionGuessLabel, todayIso, workChoices, workHint } from './money'
+import { guessLabel, OWN_WORK, POSITIONS, positionGuessLabel, todayIso, vacationChoices, vacationLabel, workChoices, workHint } from './money'
 import { useSettled } from './useSettled'
 import { PayField } from './PayField'
 
@@ -96,6 +96,21 @@ function PositionField({ definition, onChange }: { definition: CharacterDefiniti
   )
 }
 
+/** Paid days off a year: the app's pick (where and when they live) until the user sets a number (companion/life/work.py
+ * `time_off`). */
+function VacationField({ value, onChange }: { value: number | null | undefined; onChange: (vacation: number | null) => void }) {
+  return (
+    <Field label="Vacation days" hint="Left as picked for them, they get what people where and when they live get. Whoever runs the place takes days off when they like.">
+      {(id, hint) => (
+        <select id={id} aria-describedby={hint} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}>
+          <option value="">Picked for them</option>
+          {vacationChoices(value).map((days) => <option key={days} value={days}>{vacationLabel(days)}</option>)}
+        </select>
+      )}
+    </Field>
+  )
+}
+
 /** Their work and money habits; pay, rent and prices come from their home city's data. */
 export function MoneyFields({ definition, onChange }: Props) {
   const { money } = definition
@@ -143,6 +158,7 @@ export function MoneyFields({ definition, onChange }: Props) {
         )}
       </Field>
       <PositionField definition={definition} onChange={(position) => set({ position })} />
+      <VacationField value={money.vacation} onChange={(vacation) => set({ vacation })} />
       <Field label="Home" hint="Left as picked for them, their words, age and pay decide.">
         {(id, hint) => (
           <select id={id} aria-describedby={hint} value={money.home ?? ''} onChange={(event) => set({ home: event.target.value as HomeTenure })}>
