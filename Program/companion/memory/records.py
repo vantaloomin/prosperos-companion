@@ -107,7 +107,9 @@ def insert(connection, companion, fields: dict, *, now: str, origin='user', auth
               'applies_until': normalized_time(fields.get('applies_until'))}
     duplicate = find_duplicate(connection, companion['id'], timeline_id, fields, now)
     if duplicate:
-        return with_sources(connection, duplicate), False
+        if fields['layer'] == 'temporary':
+            said_again(connection, duplicate, fields.get('stated_at') or now, sources)
+        return get(connection, duplicate['id']), False
     memory_id = identifier()
     plan_status = fields.get('plan_status') or ('proposed' if fields['layer'] == 'plan' else None)
     connection.execute(
@@ -124,6 +126,15 @@ def insert(connection, companion, fields: dict, *, now: str, origin='user', auth
     if succeed(connection, memory, now, now) or origin != 'automatic':
         bump_memory_revision(connection, now)
     return get(connection, memory_id), True
+
+
+def said_again(connection, memory, said: str, sources) -> None:
+    """A current circumstance said again in the same words is the same memory, last said now: it lapses a while
+    after it was last said, not after the first time (companion/memory/housekeeping.py)."""
+    if said > memory['stated_at']:
+        connection.execute('UPDATE memories SET stated_at=?, updated_at=? WHERE id=?', (said, said, memory['id']))
+    connection.executemany('INSERT OR IGNORE INTO memory_sources (memory_id, message_id) VALUES (?, ?)',
+                           [(memory['id'], message_id) for message_id in sources])
 
 
 def owner(connection, body) -> dict:

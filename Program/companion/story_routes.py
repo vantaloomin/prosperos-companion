@@ -117,6 +117,20 @@ def undo_chapter(request: Request):
     return story.chapter(request.app.state.database, False)
 
 
+class StoryForget(Input):
+    keys: list[str] = Field(min_length=1, max_length=500)
+
+
+@router.post('/forget')
+def forget(request: Request, body: StoryForget):
+    return story.forget(request.app.state.database, body.keys)
+
+
+@router.delete('/forget')
+def unforget(request: Request):
+    return story.forget(request.app.state.database, None)
+
+
 @router.delete('')
 def clear(request: Request):
     return story.clear(request.app.state.database)

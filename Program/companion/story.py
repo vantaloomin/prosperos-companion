@@ -28,6 +28,7 @@ from companion import (
     story_cast,
     story_chapters,
     story_cut,
+    story_forget,
     story_homes,
     story_moments,
     story_partings,
@@ -405,6 +406,8 @@ def story(database) -> dict:
                 'people': people(connection, view),
                 # `with_you`: someone here the user can part ways with (their card in People you know).
                 'companions': [item | {'with_you': item['id'] in together} for item in companions(connection, view)],
+                # The people just forgotten, while that can be taken back (companion/story_forget.py).
+                'forgotten': story_forget.undoable(connection),
                 'ready': config_for(connection, JOB) is not None, 'can_switch': current(connection) is not None}
 
 
@@ -446,6 +449,7 @@ def met(connection, view: dict) -> list[tuple[dict, dict, dict]]:
 def people(connection, view: dict) -> list[dict]:
     """Everyone the user has met in the story, most recent first, with where their rules put them now."""
     result = []
+    began = story_forget.chapters(connection, story_chapters.marks(connection, view['now'])[0])
     for row, sheet, data in met(connection, view):
         now = townsfolk.whereabouts(sheet, data, local_moment(data, view['now']))
         here = any(person['sheet']['key'] == row['key'] for person in view['people'])
@@ -453,6 +457,8 @@ def people(connection, view: dict) -> list[dict]:
                        # Whether they said yes to the user, and the ask while they are here (story_pursuit.py).
                        **story_pursuit.for_person(connection, data, sheet, here),
                        'city': data['name'], 'meetings': row['meetings'], 'last_met_at': row['last_met_at'],
+                       # The chapter they were last met in, for choosing who to forget when it ends.
+                       'chapter': story_forget.chapter(began, row['last_met_at']),
                        'notes': row['notes'], 'doing': now['doing'],
                        'place': now['place'] and {'id': now['place']['id'], 'name': now['place']['name'],
                                                   'city_id': data['id']}})
@@ -586,6 +592,17 @@ def clear(database) -> dict:
         connection.execute('DELETE FROM story_chapters')
         connection.execute('DELETE FROM story_parted')
         story_cast.leave(connection)
+    return story(database)
+
+
+def forget(database, keys: list[str] | None) -> dict:
+    """The user forgets people they have met, or with no keys takes that back while the story has not gone on
+    (companion/story_forget.py)."""
+    with database.connect(write=True) as connection:
+        if keys:
+            story_forget.forget(connection, keys, database.now())
+        else:
+            story_forget.undo(connection)
     return story(database)
 
 

@@ -24,7 +24,16 @@ point of the story: the story goes on from the new words, as every later reply r
 left behind follows it: the sentences kept about the people met, what a companion said about themselves and, for a
 line of the latest exchange, what it let the others in the scene learn.
 """
-from companion import story_cast, story_chapters, story_people, story_private, story_said, story_secrets, story_visits
+from companion import (
+    story_cast,
+    story_chapters,
+    story_forget,
+    story_people,
+    story_private,
+    story_said,
+    story_secrets,
+    story_visits,
+)
 from companion.database import decode, encode, many, optional
 
 PEOPLE = ('city_id', 'name', 'first_met_at', 'last_met_at', 'last_day', 'meetings', 'notes')
@@ -67,7 +76,8 @@ def keep(connection, told: dict, before: dict[str, dict | None]) -> None:
 
 
 def restore(connection, before: dict[str, dict | None]) -> None:
-    for key, row in before.items():
+    # Someone the user has forgotten since stays forgotten (companion/story_forget.py).
+    for key, row in story_forget.still_met(connection, before).items():
         connection.execute('DELETE FROM story_people WHERE key=?', (key,))
         if row:
             connection.execute(f"INSERT INTO story_people (key, {', '.join(PEOPLE)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

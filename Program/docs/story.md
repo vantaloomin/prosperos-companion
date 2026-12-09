@@ -193,7 +193,7 @@ without it the narrator wrote the companion's words in 50 of 85 replies, with it
 
 | Request | Does |
 | --- | --- |
-| `GET /api/story` | `{scene, messages, people, companions, ready, can_switch}`. `messages` each carry `chapter` (from 1) and `local_time` (when the line was written, on its city's clock, no offset); `chapters` are the chapters those lines are in with the `local_time` of each one's first line, and `next_chapter` is the one waiting for its first line (`{number, by, local_time}`, `by` 'asked' or 'time'), else null ([Chapters and times](#chapters-and-times)). `people` are those met, newest first, with `meetings`, `notes`, `doing` and `place` now. Each also has `matched` (they said yes to the user), `companion_id` and `ask` (`{label, line}` while they are in the scene and can be asked, else null). `companions` are every companion, the main one first, with `here` (in the scene) and `place` now (null when the story cannot go to them). `scene.plan` is the plan being played here and each companion's `plan` is theirs under way (`{outing_id, companion_id, name, what, until, place, storyline, people}`), else null. `scene.home` is the user's own home as somewhere to go (`{city_id, place_id, name, here}`, null when they have none) and `scene.place.home` is true while the story is there. `scene` has the city, place, `local_time` (city clock, no offset), `weather`, the city's `places`, `around` (who is there, named only once met; companions first), `companions` (those in the scene) and `with_you`, the companions the user is with (`{id, name, coming, working, home}`: `coming` is the rules' pick for a move, `working` someone at work here, who stays, `home` their own home as somewhere to go, or null; [Coming along and parting ways](#coming-along-and-parting-ways)). A companion in `companions` has `with_you` true while the user can part ways with them. A message's `role` is `user`, `narrator`, `scene`, `companion` (with `speaker` and `name`) or `cast`. A `cast` line with no `speaker` says how asking someone out went. `ready` is false without a model. |
+| `GET /api/story` | `{scene, messages, people, companions, ready, can_switch}`. `messages` each carry `chapter` (from 1) and `local_time` (when the line was written, on its city's clock, no offset); `chapters` are the chapters those lines are in with the `local_time` of each one's first line, and `next_chapter` is the one waiting for its first line (`{number, by, local_time}`, `by` 'asked' or 'time'), else null ([Chapters and times](#chapters-and-times)). `people` are those met, newest first, with `meetings`, `notes`, `doing` and `place` now, and `chapter` (the chapter they were last met in, null when that was before the pages there are now). Each also has `matched` (they said yes to the user), `story_yes` (the yes was given in the story), `companion_id` and `ask` (`{label, line}` while they are in the scene and can be asked, else null). `companions` are every companion, the main one first, with `here` (in the scene) and `place` now (null when the story cannot go to them). `scene.plan` is the plan being played here and each companion's `plan` is theirs under way (`{outing_id, companion_id, name, what, until, place, storyline, people}`), else null. `scene.home` is the user's own home as somewhere to go (`{city_id, place_id, name, here}`, null when they have none) and `scene.place.home` is true while the story is there. `scene` has the city, place, `local_time` (city clock, no offset), `weather`, the city's `places`, `around` (who is there, named only once met; companions first), `companions` (those in the scene) and `with_you`, the companions the user is with (`{id, name, coming, working, home}`: `coming` is the rules' pick for a move, `working` someone at work here, who stays, `home` their own home as somewhere to go, or null; [Coming along and parting ways](#coming-along-and-parting-ways)). A companion in `companions` has `with_you` true while the user can part ways with them. A message's `role` is `user`, `narrator`, `scene`, `companion` (with `speaker` and `name`) or `cast`. A `cast` line with no `speaker` says how asking someone out went. `ready` is false without a model. |
 | `GET /api/story/visits` | `{visits}`: the main companion's finished visits with something said to them, oldest first (the latest 60), each `{id, at, place, from, until, chapter}` for a line in their chat. `at` places it in the history, `from` and `until` are when it began and when the last thing was said, `chapter` is the chapter it can be read in or null. Empty while Story scenes count is off. |
 | `PUT /api/story/scene` `{city_id, place_id?, coming?}` | Moves there; a city alone means its opening place. `place_id` `~you` is the user's own home, in the city they live in. `coming` is the companion ids who come along, when the user chose; left out, rules pick ([Coming along and parting ways](#coming-along-and-parting-ways)). 404 for an unknown city or place. |
 | `POST /api/story/part` `{companion_id}` | Parts ways with a companion the user is with and stays put, returning what `GET /api/story` does. 409 when they are not here with the user. |
@@ -207,6 +207,8 @@ without it the narrator wrote the companion's words in 50 of 85 replies, with it
 | `POST /api/story/chapter` | Starts a new chapter: the next line begins it. Nothing is cleared. 409 with nothing in the story yet. Returns what `GET /api/story` does. |
 | `DELETE /api/story/chapter` | Takes back a chapter the user started, while nothing has been said in it. |
 | `DELETE /api/story` | Clears the pages: the lines and the chapters go. The people met, whoever said yes and the scene stay. |
+| `POST /api/story/forget` `{keys}` | Starts over with these people met ([Starting over with someone](#starting-over-with-someone)): they are strangers again. A key not met changes nothing; 409 for someone who is a companion now. Returns what `GET /api/story` does, with them under `forgotten` (`[{key, name}]`) while it can be taken back. |
+| `DELETE /api/story/forget` | Takes that back while the story has not gone on. Later it changes nothing. |
 
 Start over and Delete character keep the story (it is in `start_over.WORKSPACE`).
 
@@ -234,7 +236,9 @@ model reads a chapter or a line's time, and the narrator reads the story across 
   while, it is still one chapter.
 - **Clear the pages…:** the one thing that removes anything, and only the writing: the lines and the chapters. The
   people met still know the user, whoever said yes still has, time with companions still counts and the scene stays
-  where it is. They are the world's, not the page's. The dialog says so and offers the export first.
+  where it is. They are the world's, not the page's. The dialog says so and offers the export first. Folded inside
+  it, and where a chapter ends, the user can choose to start over with some of the people met
+  ([Starting over with someone](#starting-over-with-someone)); nobody is picked for them.
 - **Exports:** the story's HTML and Markdown are in chapters ("Chapter 2 · Tuesday, October 6, 2026") with each
   line's time on its city's clock ("Times are each city's own.").
 
@@ -268,6 +272,28 @@ Other features that put the user with someone (a date, say) record the meeting w
 Clearing the story's pages keeps the people met: they are part of the world, and they still know the user
 ([Chapters and times](#chapters-and-times)). Companions are not in this list's table: they are listed above it from
 their own days.
+
+### Starting over with someone
+
+Everyone met stays unless the user says otherwise (`companion/story_forget.py`). Nothing asks: the choice is one
+quiet link in the two places a story is put down. Under the heading of a chapter waiting for its first line (one the
+user started, or one that is there when the story is picked up later) the link is "Start over with someone…". In the
+Clear the pages dialog it is folded under "Also start over with some people…", and the button then says how many.
+Both show the same checklist with nobody picked: the people last met in the chapter that just ended first ("Met in
+chapter 2", each person's `chapter` in `GET /api/story`), then everyone met earlier. A companion is never in it.
+
+Starting over with someone makes the two of them strangers again. Their `story_people` row goes (their name, the
+meetings and the sentences kept), and with it a yes they gave in the story (`story_yes`; a match from the dating app
+is the app's own and stays). The next time they are in a scene the narrator is told nothing of the user and the
+screen shows no name. They still live in town with the same day and the same life, and what a companion remembers
+of time spent around them is the companion's and stays. Meeting them again is a first meeting.
+
+It can be taken back until the story goes on. What went is kept whole in `story_forgotten` with the story's latest
+line at that moment (`after_id`, a line that is not a reply, or '' with no pages), and a notice under the story says
+who and offers Undo ("You're strangers again with Dana and Tom.") for as long as that line is still the latest. A
+reply told again in that time does not bring them back (`still_met`). Once a line is said or the story moves, the
+choice stands, and the next choice lets the old rows go. Clearing the pages and starting over with people in one go
+clears first, so that Undo still brings the people back afterward (the pages are gone for good either way).
 
 ## Scenes count
 

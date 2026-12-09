@@ -49,7 +49,7 @@ from companion.life import (
 )
 from companion.life.synthesis import PROMPT_VERSION, SynthesisInvalid, phrase
 from companion.life.world import EmptyWorld
-from companion.memory import plans
+from companion.memory import housekeeping, plans
 from companion.models import EventProposal
 from companion.providers.scheduling import BackgroundInterrupted
 from companion.text_models import config_for, key_for
@@ -985,6 +985,8 @@ class LifeEngine:
                 deck.sync(connection, self.now())
                 dreams.sync(connection, self.now())
                 plans.settle(connection, self.now())  # Plans that are over close on their own.
+                # Old circumstances lapse and lines said twice become one (companion/memory/housekeeping.py).
+                housekeeping.run(connection, self.now())
         if self.groups is not None and not paused:
             groups.drift(self.database)  # Guests slip out of chats that have gone quiet (companion/group_guests.py).
 

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Pencil, RotateCcw, Send } from 'lucide-react'
 import { api, newId } from '../../api'
 import type { View } from '../../companion'
-import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryScene } from '../../types'
+import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryScene } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -14,7 +14,8 @@ import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, gon
 import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
-import { ChapterHeading, LineTime, StoryFooter } from './StoryChapters'
+import { ChapterHeading, LineTime, NextChapter, StoryFooter } from './StoryChapters'
+import { Strangers } from './StoryStartOver'
 import { usePagedScroll, useStoryScroll } from './useStoryScroll'
 import { CityOptions } from '../world/CityOptions'
 import { AuthorsNote } from '../conversation/AuthorsNote'
@@ -102,6 +103,13 @@ export function Story({ go }: { go: (view: View) => void }) {
   }
   /** Start a new chapter of the same story, or take that back: nothing is cleared (companion/story_chapters.py). */
   const chapter = (method: 'POST' | 'DELETE') => run(null, () => api<StoryData>('/story/chapter', undefined, method).then(update))
+  /** Start over with people met (strangers again), or with no keys take that back (companion/story_forget.py). */
+  const startOver = (keys?: string[]) => run(null, () => api<StoryData>('/story/forget', keys && { keys }, keys ? 'POST' : 'DELETE').then(update))
+  /** Clear the pages; everyone met stays, apart from anyone the user picked to start over with as they go. */
+  const clear = (keys: string[]) => run(null, async () => {
+    const cleared = await api<StoryData>('/story', undefined, 'DELETE')
+    update(keys.length ? await api<StoryData>('/story/forget', { keys }) : cleared)
+  })
   const main = story.data.companions.find((companion) => companion.main)
   /** The first-open button: go to the companion when they are somewhere else the story can go, then say the first line.
    * A plan under way takes no line from the user: the button goes to it, or starts its scene. */
@@ -129,13 +137,15 @@ export function Story({ go }: { go: (view: View) => void }) {
       <Opening at="top" story={story.data} busy={busy} onStart={() => void start()} />
       <StoryLog messages={story.data.messages} pending={pending} companions={story.data.scene.companions} lookFor={lookFor}
         chapters={story.data.chapters} next={pending ? null : story.data.next_chapter} onUndo={() => void chapter('DELETE')}
+        people={story.data.people} onStartOver={startOver}
         onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onModels={() => go('settings/models')} />
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
+      <Strangers people={story.data.forgotten} busy={busy} onUndo={() => void startOver()} />
       {error && <div className="story-notice"><Notice tone="error">{error}</Notice></div>}
       <StoryComposer busy={busy} onSend={(text) => void send(text)} />
       {editing && <EditLine line={editing} onClose={() => setEditing(null)} onSave={(text) => { setEditing(null); void (editing.role === 'user' ? again(editing, text) : reword(editing, text)) }} />}
       <StoryFooter empty={!story.data.messages.length} waiting={!!story.data.next_chapter} busy={busy} onChapter={() => void chapter('POST')}
-        onClear={() => run(null, () => api<StoryData>('/story', undefined, 'DELETE').then(update))} />
+        people={story.data.people} next={story.data.next_chapter} onClear={clear} />
     </section>
   )
 }
@@ -231,13 +241,15 @@ interface LogProps {
   lookFor: (companionId: string | null) => CSSProperties | undefined; onScrolled: (top: number, room: number) => void
   /** The chapters the lines are in, and the one waiting for its first line (companion/story_chapters.py). */
   chapters: StoryChapter[]; next: StoryChapter | null; onUndo: () => void  // `next` is null while a line is being answered.
+  /** Where a chapter ends, the user can start over with people they met (StoryStartOver.tsx). */
+  people: StoryPerson[]; onStartOver: (keys: string[]) => Promise<unknown>
   /** Under the newest reply (companion/story_again.py): told again, another telling paged to, a line edited. */
   busy: boolean; onAgain: (line: StoryMessage) => void; onPage: (version: number) => void; onEdit: (line: StoryMessage) => void
   /** Opens Settings > Models, where "Longest reply" is, from the note on a reply that was cut short. */
   onModels: () => void
 }
 
-function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, onScrolled, busy, onAgain, onPage, onEdit, onModels }: LogProps) {
+function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, people, onStartOver, onScrolled, busy, onAgain, onPage, onEdit, onModels }: LogProps) {
   const end = useRef<HTMLDivElement>(null)
   const line = busy ? null : latestLine(messages)
   // Again once the replies are all in: Another reply and Edit your line show under them then. And when another
@@ -248,7 +260,7 @@ function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUn
     <div className="story-log" aria-live="polite" onScroll={(event) => onScrolled(event.currentTarget.scrollTop, event.currentTarget.scrollHeight - event.currentTarget.clientHeight)}>
       <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} />
       {line && <LatestActions messages={messages} line={line} onAgain={onAgain} onPage={onPage} onEdit={onEdit} onModels={onModels} />}
-      {next && <ChapterHeading chapter={next} onUndo={onUndo} />}
+      {next && <NextChapter chapter={next} people={people} onUndo={onUndo} onStartOver={onStartOver} />}
       {pending && <Writing messages={messages} pending={pending} companions={companions} />}
       <div ref={end} />
     </div>
