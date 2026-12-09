@@ -183,5 +183,8 @@ def for_person(connection, data: dict, sheet: dict, here: bool) -> dict:
     companion = optional(connection, 'SELECT id FROM companions WHERE townsfolk_key=?', (sheet['key'],))
     said_yes = matched(connection, sheet['key'])
     can_ask = here and not said_yes and not companion and sheet['age'] >= ADULT
-    return {'matched': said_yes, 'companion_id': companion and companion['id'],
+    # A yes given in the story itself, which goes when the user starts over with them (companion/story_forget.py).
+    here_yes = optional(connection, 'SELECT 1 FROM dating_swipes WHERE person_key=? AND matched=1 AND source=?',
+                        (sheet['key'], SOURCE)) is not None
+    return {'matched': said_yes, 'story_yes': here_yes, 'companion_id': companion and companion['id'],
             'ask': ask_line(data, sheet) if can_ask else None}

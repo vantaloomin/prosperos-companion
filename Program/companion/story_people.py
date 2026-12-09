@@ -15,6 +15,7 @@ so nothing more is kept.
 import re
 from datetime import date
 
+from companion import story_forget
 from companion.database import decode, encode, many, optional
 
 NOTES = 8
@@ -47,6 +48,7 @@ def meet(connection, sheet: dict, city_id: str, now: str, day: date, notes=()):
     Other features that put the user with someone in the story (a date, say) call this too."""
     row = optional(connection, 'SELECT * FROM story_people WHERE key=?', (sheet['key'],))
     if row is None:
+        story_forget.met_again(connection, sheet['key'])  # Someone the user chose to forget starts anew.
         connection.execute(
             'INSERT INTO story_people (key, city_id, name, first_met_at, last_met_at, last_day, meetings, notes) '
             'VALUES (?, ?, ?, ?, ?, ?, 1, ?)', (sheet['key'], city_id, sheet['full'], now, now, day.isoformat(),
