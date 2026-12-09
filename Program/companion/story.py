@@ -43,6 +43,7 @@ from companion.clock import zone
 from companion.database import identifier, many, one, optional
 from companion.errors import DomainError, require
 from companion.life import agenda, ages, encounters, network, scene_now, where
+from companion.memory.budget import counting, token_estimate
 from companion.memory.context import NOTE_CLOSE, NOTE_OPEN
 from companion.providers.chat import INCOMPLETE
 from companion.providers.scheduling import CONVERSATION
@@ -65,7 +66,8 @@ JOB = 'story'
 DEFAULT_CITY = 'baltimore'
 HISTORY_LIMIT = 200
 MOVES_READ = 60  # The latest story lines read for a move (companion/life/scene_now.py).
-CHARS_PER_TOKEN = 4
+# The least room the narrator's turns get, in tokens, however small the context.
+STORY_FLOOR = 500
 # The kinds a story starts at when nothing else is chosen: somewhere people sit and talk.
 OPENING_KINDS = ('cafe', 'tavern', 'bar', 'restaurant', 'market', 'park')
 # The user's own home as a place the story can be at: the id the city map has for it (companion/life/citymap.py).
@@ -600,11 +602,11 @@ def chapter(database, start: bool) -> dict:
 
 # The narrator -------------------------------------------------------------------------------------
 
-def model_messages(rows: list[dict], budget_chars: int, pronouns: dict | None = None,
+def model_messages(rows: list[dict], budget: int, pronouns: dict | None = None,
                    tags: dict | None = None) -> list[dict]:
-    """The story so far as chat turns, newest kept when it does not all fit. A move is a note on the user's side,
-    and so is a companion coming or going; a companion's own line is on the user's side too, under their name.
-    `tags` marks the lines that were for one person alone (companion/story_private.py)."""
+    """The story so far as chat turns, newest kept when it does not all fit in `budget` tokens. A move is a note on
+    the user's side, and so is a companion coming or going; a companion's own line is on the user's side too, under
+    their name. `tags` marks the lines that were for one person alone (companion/story_private.py)."""
     chat, used = [], 0
     for row in reversed(rows):
         if row['role'] != 'user' and row['status'] != 'complete':
@@ -612,8 +614,8 @@ def model_messages(rows: list[dict], budget_chars: int, pronouns: dict | None = 
         text = f"[{row['text']}]" if row['role'] in ('scene', story_cast.NOTE) else \
             story_cast.own_line(row, (pronouns or {}).get(row['speaker'])) if row['role'] == story_cast.ROLE else row['text']
         text = story_private.tagged(text, row, tags)
-        used += len(text)
-        if used > budget_chars and chat:
+        used += token_estimate(text)
+        if used > budget and chat:
             break
         role = 'assistant' if row['role'] == 'narrator' else 'user'
         if chat and chat[0]['role'] == role:
@@ -641,10 +643,15 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
     aside = in_character.out_of_character(latest['text'])
     if aside:
         system += '\n\n' + in_character.OUT_OF_CHARACTER_NOTE.format(name='the narrator', model=default_name(config))
-    budget = (config['context_tokens'] - config['max_output_tokens']) * CHARS_PER_TOKEN - len(system) - len(scene_)
     rows = [row for row in messages(connection) if row['seq'] <= latest['seq']]
-    chat = model_messages(rows, max(budget, 2000), {item['id']: item['pronouns'] for item in view['companions']},
-                          story_private.tags(rows, view, skip=latest['id']))
+    # Counted as every other prompt is, by the model's own tokens where its service has reported them
+    # (companion/memory/budget.py). The narrator used to take a token for four characters, which Claude's models
+    # count as half as many again, so a long story asked for more than the context allowed.
+    with counting(connection, config):
+        budget = config['context_tokens'] - config['max_output_tokens'] - token_estimate(f'{system}\n{scene_}')
+        chat = model_messages(rows, max(budget, STORY_FLOOR),
+                              {item['id']: item['pronouns'] for item in view['companions']},
+                              story_private.tags(rows, view, skip=latest['id']))
     chat = noted(chat, scene_, '' if aside else authors_note.prompt_text(connection, 'story'))
     ask = tried = None
     if not aside:

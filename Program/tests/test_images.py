@@ -324,6 +324,108 @@ def test_retry_keeps_original_inputs_unless_current_settings(client, companion, 
     assert adapters['comfyui'].requests[1].seed == adapters['comfyui'].requests[0].seed
 
 
+def failed_on_comfy(client, clock, adapters, **body):
+    """A picture the local ComfyUI could not make, and that server."""
+    local = local_comfy(client)
+    post = make_post(client, clock)
+    adapters['comfyui'].outcomes = [AdapterError('failed', 'GPU out of memory')]
+    job = generate(client, post, **body)
+    drain(client)
+    return local, ok(client.get(f"/api/images/jobs/{job['id']}"))
+
+
+def test_a_retry_goes_to_the_main_image_service(client, companion, clock, adapters):
+    """Vanta, 2026-12-09: a picture made again goes to whichever service is first now, not back to the one that took
+    it the first time. It is still the same request: the same words and the same seed."""
+    _local, failed = failed_on_comfy(client, clock, adapters)
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    ok(client.post(f"/api/images/backends/{hosted['id']}/move", json={'position': 0}))
+    again = ok(client.post(f"/api/images/jobs/{failed['id']}/retry"))
+    assert again['backend_id'] == hosted['id'] and again['retry_of'] == failed['id']
+    assert again['prompt'] == failed['prompt'] and 'in your order' in again['routing_reason']
+    drain(client)
+    done = ok(client.get(f"/api/images/jobs/{again['id']}"))
+    assert done['status'] == 'completed' and done['backend_kind'] == 'hosted'
+    assert len(adapters['comfyui'].requests) == 1
+    assert adapters['hosted'].requests[0].seed == adapters['comfyui'].requests[0].seed
+
+
+def test_a_retry_after_a_fallback_starts_at_the_main_service_again(client, companion, clock, adapters):
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    local = local_comfy(client)
+    ok(client.put('/api/images/settings', json={'fallback': True}))
+    adapters['hosted'].outcomes = [AdapterError('failed', 'busy')]
+    adapters['comfyui'].outcomes = [AdapterError('failed', 'GPU out of memory')]
+    post = make_post(client, clock)
+    generate(client, post)
+    drain(client)
+    fallen = post_image(client, post)
+    last = ok(client.get(f"/api/images/jobs/{fallen['job_id']}"))
+    assert last['status'] == 'failed' and last['backend_id'] == local['id']
+    again = ok(client.post(f"/api/images/jobs/{last['id']}/retry"))
+    assert again['backend_id'] == hosted['id']
+    drain(client)
+    assert post_image(client, post)['status'] == 'completed'
+    assert len(adapters['hosted'].requests) == 2 and len(adapters['comfyui'].requests) == 1
+
+
+def test_a_retry_does_not_need_the_service_that_failed(client, companion, clock, adapters):
+    """Switched off since, the old backend used to refuse the retry; now the next one makes the picture."""
+    local, failed = failed_on_comfy(client, clock, adapters)
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    ok(client.put(f"/api/images/backends/{local['id']}", json={'enabled': False}))
+    again = ok(client.post(f"/api/images/jobs/{failed['id']}/retry"))
+    assert again['status'] == 'queued' and again['backend_id'] == hosted['id']
+    drain(client)
+    assert ok(client.get(f"/api/images/jobs/{again['id']}"))['status'] == 'completed'
+
+
+def test_a_retry_takes_the_backend_style_of_where_it_lands(client, companion, clock, adapters):
+    _local, failed = failed_on_comfy(client, clock, adapters)
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k',
+                         style='Anime illustration, clean line art')
+    ok(client.post(f"/api/images/backends/{hosted['id']}/move", json={'position': 0}))
+    ok(client.post(f"/api/images/jobs/{failed['id']}/retry"))
+    drain(client)
+    sent = adapters['hosted'].requests[0].prompt
+    assert failed['prompt'].startswith(prompts.DEFAULT_STYLE)
+    assert sent.startswith('Anime illustration, clean line art of a fictional')
+
+
+def test_an_nsfw_retry_still_goes_only_where_nsfw_may_go(client, companion, clock, adapters):
+    """The main service is a safe-only API: a request marked NSFW passes it by, on a retry as the first time (F6)."""
+    local, failed = failed_on_comfy(client, clock, adapters, marked_nsfw=True)
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    ok(client.post(f"/api/images/backends/{hosted['id']}/move", json={'position': 0}))
+    again = ok(client.post(f"/api/images/jobs/{failed['id']}/retry"))
+    assert again['classification'] == 'nsfw' and again['backend_id'] == local['id']
+    assert 'accept NSFW only' in again['routing_reason']
+    drain(client)
+    assert adapters['hosted'].requests == [] and len(adapters['comfyui'].requests) == 2
+    ok(client.put(f"/api/images/backends/{local['id']}", json={'enabled': False}))
+    refused = ok(client.post(f"/api/images/jobs/{failed['id']}/retry"))
+    assert refused['status'] == 'failed' and refused['error_code'] == 'no_local_backend'
+    drain(client)
+    assert adapters['hosted'].requests == []
+
+
+def test_a_retry_stays_within_the_backends_this_world_draws_with(client, companion, clock, adapters):
+    local, failed = failed_on_comfy(client, clock, adapters)
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    ok(client.post(f"/api/images/backends/{hosted['id']}/move", json={'position': 0}))
+    ok(client.put('/api/images/world', json={'backend_ids': [local['id']]}))
+    assert ok(client.post(f"/api/images/jobs/{failed['id']}/retry"))['backend_id'] == local['id']
+
+
+def test_a_retry_on_a_backend_the_user_picks_stays_there(client, companion, clock, adapters):
+    local, failed = failed_on_comfy(client, clock, adapters)
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    ok(client.post(f"/api/images/backends/{hosted['id']}/move", json={'position': 0}))
+    same = ok(client.post(f"/api/images/jobs/{failed['id']}/retry", json={'backend_id': local['id']}))
+    assert same['backend_id'] == local['id'] and same['prompt'] == failed['prompt']
+    assert same['routing_reason'].endswith('chosen by you')
+
+
 def test_each_backend_can_have_its_own_style(client, companion, clock, adapters):
     """A backend's own style starts its prompts in place of the general one; a backend without one
     uses the general style, also when a request falls back to it from one that has its own."""

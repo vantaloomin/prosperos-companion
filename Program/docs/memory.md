@@ -185,6 +185,7 @@ People in the user's life, What the companion said about themselves, Timelines).
 | Area | Files | Notes |
 | --- | --- | --- |
 | Context builder | `companion/memory/context.py` | `RECENT_MESSAGES` 20, `RECALL_LIMIT` 8, `RECENT_EVENTS` 5. `HEADINGS` writes sections by how often they change, so the start of the prompt stays cacheable. |
+| Token count | `companion/memory/budget.py`, `token_rates` | Three bytes a token until the model's service reports its count; then the lowest of the last 20 figures, less 5%, steady within 2%. |
 | Semantic recall | `providers/embeddings.py`, `providers/builtin_recall.py`, `memory_vectors` | Vectors keyed by owner, model and text digest. Two-second limit on the query; batches at maintenance priority. |
 | Time recall | `companion/memory/time_recall.py` | Same date rules as formation. Idea from Kitzkatz/memoria (MIT), no code copied. |
 | Looking back | `companion/memory/look_back.py` | `[[recall: words]]` held back by `Lookout`; at most two model calls; a model that asks too often stops being offered it. |

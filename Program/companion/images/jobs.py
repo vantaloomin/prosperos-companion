@@ -133,7 +133,10 @@ def insert(connection, timestamp, post_id, trigger, retry_of, inputs, classifica
 
 def retry(database, job_id, current_settings=False, backend_id=None) -> dict:
     """Retry keeps the original inputs; choosing current settings or another backend rebuilds
-    them (F4, F5). Either way the request is classified again before dispatch (F6)."""
+    them (F4, F5). Either way the request is classified and routed again before dispatch (F6), so it goes
+    to the main image service as it is now (the first in the user's order that may take it), not to
+    whichever backend took it the first time (Vanta, 2026-12-09): that one may have been a fallback, or
+    switched off or moved down since. Only a backend the user picks for the retry is kept."""
     with database.connect() as connection:
         job = one(connection, 'SELECT * FROM image_jobs WHERE id=?', (job_id,))
         inputs = decode(job['inputs'])
@@ -147,7 +150,7 @@ def retry(database, job_id, current_settings=False, backend_id=None) -> dict:
     if stale:
         raise DomainError('The event changed after this image was requested, so the original request no longer '
                           'matches it. Retry with current settings instead.', 409, 'stale_inputs')
-    return enqueue(database, job['post_id'], 'retry', backend_id=job['backend_id'], inputs=inputs, retry_of=job_id)
+    return enqueue(database, job['post_id'], 'retry', backend_id=backend_id, inputs=inputs, retry_of=job_id)
 
 
 def select(database, job_id) -> dict:

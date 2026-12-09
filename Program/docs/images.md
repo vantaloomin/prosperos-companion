@@ -284,6 +284,12 @@ seed where the backend takes one, the output size and usage.
 - Retry repeats the original inputs. Choosing current settings, or a different backend, rebuilds
   them. If an event changed since, retrying the original is refused (M3) and a queued job for it
   is cancelled at dispatch.
+- A retry is routed again like a new request, so it goes to the main image service as it is now:
+  the first backend in the user's order that this world draws with and that may take the request.
+  It does not go back to whichever backend took it the first time, which may have been a fallback,
+  or switched off or moved down since; the backend's own style is swapped in where it lands. This
+  covers Retry in the Feed and Image details, and a chat photo tried again. Only a `backend_id`
+  sent with the retry keeps it on one backend.
 - Fallback to the next eligible backend after a failure is off by default.
 - After a restart, queued and running jobs become `interrupted`; nothing resumes on its own.
 - Automatic images (off by default) need background activity on and no pause. They cover single
