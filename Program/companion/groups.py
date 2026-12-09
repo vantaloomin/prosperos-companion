@@ -53,7 +53,7 @@ from companion.database import identifier, many, one, optional, settings
 from companion.errors import DomainError, require
 from companion.life import reactions
 from companion.memory import closeness, context, pairs
-from companion.memory.budget import token_estimate
+from companion.memory.budget import counting, token_estimate
 from companion.providers.chat import INCOMPLETE
 from companion.providers.scheduling import CONVERSATION
 from companion.text_models import CHAT, config_for, default_name, key_for, reply_config
@@ -575,6 +575,12 @@ def prompt(connection, group: dict, companion: dict, stay: dict, now, config: di
            query: str, turn: str | None = None) -> dict:
     """One speaker's request: the shared part, then their private sections, then the turn (by default, their
     next message; a group starting a conversation passes its own)."""
+    with counting(connection, config):  # By the model's own token count (companion/memory/budget.py).
+        return counted_prompt(connection, group, companion, stay, now, config, until_seq, query, turn)
+
+
+def counted_prompt(connection, group: dict, companion: dict, stay: dict, now, config: dict, until_seq: int,
+                   query: str, turn: str | None) -> dict:
     budget = config['context_tokens'] - config['max_output_tokens']
     earlier = visible(connection, group['id'], stay['member'], until_seq)
     previous = earlier[-2]['created_at'] if len(earlier) > 1 else None
@@ -602,7 +608,8 @@ def guest_prompt(connection, group: dict, stay: dict, now, config: dict, until_s
     """A guest's request (companion/group_guests.py): the same shared part, then their rule-made sheet in place of a
     companion's 1:1 sections, and the same group section with how they feel about each member and what they know."""
     budget = config['context_tokens'] - config['max_output_tokens']
-    shared, _trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now)
+    with counting(connection, config):
+        shared, _trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now)
     found = group_guests.sheet(connection, stay, now)
     require(found is not None, f"{stay['name']} isn't around any more.", 404)
     own = '\n'.join((prompt_library.text(connection, 'chat-character', name=stay['name'],
