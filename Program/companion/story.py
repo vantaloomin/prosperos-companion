@@ -31,6 +31,7 @@ from companion import (
     story_forget,
     story_homes,
     story_moments,
+    story_partings,
     story_people,
     story_plans,
     story_private,
@@ -398,8 +399,13 @@ def story(database) -> dict:
     with database.connect() as connection:
         view = scene(connection, database.clock.now())
         # Each line with its chapter and the time on its city's clock (companion/story_chapters.py).
-        return {'scene': scene_view(view), **story_chapters.dated(connection, messages(connection), view),
-                'people': people(connection, view), 'companions': companions(connection, view),
+        # Who comes along when the user goes somewhere else (companion/story_partings.py), for "Go somewhere else".
+        shown = scene_view(view) | {'with_you': story_partings.with_you(connection, view)}
+        together = {item['id'] for item in shown['with_you']}
+        return {'scene': shown, **story_chapters.dated(connection, messages(connection), view),
+                'people': people(connection, view),
+                # `with_you`: someone here the user can part ways with (their card in People you know).
+                'companions': [item | {'with_you': item['id'] in together} for item in companions(connection, view)],
                 # The people just forgotten, while that can be taken back (companion/story_forget.py).
                 'forgotten': story_forget.undoable(connection),
                 'ready': config_for(connection, JOB) is not None, 'can_switch': current(connection) is not None}
@@ -470,7 +476,18 @@ def find(database, key: str) -> dict:
     doing = f" ({person['doing']})" if person.get('doing') else ''
     require(place is not None and (not place['id'].startswith('~') or story_homes.host_id(place['id'])),
             f"{person['name'].split()[0]} isn't anywhere you can go right now{doing}.", 409)
+    if key.startswith('companion:'):
+        rejoin(database, person['id'])
     return move(database, place['city_id'], place['id'])
+
+
+def rejoin(database, companion_id: str) -> None:
+    """Going to someone the user parted ways with (companion/story_partings.py) has them in the scene again, also
+    when they never left the place the story is at."""
+    with database.connect(write=True) as connection:
+        if story_partings.back(connection, companion_id):
+            view = scene(connection, database.clock.now())
+            story_cast.sync(connection, add, view['companions'], database.now(), scene_row(connection), view['place']['id'])
 
 
 def for_chat(connection, companion: dict, now: datetime) -> dict:
@@ -503,11 +520,14 @@ def play(database, outing_id: str) -> dict:
             data = None
         place = story_plans.at(connection, companion, plan, data)
     require(place is not None, "This plan isn't somewhere your story can go.", 409)
-    return move(database, data['id'], place['id'])
+    # Whoever else the user was with stays where they were: the plan is with its own people.
+    return move(database, data['id'], place['id'], [])
 
 
-def move(database, city_id: str, place_id: str | None) -> dict:
-    """Go somewhere else: another place in this city, or another city (its opening place unless one is named)."""
+def move(database, city_id: str, place_id: str | None, coming: list[str] | None = None) -> dict:
+    """Go somewhere else: another place in this city, or another city (its opening place unless one is named).
+    Whoever the user is with comes along (companion/story_partings.py): the rules' pick, or `coming` when the user
+    chose who (companion ids)."""
     with database.connect(write=True) as connection:
         data = city_data(connection, city_id)
         place = place_of(connection, data, place_id) if place_id else opening_place(data)
@@ -517,26 +537,49 @@ def move(database, city_id: str, place_id: str | None) -> dict:
         away = row['city_id'] == data['id'] and walked(
             connection, data, place_of(connection, data, row['place_id']))['id'] != place['id']
         if row != {'city_id': data['id'], 'place_id': place['id']} or away:
-            connection.execute(
-                'INSERT INTO story_scene (id, city_id, place_id, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO '
-                'UPDATE SET city_id=excluded.city_id, place_id=excluded.place_id, updated_at=excluded.updated_at',
-                (data['id'], place['id'], database.now()))
-            where = {'city_id': data['id'], 'place_id': place['id']}
-            add(connection, database.now(), 'scene', arrival(data, place), where)
-            # Whoever was with them stays behind; a companion who is at the new place is there when they walk in.
-            story_visits.close_all(connection, database.clock.now())  # Their time together ends here.
-            story_cast.leave(connection)
-            story_cast.sync(connection, add, scene(connection, database.clock.now())['companions'], database.now(), where)
+            go(connection, database, row, data, place, coming)
     return story(database)
 
 
-def arrival(data: dict, place: dict) -> str:
+def go(connection, database, row: dict, data: dict, place: dict, coming: list[str] | None) -> None:
+    """The move itself: the story's own lines for it, who comes along and who is left where they were."""
+    now, stamped = database.clock.now(), database.now()
+    bring, apart = story_partings.choice(connection, scene(connection, now), data['id'], coming)
+    for item in apart:  # The user chose to go on without them.
+        add(connection, stamped, story_cast.NOTE, story_partings.PARTED.format(name=item['name']), row,
+            speaker=item['id'], name=item['name'])
+    connection.execute(
+        'INSERT INTO story_scene (id, city_id, place_id, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO '
+        'UPDATE SET city_id=excluded.city_id, place_id=excluded.place_id, updated_at=excluded.updated_at',
+        (data['id'], place['id'], stamped))
+    where = {'city_id': data['id'], 'place_id': place['id']}
+    arrived = add(connection, stamped, 'scene', arrival(data, place, bring), where)
+    story_visits.close_all(connection, now)  # Their time together at the last place ends here.
+    # Whoever comes along is with them still; a companion who is at the new place is there when they walk in.
+    story_partings.leave(connection, bring)
+    view = scene(connection, now)
+    story_cast.sync(connection, add, view['companions'], stamped, where, place['id'])
+    story_visits.arrived(connection, arrived, view, {item['id'] for item in bring}, now)
+
+
+def arrival(data: dict, place: dict, bring: list[dict] | None = None) -> str:
     """The story's own line for a place picked: "You arrive at Lupa, Fells Point, Baltimore.", or "You're home."
-    (Iris, 2026-11-26: the header says where)."""
-    hood = townsfolk.neighborhood_name(data, place['neighborhood'])
+    (Iris, 2026-11-26: the header says where). With someone coming along: "You and Mira arrive at Lupa, Fells
+    Point, Baltimore.", "You and Mira arrive home." (Iris, 2026-12-09)."""
+    hood, who = townsfolk.neighborhood_name(data, place['neighborhood']), story_partings.names(bring or [])
     if place.get('host'):  # "You arrive at Sett's place, Fells Point."
-        return f"You arrive at {place['name']}, {hood}."
-    return "You're home." if place.get('home') else f"You arrive at {place['name']}, {hood}, {data['name']}."
+        return f"{who} arrive at {place['name']}, {hood}."
+    if place.get('home'):
+        return f'{who} arrive home.' if bring else "You're home."
+    return f"{who} arrive at {place['name']}, {hood}, {data['name']}."
+
+
+def part(database, companion_id: str) -> dict:
+    """Part ways with a companion in the scene and stay put (companion/story_partings.py)."""
+    with database.connect(write=True) as connection:
+        view = scene(connection, database.clock.now())
+        story_partings.part(connection, add, view, companion_id, scene_row(connection), database.clock.now(), database.now())
+    return story(database)
 
 
 def clear(database) -> dict:
@@ -547,6 +590,7 @@ def clear(database) -> dict:
         story_visits.close_all(connection, database.clock.now())
         connection.execute('DELETE FROM story_messages')
         connection.execute('DELETE FROM story_chapters')
+        connection.execute('DELETE FROM story_parted')
         story_cast.leave(connection)
     return story(database)
 
@@ -789,7 +833,7 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
         user = optional(connection, 'SELECT * FROM story_messages WHERE client_id=?', (client_id,))
         if user is None:
             where, view = scene_row(connection), scene(connection, database.clock.now())
-            story_cast.sync(connection, add, view['companions'], database.now(), where)
+            story_cast.sync(connection, add, view['companions'], database.now(), where, view['place']['id'])
             story_again.let_go(connection)  # The story goes on from the reply showing: the other tellings go.
             user = add(connection, database.now(), 'user', text, where, client_id=client_id, hidden=hidden)
             story_private.mark(connection, user, view)  # Who a whisper was for stays on the line.
@@ -806,10 +850,15 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
 
 def left_behind(connection, view: dict, user: dict, now: datetime) -> None:
     """A line that walks the user somewhere else and says they part ("I say goodnight and walk home") leaves whoever
-    was with them where they were, as picking a place does. Without it a companion they are talking with comes along."""
-    if view['companions'] and scene_now.parts(user['text']) and place_now(connection)[1]['id'] != view['place']['id']:
-        story_visits.close_all(connection, now)
-        story_cast.leave(connection)
+    was with them where they were, as going on without them by the picker does; with several there, the ones the
+    parting names (companion/story_partings.py). Without it a companion they are talking with comes along."""
+    if not view['companions'] or place_now(connection)[1]['id'] == view['place']['id']:
+        return
+    left = {item['id'] for item in story_partings.left_by(user['text'], view['companions'])}
+    for visit in story_visits.open_visits(connection):
+        if visit['companion_id'] in left:
+            story_visits.close(connection, visit, now)
+    story_cast.leave(connection, sorted(left))
 
 
 def exchange(user: dict, found: list[dict]) -> dict:

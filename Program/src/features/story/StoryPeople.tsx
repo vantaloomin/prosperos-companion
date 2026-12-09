@@ -11,11 +11,13 @@ interface Props {
   go: (view: View) => void; onFind: (key: string) => void
   /** Says a line in the story for the user (asking someone out). */
   onSay: (line: string) => void; busy: boolean
+  /** Parts ways with a companion who is here, staying put (companion/story_partings.py). */
+  onPart: (companionId: string) => void
 }
 
 /** The people the user can go to in the story: their companions, by where their day has them now, then everyone
  * they have met in it (theirs alone, not the companion's). */
-export function StoryPeople({ people, companions, city, canSwitch, go, onFind, onSay, busy }: Props) {
+export function StoryPeople({ people, companions, city, canSwitch, go, onFind, onSay, busy, onPart }: Props) {
   const starting = useStartWith(go)
   const words = useEraWords()
   if (!people.length && !companions.length) return null
@@ -28,8 +30,11 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
           <li key={companion.key}>
             <p><strong>{companion.name}</strong></p>
             <p className="subtle">{companionLine(companion, city)}</p>
-            {/* Not here: go to them when the story can, or text them. Here, you are face to face. */}
-            {!companion.here && <div className="form-actions">
+            {/* Not here: go to them when the story can, or text them. Here, you are face to face: someone you are
+              * with can be parted from, and someone you have not said a word to has nothing to part from (Iris). */}
+            {companion.here ? companion.with_you && <div className="form-actions">
+              <button type="button" className="text-button" disabled={busy} onClick={() => onPart(companion.id)}>Part ways with {companion.name}</button>
+            </div> : <div className="form-actions">
               {companion.place && <button type="button" className="text-button" onClick={() => onFind(companion.key)}>Go to {companion.name}</button>}
               <button type="button" className="text-button" onClick={() => go(`chat/${companion.id}`)}>{say(words, 'message_to', companion.name)}</button>
             </div>}

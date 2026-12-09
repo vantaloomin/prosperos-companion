@@ -3235,3 +3235,12 @@ CREATE TABLE IF NOT EXISTS story_forgotten (
   swipe TEXT,
   forgotten_at TEXT NOT NULL
 );
+
+-- Parting ways in the Story (companion/story_partings.py): a companion the user parted from while staying at
+-- `place_id`. They are out of the scene there, whatever their own day says, until the user goes somewhere else, goes to
+-- them, or the scene has gone quiet.
+CREATE TABLE IF NOT EXISTS story_parted (
+  companion_id TEXT PRIMARY KEY,
+  place_id TEXT NOT NULL,
+  parted_at TEXT NOT NULL
+);

@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, toldAgain, tellings, whereText, writingText } from './storyText'
+import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
 import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
@@ -129,7 +129,8 @@ export function Story({ go }: { go: (view: View) => void }) {
         <h1 id="story-heading">Story</h1>
         <SceneBar scene={story.data.scene} onMap={() => go(`map/${encodeURIComponent(story.data.scene.place.id)}`)} onMove={(body) => run(null, () => api<StoryData>('/story/scene', body, 'PUT').then(update))} />
         <StoryPeople people={story.data.people} companions={story.data.companions} city={story.data.scene.city.name} canSwitch={story.data.can_switch} go={go}
-          onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy} />
+          onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy}
+          onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
       </header>
       {!story.data.ready && <div className="story-notice"><Notice action={<button type="button" className="text-button" onClick={() => go('settings/models')}>Open Models</button>}>
         Add a text model in Settings &gt; Models to tell the story.</Notice></div>}
@@ -164,7 +165,7 @@ function Opening({ at, story, busy, onStart }: { at: 'top' | 'bottom'; story: St
   )
 }
 
-function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => void; onMove: (body: { city_id: string; place_id?: string }) => Promise<void> }) {
+function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => void; onMove: (body: MoveTo) => Promise<void> }) {
   const [moving, setMoving] = useState(false)
   return (
     <div className="story-scene">
@@ -183,18 +184,35 @@ function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => vo
   )
 }
 
-interface GoProps { scene: StoryScene; onDone: () => void; onMove: (body: { city_id: string; place_id?: string }) => Promise<void> }
+type MoveTo = { city_id: string; place_id?: string; coming?: string[] }
+interface GoProps { scene: StoryScene; onDone: () => void; onMove: (body: MoveTo) => Promise<void> }
 
 /** Going somewhere else: home in one press, first and apart (Iris, 2026-11-26), then a city and a place in it. The
- * story also follows what the user writes (companion/life/scene_now.py). */
+ * story also follows what the user writes (companion/life/scene_now.py). While the user is with someone, one row
+ * says who comes along: the app's pick, which a tick changes, and each one who is coming has their own home beside
+ * Go home (companion/story_partings.py; Iris, 2026-12-09). With nobody along the form is as it was. */
 function GoElsewhere({ scene, onDone, onMove }: GoProps) {
   const cities = useQuery({ queryKey: ['world-cities'], queryFn: () => api<CitySummary[]>('/world/cities') })
   const [place, setPlace] = useState(scene.place.id)
+  const [changed, setChanged] = useState<Record<string, boolean>>({})
   const home = goHome(scene)
   const here = homeChoice(scene)
+  const along = comingAlong(scene.with_you, changed)
+  const stays = staysText(scene.with_you)
+  const theirs = along.filter((item) => item.ticked && item.home)
+  // Who comes is said only when there is someone to say it of: any other move is the app's pick.
+  const go = (to: { city_id: string; place_id?: string }) => void onMove(along.length ? { ...to, coming: along.filter((item) => item.ticked).map((item) => item.id) } : to).then(onDone)
   return (
     <div className="story-go form-actions">
-      {home && <div className="story-go-home"><button type="button" className="button" onClick={() => void onMove(home).then(onDone)}><Home aria-hidden="true" />Go home</button></div>}
+      {!!along.length && <div className="story-coming" role="group" aria-labelledby="story-coming-label">
+        <span id="story-coming-label">Coming with you:</span>
+        {along.map((item) => <label key={item.id}><input type="checkbox" checked={item.ticked} onChange={(event) => setChanged({ ...changed, [item.id]: event.target.checked })} /> {item.name}</label>)}
+      </div>}
+      {stays && <p className="story-stays subtle">{stays}</p>}
+      {(home || !!theirs.length) && <div className="story-go-home">
+        {home && <button type="button" className="button" onClick={() => go(home)}><Home aria-hidden="true" />Go home</button>}
+        {theirs.map((item) => <button key={item.id} type="button" className="button" onClick={() => go(item.home!)}><Home aria-hidden="true" />Go to {item.home!.name}</button>)}
+      </div>}
       <label>City
         <select value={scene.city.id} onChange={(event) => void onMove({ city_id: event.target.value })}>
           <CityOptions cities={cities.data ?? [scene.city]} />
@@ -212,7 +230,7 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
             </optgroup>))}
         </select>
       </label>
-      <button type="button" className="button primary" onClick={() => void onMove({ city_id: scene.city.id, place_id: place }).then(onDone)}>Go</button>
+      <button type="button" className="button primary" onClick={() => go({ city_id: scene.city.id, place_id: place })}>Go</button>
       <button type="button" className="text-button" onClick={onDone}>Stay here</button>
     </div>
   )
