@@ -304,6 +304,14 @@ on, after formation and indexing (`POST /api/memory/consolidate` runs it on dema
   of their words are proposed for merging; nothing merges until the user accepts. Accepting keeps
   the newer one with both sets of sources and makes the older one history (`merged_into_id`), so
   deleting either deletes both. A declined proposal is not made again.
+- **Housekeeping.** `companion/memory/housekeeping.py` runs with the rule-built upkeep of the world
+  (`LifeEngine.spread_news`), after plans settle. A temporary circumstance with no end of its own and
+  no pin ends 14 days after it was last said: it stays in Memories as "No longer current" and leaves
+  the prompt. The same words in a later message move "last said" on (`records.insert`). Two current
+  facts about the user under the same subject and about the same person merge without a proposal
+  when the later one has every word of the earlier (two or more) or they share three quarters of
+  their words; the later stays with both sets of sources and the earlier one's pin. Anything less
+  alike is left to the proposals, and shared moments and plans never merge on their own.
 - **Resurfacing.** An item recalled in two of the last six replies comes back only when the user's
   own words match it, so a semantic near-match cannot keep repeating the same anecdote, while a
   direct question still finds it.
