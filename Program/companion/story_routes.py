@@ -17,6 +17,8 @@ class StoryMessage(Input):
 class StoryScene(Input):
     city_id: str = Field(min_length=1, max_length=80)
     place_id: str | None = Field(None, min_length=1, max_length=80)
+    # The companions who come along, when the user chose (companion/story_partings.py); left out, rules pick.
+    coming: list[str] | None = Field(None, max_length=50)
 
 
 @router.get('')
@@ -36,7 +38,17 @@ def visits(request: Request):
 
 @router.put('/scene')
 def move(request: Request, body: StoryScene):
-    return story.move(request.app.state.database, body.city_id, body.place_id)
+    return story.move(request.app.state.database, body.city_id, body.place_id, body.coming)
+
+
+class StoryParting(Input):
+    companion_id: str = Field(min_length=1, max_length=80)
+
+
+@router.post('/part')
+def part(request: Request, body: StoryParting):
+    """Part ways with a companion in the scene and stay put (companion/story_partings.py)."""
+    return story.part(request.app.state.database, body.companion_id)
 
 
 class StoryPerson(Input):

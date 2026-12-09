@@ -3213,3 +3213,12 @@ CREATE TABLE IF NOT EXISTS story_moments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS story_moments_scene ON story_moments(companion_id, scene_key);
+
+-- Parting ways in the Story (companion/story_partings.py): a companion the user parted from while staying at
+-- `place_id`. They are out of the scene there, whatever their own day says, until the user goes somewhere else, goes to
+-- them, or the scene has gone quiet.
+CREATE TABLE IF NOT EXISTS story_parted (
+  companion_id TEXT PRIMARY KEY,
+  place_id TEXT NOT NULL,
+  parted_at TEXT NOT NULL
+);

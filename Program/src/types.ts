@@ -2079,6 +2079,14 @@ export interface StoryScene {
   companions: { id: string; name: string }[]
   /** The plan being played here (companion/story_plans.py): the companion came with the user, on purpose. */
   plan: StoryPlan | null
+  /** The companions the user is with, for "Go somewhere else…" (companion/story_partings.py). */
+  with_you?: StoryWith[]
+}
+/** Someone the user is with in the scene: `coming` is the app's pick of whether they come along when the user goes
+ * somewhere else, `working` someone at work here, who stays, and `home` their own home when the story can go there. */
+export interface StoryWith {
+  id: string; name: string; coming: boolean; working: boolean
+  home: { city_id: string; place_id: string; name: string } | null
 }
 /** A plan with a companion under way somewhere the story can go: `what` reads after "for" ("dinner"), `until` is
  * '21:00', `people` are who it is with besides the two of them, `storyline` marks one a storyline booked. */
@@ -2109,6 +2117,9 @@ export interface StoryChapter { number: number; local_time: string; by?: 'asked'
 /** A companion as the Story has them now: in the scene (`here`), somewhere the story can go (`place`), or neither. */
 export interface StoryCompanion {
   key: string; id: string; name: string; main: boolean; here: boolean; doing: string; city: string | null
+  /** Here and with the user (they have talked, are on a plan, or came along): the user can part ways with them
+   * (companion/story_partings.py). */
+  with_you?: boolean
   place: { id: string; name: string; city_id: string } | null
   /** Their plan with the user under way, at `place` (companion/story_plans.py). */
   plan: StoryPlan | null

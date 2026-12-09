@@ -477,6 +477,11 @@ ADDED_COLUMNS = (
     # A plan played in the Story (companion/story_plans.py): the outing a visit was part of. It leaves its own memory,
     # so the visit adds none.
     ('story_visits', 'outing_id', 'TEXT'),
+    # Coming along in the Story (companion/story_partings.py): the place a companion in the scene was last at with the
+    # user, and whether they came to it with the user rather than by their own day.
+    ('story_cast', 'place_id', 'TEXT'),
+    ('story_cast', 'along', 'INTEGER NOT NULL DEFAULT 0'),
+    ('story_visits', 'along', 'INTEGER NOT NULL DEFAULT 0'),
     # Said about themselves in a Story scene (companion/story_said.py): the scene line and the timeline, for a fact
     # with no chat message.
     ('self_facts', 'story_message_id', 'TEXT'),
