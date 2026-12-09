@@ -4,6 +4,8 @@
 >
 > **Amendments.** 2026-10-07: memory became opt-out (M7): automatic extraction, sensitive memory and model-found facts start on and save without review, each can be turned off, and everything stays inspectable and deletable on the Memories page. 2026-10-05: emotional traits such as jealousy, guilt over absence and possessiveness became opt-in character traits chosen in character creation (Product purpose, C1, M4, notifications and the absence acceptance row), replacing the earlier blanket ban on guilt and absence reactions.
 
+> **Amendment (2026-12-09).** A picture made again goes to the main image service, per Vanta's direction: a retry is routed again to the first eligible backend in the user's order instead of the backend that took it the first time. Changed: F5.
+
 > **Amendment (2026-10-05).** Image generation now supports local, Codex/ChatGPT subscription and hosted API backends with content routing, per Vanta's direction in the project. Changed: the confirmed-direction table, the Feasibility stage, F3 and F5 to F9, the LoRA section's closing note, compute and job control, the acceptance matrix and the decisions table. The rest of the draft is unchanged.
 
 > **Amendment (2026-10-05).** Added *World data requirements* (W1–W6), per Vanta's direction that the companion's world be generated programmatically from knowledge bases of real cities rather than by the model.
@@ -238,7 +240,7 @@ The Memories view must let the user inspect the remembered statement, its subjec
 | Codex/ChatGPT subscription | The Codex CLI's built-in image generation, under the rules of the Darling Blades flow (F8) | OpenAI, under the user's own ChatGPT login | Text description only; no LoRA, reference image or edit input |
 | Hosted image API | OpenRouter image models, Google image models (F9) | The provider's service, with the user's own API key | Whatever the specific provider/model accepts; never a LoRA unless that provider verifiably supports the adapter |
 
-Every backend is optional and off until configured; text chat and the text feed never depend on one. The user orders the enabled backends for ordinary requests. Automatic fallback to the next backend after a failure is a separate opt-in, and a fallback target must itself be eligible under F6. Backend, provider, model and identity method are shown with each image and in its job details, so a prompt-only image is not presented as using the adopted LoRA. A retry or regeneration on a different backend counts as choosing current settings under F4.
+Every backend is optional and off until configured; text chat and the text feed never depend on one. The user orders the enabled backends for ordinary requests. Automatic fallback to the next backend after a failure is a separate opt-in, and a fallback target must itself be eligible under F6. Backend, provider, model and identity method are shown with each image and in its job details, so a prompt-only image is not presented as using the adopted LoRA. A retry or regeneration on a different backend the user picks counts as choosing current settings under F4. A retry with no backend picked is routed again to the first eligible backend in the user's order, with its original inputs, rather than to the backend that took it the first time.
 
 **F6 Content routing.** Every image request is classified before any dispatch, and routing follows the result:
 

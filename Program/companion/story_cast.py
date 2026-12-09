@@ -28,7 +28,7 @@ from companion.images import places
 from companion.life import pacing
 from companion.life import pronouns as words
 from companion.memory import context
-from companion.memory.budget import token_estimate
+from companion.memory.budget import counting, token_estimate
 from companion.world import catalog, looks, newcomers, townsfolk
 
 ACTIVE = True
@@ -367,6 +367,11 @@ def prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -
     their notes, so no two turns began alike and a service that reuses the start of a prompt (Claude's API by its
     marks, a local model by itself) read the whole of it again for every line (real-model run of 1.5.2: 22 of 26
     companion turns reused nothing; A/B 2026-11-27)."""
+    with counting(connection, config):  # By the model's own token count (companion/memory/budget.py).
+        return counted_prompt(connection, view, item, config, user, seen)
+
+
+def counted_prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -> dict:
     from companion import story_moments, story_visits  # Imported here: they read this module.
     budget = config['context_tokens'] - config['max_output_tokens']
     rows = visible(connection, item['id'])

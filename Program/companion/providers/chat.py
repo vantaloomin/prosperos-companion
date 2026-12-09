@@ -8,11 +8,12 @@ reply (its `finish_reason`) rather than an error, and Codex CLI runs through the
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
 from companion.errors import DomainError, require
+from companion.memory.budget import sent_bytes
 from companion.providers import balance, efforts
 from companion.providers.builtin_chat import RESOURCE_GROUP as BUILTIN_CHAT
 from companion.providers.claude_code import ClaudeCodeProvider
@@ -143,8 +144,12 @@ class Completion:
     has_text: bool = False
     reasoning: bool = False
     finish_reason: str | None = None
+    # What the service counted, as it reported it: Claude's API says the request's tokens when the reply starts and
+    # the reply's when it ends, so the parts are put together.
+    usage: dict = field(default_factory=dict)
 
     def observe(self, chunk: Chunk):
+        self.usage.update(chunk.usage or {})
         self.completed = self.completed or chunk.done or bool(chunk.finish_reason)
         self.has_text = self.has_text or bool(chunk.text.strip())
         self.reasoning = self.reasoning or chunk.reasoning
@@ -176,6 +181,9 @@ class ChatProvider:
         self.learned_effort = None
         # Told when a model ran out of reply room while reasoning, so its profile remembers past a restart: (config).
         self.learned_thinking = None
+        # Told what the service counted for each request, so prompts are sized by the model's own token count
+        # (companion/memory/budget.py `learn`): (config, bytes of text sent, usage as reported).
+        self.learned_tokens = None
 
     async def builtin_address(self, config: dict) -> dict:
         """The built-in chat profile asks the server where it runs now, starting it on the first reply."""
@@ -230,10 +238,14 @@ class ChatProvider:
     async def ask(self, client, config, key, system, messages) -> AsyncIterator[Chunk]:
         path, body = REQUESTS[config['provider']](config, system, messages)
         body = {**body, **await self.prompts.prepare(client, config, system)}
-        async for chunk in self.request(client, config, key, path, body):
+        usage = {}
+        async for chunk in self.request(client, config, key, path, body, usage):
             yield chunk
+        if self.learned_tokens and usage:
+            self.learned_tokens(config, sent_bytes(system, messages), usage)
 
-    async def request(self, client, config, key, path, body) -> AsyncIterator[Chunk]:
+    async def request(self, client, config, key, path, body, usage: dict) -> AsyncIterator[Chunk]:
+        """`usage` is filled with what the service says it counted for the request that gave the reply."""
         url = config['base_url'] + path
         if config['provider'] == 'kobold':
             response = await client.post(url, headers=headers_for(config, key), json=body)
@@ -268,6 +280,7 @@ class ChatProvider:
             # It also cuts replies short after some text, which can't be asked again once shown: from now on this
             # model is asked to think less from the start.
             self.learn_thinking(config, model)
+        usage.update(completion.usage)
         completion.validate()
 
     def learn_thinking(self, config: dict, model: tuple) -> None:

@@ -352,6 +352,23 @@ NOTE_OPEN = '[Notes from the app for your reply. The user did not write these an
 NOTE_CLOSE = "[End of notes. The user's message:]"
 
 
+def heading_cost(section: str) -> int:
+    """What a section costs before its first line: its heading, as `render` writes it."""
+    heading = HEADINGS.get(section) or NOW.get(section)
+    return token_estimate(f'\n\n## {heading}\n') if heading else 0
+
+
+def opening_cost(section: str, begun) -> int:
+    """What the first line of a section adds besides itself: the section's heading, and for the first of this
+    reply's notes the lines the notes stand between. Headings used to go uncounted, and a full context sent more
+    than it had reckoned: about 700 tokens of an 8,000 token prompt on a tester's world (2026-12-07,
+    /mnt/project-files/companion-small-context/ab/report.md)."""
+    if section in begun:
+        return 0
+    around = section in NOW and not any(other in NOW for other in begun)
+    return heading_cost(section) + (token_estimate(f'{NOTE_OPEN}\n{NOTE_CLOSE}\n') if around else 0)
+
+
 @dataclass
 class Packet:
     budget: int
@@ -370,11 +387,12 @@ class Packet:
     offers: list = field(default_factory=list)
 
     def require(self, section, identity, text):
-        self.used += token_estimate(text)
+        cost = token_estimate(text) + opening_cost(section, self.sections)
+        self.used += cost
         if self.used > self.budget:
             raise DomainError('Required character guidance and boundaries do not fit the model context. '
                               'Increase the context allowance or shorten them.', 422, 'context_limit')
-        self.offers.append(packing.Offer(section, identity, text, token_estimate(text), len(self.offers), True))
+        self.offers.append(packing.Offer(section, identity, text, cost, len(self.offers), True))
         self.place(section, identity, text)
 
     def offer(self, section, identity, text, rank: tuple | None = None) -> bool:
@@ -384,12 +402,15 @@ class Packet:
             return False
         cost = token_estimate(text)
         self.offers.append(packing.Offer(section, identity, text, cost, len(self.offers), rank=rank))
+        cost += opening_cost(section, self.sections)
         if self.used + cost > self.budget:
             self.omitted.setdefault(section.rstrip('+'), []).append(identity)
             return False
         self.used += cost
         self.place(section, identity, text)
         return True
+
+    heading = staticmethod(heading_cost)
 
     def place(self, section, identity, text):
         self.sections.setdefault(section, []).append(text)
@@ -1172,7 +1193,11 @@ def own_room(connection, companion, now: datetime, budget: int, group: dict) -> 
     adult = sides.adult_lines(connection, companion, [], group, None, family)
     with families.family_reply(family):
         parts = required_parts(connection, companion, now, (boundaries, []), group, adult)
-    return sum(token_estimate(text) for _section, _identity, text in parts) + int(budget * OWN_SHARE)
+    begun, needed = set(), 0
+    for section, _identity, text in parts:
+        needed += token_estimate(text) + opening_cost(section, begun)
+        begun.add(section)
+    return needed + int(budget * OWN_SHARE)
 
 
 def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict) -> dict:
@@ -1387,6 +1412,14 @@ def add_note(packet: dict, text: str) -> dict:
     prompt and the conversation stay cacheable."""
     note = f"{packet['note']}\n\n{text}" if packet['note'] else text
     return {**packet, 'note': note, 'messages': with_note(packet['history'], note, packet.get('steer', ''))}
+
+
+def set_aside(packet: dict, tokens: int) -> dict:
+    """The packet of a context built with `tokens` held back for text sent beside it (the user's author's note,
+    the ask of a first text): its receipt counts them as used, out of the whole allowance."""
+    receipt = packet['receipt']
+    return {**packet, 'receipt': {**receipt, 'budget_tokens': receipt['budget_tokens'] + tokens,
+                                  'estimated_tokens': receipt['estimated_tokens'] + tokens}}
 
 
 def steer(packet: dict, text: str) -> dict:
