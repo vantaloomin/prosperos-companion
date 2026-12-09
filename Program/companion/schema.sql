@@ -3223,3 +3223,15 @@ CREATE TABLE IF NOT EXISTS token_rates (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (provider, model)
 );
+
+-- People the user chose to forget in the Story (companion/story_forget.py): their story_people row (`person`) and
+-- the yes they gave in the story (`swipe`), kept whole so the choice can be taken back until the story goes on.
+-- `after_id` is the story's latest line when they were forgotten ('' with no pages). Meeting them again drops the row.
+CREATE TABLE IF NOT EXISTS story_forgotten (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  after_id TEXT NOT NULL DEFAULT '',
+  person TEXT NOT NULL,
+  swipe TEXT,
+  forgotten_at TEXT NOT NULL
+);

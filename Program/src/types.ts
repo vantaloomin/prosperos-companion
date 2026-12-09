@@ -2117,8 +2117,12 @@ export interface StoryCompanion {
 export interface StoryPerson {
   key: string; name: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
   doing: string; place: { id: string; name: string; city_id: string } | null
-  /** They said yes when the user asked them out in the story (companion/story_pursuit.py). */
+  /** They said yes to the user: asked out in the story (companion/story_pursuit.py), or a match from the dating app. */
   matched?: boolean
+  /** The yes was given in the story itself, so it goes when the user starts over with them. */
+  story_yes?: boolean
+  /** The chapter they were last met in, or null when that was before the pages there are now. */
+  chapter?: number | null
   /** Set once they became a companion. */
   companion_id?: string | null
   /** While they are in the scene and have not said yes: the button that asks for the user, and the line it says. */
@@ -2132,6 +2136,8 @@ export interface Story {
   scene: StoryScene; messages: StoryMessage[]; people: StoryPerson[]; companions: StoryCompanion[]; ready: boolean; can_switch: boolean
   /** The chapters the lines shown are in, and the one waiting for its first line, if any. */
   chapters: StoryChapter[]; next_chapter: StoryChapter | null
+  /** The people the user has just started over with, while that can be taken back (companion/story_forget.py). */
+  forgotten: { key: string; name: string }[]
 }
 
 /** The dating app (companion/dating.py): the user's profile, the deck, matches and any Story mode date. */
