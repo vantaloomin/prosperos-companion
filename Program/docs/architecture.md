@@ -163,6 +163,18 @@ recalled memories last. Consecutive replies then share a long unchanged start,
 which llama.cpp, LM Studio, Ollama and hosted providers reuse instead of processing it again
 (prompt caching). New sections go in the group that matches how often they change.
 
+The budget is the profile's context size less its longest reply, in the model's own tokens.
+`companion/memory/budget.py` counts a token as three bytes until the model's service has reported
+otherwise. Every service but Kobold and the command-line ones reports, with each reply, how many
+tokens it counted for the request; the chat provider hands that to `budget.learn`, which keeps, per
+provider and model (table `token_rates`), how many bytes one token stood for: the lowest figure of the
+last 20 requests of 6,000 bytes or more, less 5%, changed only when it moves by more than 2% so the
+system prompt stays the same from reply to reply. `budget.counting` puts that figure in force while a
+prompt is built, for the chat context, a group chat's and a Story scene's transcript and the Story's
+narrator alike. Section headings and the lines around the notes are counted. Text sent beside the
+context (the user's author's note, the ask of a first text) has its room set aside before the context
+is filled.
+
 When the companion's last 15 replies keep reaching for the same wording, a "Your wording lately"
 section near the end gets one line naming it ('You keep repeating: "honestly" (8 of your last 15 messages). Say it
 differently.'). `companion/memory/phrases.py` finds phrases of three to eight words in at least three
