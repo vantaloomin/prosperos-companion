@@ -30,6 +30,11 @@ CALLED = {'ma', 'mam', 'mama', 'mamma', 'momma', 'mommy', 'mom', 'mum', 'mummy',
 # A detail is how something looks or what it is called; a clause ("hear fists coming before they land") is a story.
 CLAUSE = re.compile(r"\b(?:they|them|he|she|it|we|you|me|before|after|when|while|until|if|because|can|could|would|"
                     r"should|never|always)\b", re.IGNORECASE)
+# A detail has to say something: "chain: good chain" (from "i'm doing it in the good chain", a tester's Sett) only
+# says the thing again with a word that tells one from another to them alone.
+VAGUE = {'good', 'nice', 'best', 'better', 'great', 'fine', 'favorite', 'favourite', 'usual', 'same', 'other', 'old',
+         'new', 'real', 'whole', 'own', 'one', 'ones', 'kind', 'that', 'this', 'the', 'a', 'an', 'my', 'of', 'bad',
+         'right', 'proper', 'special', 'lucky', 'fancy', 'main', 'regular', 'normal'}
 NAME = re.compile(r"[\w'’-]+(?: [\w'’-]+){0,2}")
 NOT_WORKPLACES = self_facts.NOT_WORKPLACES | {'er', 'the er', 'icu', 'hospital', 'the hospital', 'work', 'office',
                                               'school', 'clinic', 'the clinic'}
@@ -124,10 +129,17 @@ def rejected(category: str, subject: str, value: str) -> bool:
     if category == 'detail':
         # A short description ("short dark bob"), not a sentence about it ("bike has a flat and will be back").
         return subject in NOT_DETAILS or len(subject.split()) > 3 or len(value.split()) > 6 or \
-            bool(re.search(r"\b(?:i|i'm|i've|has|have|is|are|was|will)\b", lowered)) or bool(CLAUSE.search(value))
+            bool(re.search(r"\b(?:i|i'm|i've|has|have|is|are|was|will)\b", lowered)) or bool(CLAUSE.search(value)) \
+            or says_nothing(subject, lowered)
     if category == 'works_at':
         return lowered in NOT_WORKPLACES or (len(value.split()) < 2 and value.islower())
     return category in {'likes', 'dislikes'} and not self_facts.taste(value)
+
+
+def says_nothing(subject: str, value: str) -> bool:
+    """A detail that only names its subject again, with at most a word like "good" or "usual" ("chain: good chain")."""
+    named = {word.rstrip('s') for word in re.findall(r"[\w'’-]+", subject)}
+    return not [word for word in re.findall(r"[\w'’-]+", value) if word.rstrip('s') not in named and word not in VAGUE]
 
 
 def fact(item, batch) -> tuple[dict, self_facts.Fact] | None:

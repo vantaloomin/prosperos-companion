@@ -1,5 +1,6 @@
 """Next steps API (companion/life/steps.py): where the user and the open companion stand, setting the step and the
 "just friends" lock, and the Family panel (companion/life/parenthood.py)."""
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -16,6 +17,9 @@ router = APIRouter(prefix='/api/life/steps')
 class StepsUpdate(Input):
     step: str | None = Field(default=None, max_length=40, pattern=r'^[a-z_]+$')
     just_friends: bool | None = None
+    # When a step happened, in the user's words: the step and its day.
+    dated: str | None = Field(default=None, max_length=40, pattern=r'^[a-z_]+$')
+    on: date | None = None
 
 
 def read(connection, companion, now) -> dict:
@@ -35,7 +39,7 @@ def read_steps(request: Request):
 
 @router.put('')
 def update_steps(request: Request, body: StepsUpdate):
-    """Set the step (further along or further back) or the "just friends" lock."""
+    """Set the step (further along or further back), the "just friends" lock, or the day a step happened."""
     database = request.app.state.database
     now = database.clock.now()
     with database.connect(write=True) as connection:
@@ -47,6 +51,8 @@ def update_steps(request: Request, body: StepsUpdate):
                 moving_in.move_in_now(connection, companion, now)  # A move into a shared home not made yet.
         if body.just_friends is not None:
             steps.set_lock(connection, companion, body.just_friends, database.now())
+        if body.dated is not None and body.on is not None:
+            steps.set_date(connection, companion, body.dated, body.on, now)
         return read(connection, companion, now)
 
 

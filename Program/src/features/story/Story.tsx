@@ -3,18 +3,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Pencil, RotateCcw, Send } from 'lucide-react'
 import { api, newId } from '../../api'
 import type { View } from '../../companion'
-import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryScene } from '../../types'
+import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryScene } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, toldAgain, tellings, whereText, writingText } from './storyText'
+import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
 import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
-import { ChapterHeading, LineTime, StoryFooter } from './StoryChapters'
+import { ChapterHeading, LineTime, NextChapter, StoryFooter } from './StoryChapters'
+import { Strangers } from './StoryStartOver'
 import { usePagedScroll, useStoryScroll } from './useStoryScroll'
 import { CityOptions } from '../world/CityOptions'
 import { AuthorsNote } from '../conversation/AuthorsNote'
@@ -102,6 +103,13 @@ export function Story({ go }: { go: (view: View) => void }) {
   }
   /** Start a new chapter of the same story, or take that back: nothing is cleared (companion/story_chapters.py). */
   const chapter = (method: 'POST' | 'DELETE') => run(null, () => api<StoryData>('/story/chapter', undefined, method).then(update))
+  /** Start over with people met (strangers again), or with no keys take that back (companion/story_forget.py). */
+  const startOver = (keys?: string[]) => run(null, () => api<StoryData>('/story/forget', keys && { keys }, keys ? 'POST' : 'DELETE').then(update))
+  /** Clear the pages; everyone met stays, apart from anyone the user picked to start over with as they go. */
+  const clear = (keys: string[]) => run(null, async () => {
+    const cleared = await api<StoryData>('/story', undefined, 'DELETE')
+    update(keys.length ? await api<StoryData>('/story/forget', { keys }) : cleared)
+  })
   const main = story.data.companions.find((companion) => companion.main)
   /** The first-open button: go to the companion when they are somewhere else the story can go, then say the first line.
    * A plan under way takes no line from the user: the button goes to it, or starts its scene. */
@@ -121,20 +129,23 @@ export function Story({ go }: { go: (view: View) => void }) {
         <h1 id="story-heading">Story</h1>
         <SceneBar scene={story.data.scene} onMap={() => go(`map/${encodeURIComponent(story.data.scene.place.id)}`)} onMove={(body) => run(null, () => api<StoryData>('/story/scene', body, 'PUT').then(update))} />
         <StoryPeople people={story.data.people} companions={story.data.companions} city={story.data.scene.city.name} canSwitch={story.data.can_switch} go={go}
-          onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy} />
+          onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy}
+          onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
       </header>
       {!story.data.ready && <div className="story-notice"><Notice action={<button type="button" className="text-button" onClick={() => go('settings/models')}>Open Models</button>}>
         Add a text model in Settings &gt; Models to tell the story.</Notice></div>}
       <Opening at="top" story={story.data} busy={busy} onStart={() => void start()} />
       <StoryLog messages={story.data.messages} pending={pending} companions={story.data.scene.companions} lookFor={lookFor}
         chapters={story.data.chapters} next={pending ? null : story.data.next_chapter} onUndo={() => void chapter('DELETE')}
+        people={story.data.people} onStartOver={startOver}
         onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onModels={() => go('settings/models')} />
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
+      <Strangers people={story.data.forgotten} busy={busy} onUndo={() => void startOver()} />
       {error && <div className="story-notice"><Notice tone="error">{error}</Notice></div>}
       <StoryComposer busy={busy} onSend={(text) => void send(text)} />
       {editing && <EditLine line={editing} onClose={() => setEditing(null)} onSave={(text) => { setEditing(null); void (editing.role === 'user' ? again(editing, text) : reword(editing, text)) }} />}
       <StoryFooter empty={!story.data.messages.length} waiting={!!story.data.next_chapter} busy={busy} onChapter={() => void chapter('POST')}
-        onClear={() => run(null, () => api<StoryData>('/story', undefined, 'DELETE').then(update))} />
+        people={story.data.people} next={story.data.next_chapter} onClear={clear} />
     </section>
   )
 }
@@ -154,14 +165,14 @@ function Opening({ at, story, busy, onStart }: { at: 'top' | 'bottom'; story: St
   )
 }
 
-function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => void; onMove: (body: { city_id: string; place_id?: string }) => Promise<void> }) {
+function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => void; onMove: (body: MoveTo) => Promise<void> }) {
   const [moving, setMoving] = useState(false)
   return (
     <div className="story-scene">
       <p><MapPin aria-hidden="true" /> <strong>{whereText(scene)}</strong></p>
       <p className="subtle">{sceneTime(scene.local_time)}{scene.weather ? ` · ${scene.weather}` : ''}</p>
       {!!scene.place.spots?.length && <p className="subtle">{spotsText(scene.place.spots)}</p>}
-      <p>{aroundText(scene.around, scene.place.home)}</p>
+      <p>{aroundText(scene.around, scene.place.home, scene.place.host_name)}</p>
       {scene.plan && <p className="story-plan">{planText(scene.plan)}</p>}
       {scene.plan?.storyline && <p>Part of a storyline.</p>}
       {moving ? <GoElsewhere scene={scene} onDone={() => setMoving(false)} onMove={onMove} />
@@ -173,18 +184,35 @@ function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => vo
   )
 }
 
-interface GoProps { scene: StoryScene; onDone: () => void; onMove: (body: { city_id: string; place_id?: string }) => Promise<void> }
+type MoveTo = { city_id: string; place_id?: string; coming?: string[] }
+interface GoProps { scene: StoryScene; onDone: () => void; onMove: (body: MoveTo) => Promise<void> }
 
 /** Going somewhere else: home in one press, first and apart (Iris, 2026-11-26), then a city and a place in it. The
- * story also follows what the user writes (companion/life/scene_now.py). */
+ * story also follows what the user writes (companion/life/scene_now.py). While the user is with someone, one row
+ * says who comes along: the app's pick, which a tick changes, and each one who is coming has their own home beside
+ * Go home (companion/story_partings.py; Iris, 2026-12-09). With nobody along the form is as it was. */
 function GoElsewhere({ scene, onDone, onMove }: GoProps) {
   const cities = useQuery({ queryKey: ['world-cities'], queryFn: () => api<CitySummary[]>('/world/cities') })
   const [place, setPlace] = useState(scene.place.id)
+  const [changed, setChanged] = useState<Record<string, boolean>>({})
   const home = goHome(scene)
   const here = homeChoice(scene)
+  const along = comingAlong(scene.with_you, changed)
+  const stays = staysText(scene.with_you)
+  const theirs = along.filter((item) => item.ticked && item.home)
+  // Who comes is said only when there is someone to say it of: any other move is the app's pick.
+  const go = (to: { city_id: string; place_id?: string }) => void onMove(along.length ? { ...to, coming: along.filter((item) => item.ticked).map((item) => item.id) } : to).then(onDone)
   return (
     <div className="story-go form-actions">
-      {home && <div className="story-go-home"><button type="button" className="button" onClick={() => void onMove(home).then(onDone)}><Home aria-hidden="true" />Go home</button></div>}
+      {!!along.length && <div className="story-coming" role="group" aria-labelledby="story-coming-label">
+        <span id="story-coming-label">Coming with you:</span>
+        {along.map((item) => <label key={item.id}><input type="checkbox" checked={item.ticked} onChange={(event) => setChanged({ ...changed, [item.id]: event.target.checked })} /> {item.name}</label>)}
+      </div>}
+      {stays && <p className="story-stays subtle">{stays}</p>}
+      {(home || !!theirs.length) && <div className="story-go-home">
+        {home && <button type="button" className="button" onClick={() => go(home)}><Home aria-hidden="true" />Go home</button>}
+        {theirs.map((item) => <button key={item.id} type="button" className="button" onClick={() => go(item.home!)}><Home aria-hidden="true" />Go to {item.home!.name}</button>)}
+      </div>}
       <label>City
         <select value={scene.city.id} onChange={(event) => void onMove({ city_id: event.target.value })}>
           <CityOptions cities={cities.data ?? [scene.city]} />
@@ -193,13 +221,16 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
       <label>Place
         <select value={place} onChange={(event) => setPlace(event.target.value)}>
           {here && <option value={here.id}>{here.name}</option>}
+          {!!scene.homes?.length && <optgroup label="Homes">
+            {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
+          </optgroup>}
           {placeGroups(scene.places).map(([hood, places]) => (
             <optgroup key={hood} label={hood}>
               {places.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}
             </optgroup>))}
         </select>
       </label>
-      <button type="button" className="button primary" onClick={() => void onMove({ city_id: scene.city.id, place_id: place }).then(onDone)}>Go</button>
+      <button type="button" className="button primary" onClick={() => go({ city_id: scene.city.id, place_id: place })}>Go</button>
       <button type="button" className="text-button" onClick={onDone}>Stay here</button>
     </div>
   )
@@ -210,13 +241,15 @@ interface LogProps {
   lookFor: (companionId: string | null) => CSSProperties | undefined; onScrolled: (top: number, room: number) => void
   /** The chapters the lines are in, and the one waiting for its first line (companion/story_chapters.py). */
   chapters: StoryChapter[]; next: StoryChapter | null; onUndo: () => void  // `next` is null while a line is being answered.
+  /** Where a chapter ends, the user can start over with people they met (StoryStartOver.tsx). */
+  people: StoryPerson[]; onStartOver: (keys: string[]) => Promise<unknown>
   /** Under the newest reply (companion/story_again.py): told again, another telling paged to, a line edited. */
   busy: boolean; onAgain: (line: StoryMessage) => void; onPage: (version: number) => void; onEdit: (line: StoryMessage) => void
   /** Opens Settings > Models, where "Longest reply" is, from the note on a reply that was cut short. */
   onModels: () => void
 }
 
-function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, onScrolled, busy, onAgain, onPage, onEdit, onModels }: LogProps) {
+function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, people, onStartOver, onScrolled, busy, onAgain, onPage, onEdit, onModels }: LogProps) {
   const end = useRef<HTMLDivElement>(null)
   const line = busy ? null : latestLine(messages)
   // Again once the replies are all in: Another reply and Edit your line show under them then. And when another
@@ -227,7 +260,7 @@ function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUn
     <div className="story-log" aria-live="polite" onScroll={(event) => onScrolled(event.currentTarget.scrollTop, event.currentTarget.scrollHeight - event.currentTarget.clientHeight)}>
       <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} />
       {line && <LatestActions messages={messages} line={line} onAgain={onAgain} onPage={onPage} onEdit={onEdit} onModels={onModels} />}
-      {next && <ChapterHeading chapter={next} onUndo={onUndo} />}
+      {next && <NextChapter chapter={next} people={people} onUndo={onUndo} onStartOver={onStartOver} />}
       {pending && <Writing messages={messages} pending={pending} companions={companions} />}
       <div ref={end} />
     </div>

@@ -425,6 +425,26 @@ def test_a_photo_that_failed_can_be_tried_again_from_the_chat(client, life, adap
     assert client.post(f"/api/images/photos/{reply['id']}/retry").status_code == 409
 
 
+def test_a_photo_tried_again_goes_to_the_main_image_service(client, life, adapters, monkeypatch):
+    """Tried again, a chat photo goes to the service that is first now, not back to the one that failed it."""
+    monkeypatch.setattr('companion.life.body.COLD_CHANCE', {'winter': 0, 'other': 0})
+    from companion.images.adapters.base import AdapterError
+    local_comfy(client)
+    adapters['comfyui'].outcomes = [AdapterError('failed', 'GPU out of memory')]
+    reply = ask(client)
+    drain(client)
+    assert client.get(f"/api/images/photos/{reply['id']}").json()['status'] == 'failed'
+    hosted = add_backend(client, kind='hosted', provider='openrouter', model='m', api_key='k')
+    assert client.post(f"/api/images/backends/{hosted['id']}/move", json={'position': 0}).status_code == 200
+    retried = client.post(f"/api/images/photos/{reply['id']}/retry")
+    assert retried.status_code == 200, retried.text
+    drain(client)
+    shown = client.get(f"/api/images/photos/{reply['id']}").json()
+    assert shown['status'] == 'completed'
+    assert len(adapters['hosted'].requests) == 1 and len(adapters['comfyui'].requests) == 1
+    assert adapters['hosted'].requests[0].seed == adapters['comfyui'].requests[0].seed
+
+
 def test_the_photo_note_tells_them_their_moment_as_you():
     """Told about them ("Megan Lawson had a busy shift"), the model echoed it as a caption; told as "you", it doesn't."""
     moment = {'summary': "Megan Lawson is walking Pepper by the harbor, the way they always do. Megan's coat is new.",

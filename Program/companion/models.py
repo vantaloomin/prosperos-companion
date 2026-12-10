@@ -97,6 +97,8 @@ class MoneySetup(Input):
     employment: Literal['', 'staff', 'rota', 'freelance'] = ''
     # Where they stand at work (companion/life/position.py): empty is the app's pick from their career and words.
     position: Literal['', 'owner', 'lead', 'staff'] = ''
+    # Paid days off a year (companion/life/work.py `time_off`): None is the app's pick, from where and when they live.
+    vacation: int | None = Field(default=None, ge=0, le=60)
     # What a student studies (companion/life/job_words.py); empty reads it from who they are.
     field: str = Field(default='', max_length=60)
     # Work of their own (career 'own', companion/life/money.py OWN): what it is, as the user wrote it.

@@ -163,6 +163,18 @@ recalled memories last. Consecutive replies then share a long unchanged start,
 which llama.cpp, LM Studio, Ollama and hosted providers reuse instead of processing it again
 (prompt caching). New sections go in the group that matches how often they change.
 
+The budget is the profile's context size less its longest reply, in the model's own tokens.
+`companion/memory/budget.py` counts a token as three bytes until the model's service has reported
+otherwise. Every service but Kobold and the command-line ones reports, with each reply, how many
+tokens it counted for the request; the chat provider hands that to `budget.learn`, which keeps, per
+provider and model (table `token_rates`), how many bytes one token stood for: the lowest figure of the
+last 20 requests of 6,000 bytes or more, less 5%, changed only when it moves by more than 2% so the
+system prompt stays the same from reply to reply. `budget.counting` puts that figure in force while a
+prompt is built, for the chat context, a group chat's and a Story scene's transcript and the Story's
+narrator alike. Section headings and the lines around the notes are counted. Text sent beside the
+context (the user's author's note, the ask of a first text) has its room set aside before the context
+is filled.
+
 When the companion's last 15 replies keep reaching for the same wording, a "Your wording lately"
 section near the end gets one line naming it ('You keep repeating: "honestly" (8 of your last 15 messages). Say it
 differently.'). `companion/memory/phrases.py` finds phrases of three to eight words in at least three
@@ -292,6 +304,14 @@ on, after formation and indexing (`POST /api/memory/consolidate` runs it on dema
   of their words are proposed for merging; nothing merges until the user accepts. Accepting keeps
   the newer one with both sets of sources and makes the older one history (`merged_into_id`), so
   deleting either deletes both. A declined proposal is not made again.
+- **Housekeeping.** `companion/memory/housekeeping.py` runs with the rule-built upkeep of the world
+  (`LifeEngine.spread_news`), after plans settle. A temporary circumstance with no end of its own and
+  no pin ends 14 days after it was last said: it stays in Memories as "No longer current" and leaves
+  the prompt. The same words in a later message move "last said" on (`records.insert`). Two current
+  facts about the user under the same subject and about the same person merge without a proposal
+  when the later one has every word of the earlier (two or more) or they share three quarters of
+  their words; the later stays with both sets of sources and the earlier one's pin. Anything less
+  alike is left to the proposals, and shared moments and plans never merge on their own.
 - **Resurfacing.** An item recalled in two of the last six replies comes back only when the user's
   own words match it, so a semantic near-match cannot keep repeating the same anecdote, while a
   direct question still finds it.

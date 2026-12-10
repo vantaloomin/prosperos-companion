@@ -248,8 +248,8 @@ def moves_in(sentence: str, data, start: dict, people: tuple, story: tuple | Non
                 continue  # "tilts my head back to", "the walk to": a thing, not a move.
             words = destination(sentence[match.end():])
             to = where_to(data, words, how, match.group(0), start, people)
-            if story is not None and to and to['kind'] != 'place' and HOME_OF.search(words):
-                to = {'kind': 'yours' if own_home(words, sentence, people[0] == 'user') else 'theirs'}
+            if story is not None:
+                to = story_home(to, words, sentence, people[0] == 'user', story)
             if to is not None:
                 found.append((match.start(), to))
     if story is not None:
@@ -590,9 +590,11 @@ def back(connection, companion: dict, outing_id: str, now: datetime) -> dict:
 # --- Story mode ----------------------------------------------------------------------------------------------------
 
 # In the Story the user writes as themself ("I", or about themself: "She walks home") and the narrator calls them "you".
-# Everyone else's home is somewhere the story cannot go.
+# A companion's home is a place the story can go (companion/story_homes.py); anyone else's is not.
 HOME_OF = re.compile(rf"\b(?P<who>my|our|your|his|her|their)\s+(?:own\s+)?{HOME_WORDS}\b|\b(?P<own>mine|ours|yours)\b",
                      re.IGNORECASE)
+# "Sett's place", "Mira's apartment": a home named by whose it is.
+HOME_NAMED = re.compile(rf"\b(?P<name>[A-Z][\w-]+)['’]s\s+(?:own\s+)?{HOME_WORDS}\b")
 FIRST_PERSON = re.compile(r"\b(?:i|i'm|i've|i'd|i'll|me|my|mine|we|us|our)\b", re.IGNORECASE)
 ADVERBS = r"(?:(?:\w+ly|just|then|now|soon|also|only|still|even|all|at last|at once|and|so|both)\s+)*"
 # Who does it, right before the phrase: "she simply | walks home".
@@ -621,6 +623,17 @@ def own_home(words: str, sentence: str, mine: bool) -> bool:
     if not mine:
         return who in ('your', 'yours')
     return who in ('my', 'mine', 'our', 'ours') or who in ('his', 'her', 'their') and not FIRST_PERSON.search(sentence)
+
+
+def story_home(to: dict | None, words: str, sentence: str, mine: bool, known: tuple) -> dict | None:
+    """Story mode: whose home the words after a move name, when they name one: "Sett's place" is his by name, "my
+    place" the user's, "your place" in the user's line or "his place" in the narrator's a companion's."""
+    named = HOME_NAMED.search(words)
+    if named and named.group('name') in known and (not to or to['kind'] != 'place'):
+        return {'kind': 'theirs', 'name': named.group('name')}
+    if to and to['kind'] != 'place' and HOME_OF.search(words):
+        return {'kind': 'yours' if own_home(words, sentence, mine) else 'theirs'}
+    return to
 
 
 def goes_home(before: str, mine: bool, known: tuple) -> bool:
@@ -665,10 +678,12 @@ def parts(text: str) -> bool:
     return bool(PARTING.search(text or '')) and not TOGETHER.search(SPEECH.sub(' ', text or ''))
 
 
-def story_place(data: dict, place: dict, rows: list[dict], home: dict | None = None, known: tuple = ()) -> dict:
+def story_place(data: dict, place: dict, rows: list[dict], home: dict | None = None, known: tuple = (),
+                theirs: dict | None = None) -> dict:
     """Story mode: the place the story's own lines have moved to since the last place was picked, or `place`. Each
     move starts from where the one before it ended, so the story can walk somewhere and back. `home` is the user's
-    own home as a place, when it is in this city; `known` the first names of the people they know."""
+    own home as a place, when it is in this city; `known` the first names of the people they know; `theirs` the
+    companions' homes by first name, '' for the one who is with the user (companion/story_homes.py)."""
     if not ACTIVE:
         return place
     since = max((index for index, row in enumerate(rows) if row['role'] == 'scene'), default=-1)
@@ -679,5 +694,17 @@ def story_place(data: dict, place: dict, rows: list[dict], home: dict | None = N
         for sentence in clauses(row['text'], True):
             start = {'id': place['id'], 'name': place['name'], 'neighborhood': place['neighborhood']}
             for to in moves_in(sentence, data, start, people, known):
-                place = to['item'] if to['kind'] == 'place' else home if to['kind'] == 'yours' and home else place
+                place = story_arrival(to, place, home, theirs or {})
+    return place
+
+
+def story_arrival(to: dict, place: dict, home: dict | None, theirs: dict) -> dict:
+    """Where a move in the Story's lines ends: a place the city has, the user's home, a companion's, or where they
+    were (somewhere the story cannot go)."""
+    if to['kind'] == 'place':
+        return to['item']
+    if to['kind'] == 'yours':
+        return home or place
+    if to['kind'] == 'theirs':
+        return theirs.get(to.get('name', '')) or place
     return place

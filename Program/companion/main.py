@@ -82,7 +82,7 @@ from companion.lora import training as lora_training
 from companion.mcp import routes as context_routes
 from companion.mcp import weather as observed_weather
 from companion.mcp.lookups import Lookups
-from companion.memory import closeness_routes, history_routes, people_routes
+from companion.memory import budget, closeness_routes, history_routes, people_routes
 from companion.memory.worker import MemoryWorker
 from companion.persona_pictures import PersonaPictures
 from companion.phone import access as phone_access
@@ -260,6 +260,7 @@ def create_app(database_path: str | Path | None = None, *, clock=None, vault=Non
     app.state.conversation.provider.inner.builtin_chat = app.state.builtin_chat
     app.state.conversation.provider.inner.learned_effort = partial(text_models.learn_effort, app.state.database)
     app.state.conversation.provider.inner.learned_thinking = partial(text_models.learn_thinking, app.state.database)
+    app.state.conversation.provider.inner.learned_tokens = partial(budget.learn, app.state.database)
     app.state.ready = Ready(app.state.database, app.state.builtin_chat,
                             lambda: app.state.hardware.report(app.state.database), builtin_transport)
     app.state.ready.state_of_app = app.state

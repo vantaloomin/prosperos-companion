@@ -121,6 +121,13 @@ NOT_TASTE_STARTS = {'you', 'your', 'it', 'that', 'this', 'these', 'those', 'how'
                     'way', 'enthusiasm', 'commitment', 'effort', 'one', 'them', 'him', 'her', 'us', 'me', 'myself', 'yours', 'reading', 'getting', 'knowing'}
 
 
+# "that's what i like to hear", "i hate to say it": about what was just said, not something they like doing ("i love
+# to dance" is). A tester's Sett had "Likes: to hear".
+NOT_TASTE_SAID = re.compile(r"^to (?:hear|see|say|know|think|believe|tell|ask|admit|imagine|hope|mention)\b",
+                            re.IGNORECASE)
+# "that's what i like", "the part i hate": what is liked was said before the verb, so what follows is not it.
+SAID_BEFORE = re.compile(r"\b(?:what|whatever|which|how|why|all|everything|anything|something|(?:thing|part|bit|kind|"
+                         r"sort|way)s?)(?: that)?\s+$", re.IGNORECASE)
 # "never had a reason to", "never had the chance", "never had anyone": the sentence is about a feeling, not a thing.
 NOT_TRIED = re.compile(r"\b(?:reason|reasons|chance|chances|time|need|cause|excuse|clue|idea|luck|problem|issue|choice|"
                        r"opportunity|anyone|anybody|someone|somebody|nobody|much|enough|to)\b", re.IGNORECASE)
@@ -198,7 +205,7 @@ def fact_for(category: str, match, sentence: str, lowercase=False) -> Fact | Non
     if category == 'grew_up':
         return Fact('grew_up', 'hometown', groups[0].rstrip('.'), sentence)
     thing = clean(groups[0])
-    if not taste(thing):
+    if not taste(thing) or SAID_BEFORE.search(sentence[:match.start()]):
         return None
     return Fact(category, thing.lower(), thing, sentence)
 
@@ -215,7 +222,7 @@ def taste(thing: str) -> bool:
     you", "the dedication"), a comparison ("almost as much") or half a sentence."""
     words = thing.lower().split()
     return bool(words) and thing.lower() not in NOT_TASTES and words[0] not in NOT_TASTE_STARTS and len(words) <= 5 \
-        and all(re.fullmatch(r"[\w'’&-]+", word) for word in words)
+        and all(re.fullmatch(r"[\w'’&-]+", word) for word in words) and not NOT_TASTE_SAID.match(thing)
 
 
 def extract(text: str, lowercase=False) -> list[Fact]:

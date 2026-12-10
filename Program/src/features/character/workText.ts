@@ -76,10 +76,20 @@ export function yearOn(day: string): string {
   return new Date(Date.UTC(year, month - 1, date + 365)).toISOString().slice(0, 10)
 }
 
+/** The days off behind the Work life panel: "Vacation: 2 of 11 days used this year." Whoever runs the place has no
+ * allowance to use up, and where there is no paid vacation a day taken (a trip away with you) is still a day taken,
+ * never "2 of 2 days" (a tester read that as two days a year). */
+function vacationText(meter: { vacation_total: number; vacation_used: number; allowance?: number; own_time?: boolean }): string {
+  const taken = `${meter.vacation_used} ${meter.vacation_used === 1 ? 'day' : 'days'} taken this year`
+  if (meter.own_time) return `Days off: ${taken}. They run the place, so they take days off when they like.`
+  const allowance = meter.allowance ?? meter.vacation_total
+  if (!allowance) return meter.vacation_used ? `Days off: ${taken}. No paid vacation where they live.` : 'No paid vacation where they live.'
+  return `Vacation: ${meter.vacation_used} of ${Math.max(allowance, meter.vacation_total)} days used this year.`
+}
+
 /** "Vacation: 2 of 11 days used this year. Pay: 3% above where they started." */
-export function meterText(meter: { vacation_total: number; vacation_used: number; pay_percent: number }): string {
+export function meterText(meter: { vacation_total: number; vacation_used: number; pay_percent: number; allowance?: number; own_time?: boolean }): string {
   const change = meter.pay_percent - 100
   const pay = change > 0 ? `${change}% above` : change < 0 ? `${-change}% below` : 'the same as'
-  const vacation = meter.vacation_total ? `Vacation: ${meter.vacation_used} of ${meter.vacation_total} days used this year. ` : 'No paid vacation where they live. '
-  return `${vacation}Pay: ${pay} where they started.`
+  return `${vacationText(meter)} Pay: ${pay} where they started.`
 }

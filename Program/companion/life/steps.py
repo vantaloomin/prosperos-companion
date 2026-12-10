@@ -10,7 +10,8 @@ context, which keeps the companion from acting further along than they are.
 The app decides, the user overrides ("the world exists outside of User", Vanta 2026-10-08):
 
 - A companion with no steps yet starts at one the app picks, with no question asked: from how they know each other
-  ("married for ten years" starts at married), else from closeness and the days talked (`start`).
+  ("married for ten years" starts at married), else from closeness and the days talked (`start`). A romance the user
+  sets weeks in ("Something else" until last night) starts the day they set it, at a couple at most (`turned`).
 - Once enough time has passed at a step and closeness is high enough, the consequence engine decides when they bring
   up the next one (choice `steps:when`: soon, in a few weeks or in a couple of months, from the Relationship pace slider,
   their description, their personality sliders and their mood lately). On that day they bring it up in a first text
@@ -25,10 +26,14 @@ The app decides, the user overrides ("the world exists outside of User", Vanta 2
   with more drama, never with the switch off or the companion's "just friends" lock on). It is a confession, never a
   silent change: yes makes them a romance at dating (a new character version), no keeps the friendship after a short
   awkward spell (a mood mark). The user can tell a friend how they feel too (`steps:friend_answer`).
+- "Something else" has no ladder, and can still become a couple by what is said (`other_turns`, 1.6.1): the user says
+  how they feel or asks to be a couple and the engine answers as a friend would (a yes outright once the two have
+  kissed, companion/life/firsts.py), or the companion said it in their own words and the user says yes. A yes makes
+  them a romance at dating, with a shared memory of the day.
 - Steps whose life changes come with later features are brought up as each lands: moving in (companion/life/moving_in.py
   settles where and who moves once it is reached), and the engagement: they propose in person, on an evening out, and
   the wedding makes them married (companion/life/wedding.py). The user can still set any step on the Character page,
-  or move it back.
+  or move it back, and say when a step happened (`set_date`): the app only knows the day it heard.
 
 Each step is an anniversary (companion/life/occasions.py) and a line in the scrapbook (companion/life/scrapbook.py).
 Odds show under Hidden values ("Why it went this way"). No model decides anything: the model only puts it in words.
@@ -377,6 +382,46 @@ LONG_BEFORE = re.compile(r"\b(?:years?|months?|ages|since|ago|grew up|childhood|
                          r"other|have known|old friends?|long time)\b", re.IGNORECASE)
 
 
+# The furthest step a romance the user set weeks in starts at.
+TURNED_TOP = 'exclusive'
+# A ladder started this many days after the day its first step carries was started late: looked at once more (`mend`).
+LATE_START = 2
+
+
+def turned(connection, companion: dict, ladder: str) -> date | None:
+    """The day the user made them a romance after the two had already been talking as something else (a friend who
+    did not confess their way there, a mentor, "Something else"), else None. That day is when they got together: not
+    the first talk, weeks before."""
+    changed = turned_at(connection, companion, ladder)
+    if not changed:
+        return None
+    from companion.life import occasions
+    timezone = zone(companion['version']['timezone'])
+    day, talked = parse(changed).astimezone(timezone).date(), \
+        occasions.first_talk(connection, companion['active_timeline_id'], timezone)
+    return day if talked and day > talked else None
+
+
+def turned_at(connection, companion: dict, ladder: str) -> str | None:
+    """When the relationship last changed to a romance from something else, else None."""
+    if ladder != 'romance':
+        return None
+    rows = many(connection, 'SELECT relationship, effective_at FROM character_versions WHERE companion_id=? ORDER BY '
+                'number', (companion['id'],))
+    if not rows or rows[-1]['relationship'] != ladder:
+        return None
+    return next((after['effective_at'] for before, after in reversed(list(zip(rows, rows[1:])))
+                 if before['relationship'] != ladder and after['relationship'] == ladder), None)
+
+
+def set_together(connection, companion: dict, ladder: str) -> None:
+    """The user made them a couple by hand: that day is remembered like one they talked their way to
+    (companion/life/firsts.py). Called once, when the steps are first dated to it."""
+    from companion.life import firsts
+    if changed := turned_at(connection, companion, ladder):
+        firsts.couple(connection, companion, changed)
+
+
 def start(connection, companion: dict, ladder: str, now) -> list[tuple[str, str]]:
     """(step, how) to start an existing pair at, with no question asked: the steps how they know each other says
     ("married for ten years"), or the ones closeness and the days talked so far suggest when those go further ("dating
@@ -411,6 +456,10 @@ def start(connection, companion: dict, ladder: str, now) -> list[tuple[str, str]
         found.append('best_friends')
     if known and len(found) > len(known):  # Still from way back: no date of their own.
         return [(key, 'history') for key in found]
+    if not known and turned(connection, companion, ladder):
+        # Something else for weeks, a romance since the user said so: they got together that day. However close they
+        # already are, the app can't know that "I love you" was said, so it starts them no further than a couple.
+        return [(key, 'set') for key in found[:index_of(ladder, TURNED_TOP) + 1]]
     # They knew each other long before the first talk ("close since school"): the day they got together is not the
     # first talk, so it gets no date of its own ("Best friends", not "Friends for 1 day"). "Matched on Matchlight" is not.
     return known or [(key, 'history' if LONG_BEFORE.search(text) else 'start') for key in found]
@@ -422,14 +471,44 @@ def ensure(connection, companion: dict, now) -> str | None:
     if ladder is None or not companion.get('active_timeline_id'):
         return ladder
     timeline_id = companion['active_timeline_id']
-    if reached(connection, timeline_id, ladder):
+    if rows := reached(connection, timeline_id, ladder):
+        mend(connection, companion, ladder, rows)
         return ladder
-    from companion.life import occasions
-    talked = occasions.first_talk(connection, timeline_id, zone(companion['version']['timezone']))
-    day = talked or local_today(companion, now)
-    for key, how in start(connection, companion, ladder, now):
+    day, found = start_day(connection, companion, ladder, now), start(connection, companion, ladder, now)
+    for key, how in found:
         insert_step(connection, timeline_id, ladder, key, day, how, stamp(now))
+    if any(how == 'set' for _, how in found):
+        set_together(connection, companion, ladder)
     return ladder
+
+
+def start_day(connection, companion: dict, ladder: str, now) -> date:
+    """The day a pair the app starts out got to where they are: the day the user made them a romance weeks in, else
+    their first talk, else today."""
+    from companion.life import occasions
+    return turned(connection, companion, ladder) or occasions.first_talk(
+        connection, companion['active_timeline_id'], zone(companion['version']['timezone'])) or local_today(companion, now)
+
+
+def mend(connection, companion: dict, ladder: str, rows: list[dict]) -> None:
+    """A romance the user set weeks in, started before the app knew better (1.6.0 and earlier): its steps were dated
+    to the first talk as "where the app started you" ("Together 6 weeks" the day after they got together, a tester's
+    report). Those move to the day it became a romance, once."""
+    first = rows[0]
+    if first['how'] != 'start' or (parse(first['created_at']).date() - date.fromisoformat(first['reached_on'])).days \
+            < LATE_START:
+        return
+    day = turned(connection, companion, ladder)
+    if not day:
+        return
+    timezone, moved = zone(companion['version']['timezone']), 0
+    for row in rows:
+        if row['how'] == 'start' and date.fromisoformat(row['reached_on']) < day <= \
+                parse(row['created_at']).astimezone(timezone).date():
+            moved += connection.execute("UPDATE relationship_steps SET reached_on=?, how='set' WHERE id=?",
+                                        (day.isoformat(), row['id'])).rowcount
+    if moved:
+        set_together(connection, companion, ladder)
 
 
 def state(connection, companion: dict, now, write: bool = True) -> dict | None:
@@ -441,7 +520,8 @@ def state(connection, companion: dict, now, write: bool = True) -> dict | None:
         return None
     rows = reached(connection, companion['active_timeline_id'], ladder)
     if not rows:
-        day = local_today(companion, now)
+        day = start_day(connection, companion, ladder, now) if turned(connection, companion, ladder) else \
+            local_today(companion, now)
         rows = [{'step': key, 'reached_on': day.isoformat(), 'how': how, 'id': None, 'ask_id': None}
                 for key, how in start(connection, companion, ladder, now)]
     ladder_steps = LADDERS[ladder]
@@ -1019,6 +1099,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
     if optional(connection, 'SELECT id FROM step_asks WHERE message_id=? OR answer_id=?', (message['id'], message['id'])):
         return True
     found = state(connection, companion, now)
+    if found is None and not apart(connection, companion):  # "Something else" may become a couple.
+        return other_turns(connection, companion, message, message['text'],
+                           (last_word(connection, message) or {}).get('text') or '', now)
     if found is None or apart(connection, companion):
         return False  # On a break or broken up, asking to try again is read by companion/life/breakups.py.
     open_ask = next(iter(asks(connection, timeline_id, ('open',))), None)
@@ -1046,6 +1129,8 @@ def said_in_person(connection, companion: dict, line: dict, their_last: str = ''
         return True
     now, text = parse(line['created_at']), out_loud(line['text'])
     found = state(connection, companion, now)
+    if found is None and not apart(connection, companion):  # "Something else" may become a couple.
+        return other_turns(connection, companion, line, text, out_loud(their_last), now)
     if found is None or apart(connection, companion):
         return False
     open_ask = next(iter(asks(connection, companion['active_timeline_id'], ('open',))), None)
@@ -1157,6 +1242,51 @@ def answers(connection, companion: dict, found: dict, key: str, message: dict, n
     return True
 
 
+# "Something else" becoming a couple -------------------------------------------------------------------------------------
+# A relationship that is neither a friendship nor a romance has no ladder, so nothing read "so, are we a couple now?"
+# and the user had to change the relationship by hand (tester, 2026-12-08). It turns the way a friendship does.
+
+# Asking to be a couple, or saying they are one, in the user's words or the companion's own.
+COUPLE = re.compile(r"\b(?:be my (?:boyfriend|girlfriend|partner|significant other|sweetheart|man|woman)|be (?:yours|"
+                    r"mine|together|a couple|with you|with me)|(?:are|r) we (?:a couple|together|dating|official|a "
+                    r"thing)|(?:we(?:'re| are)|makes us|call (?:us|this)) (?:a couple|together|dating|official)|make "
+                    r"(?:it|this|us) official|go out with me|i'?m yours|you(?:'re| are) mine)\b", re.IGNORECASE)
+
+
+def wants_them(text: str) -> bool:
+    """Whether a message tells the other how they feel or asks to be a couple, said now and meant."""
+    if confessed(text):
+        return True
+    for sentence in re.split(r'(?<=[.!?])\s+|\n+', plain(text)):
+        found = COUPLE.search(sentence)
+        if found and meant(sentence, found) and not re.search(r"\b(?:don'?t|do not|never|not|can'?t)\b[^.!?]*$",
+                                                              sentence[:found.start()], re.IGNORECASE):
+            return True
+    return False
+
+
+def other_turns(connection, companion: dict, message: dict, text: str, their_last: str, now) -> bool:
+    """"Something else" and the user says how they feel or asks to be a couple: the engine decides whether they feel
+    the same, as for a friend, unless the two have already kissed. Or the companion said it first, in their own
+    words, and the user's line is a plain yes: what was said stands. Either way a yes makes them a couple from today."""
+    if companion['version']['definition'].get('relationship') != 'other' or not may_fall(connection, companion, now):
+        return False
+    from companion.life import firsts
+    timeline_id, timestamp = companion['active_timeline_id'], stamp(now)
+    if wants_them(text):
+        if not firsts.known(connection, companion, firsts.KISS_SUBJECT):
+            return friend_answers(connection, companion, {}, message, now)
+        # They have kissed: how they feel was shown already, so there is nothing left for the engine to weigh.
+        row = insert_ask(connection, timeline_id, 'friendship', CONFESSION, 'you', 'yes', timestamp, message_id=message['id'])
+    elif their_last and wants_them(their_last) and clear(text) == 'yes':
+        row = insert_ask(connection, timeline_id, 'friendship', CONFESSION, 'them', 'yes', timestamp)
+        connection.execute('UPDATE step_asks SET answer_id=? WHERE id=?', (message['id'], row['id']))
+    else:
+        return False
+    become_romance(connection, companion, row['id'], local_today(companion, now), timestamp)
+    return True
+
+
 def friend_answers(connection, companion: dict, found: dict, message: dict, now) -> bool:
     """The user told a friend how they feel: the engine decides whether the friend feels the same."""
     from companion.memory import closeness
@@ -1173,17 +1303,25 @@ def friend_answers(connection, companion: dict, found: dict, message: dict, now)
 
 
 def become_romance(connection, companion: dict, ask_id: str, day: date, timestamp: str) -> None:
-    """A friendship that turned: a new character version with the relationship set to romance (the saved one, without
-    life chapters on top), and dating from today."""
+    """A friendship that turned, or "Something else" that became a couple: a new character version with the
+    relationship set to romance (the saved one, without life chapters on top), dating from today, and a shared
+    memory of it (companion/life/firsts.py)."""
     from companion.characters import insert_version
     from companion.database import decode, one
+    from companion.life import firsts
     from companion.models import CharacterDefinition
     row = one(connection, 'SELECT definition, number FROM character_versions WHERE id=?', (companion['active_version_id'],))
-    saved = CharacterDefinition.model_validate({**decode(row['definition']), 'relationship': 'romance'})
+    was = decode(row['definition'])
+    saved = CharacterDefinition.model_validate({**was, 'relationship': 'romance'})
     version_id = insert_version(connection, companion['id'], row['number'] + 1, saved,
-                                'Friends who fell for each other', timestamp)
+                                BECAME.get(was.get('relationship'), BECAME['friendship']), timestamp)
     connection.execute('UPDATE companions SET active_version_id=? WHERE id=?', (version_id, companion['id']))
     insert_step(connection, companion['active_timeline_id'], 'romance', 'dating', day, 'confession', timestamp, ask_id)
+    firsts.couple(connection, companion, timestamp)
+
+
+# The version history's note for the turn.
+BECAME = {'friendship': 'Friends who fell for each other', 'other': 'Became a couple'}
 
 
 def awkward(connection, companion: dict, row: dict, now) -> None:
@@ -1228,6 +1366,9 @@ TOLD = {
     'no': "The user just told you they have feelings for you. You don't feel that way about them: say so kindly and "
           'honestly in your own words, and that you want to keep the friendship.',
 }
+# "Something else" is not a friendship to keep: a bodyguard, a rival, a housemate.
+TOLD_OTHER = ("The user just told you they have feelings for you. You don't feel that way about them: say so kindly "
+              "and honestly in your own words, and that you'd like the two of you to stay as you are.")
 STAYED = ('The user just said they want to stay together as you are, without children. You accept it: say so in your '
           'own words, warmly. This settles it; do not bring up children again.')
 WAITING = ('Earlier you brought up {topic} with the user and they have not answered yet. If they answer now, take it '
@@ -1246,6 +1387,8 @@ def fresh_lines(connection, companion: dict, now, turn: set[str]) -> list[tuple[
         topic = topic_of(row)
         if row['step'] == CONFESSION:
             text = (CONFESSED if row['side'] == 'them' else TOLD).get(row['status'], '')
+            if text == TOLD['no'] and companion['version']['definition'].get('relationship') == 'other':
+                text = TOLD_OTHER
         elif row['step'] == STAY.key:  # Separating is said in the 'breakup' section (companion/life/breakups.py).
             text = STAYED if row['status'] == 'yes' else ''
         elif row['side'] == 'them':
@@ -1290,7 +1433,9 @@ def context_lines(connection, companion: dict, now, turn: set[str], group: bool 
     if found is None or apart(connection, companion) == 'ended':
         # Exes: the 'breakup' section says where they stand (companion/life/breakups.py); a child on the way goes on.
         from companion.life import parenthood
-        return parenthood.journey_lines(connection, companion, now)
+        # "Something else" who was just told how the user feels has no ladder, and still an answer to give.
+        return parenthood.journey_lines(connection, companion, now) + (
+            fresh_lines(connection, companion, now, turn) if found is None else [])
     others = others_known(connection, companion, found, now)
     home = group_home(connection, companion) if group and found['step'] == 'moving_in' else ''
     result = [(f"steps:{found['ladder']}:{found['step']}:{others[0]}{':group' if home else ''}",
@@ -1397,7 +1542,7 @@ def view(connection, companion: dict, now, show_odds: bool) -> dict:
     listed = with_family(connection, companion, found)
     if len(listed) > len(found['steps']):  # Beside the ladder: the summary says it, the step picker stays on the ladder.
         found = {**found, 'text': f"{found['text']}, {FAMILY.state}"}
-    return {**found, 'steps': listed, 'just_friends': lock,
+    return {**found, 'steps': listed, 'just_friends': lock, 'today': local_today(companion, now).isoformat(),
             'can_fall': found['ladder'] == 'friendship', 'planned': planned, 'moving_in': moving,
             'asks': [{'id': row['id'], 'step': row['step'], 'side': row['side'], 'status': row['status'],
                       'topic': 'how you feel' if row['step'] == CONFESSION else topic_of(row),
@@ -1463,6 +1608,24 @@ def set_step(connection, companion: dict, key: str, now) -> None:
         connection.execute("UPDATE step_asks SET status='dropped', settled_at=? WHERE id=?", (timestamp, row['id']))
     from companion.life import parenthood  # Imported here: parenthood reads this module.
     parenthood.follow_step(connection, companion, now)
+
+
+def set_date(connection, companion: dict, key: str, day: date, now) -> None:
+    """The user says when a step happened (the app only knows the day it heard of it: a couple since last night was
+    "since today"). The steps stay in order: one before it that was later, or one after it that was earlier, moves to
+    the same day. A step with no date of its own (where the app started them, from how they know each other) has one
+    from now on: the user's."""
+    ladder = ensure(connection, companion, now)
+    require(ladder is not None, 'Only a romance or a friendship has steps.', 422)
+    rows = reached(connection, companion['active_timeline_id'], ladder)
+    require(any(row['step'] == key for row in rows), 'You are not at that step yet.', 422)
+    require(day <= local_today(companion, now), 'Pick today or a day before it.', 422)
+    at, chosen = index_of(ladder, key), day.isoformat()
+    for row in rows:
+        index = index_of(ladder, row['step'])
+        if index == at or (index < at and row['reached_on'] > chosen) or (index > at and row['reached_on'] < chosen):
+            connection.execute("UPDATE relationship_steps SET reached_on=?, how=CASE WHEN how IN ('start', 'history') "
+                               "THEN 'set' ELSE how END WHERE id=?", (chosen, row['id']))
 
 
 def copy_open(connection, parent_id: str, new_id: str, cutoff: str, ids: dict) -> dict[str, str]:

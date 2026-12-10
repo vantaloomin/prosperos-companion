@@ -110,13 +110,18 @@ def home_view(place_id: str, name: str, hood: dict, pin: str, spots=(), about=''
             'spots': list(spots), 'about': about, 'history': [], 'regulars': []}
 
 
+def first_name(name: str) -> str:
+    """A companion's home goes by their first name, as the Story has it: "Wren's home" (Iris, 2026-12-08)."""
+    return (name.split() or [name])[0]
+
+
 def home_pin(connection, companion: dict, data: dict, hoods: dict, now) -> dict | None:
     """Their home as a pin at its neighbourhood's centre, when it is in this city, with its rooms and description."""
     item = home_item(connection, companion['active_timeline_id'], companion['version']['timezone'], now)
     hood = item and hood_by_name(hoods, item.get('neighborhood'))
     if not hood or item.get('city') not in (data['name'], None):
         return None
-    found = home_view('~home', f"{companion['version']['name']}'s home", hood, 'home',
+    found = home_view('~home', f"{first_name(companion['version']['name'])}'s home", hood, 'home',
                       inside.names(inside.for_home(item)), item.get('description', ''), centre=True)
     return found | {'item_id': item['id'], 'rooms_set': bool(item.get('rooms'))}
 
@@ -140,7 +145,7 @@ def known_pins(connection, companion: dict, data: dict, hoods: dict, now) -> lis
         hood = item and item.get('city') == data['name'] and hood_by_name(hoods, item.get('neighborhood'))
         if hood and other['name'] not in taken:
             taken.add(other['name'])
-            found.append(home_view(f"~companion:{other['id']}", f"{other['name']}'s home", hood, 'known',
+            found.append(home_view(f"~companion:{other['id']}", f"{first_name(other['name'])}'s home", hood, 'known',
                                    about=item.get('description', '')) | {'relation': 'Another companion'})
     owners = [(companion['active_timeline_id'], companion['version']['name']),
               *((other['active_timeline_id'], other['name']) for other in others)]
@@ -205,9 +210,10 @@ def build(connection, companion: dict, now) -> dict:
     if theirs:
         theirs = {**theirs, 'drop_by': drop_by.offer(connection, companion, now, 'home')}
     yours = your_pin(connection, data, hoods)
-    if yours and scene == yours['id']:  # The story is at their own home.
-        yours = {**yours, 'pins': sorted({*yours['pins'], 'scene'})}
     homes = [pin for pin in (theirs, yours) if pin] + known_pins(connection, companion, data, hoods, now)
+    # The story is at a home: the user's own, or a companion's (companion/story_homes.py; theirs is '~home' here).
+    at = '~home' if scene == f"~companion:{companion['id']}" else scene
+    homes = [{**pin, 'pins': sorted({*pin['pins'], 'scene'})} if pin['id'] == at else pin for pin in homes]
     next_to = neighbours(list(hoods.values()))
     return {'city': {'id': data['id'], 'name': data['name'], 'lat': data['lat'], 'lon': data['lon'], 'real': real(data),
                      'enclosed': data.get('enclosed') is True},

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, aroundText, chapterWhen, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, tellings, toldAgain, whereText, writingText, openingPlace, planText } from '../../src/features/story/storyText.ts'
+import { againLabel, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -48,6 +48,15 @@ test('who is around reads as a sentence', () => {
   assert.equal(aroundText([]), 'Nobody you would notice is here.')
   assert.equal(aroundText([], true), "It's just you.")
   assert.equal(aroundText(['Mira'], true), 'Mira is here.')
+  // At a companion's own home (companion/story_homes.py): they are in, or they are not.
+  assert.equal(aroundText([], false, 'Mira'), "Mira isn't in.")
+  assert.equal(aroundText(['Mira'], false, 'Mira'), 'Mira is here.')
+  const atHome = { key: 'companion:m', id: 'm', name: 'Mira', main: true, here: false, doing: 'at home here, on their own time', city: 'Baltimore', place: { id: '~companion:m', name: "Mira's place", city_id: 'baltimore' }, plan: null }
+  assert.equal(companionLine(atHome, 'Baltimore'), 'At home now')
+  assert.equal(companionLine({ ...atHome, here: true }, 'Baltimore'), 'Here with you')
+  // Someone on shift where the story is is working, whoever they are talking with.
+  assert.equal(companionLine({ ...atHome, here: true, doing: 'at work here' }, 'Baltimore'), 'Working here')
+  assert.equal(companionLine({ ...atHome, doing: 'at work here', place: { id: 'bar', name: 'Club Charles', city_id: 'baltimore' } }, 'Baltimore'), 'Now at Club Charles')
   assert.equal(aroundText(['the barista']), 'The barista is here.')
   assert.equal(aroundText(['the barista', 'a regular', 'a neighbor']), 'The barista, a regular and a neighbor are here.')
 })
@@ -173,6 +182,21 @@ test('the line that says a companion has gone offers their chat, and no other li
   assert.equal(goneFrom({ role: 'cast', text: 'Mira is here.', speaker: 'c1', name: 'Mira' }), null)
   assert.equal(goneFrom({ role: 'cast', text: 'Rosa says yes.', speaker: null, name: null }), null)
   assert.equal(goneFrom({ role: 'narrator', text: 'Mira has gone.', speaker: null, name: null }), null)
+  // Parting ways is the user's own choice, and the two are apart again all the same.
+  assert.equal(goneFrom({ role: 'cast', text: 'You and Mira part ways.', speaker: 'c1', name: 'Mira' }), 'c1')
+  assert.equal(goneFrom({ role: 'cast', text: 'Mira goes back to work.', speaker: 'c1', name: 'Mira' }), 'c1')
+})
+
+test('who comes along is the app\'s pick until the user ticks otherwise, and nobody at work is asked', () => {
+  const home = { city_id: 'baltimore', place_id: '~companion:c1', name: "Mira's place" }
+  const withYou = [{ id: 'c1', name: 'Mira', coming: true, working: false, home }, { id: 'c2', name: 'Sett', coming: false, working: false, home: null },
+    { id: 'c3', name: 'Aphelios', coming: false, working: true, home: null }]
+  assert.deepEqual(comingAlong(withYou, {}).map((item) => [item.name, item.ticked]), [['Mira', true], ['Sett', false]])
+  assert.deepEqual(comingAlong(withYou, { c1: false, c2: true }).map((item) => item.ticked), [false, true])
+  assert.deepEqual(comingAlong(undefined, {}), [])
+  assert.equal(staysText(withYou), 'Aphelios is working and stays here.')
+  assert.equal(staysText([...withYou, { ...withYou[2], id: 'c4', name: 'Sam' }]), 'Aphelios and Sam are working and stay here.')
+  assert.equal(staysText(withYou.slice(0, 2)), '')
 })
 
 test('only the latest line can be told again or changed, until the story goes on', () => {

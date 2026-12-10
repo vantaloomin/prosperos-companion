@@ -258,6 +258,8 @@ export interface MoneySetup {
   home?: HomeTenure
   /** Where they stand at work (companion/life/position.py); empty is the app's pick. */
   position?: Position | ''
+  /** Paid days off a year (companion/life/work.py time_off); null is the app's pick. */
+  vacation?: number | null
 }
 
 /** Runs the place, manages people, or works for someone (companion/life/position.py). */
@@ -632,6 +634,8 @@ export interface StepsView {
   can_fall?: boolean
   steps?: { step: string; label: string; on: string; how: 'start' | 'history' | 'them' | 'you' | 'set' | 'confession' }[]
   ladder_steps?: { step: string; label: string }[]
+  /** Their local day: the latest a step's date can be set to. */
+  today?: string
   /** Only with Hidden values' odds on. */
   planned?: { step: string; due_on: string; consequence_id: string | null; topic: string } | null
   asks?: { id: string; step: string; side: 'them' | 'you'; status: 'open' | 'yes' | 'not_yet' | 'no' | 'lapsed'; topic: string; on: string; consequence_id: string | null }[]
@@ -2054,6 +2058,8 @@ export interface StoryPlace {
   spots?: string[]
   /** The user's own home (companion/story.py HOME), with no neighbourhood in a city that has none. */
   home?: boolean
+  /** A companion's own home (companion/story_homes.py): their id and first name. */
+  host?: string | null; host_name?: string | null
 }
 /** Where the user lives, for "Go home": the city and the place id the story takes for it; `here` once it is there. */
 export interface StoryHome { city_id: string; place_id: string; name: string; here: boolean }
@@ -2064,6 +2070,8 @@ export interface StoryScene {
   local_time: string
   weather: string
   places: StoryPlace[]
+  /** The homes of the companions who live in this city ("Sett's place"), places the story can go to. */
+  homes?: { id: string; name: string; neighborhood: string }[]
   /** Who is around, as the user would see them ("the barista there"); never names they have not been given.
    * A companion who is here comes first, by name. */
   around: string[]
@@ -2071,6 +2079,14 @@ export interface StoryScene {
   companions: { id: string; name: string }[]
   /** The plan being played here (companion/story_plans.py): the companion came with the user, on purpose. */
   plan: StoryPlan | null
+  /** The companions the user is with, for "Go somewhere else…" (companion/story_partings.py). */
+  with_you?: StoryWith[]
+}
+/** Someone the user is with in the scene: `coming` is the app's pick of whether they come along when the user goes
+ * somewhere else, `working` someone at work here, who stays, and `home` their own home when the story can go there. */
+export interface StoryWith {
+  id: string; name: string; coming: boolean; working: boolean
+  home: { city_id: string; place_id: string; name: string } | null
 }
 /** A plan with a companion under way somewhere the story can go: `what` reads after "for" ("dinner"), `until` is
  * '21:00', `people` are who it is with besides the two of them, `storyline` marks one a storyline booked. */
@@ -2101,6 +2117,9 @@ export interface StoryChapter { number: number; local_time: string; by?: 'asked'
 /** A companion as the Story has them now: in the scene (`here`), somewhere the story can go (`place`), or neither. */
 export interface StoryCompanion {
   key: string; id: string; name: string; main: boolean; here: boolean; doing: string; city: string | null
+  /** Here and with the user (they have talked, are on a plan, or came along): the user can part ways with them
+   * (companion/story_partings.py). */
+  with_you?: boolean
   place: { id: string; name: string; city_id: string } | null
   /** Their plan with the user under way, at `place` (companion/story_plans.py). */
   plan: StoryPlan | null
@@ -2109,8 +2128,12 @@ export interface StoryCompanion {
 export interface StoryPerson {
   key: string; name: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
   doing: string; place: { id: string; name: string; city_id: string } | null
-  /** They said yes when the user asked them out in the story (companion/story_pursuit.py). */
+  /** They said yes to the user: asked out in the story (companion/story_pursuit.py), or a match from the dating app. */
   matched?: boolean
+  /** The yes was given in the story itself, so it goes when the user starts over with them. */
+  story_yes?: boolean
+  /** The chapter they were last met in, or null when that was before the pages there are now. */
+  chapter?: number | null
   /** Set once they became a companion. */
   companion_id?: string | null
   /** While they are in the scene and have not said yes: the button that asks for the user, and the line it says. */
@@ -2124,6 +2147,8 @@ export interface Story {
   scene: StoryScene; messages: StoryMessage[]; people: StoryPerson[]; companions: StoryCompanion[]; ready: boolean; can_switch: boolean
   /** The chapters the lines shown are in, and the one waiting for its first line, if any. */
   chapters: StoryChapter[]; next_chapter: StoryChapter | null
+  /** The people the user has just started over with, while that can be taken back (companion/story_forget.py). */
+  forgotten: { key: string; name: string }[]
 }
 
 /** The dating app (companion/dating.py): the user's profile, the deck, matches and any Story mode date. */
@@ -2600,7 +2625,7 @@ export interface WorkLifeView {
   events: WorkEvent[]
   level: number
   /** Only with Hidden values' home-life meters on. */
-  meter: { vacation_total: number; vacation_used: number; allowance: number; pay_percent: number; level: number } | null
+  meter: { vacation_total: number; vacation_used: number; allowance: number; own_time?: boolean; pay_percent: number; level: number } | null
   /** Same days every week, shifts that change weekly, or freelance gigs (companion/life/shifts.py). */
   hours: 'staff' | 'rota' | 'freelance'
   /** Where they stand at work, null for a student, a freelancer or between jobs (companion/life/position.py). */

@@ -38,6 +38,7 @@ from companion.life import (
     big_days,
     breakups,
     calls,
+    firsts,
     moving_in,
     occasions,
     openers,
@@ -54,6 +55,7 @@ from companion.life import (
     wedding,
 )
 from companion.memory import context, earlier, formation, look_back, own_words
+from companion.memory.budget import counting, token_estimate
 from companion.providers.chat import INCOMPLETE, ChatProvider
 from companion.providers.embeddings import QUERY_TIMEOUT, EmbeddingProvider, as_query, vector_model
 from companion.providers.scheduling import CONVERSATION, RequestScheduler
@@ -100,6 +102,8 @@ def record_user(database, body) -> dict:
         out_moments.note(connection, message, companion, database.clock.now())
         # Answering a ring, hanging up, or asking to call (companion/life/calls.py), likewise before the reply.
         calls.note(connection, message, companion, database.now())
+        # A first kiss while they are together in person is kept as a memory (companion/life/firsts.py).
+        firsts.note(connection, message, companion, database.clock.now())
         # An answer to a next step they brought up, or one the user brings up (companion/life/steps.py), likewise.
         steps.note(connection, message, companion, database.now())
         # A no to a big day they asked the user along to (companion/life/big_days.py): fine, and remembered.
@@ -436,12 +440,14 @@ class Conversation:
         root = prepared['root']
         with self.database.connect() as connection:
             companion = chat_owner(connection, root['timeline_id'])
-            packet = context.build(connection, companion, self.database.clock.now(),
-                                   prepared['config']['context_tokens'] - prepared['config']['max_output_tokens'],
-                                   root['seq'] - 1)
             ask = prompt_library.text(connection, 'first-texts', reason=prepared['reason'])
             if prepared.get('another_way'):  # How the earlier versions went (companion/another_way.py).
                 ask = f"{ask}\n\n{prepared['another_way']}"
+            with counting(connection, prepared['config']):  # The ask is sent too, so it has its room first.
+                room, aside = prepared['config']['context_tokens'] - prepared['config']['max_output_tokens'], \
+                    token_estimate(ask)
+                packet = context.set_aside(context.build(connection, companion, self.database.clock.now(),
+                                                         room - aside, root['seq'] - 1), aside)
             revision = settings(connection)['memory_revision']
         with self.database.connect(write=True) as connection:
             connection.execute('UPDATE messages SET memory_revision=?, character_version_id=?, receipt=? WHERE id=?',
@@ -591,11 +597,14 @@ class Conversation:
         user, config = prepared['user'], prepared['config']
         with self.database.connect() as connection:
             companion = chat_owner(connection, user['timeline_id'])
-            packet = context.build(connection, companion, self.database.clock.now(),
-                                   config['context_tokens'] - config['max_output_tokens'], user['seq'], semantic,
-                                   outside, photo)
-            if not in_character.out_of_character(user['text']):
-                packet = context.steer(packet, authors_note.prompt_text(connection, f"companion:{companion['id']}"))
+            # The user's author's note is sent with the reply, so it has its room before the context is filled.
+            steer = '' if in_character.out_of_character(user['text']) else \
+                authors_note.prompt_text(connection, f"companion:{companion['id']}")
+            with counting(connection, config):  # By the model's own token count (companion/memory/budget.py).
+                room, aside = config['context_tokens'] - config['max_output_tokens'], token_estimate(steer)
+                packet = context.set_aside(context.build(connection, companion, self.database.clock.now(),
+                                                         room - aside, user['seq'], semantic, outside, photo), aside)
+            packet = context.steer(packet, steer)
             revision = settings(connection)['memory_revision']
         with self.database.connect(write=True) as connection:
             connection.execute('UPDATE messages SET memory_revision=?, character_version_id=?, receipt=? WHERE id=?',
@@ -796,6 +805,7 @@ class Conversation:
                 own_plans.note(connection, finished, companion, self.database.now())
                 outings.note(connection, finished, companion, self.database.now())
                 wedding.after_reply(connection, finished, companion, self.database.clock.now())
+                firsts.note(connection, finished, companion, self.database.clock.now())  # Their line may be the kiss.
                 # Talking it through: their reply saying it's alright now clears being upset with the user.
                 moods.from_reply(connection, f"companion:{companion['id']}", text, self.database.clock.now())
             return status == 'complete' and spoken
@@ -825,6 +835,7 @@ def context_preview(database) -> dict:
     with database.connect() as connection:
         config = config_for(connection, CHAT)
         budget = (config['context_tokens'] - config['max_output_tokens']) if config else 16000
-        packet = context.build(connection, require_current(connection), database.clock.now(), budget)
+        with counting(connection, config):
+            packet = context.build(connection, require_current(connection), database.clock.now(), budget)
     # `prompt` is everything the reply is told besides the conversation: the system prompt and this reply's notes.
     return {**packet, 'prompt': f"{packet['system']}\n\n{packet['note']}"}

@@ -541,7 +541,7 @@ Today > Map, Story mode's Map button and the "Show on map" links on Today open t
 places (two or more visits in 60 days), places from the last two weeks and the scene of a story that has begun are marked;
 companions have no set workplace yet, so nothing is marked as work. A place's card shows its spots, the last
 three things that happened there with them, the townsfolk they know who are regulars there, "Suggest going together"
-(puts a line in their composer, never sends it) and "Go there in your story" (moves the story's scene).
+(puts a line in their composer, never sends it) and "Go there in Story" (moves the story's scene).
 Real public cities of today use OpenStreetMap tiles in the interface, which needs internet; past-era, fictional, original and
 private cities, or a street map that fails to load, get a drawn map in the same colours: each neighbourhood a
 district shaped by its neighbours, with side streets, main roads to the districts it borders, parks, and any

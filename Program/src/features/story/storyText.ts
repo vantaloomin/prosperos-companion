@@ -1,4 +1,4 @@
-import type { StoryCompanion, StoryMessage, StoryPerson, StoryPlace, StoryPlan, StoryScene } from '../../types'
+import type { StoryCompanion, StoryMessage, StoryPerson, StoryPlace, StoryPlan, StoryScene, StoryWith } from '../../types'
 import { timeText } from '../today/outingText.ts'
 
 /** The parts of a local time ("2026-11-26T20:06"), which is the city's own clock with no offset. */
@@ -67,8 +67,9 @@ export function grouped(around: string[]): string[] {
 }
 
 /** "Nobody you would notice is here.", "The barista is here.", "A regular and two neighbors are here."; at the
- * user's own home, where there are no passers-by, "It's just you." */
-export function aroundText(around: string[], home = false): string {
+ * user's own home, where there are no passers-by, "It's just you."; at a companion's, "Sett isn't in." */
+export function aroundText(around: string[], home = false, host: string | null = null): string {
+  if (!around.length && host) return `${host} isn't in.`  // At a companion's home (companion/story_homes.py).
   if (!around.length) return home ? "It's just you." : 'Nobody you would notice is here.'
   const names = grouped(around).map((who, index) => index ? who : who[0].toUpperCase() + who.slice(1))
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
@@ -130,9 +131,25 @@ export function openingPlace(story: { scene: { plan?: StoryPlan | null }; messag
 }
 
 /** "Mira has gone.": the app's line when a companion leaves the scene (companion/story_cast.py), which then offers
- * their chat. Their id, or null for any other line. */
+ * their chat; so do the lines for parting ways, "You and Mira part ways." and "Mira goes back to work."
+ * (companion/story_partings.py). Their id, or null for any other line. */
 export function goneFrom(message: Pick<StoryMessage, 'role' | 'text' | 'speaker' | 'name'>): string | null {
-  return message.role === 'cast' && message.speaker && message.text === `${message.name} has gone.` ? message.speaker : null
+  const lines = [`${message.name} has gone.`, `You and ${message.name} part ways.`, `${message.name} goes back to work.`]
+  return message.role === 'cast' && message.speaker && lines.includes(message.text) ? message.speaker : null
+}
+
+/** Who comes along when the user goes somewhere else (companion/story_partings.py): everyone they are with who is
+ * not at work, ticked as the app picked unless the user changed it (`changed`, by id). */
+export function comingAlong(withYou: StoryWith[] | undefined, changed: Record<string, boolean>): (StoryWith & { ticked: boolean })[] {
+  return (withYou ?? []).filter((item) => !item.working).map((item) => ({ ...item, ticked: changed[item.id] ?? item.coming }))
+}
+
+/** "Aphelios is working and stays here." for whoever the user is with who is at work here; '' with nobody. */
+export function staysText(withYou: StoryWith[] | undefined): string {
+  const names = (withYou ?? []).filter((item) => item.working).map((item) => item.name)
+  if (!names.length) return ''
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `${who} ${names.length === 1 ? 'is working and stays' : 'are working and stay'} here.`
 }
 
 /** A story's first open, before anything is said: "Your own story in Baltimore, told by a narrator.", or with a
@@ -162,13 +179,20 @@ export function openingAction(companion?: StoryCompanion, plan?: StoryPlan | nul
   return { label: `Find ${companion.name}`, line: `I look around for ${companion.name}.`, find: companion.key }
 }
 
-/** "Here with you", "Now at Club Charles" (with the city when it is another one), or "Not out right now"; with a
- * plan under way, "Here with you for dinner" or "At Lupa for dinner with you". */
+/** "Here with you", "Working here" for someone on shift where the story is (Iris, 2026-12-09), "Now at Club Charles"
+ * (with the city when it is another one), or "Not out right now"; with a plan under way, "Here with you for dinner"
+ * or "At Lupa for dinner with you". */
 export function companionLine(companion: StoryCompanion, city: string): string {
-  if (companion.here) return companion.plan ? `Here with you for ${companion.plan.what}` : 'Here with you'
+  if (companion.here) return hereLine(companion)
   if (!companion.place) return 'Not out right now'
+  if (companion.place.id.startsWith('~companion:') && !companion.plan) return 'At home now'
   if (companion.plan) return `At ${companion.place.name} for ${companion.plan.what} with you`
   return `Now at ${companion.place.name}${companion.city && companion.city !== city ? `, ${companion.city}` : ''}`
+}
+
+function hereLine(companion: StoryCompanion): string {
+  if (companion.doing === 'at work here') return 'Working here'
+  return companion.plan ? `Here with you for ${companion.plan.what}` : 'Here with you'
 }
 
 /** Who is writing while a sent line waits for its replies: the narrator first, then each companion in the scene

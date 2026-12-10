@@ -60,8 +60,13 @@ deletes what was saved from that message and keeps it from being saved again; th
   whenever they come up again the companion is told what you changed them to.
 - **Plans settle.** A plan whose date has passed asks you in Memories whether **It happened**, **It didn't
   happen** or **It moved**.
-- **Similar memories can merge.** When two say nearly the same thing, Memories offers to merge them. Nothing
-  merges until you say so.
+- **Passing circumstances lapse.** "I have a cold" with no end day stays current for two weeks after you last said
+  it, then moves to "No longer current". Say it again and the two weeks start over. One you pinned or gave an end
+  day stays as you left it, and you can bring a lapsed one back by correcting it with a later end day.
+- **A fact said twice is kept once.** When you say a fact about yourself again in the same or fuller words, the
+  later line stays and the earlier one becomes history.
+- **Similar memories can merge.** When two say nearly the same thing in other words, Memories offers to merge
+  them. Those merge only when you say so.
 
 ### What you control
 
@@ -185,6 +190,7 @@ People in the user's life, What the companion said about themselves, Timelines).
 | Area | Files | Notes |
 | --- | --- | --- |
 | Context builder | `companion/memory/context.py` | `RECENT_MESSAGES` 20, `RECALL_LIMIT` 8, `RECENT_EVENTS` 5. `HEADINGS` writes sections by how often they change, so the start of the prompt stays cacheable. |
+| Token count | `companion/memory/budget.py`, `token_rates` | Three bytes a token until the model's service reports its count; then the lowest of the last 20 figures, less 5%, steady within 2%. |
 | Semantic recall | `providers/embeddings.py`, `providers/builtin_recall.py`, `memory_vectors` | Vectors keyed by owner, model and text digest. Two-second limit on the query; batches at maintenance priority. |
 | Time recall | `companion/memory/time_recall.py` | Same date rules as formation. Idea from Kitzkatz/memoria (MIT), no code copied. |
 | Looking back | `companion/memory/look_back.py` | `[[recall: words]]` held back by `Lookout`; at most two model calls; a model that asks too often stops being offered it. |
@@ -194,6 +200,7 @@ People in the user's life, What the companion said about themselves, Timelines).
 | Corrections | `corrections.py`, `corrected.py` | Applied at once and recorded; old words marked when recalled, nothing stored. |
 | People | `people_rules.py`, `people.py`, `user_people` | At most one question per 8 replies and 6 hours. |
 | Consolidation | `companion/memory/consolidation.py` | Hourly, no model: day summaries, merge proposals. Resurfacing window 6, limit 2; related experiences at 25% overlap, max 2. |
+| Housekeeping | `companion/memory/housekeeping.py` | With the hourly rule-built upkeep, no model: a circumstance with no end lapses 14 days after it was last said (pinned ones stay); two current user facts under one subject merge when the later has every word of the earlier (2 or more) or they share 75% of their words. |
 | Closeness | `companion/memory/closeness.py` | Thresholds 0, 3, 8, 16, 30. Cooling after 21 and 60 days, never below stage 2. Jokes after 3 days. |
 | History | `companion/memory/history.py` | `WEEKS_BACK` 12, `MONTHS_BACK` 12, then years; fixed line lengths. |
 | Self facts | `companion/self_facts.py`, `memory/self_suggest.py`, `self_checks.py` | Conflicts wait in Character Studio. |

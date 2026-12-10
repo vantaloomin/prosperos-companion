@@ -96,18 +96,33 @@ def tiered(offers: list[Offer], *tiers: tuple) -> list[Offer]:
                                             key=lambda item: (item[0], item[1].order, item[1].index))]
 
 
-def take(offers: list[Offer], room: float, budget: int, limits: dict | None = None) -> int:
+class Headings:
+    """What a section's heading costs (`heading`, section to tokens), owed once: by the first of its lines kept."""
+
+    def __init__(self, heading=None, begun=()):
+        self.heading = heading
+        self.begun = set(begun)
+
+    def owed(self, section: str) -> int:
+        return self.heading(section) if self.heading and section not in self.begun else 0
+
+
+def take(offers: list[Offer], room: float, budget: int, limits: dict | None = None,
+         headings: Headings | None = None) -> int:
     """Keep the offers that fit, in the order given; one that does not fit is passed over and a smaller one after
     it may still go in. A section stops at its ceiling and at the most lines it may have, counting what it already
-    keeps. Returns the tokens used."""
+    keeps; its first line kept pays for its heading too. Returns the tokens used."""
     used, spent, count = 0, {}, {}
+    headings = headings or Headings()
     for offer in offers:
         ceiling = CEILINGS.get(offer.section, 1) * budget
-        fits = (not offer.kept and used + offer.cost <= room and spent.get(offer.section, 0) + offer.cost <= ceiling
+        cost = offer.cost + headings.owed(offer.section)
+        fits = (not offer.kept and used + cost <= room and spent.get(offer.section, 0) + offer.cost <= ceiling
                 and count.get(offer.section, 0) < (limits or {}).get(offer.section, len(offers)))
         if fits:
             offer.kept = True
-            used += offer.cost
+            used += cost
+            headings.begun.add(offer.section)
         if fits or offer.kept:
             spent[offer.section] = spent.get(offer.section, 0) + offer.cost
             count[offer.section] = count.get(offer.section, 0) + 1
@@ -162,18 +177,20 @@ def repack(packet, recent: list[dict], system: set[str], window: tuple[int, int]
     room, reserve = system_room(packet.budget - sum(offer.cost for offer in needed if offer.section in system),
                                 costs, window)
     left = packet.budget - sum(offer.cost for offer in needed)
+    # A section's heading is paid for by its first line kept; what is required has paid for its own.
+    heads = Headings(packet.heading, {offer.section for offer in needed})
     # The message being answered has its room before anything else is kept.
     latest = min(costs[-1], left) if costs else 0
-    left -= take(tiered(stable, FACTS, LONG, ()), min(room, left - latest), packet.budget, limits)
+    left -= take(tiered(stable, FACTS, LONG, ()), min(room, left - latest), packet.budget, limits, heads)
     again = recall(packet, stable, more)
     notes = [offer for offer in offers if offer.section not in system] + again
-    left -= take(named(stable, notes, recent), left - latest, packet.budget)
-    left -= take(tiered(notes, RIGHT_NOW), left - latest, packet.budget)
+    left -= take(named(stable, notes, recent), left - latest, packet.budget, None, heads)
+    left -= take(tiered(notes, RIGHT_NOW), left - latest, packet.budget, None, heads)
     # The newest turns before this reply's facts, which are left a third so neither goes without in a small context.
     count, used = newest(costs, 0, max(latest, min(left * NEWEST_SHARE, reserve)))
-    left -= used + take([*again, *tiered(notes, NOTE_FACTS)], left - used, packet.budget, limits)
+    left -= used + take([*again, *tiered(notes, NOTE_FACTS)], left - used, packet.budget, limits, heads)
     count, more_used = newest(costs, count, left)
-    left -= more_used + take(tiered(notes, ()), left - more_used, packet.budget, limits)
+    left -= more_used + take(tiered(notes, ()), left - more_used, packet.budget, limits, heads)
     return settle(packet, recent, count, left)
 
 

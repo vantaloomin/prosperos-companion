@@ -41,6 +41,9 @@ DOING = {story_cast.AT_WORK: 'at work there'}
 # companion is told "the user's place" (memory/records.py as_told).
 AT_YOURS = 'your place'
 CAME_HOME = "you were at the user's place with them"
+# A companion's own home (companion/story_homes.py): the user came over, however the two got there.
+CAME_THEIRS = 'the user was over at your place with you'
+NOW_THEIRS = '- Right now the user is over at your place with you, in person. {talk}'
 TOLD = ('- {when}, {came}, and the two of you spent time together in person. It really happened, and you remember '
         'it. You are apart again now, texting.')
 # A plan played in the Story (companion/story_plans.py): the 'together' section already says what and where, and
@@ -56,6 +59,9 @@ SAID = ' The latest of what was said:'
 NOW = '- Right now you are with the user at {place}, in person. {came} {talk}'
 NOW_HOME = "- Right now you are at the user's place with them, in person. {talk}"
 NOW_CAME = {'user': 'They came by while you were {doing}.', 'them': 'You came by and found them there.'}
+# The two of them went there together (companion/story_partings.py), in place of who came to whom.
+CAME_ALONG = 'you and the user went to {place} together'
+NOW_ALONG = 'The two of you came here together.'
 
 
 def counts(connection) -> bool:
@@ -84,7 +90,15 @@ def header(visit: dict) -> str:
     """The line in their chat's header while a visit goes on, worded as an outing's is (companion/life/status.py):
     'Together at Club Charles', 'At your place'."""
     from companion.life.together import TOGETHER_AT
+    if at_theirs(visit):
+        return f"At {visit['place_name']}"  # "At Sett's place", as a visit asked for in the chat reads.
     return 'At your place' if visit['place_name'] == AT_YOURS else f"{TOGETHER_AT}{visit['place_name']}"
+
+
+def at_theirs(visit: dict) -> bool:
+    """Whether a visit was at the companion's own home (companion/story_homes.py)."""
+    from companion import story_homes
+    return bool(visit.get('place_id')) and story_homes.host_id(visit['place_id']) == visit.get('companion_id')
 
 
 # While the scene goes on ----------------------------------------------------------------------------
@@ -93,15 +107,27 @@ def start(connection, item: dict, user: dict, view: dict, now: datetime) -> dict
     companion, visit_id = item['companion'], identifier()
     stay = optional(connection, 'SELECT since_seq FROM story_cast WHERE companion_id=?', (item['id'],))
     came = 'user' if story_cast.here_first(connection, stay['since_seq'] if stay else 0) else 'them'
+    along = int(bool(item.get('along')))  # They came here with the user (companion/story_partings.py).
     day = now.astimezone(zone(companion['version']['timezone'])).date().isoformat()
     connection.execute(
         'INSERT INTO story_visits (id, companion_id, timeline_id, city_id, place_id, place_name, doing, came, '
-        'local_date, first_seq, last_seq, started_at, last_at, outing_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'local_date, first_seq, last_seq, started_at, last_at, outing_id, along) VALUES '
+        '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         (visit_id, item['id'], companion['active_timeline_id'], view['city']['id'], view['place']['id'],
          AT_YOURS if view['place'].get('home') else view['place']['name'], item['doing'], came, day, user['seq'],
          user['seq'], stamp(now), stamp(now),
-         item['plan']['id'] if item.get('plan') else None))
+         item['plan']['id'] if item.get('plan') else None, along))
     return optional(connection, 'SELECT * FROM story_visits WHERE id=?', (visit_id,))
+
+
+def arrived(connection, line: dict, view: dict, came: set[str], now: datetime) -> None:
+    """The user picked somewhere else to go and these companions came along (companion/story_partings.py): their
+    time together goes on at the new place from the story's own line for it, so their chat knows where the two are
+    before anything more is said."""
+    if counts(connection):
+        for item in view['companions']:
+            if item['id'] in came:
+                start(connection, item, line, view, now)
 
 
 def said(connection, user: dict, view: dict, now: datetime) -> None:
@@ -126,6 +152,7 @@ def said(connection, user: dict, view: dict, now: datetime) -> None:
     target = meant_for(view['companions'], spoken_to, user['text'])
     if target:
         from companion.life import steps
+        first_kiss(connection, target['companion'], user['text'], now)
         steps.said_in_person(connection, target['companion'], user, last_line(connection, target['id'], user['seq']))
     # What it tells them is remembered, and the one it is meant for feels it (companion/story_said.py).
     story_said.user_line(connection, user, [item for item in view['companions'] if item['id'] in spoken_to], target, now)
@@ -165,6 +192,17 @@ def heard(connection, line: dict, now: datetime) -> None:
                            'ended_at IS NULL', (line['seq'], stamp(now), line['speaker']))
         if counts(connection) and (companion := by_id(connection, line['speaker'])):
             story_said.their_line(connection, companion, line, now)
+            first_kiss(connection, companion, line['text'], now)
+
+
+def first_kiss(connection, companion: dict, text: str, now: datetime) -> None:
+    """A line of either of them while the companion is in the scene with the user: a first kiss in it is kept as a
+    shared memory, with where it was (companion/life/firsts.py)."""
+    from companion.life import firsts
+    visit = optional(connection, 'SELECT place_name FROM story_visits WHERE companion_id=? AND ended_at IS NULL',
+                     (companion['id'],))
+    if visit:
+        firsts.first_kiss(connection, companion, text, visit['place_name'], now)
 
 
 def fresh_lines(connection, companion: dict, user: dict, now: datetime) -> list[tuple[str, str]]:
@@ -285,8 +323,7 @@ def told_text(visit: dict, lines: list[dict], now: datetime, timezone) -> str:
     if visit['outing_id']:
         text = TOLD_PLAN.format(when=when, place=visit['place_name'])
     else:
-        came = CAME_HOME if visit['place_name'] == AT_YOURS else CAME[visit['came']].format(
-            place=visit['place_name'], doing=DOING.get(visit['doing'], 'there on your own time'))
+        came = CAME_THEIRS if at_theirs(visit) else CAME_HOME if visit['place_name'] == AT_YOURS else came_text(visit)
         text = TOLD.format(when=when, came=came)
     if not lines:
         return text
@@ -294,14 +331,24 @@ def told_text(visit: dict, lines: list[dict], now: datetime, timezone) -> str:
     return f"{text}{ENDED if visit['ended_at'] or not visit['outing_id'] else SAID}\n{said_lines}"
 
 
+def came_text(visit: dict) -> str:
+    """Who came to whom at a place in town, or that the two went there together."""
+    if visit.get('along'):
+        return CAME_ALONG.format(place=visit['place_name'])
+    return CAME[visit['came']].format(place=visit['place_name'], doing=DOING.get(visit['doing'], 'there on your own time'))
+
+
 def now_text(visit: dict, lines: list[dict]) -> str:
     """What their chat is told while the visit is going on: where the two of them are right now, in person, and the
     latest of what was said there."""
     from companion.life.outings import IN_PERSON
-    if visit['place_name'] == AT_YOURS:
+    if at_theirs(visit):
+        text = NOW_THEIRS.format(talk=IN_PERSON)
+    elif visit['place_name'] == AT_YOURS:
         text = NOW_HOME.format(talk=IN_PERSON)
     else:
-        came = NOW_CAME[visit['came']].format(doing=DOING.get(visit['doing'], 'there on your own time'))
+        came = NOW_ALONG if visit.get('along') else \
+            NOW_CAME[visit['came']].format(doing=DOING.get(visit['doing'], 'there on your own time'))
         text = NOW.format(place=visit['place_name'], came=came, talk=IN_PERSON)
     if not lines:
         return text

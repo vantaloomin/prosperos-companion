@@ -28,7 +28,7 @@ from companion.images import places
 from companion.life import pacing
 from companion.life import pronouns as words
 from companion.memory import context
-from companion.memory.budget import token_estimate
+from companion.memory.budget import counting, token_estimate
 from companion.world import catalog, looks, newcomers, townsfolk
 
 ACTIVE = True
@@ -73,6 +73,9 @@ AFTER = ('[{names} will answer in {their} own words right after you. Write nothi
 OWN_LINE = '[{name}, in {their} own words:]\n{text}'
 LABELS = {'user': 'User', 'narrator': 'Narrator'}
 YOU = re.compile(r'^You(r)?\b')
+# The story's own lines for going home ("You're home.", "You and Mira arrive home.") as a companion reads them: it
+# is the user's home, not theirs.
+HOME_TOLD = re.compile(r"^You're home\.$|(?<= arrive) home\.$")
 
 
 # Who is there -------------------------------------------------------------------------------------
@@ -115,9 +118,11 @@ def work_place(connection, companion: dict, data: dict, block: dict, now: dateti
 def placed_now(connection, companion: dict, data: dict | None, now: datetime) -> tuple[tuple[dict, str] | None, dict | None]:
     """((city place, what they are doing there) or None, their plan with the user under way or None). A plan under
     way is where they are, whatever the rest of their day says (companion/story_plans.py)."""
+    from companion import story_homes
     plan = story_plans.under_way(connection, companion, now)
     found = story_plans.placed(plan, data) if plan else place_now(connection, companion, data, now) if data else None
-    return found, plan
+    # Nowhere else by their day, they are home: a place the story can go to as well (companion/story_homes.py).
+    return found or story_homes.at_home(connection, companion, data, plan, now), plan
 
 
 def everyone(connection) -> list[tuple[dict, bool]]:
@@ -149,28 +154,43 @@ def ruled(connection, data: dict, place_id: str, now: datetime) -> list[dict]:
     return [item for item in found if item['place'] and item['place']['id'] == place_id]
 
 
-def lingering(connection, known: set[str], now: datetime) -> list[dict]:
-    """Companions already in the scene whose day has moved on, while the scene's last line is still fresh."""
+def lingering(connection, known: set[str], place_id: str, now: datetime) -> list[dict]:
+    """Companions already in the scene whose own day has them somewhere else: someone the user was talking with
+    when their day moved on, while the scene's last line is still fresh, and someone who came here with the user
+    (companion/story_partings.py)."""
+    from companion import story_partings
     rows = [row for row in many(connection, 'SELECT * FROM story_cast ORDER BY since_seq, companion_id')
             if row['companion_id'] not in known]
     latest = optional(connection, 'SELECT created_at FROM story_messages ORDER BY seq DESC LIMIT 1')
-    if not rows or not latest or now - parse(latest['created_at']) > LINGER:
+    if not rows or not latest:
         return []
-    main = current(connection)
-    found = [by_id(connection, row['companion_id']) for row in rows]
-    return [member(companion, OWN_TIME, bool(main) and companion['id'] == main['id']) for companion in found if companion]
+    main, quiet, found = current(connection), now - parse(latest['created_at']), []
+    for row in rows:
+        doing = story_partings.keeps(connection, row, place_id, quiet, now)
+        companion = by_id(connection, row['companion_id']) if doing else None
+        if companion:
+            found.append(member(companion, doing, bool(main) and companion['id'] == main['id']))
+    return found
 
 
 def here(connection, data: dict, place_id: str, now: datetime) -> list[dict]:
-    found = ruled(connection, data, place_id, now)
-    return found + lingering(connection, {item['id'] for item in found}, now)
+    """Everyone in the scene: whoever their own day has here, unless the user parted from them, then whoever is
+    here because the user is. `along` marks the ones who came to this place with the user."""
+    from companion import story_partings
+    apart = story_partings.parted(connection, place_id, now)
+    found = [item for item in ruled(connection, data, place_id, now) if item['id'] not in apart]
+    found += lingering(connection, {item['id'] for item in found}, place_id, now)
+    return [{**item, 'along': story_partings.along_here(connection, item['id'], place_id)} for item in found]
 
 
 # Coming and going ---------------------------------------------------------------------------------
 
-def sync(connection, add, present: list[dict], now: str, where: dict) -> None:
+def sync(connection, add, present: list[dict], now: str, where: dict, at: str | None = None) -> None:
     """Bring `story_cast` in line with who is in the scene: a 'cast' line for each companion who came or went.
-    `add` is the Story's own (companion/story.py)."""
+    `add` is the Story's own (companion/story.py), and `at` the place the scene is at now, which is not `where`'s
+    once the story's own lines have walked on from the place picked."""
+    from companion import story_partings
+    at = at or where['place_id']
     there = {item['id']: item for item in present}
     for row in many(connection, 'SELECT * FROM story_cast'):
         if row['companion_id'] not in there:
@@ -184,13 +204,18 @@ def sync(connection, add, present: list[dict], now: str, where: dict) -> None:
         if item['id'] not in kept:
             text = story_plans.arrived(item) if item.get('plan') else f"{item['name']} is here."
             line = add(connection, now, NOTE, text, where, speaker=item['id'], name=item['name'])
-            connection.execute('INSERT INTO story_cast (companion_id, since_seq, joined_at) VALUES (?, ?, ?)',
-                               (item['id'], line['seq'], now))
+            connection.execute('INSERT INTO story_cast (companion_id, since_seq, joined_at, place_id) VALUES '
+                               '(?, ?, ?, ?)', (item['id'], line['seq'], now, at))
+    story_partings.settle(connection, present, at)  # Someone still here from another place came along.
 
 
-def leave(connection) -> None:
-    """The user went somewhere else, or cleared the pages: nobody is with them any more."""
-    connection.execute('DELETE FROM story_cast')
+def leave(connection, only: list[str] | None = None) -> None:
+    """The user cleared the pages, or went on without whoever was with them (`only` when it is some of them):
+    they are not in the scene any more."""
+    if only is None:
+        connection.execute('DELETE FROM story_cast')
+    for companion_id in only or ():
+        connection.execute('DELETE FROM story_cast WHERE companion_id=?', (companion_id,))
 
 
 # Who answers --------------------------------------------------------------------------------------
@@ -248,10 +273,14 @@ def line(row: dict, tags: dict | None = None, unheard: dict | None = None) -> st
     """A line of the scene, the same for every speaker, their own included. `tags` marks the private ones, and
     `unheard` stands in for the ones this reader did not hear (companion/story_private.py)."""
     if row['role'] in ('scene', NOTE):
-        return f"[{YOU.sub(lambda match: 'The user' + ('’s' if match[1] else ''), row['text'])}]"
+        return f"[{YOU.sub(lambda match: 'The user' + ('’s' if match[1] else ''), HOME_TOLD.sub(home_told, row['text']))}]"
     if row['id'] in (unheard or {}):
         return unheard[row['id']]
     return story_private.tagged(f"{LABELS.get(row['role'], row['name'])}: {row['text']}", row, tags)
+
+
+def home_told(match: re.Match) -> str:
+    return 'The user is home.' if match[0].startswith('You') else " at the user's home."
 
 
 def visible(connection, companion_id: str) -> list[dict]:
@@ -283,6 +312,7 @@ def scene_part(view: dict, item: dict, seen) -> str:
         [other['name'] for other in view['companions'] if other['id'] != item['id']]
     from companion import story  # Imported here: it reads this module.
     lines = [story.home_line(place, view['city']['name']) if place.get('home') else
+             story.their_line(place, view['city']['name'], item) if place.get('host') else
              f"Place: {place['name']}, a {place['kind']} in {place['neighborhood']}, {view['city']['name']}. "
              f"{place['summary']}".rstrip(),
              f"Local time: {moment:%A} {moment.day} {moment:%B}, {moment:%H:%M} ({part})."]
@@ -329,18 +359,29 @@ def story_lines(connection, view: dict, item: dict, rows: list[dict], now: datet
 
 def chance_lines(connection, view: dict, item: dict) -> list[tuple[str, str]]:
     """With no plan between them: where they are and why, and who came to whom."""
-    from companion import story  # Imported here: it reads this module.
+    from companion import (
+        story,  # Imported here: it reads this module.
+        story_homes,
+        story_partings,
+    )
     place = view['place']
     doing = 'at work here' if item['doing'] == AT_WORK else 'here on your own time'
     at = story.HOME_TOLD if place.get('home') else place['name']  # Their own home is not "Your home" to a companion.
-    lines = [(f"story:{place['id']}", f"You are {item['name']}, in person with the user at {at}. "
-              f"You are {doing}.")]
+    # Someone who came here with the user is here for that: their own note on it follows.
+    lines = [(f"story:{place['id']}", f"You are {item['name']}, in person with the user at {at}." +
+              ('' if item.get('along') and item['doing'] != AT_WORK else f' You are {doing}.'))]
+    if place.get('host') == item['id']:  # At their own home (companion/story_homes.py).
+        lines = [(f"story:{place['id']}", f"You are {item['name']}, in person with the user at your own home. "
+                  f"{story_homes.OWN_DOING.get(item['doing'], story_homes.OWN_DOING[story_homes.AT_HOME])}")]
+    return lines + (story_partings.own_lines(item) or came_lines(connection, item))
+
+
+def came_lines(connection, item: dict) -> list[tuple[str, str]]:
+    """Who came to whom, when the two did not come together."""
     stay = optional(connection, 'SELECT since_seq FROM story_cast WHERE companion_id=?', (item['id'],))
     if here_first(connection, stay['since_seq'] if stay else 0):
-        lines.append(('story:came', 'You were here first. The user has come in; you did not know they were coming.'))
-    else:
-        lines.append(('story:came', 'The user was here before you. You have come in and found them here.'))
-    return lines
+        return [('story:came', 'You were here first. The user has come in; you did not know they were coming.')]
+    return [('story:came', 'The user was here before you. You have come in and found them here.')]
 
 
 def here_first(connection, since_seq: int) -> bool:
@@ -358,6 +399,11 @@ def prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -
     their notes, so no two turns began alike and a service that reuses the start of a prompt (Claude's API by its
     marks, a local model by itself) read the whole of it again for every line (real-model run of 1.5.2: 22 of 26
     companion turns reused nothing; A/B 2026-11-27)."""
+    with counting(connection, config):  # By the model's own token count (companion/memory/budget.py).
+        return counted_prompt(connection, view, item, config, user, seen)
+
+
+def counted_prompt(connection, view: dict, item: dict, config: dict, user: dict, seen) -> dict:
     from companion import story_moments, story_visits  # Imported here: they read this module.
     budget = config['context_tokens'] - config['max_output_tokens']
     rows = visible(connection, item['id'])

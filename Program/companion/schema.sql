@@ -3213,3 +3213,34 @@ CREATE TABLE IF NOT EXISTS story_moments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS story_moments_scene ON story_moments(companion_id, scene_key);
+
+-- How many bytes one token of a model stands for, learned from the token counts its service reports with each reply
+-- (companion/memory/budget.py): prompts for that model are sized by it. A model with no row counts as before.
+CREATE TABLE IF NOT EXISTS token_rates (
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  per_token REAL NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (provider, model)
+);
+
+-- People the user chose to forget in the Story (companion/story_forget.py): their story_people row (`person`) and
+-- the yes they gave in the story (`swipe`), kept whole so the choice can be taken back until the story goes on.
+-- `after_id` is the story's latest line when they were forgotten ('' with no pages). Meeting them again drops the row.
+CREATE TABLE IF NOT EXISTS story_forgotten (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  after_id TEXT NOT NULL DEFAULT '',
+  person TEXT NOT NULL,
+  swipe TEXT,
+  forgotten_at TEXT NOT NULL
+);
+
+-- Parting ways in the Story (companion/story_partings.py): a companion the user parted from while staying at
+-- `place_id`. They are out of the scene there, whatever their own day says, until the user goes somewhere else, goes to
+-- them, or the scene has gone quiet.
+CREATE TABLE IF NOT EXISTS story_parted (
+  companion_id TEXT PRIMARY KEY,
+  place_id TEXT NOT NULL,
+  parted_at TEXT NOT NULL
+);
