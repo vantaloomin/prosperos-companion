@@ -76,6 +76,42 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.6.1 (2026-12-10)
+
+- **Story at a companion's home (#697):** `story_homes.py` makes a companion's current home a Story place
+  (`~companion:<id>`, "Mira's place"). Rules decide who is in: at home, staying over (the user there before their
+  sleep block, through their night), woken (asleep, the user holds the `key` step or later) or nobody answering. Place
+  picker group "Homes", map card "Go there in Story", written moves, and a planned visit played as a scene.
+  A/B-tested.
+- **Story: coming along and parting ways (#701):** `story_partings.py`. On a picked move (`PUT /api/story/scene`,
+  optional `coming`) whoever is with the user comes; someone at work there stays and nobody comes to another city.
+  `story_cast.place_id` / `along`, `story_visits.along`; came-along companions stay through their night at the user's
+  home. `POST /api/story/part` and table `story_parted` for parting ways and staying put. A written parting with
+  several companions leaves the ones it names. A/B-tested.
+- **Story: start over with someone (#702):** `story_forget.py`, table `story_forgotten`, `POST` / `DELETE
+  /api/story/forget`. A checklist under a waiting chapter's heading and inside Clear the pages; nobody ticked, and
+  companions never listed. Removes the `story_people` row and a Story yes (app matches stay), with Undo until the
+  story goes on.
+- **A first kiss and becoming a couple are noticed (#698):** `life/firsts.py` (rules, no model) keeps "First kiss
+  with X" once, with the place, from a line in person in chat or in Story. `steps.other_turns` lets a "Something
+  else" companion become a romance by what is said (`steps:friend_answer`; a yes outright after a kiss), and
+  "Became a couple with X" is kept. One new line for a no, A/B-tested.
+- **A romance set weeks in, step dates, time off, own facts (#696):** `steps.turned` starts a romance the user sets
+  after talking as another type that day, at exclusive at most; `steps.mend` redates 1.6.0 ladders once. `PUT
+  /api/life/steps {dated, on}` and a pencil per step. `work.time_off` counts days out of an allowance
+  (`money.vacation`, Vacation days picker; owners take their own time). `self_facts` drops "Likes: to hear" and
+  details that only repeat their subject.
+- **A picture made again goes to the main image service (#699):** `images/jobs.retry` no longer passes the old job's
+  backend, so a retry is routed like a new request. Content routing and a world's own picked backends are unchanged.
+- **Tokens by each model's own count (#700):** `memory/budget.py` learns bytes per token per provider and model from
+  the usage each reply reports (table `token_rates`; lowest of the last 20 less 5%, moved only past a 2% change so
+  the system prompt stays byte-identical). Chat, group, Story scenes and the narrator all size through
+  `budget.counting`; headings are counted. Three bytes a token until a model has reported.
+- **Memory housekeeping (#703):** `memory/housekeeping.py`, run with the world's rule-built upkeep. A current
+  circumstance with no end lapses 14 days after it was last said ("No longer current"); two current facts about the
+  user under the same subject in nearly the same words become one (`merged_into_id`). Pins and end days set by the
+  user are kept.
+
 ## v1.6.0 "Sounds and Sweet Airs" (2026-12-07)
 
 - **What they're working toward (#681, #683, #684, #688):** one long aim per companion (`life/aims.py`, tables
