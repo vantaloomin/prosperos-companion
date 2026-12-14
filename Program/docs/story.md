@@ -504,7 +504,22 @@ something that might not work, rules roll how it goes, and the narrator only pla
   only when it carries on what the user was doing ("I stand up and try to…"), read back a clause at a time
   (`story_attempts.mine`). What someone else tries is not rolled ("she growls and tries to bite", "Minie starts
   wriggling and tries to escape"; before 1.6.2 a pet's wriggling was told "It didn't work."), and a sentence that
-  names nobody is left to the narrator. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
+  names nobody is left to the narrator.
+- **However the user writes themself:** not everyone writes "I pick the lock". How a user writes their own lines
+  is read from their own typing, by rules (`companion/story_voice.py`), and a try is read the same way in each:
+  - *Where the doing is.* A line that keeps what is done between asterisks ("\*she looks at the tins\* I only know
+    he asked for the strongest.") has its tries read from there, and the rest is talk; otherwise the whole line is
+    read, less what is in quotes. A stressed word ("I \*really\* try") is not something done, unless two of the
+    user's last thirty lines keep their doing between asterisks: then even "\*she nods\*" is read so.
+  - *Who the user is.* "I" always. Their Persona's name whenever it is the one trying ("Luna tries to climb the
+    fence", "Luna picks the lock"). And "she", "he" or "they", by the gender on their Persona page, once the
+    user's own lines are mostly written that way (at least two of the last thirty, and more than are written as
+    "I"), when nobody else who could be meant has been named since the user last was: someone in the scene who
+    goes by another pronoun cannot be the "she", anyone else can ("Luna takes Chacha in her arms and she tries to
+    bite" is not rolled). With no gender on the Persona page, only the name is read.
+  - The phrases that are a try in themselves are read with their "s" and "her" ("she picks the lock", "talks her
+    way past the bouncer"). When it is unclear whose try it is, nothing is rolled and the narrator decides, as
+    with the setting off: a roll left out is quiet, a wrong "It didn't work." is not. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
   something sneaky, talking someone round, something that takes skill, a matter of luck), 98 to 145 each. Asking
   someone out is answered by their own rules (above), out-of-character lines try nothing, and talking a companion
   round is theirs to answer in their own line.
