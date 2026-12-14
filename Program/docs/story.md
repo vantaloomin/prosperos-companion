@@ -348,6 +348,12 @@ model call:
   line over 300 characters is told by what was said out loud in it, so a paragraph of what someone did no longer
   cuts off the words that mattered (`story_visits.clipped`). After that it is the memory. While the visit is still going on the chat is face
   to face instead ([Between the Story and the chat](#between-the-story-and-the-chat)).
+- **Keeping a line:** a reply in the Story has "Keep as a shared moment" beside Edit (on a touch screen, in the
+  sheet a press and hold opens), as a chat message has. It opens Memories with the line in the form, on Shared
+  moments, for the user to put in their own words; a line from an earlier day sets "When it happened" to that day.
+  Memories are the main companion's, so the narrator's replies and that companion's own lines can be kept, not
+  another companion's (`momentRequest` in `src/features/story/storyText.ts`). Nothing is stored until the user
+  saves the form, and the memory has no source message: a Story line is not a chat message.
 - **A line in their chat:** a finished visit with something said to them shows as one of the app's own lines in
   their 1:1 chat, at the point it happened: "In Story at Club Charles · 2:06 to 2:31 PM · Read it"
   (`story_visits.chat_lines`, `GET /api/story/visits`). The times are on the clock the chat's own stamps are on

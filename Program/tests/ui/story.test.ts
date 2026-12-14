@@ -243,3 +243,20 @@ test('a reply cut short at the reply limit says so beside Another reply, naming 
   // A note that someone came or went is no reply.
   assert.equal(cutShort([line, row('n1', 'narrator', 'u1', true), row('c1', 'cast', 'u1')], line), 'Cut short at the')
 })
+
+test('a reply of the Story can be kept as a shared moment for the main companion', async () => {
+  const { momentRequest } = await import('../../src/features/story/storyText.ts')
+  const main = { id: 'c1' }
+  const line = { role: 'companion' as const, speaker: 'c1', name: 'Mira', text: 'Mira laughs. "Stay."', local_time: '2026-12-11T17:39:00' }
+  // Their own line: the form opens with it, as a shared moment, on the day it was said once that is not today.
+  assert.deepEqual(momentRequest(line, main, '2026-12-14'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true, from: 'Mira', on: '2026-12-11' })
+  assert.deepEqual(momentRequest(line, main, '2026-12-11'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true, from: 'Mira' })
+  // The narrator's telling is nobody's line.
+  assert.deepEqual(momentRequest({ ...line, role: 'narrator', speaker: null, name: null }, main, '2026-12-11'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true })
+  // Memories are the main companion's: another companion's line, the app's own lines and the user's are not kept,
+  // and with no companion there is nobody to keep one for.
+  assert.equal(momentRequest({ ...line, speaker: 'c2', name: 'Sam' }, main, '2026-12-14'), null)
+  assert.equal(momentRequest({ ...line, role: 'cast' }, main, '2026-12-14'), null)
+  assert.equal(momentRequest({ ...line, role: 'user', speaker: null }, main, '2026-12-14'), null)
+  assert.equal(momentRequest(line, undefined, '2026-12-14'), null)
+})

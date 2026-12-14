@@ -128,8 +128,15 @@ export function rememberedText(name: string, memories: { subject: string; value:
 export const REMEMBER_KEY = 'companion:remember'
 
 /** A message to remember from the chat. A shared moment (Keep as a shared moment) opens the form on that kind,
- * and `from` names who wrote the message when it was the companion. */
-export interface RememberRequest { messageId: string; text: string; layer?: Layer; from?: string }
+ * and `from` names who wrote the message when it was the companion. A line of the Story (`story`) is no chat
+ * message, so it has no `messageId`; `on` is the day it was written when that is not today. */
+export interface RememberRequest { messageId?: string; text: string; layer?: Layer; from?: string; story?: boolean; on?: string }
+
+/** Where the words in the form came from, above "Write it the way it should be remembered." */
+export function rememberSource(request: Pick<RememberRequest, 'from' | 'story'>): string {
+  if (request.story) return request.from ? `From ${request.from}'s line in the Story` : 'From the Story'
+  return `From ${request.from ? `${request.from}'s` : 'your'} message`
+}
 
 /** Plain lines for the delete dialog: what goes with the messages, and what stays. */
 export function deletePreviewText(preview: DeletePreview, withSources: boolean): string[] {

@@ -247,7 +247,7 @@ a.button { color: inherit; text-decoration: none; }
    column and covers no text. On a touch screen the reply is pressed and held for its sheet instead, as a chat's
    messages are (useMessageSheet.tsx). */
 .story-reply { position: relative; }
-.story-tools { position: absolute; top: calc(100% - 2px); right: 0; z-index: 2; display: flex; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
+.story-tools { position: absolute; top: calc(100% - 2px); right: 0; z-index: 2; display: flex; gap: 14px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); box-shadow: 0 2px 8px var(--shadow); font-family: var(--ui-font); line-height: 1.4; opacity: 0; pointer-events: none; }
 /* The narration's last paragraph keeps its space under it: the button starts there. */
 .story-narration .story-tools { top: calc(100% - 1em); }

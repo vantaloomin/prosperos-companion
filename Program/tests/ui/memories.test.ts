@@ -155,3 +155,11 @@ test('a moment from the Story says so on its date line', () => {
   const show = (value: string) => value.slice(0, 10)
   assert.deepEqual(dateParts(memory('bar', { layer: 'shared_experience', in_story: true, stated_at: '2026-11-16T12:00:00Z' }), show), ['In Story · 2026-11-16'])
 })
+
+test('the form says where the words to remember came from', async () => {
+  const { rememberSource } = await import('../../src/features/memories/memoryGroups.ts')
+  assert.equal(rememberSource({}), 'From your message')
+  assert.equal(rememberSource({ from: 'Mira' }), "From Mira's message")
+  assert.equal(rememberSource({ story: true, from: 'Mira' }), "From Mira's line in the Story")
+  assert.equal(rememberSource({ story: true }), 'From the Story')
+})
