@@ -184,7 +184,7 @@ function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
       {scene.plan && <p className="story-plan">{planText(scene.plan)}</p>}
       {scene.plan?.storyline && <p>Part of a storyline.</p>}
       {moving ? <GoElsewhere scene={scene} onDone={() => setMoving(false)} onMove={onMove} />
-        : <div className="form-actions">
+        : <div className="form-actions wrap">
           <button type="button" className="button" onClick={() => setMoving(true)}>Go somewhere else…</button>
           <button type="button" className="button" onClick={onMap}><MapIcon aria-hidden="true" />Map</button>
           {/* A plan being played ends in one press, as in their chat (the primary tester, 1.6.1). */}
