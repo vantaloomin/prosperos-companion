@@ -36,6 +36,9 @@ def test_their_line_in_the_scene_is_told_the_latest_of_their_chat(client, scene,
     assert 'Earlier today, around 12:00, you and the user were texting. It really happened, and you remember it. ' \
         'The latest of it:\n  The user: Can I come by the bar at noon? Just us, no friends this time.\n' \
         '  You: Come. Just us, I promise. I will keep the corner stool for you.' in told
+    # Whether Mira knew the user was coming is in those texts: the app no longer says she did not.
+    assert 'You were here first. The user has come in.\n' in told and 'did not know they were coming' not in told
+    assert 'you did not know they were coming' in notes(provider, 'Sam')
     # It is theirs alone: Sam, in the same scene, and the narrator read none of it.
     assert 'corner stool for you' not in notes(provider, 'Sam') and 'were texting' not in notes(provider, 'Sam')
     narrator = next(request for request in provider.requests if 'narrator of an open-ended story' in request['system'])
