@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText } from '../../src/features/story/storyText.ts'
+import { againLabel, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -144,6 +144,9 @@ test('a plan under way opens as a scene the two are already in', () => {
   assert.equal(companionLine(mira, 'Baltimore'), 'At Lupa for dinner with you')
   // The story is where the plan is: it says so, and starts with the two of them there.
   assert.match(planText(plan), /^Here with Mira for dinner, until 9:00.PM\.$/)
+  // Its button ends it in the words their chat uses: a wedding or a long big day is a night to call.
+  assert.equal(leavePlan({ ...plan, long: false }), 'Head home')
+  assert.equal(leavePlan({ long: true }), 'Call it a night')
   assert.equal(openingText({ ...scene, plan }, { ...mira, here: true }), '')
   assert.deepEqual(openingAction({ ...mira, here: true }, plan), { label: 'Start the scene', line: '', find: null, begin: true })
   assert.equal(companionLine({ ...mira, here: true }, 'Baltimore'), 'Here with you for dinner')

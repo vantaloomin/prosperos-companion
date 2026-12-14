@@ -117,6 +117,11 @@ export function planText(plan: StoryPlan): string {
   return `Here with ${plan.name} for ${plan.what}, until ${timeText(plan.until)}.`
 }
 
+/** The button beside a plan being played: the words their chat's strip ends it with (whereText.ts `leaveLabel`). */
+export function leavePlan(plan: Pick<StoryPlan, 'long'>): 'Head home' | 'Call it a night' {
+  return plan.long ? 'Call it a night' : 'Head home'
+}
+
 /** Whether nothing has been said since the story arrived where it is: the last line is the app's own. */
 export function justArrived(messages: Pick<StoryMessage, 'role'>[]): boolean {
   const last = messages[messages.length - 1]
