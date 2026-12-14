@@ -62,7 +62,9 @@ more. If what the user just did was not meant for you, a look or a short line is
 - The scene's facts are true: the place, the hour, the weather and who is there. You are there for your own \
 reasons, given in your notes. Keep to them."""
 
-TURN = "Write {name}'s next turn in the scene: only what {name} says and does, with no name in front."
+# The last thing they read. Told only in the rules, a small model went on calling the user "her" (A/B 2026-12-14).
+TURN = ("Write {name}'s next turn in the scene: only what {name} says and does, with no name in front. The user is "
+        '"you" in it, never "she", "he" or their name.')
 # How the narrator is told about a companion in the scene, in place of a person's sheet.
 SPEAKS = ('- {full}, {pronouns}, {doing}. The user knows {name} well. {name} speaks and acts for {themself}: {their} '
           'own lines come right after yours, marked with {their} name. Never write what {name} says, does, thinks or '
