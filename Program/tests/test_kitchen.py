@@ -264,6 +264,37 @@ def test_now_and_then_they_ask_the_user_over(client, kim, monkeypatch, clock):
         assert outing['activity'] == 'dinner-in' and outing['local_date'] == trigger.sources[0]
 
 
+def test_the_dinner_holds_when_their_invitation_is_worded_another_way(client, kim, monkeypatch, clock, provider):
+    """A tester's dinner at their place left "Out together" once she asked for another version of the text that
+    invited her: the plan is the app's, the wording is only how it was said."""
+    reconcile(client)
+    set_life(client, texts_first=True)
+    monkeypatch.setattr(kitchen, 'INVITES', True)
+    monkeypatch.setattr(kitchen, 'INVITE_CHANCE', 1.0)
+    clock.advance(timedelta(hours=2))  # Monday 14:00.
+    provider.replies = [[Chunk('Come eat at mine on Wednesday?')], [Chunk('Dinner at my place, Wednesday. Say yes.')]]
+    sent = client.post('/api/life/texts/check').json()
+    assert sent['state'] == 'sent', sent
+    [outing] = client.get('/api/life/outings').json()['outings']
+    assert outing['activity'] == 'dinner-in'
+    response = client.post(f"/api/conversation/messages/{sent['message']['id']}/alternatives")
+    assert response.status_code == 200, response.text
+    version = response.json()['reply']
+    assert version['version_of'] == sent['message']['id'] and version['active']
+    assert [kept['id'] for kept in client.get('/api/life/outings').json()['outings']] == [outing['id']]
+    # Paging back to the first wording keeps it too, and so does a timeline that branches from the other wording.
+    assert client.post(f"/api/conversation/replies/{sent['message']['id']}/choose").status_code == 200
+    assert [kept['id'] for kept in client.get('/api/life/outings').json()['outings']] == [outing['id']]
+    assert client.post(f"/api/conversation/replies/{version['id']}/choose").status_code == 200
+    provider.replies = [[Chunk('See you then.')]]
+    reply = send(client, 'Yes!', 'client-0001')['reply']
+    branched = client.post('/api/timelines', json={'message_id': reply['id']})
+    assert branched.status_code == 200, branched.text
+    assert client.post(f"/api/timelines/{branched.json()['id']}/activate").status_code == 200
+    assert client.get('/api/conversation').json()['timeline_id'] == branched.json()['id']
+    assert [kept['id'] for kept in client.get('/api/life/outings').json()['outings']] == [outing['id']]
+
+
 def test_a_shopping_trip_is_named_for_its_era():
     assert kitchen.run_label(kitchen.bank_for(WORLD.find('baltimore'))) == 'Grocery run'
     assert kitchen.run_label(kitchen.bank_for(WORLD.find('camelot'))) == 'Market day'
