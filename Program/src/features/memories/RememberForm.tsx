@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Layer, Memory, PlanStatus } from '../../types'
 import { Field, TextArea, TextInput, Toggle } from '../../components/Fields'
 import { Notice } from '../../components/Feedback'
@@ -20,6 +20,7 @@ export interface NewMemory {
 
 export function RememberForm({ name, request, onSave, onCancel }: { name: string; request: RememberRequest | null; onSave: (memory: NewMemory) => Promise<Memory | string>; onCancel: () => void }) {
   const start = startOf(request)
+  const form = useShown(request !== null)
   const [layer, setLayer] = useState<Layer>(start.layer)
   const [subject, setSubject] = useState('')
   const [value, setValue] = useState(start.value)
@@ -41,7 +42,7 @@ export function RememberForm({ name, request, onSave, onCancel }: { name: string
     else onCancel()
   }
   return (
-    <form className="remember-form form-stack" onSubmit={submit} aria-label="Remember something">
+    <form ref={form} className="remember-form form-stack" onSubmit={submit} aria-label="Remember something">
       <h2>Remember something</h2>
       {request && <FromMessage request={request} />}
       <div className="form-grid">
@@ -68,6 +69,32 @@ export function RememberForm({ name, request, onSave, onCancel }: { name: string
       </div>
     </form>
   )
+}
+
+/** Opened from a message or a line of the Story, the form is what the user came for: it is brought to the top of the
+ * view, and kept there for a moment while the page above it (closeness, running jokes) loads and pushes it down,
+ * until the user does anything. On a phone it used to open below the fold (Iris, 1.6.2). Its first field has the
+ * focus already. */
+function useShown(asked: boolean) {
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const element = form.current
+    if (!asked || !element) return
+    let top = Number.NaN
+    const show = () => {
+      const now = element.getBoundingClientRect().top
+      if (now !== top) element.scrollIntoView({ block: 'start' })
+      top = element.getBoundingClientRect().top
+    }
+    show()
+    const timer = window.setInterval(show, 100)
+    const stop = () => window.clearInterval(timer)
+    const done = window.setTimeout(stop, 1500)
+    const events = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const
+    events.forEach((event) => window.addEventListener(event, stop, { once: true, passive: true }))
+    return () => { stop(); window.clearTimeout(done); events.forEach((event) => window.removeEventListener(event, stop)) }
+  }, [asked])
+  return form
 }
 
 /** What the form opens with: empty, or the message or Story line it was asked to remember. */

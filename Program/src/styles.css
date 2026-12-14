@@ -480,7 +480,8 @@ a.button { color: inherit; text-decoration: none; }
 .memory-followup .text-button:hover, .memory-followup .text-button:focus-visible { text-decoration: underline; }
 @media (max-width: 720px) { .memory-followup .text-button { min-height: 44px; } }
 .badge.assumed { border: 1px dashed var(--accent); }
-.remember-form { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 18px; }
+/* Brought into view when opened from a message or a Story line (RememberForm.tsx): clear of the sticky tabs above it. */
+.remember-form { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 18px; scroll-margin-top: 72px; }
 .empty-memories { max-width: 560px; margin-top: 12px; }
 .closeness { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .closeness > p { margin: 0; line-height: 1.55; }

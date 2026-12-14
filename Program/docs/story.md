@@ -349,8 +349,9 @@ model call:
   cuts off the words that mattered (`story_visits.clipped`). After that it is the memory. While the visit is still going on the chat is face
   to face instead ([Between the Story and the chat](#between-the-story-and-the-chat)).
 - **Keeping a line:** a reply in the Story has "Keep as a shared moment" beside Edit (on a touch screen, in the
-  sheet a press and hold opens), as a chat message has. It opens Memories with the line in the form, on Shared
-  moments, for the user to put in their own words; a line from an earlier day sets "When it happened" to that day.
+  sheet a press and hold opens), as a chat message has. It opens Memories with the line in the form ("From Mira's line in Story:
+  “…”", or "From Story:" for the narrator's), on Shared moments, for the user to put in their own words. The form
+  is brought to the top of the view with its first field in focus, as it now is when opened from a chat message; a line from an earlier day sets "When it happened" to that day.
   Memories are the main companion's, so the narrator's replies and that companion's own lines can be kept, not
   another companion's (`momentRequest` in `src/features/story/storyText.ts`). Nothing is stored until the user
   saves the form, and the memory has no source message: a Story line is not a chat message.

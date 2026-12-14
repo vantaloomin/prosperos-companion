@@ -134,7 +134,7 @@ export interface RememberRequest { messageId?: string; text: string; layer?: Lay
 
 /** Where the words in the form came from, above "Write it the way it should be remembered." */
 export function rememberSource(request: Pick<RememberRequest, 'from' | 'story'>): string {
-  if (request.story) return request.from ? `From ${request.from}'s line in the Story` : 'From the Story'
+  if (request.story) return request.from ? `From ${request.from}'s line in Story` : 'From Story'
   return `From ${request.from ? `${request.from}'s` : 'your'} message`
 }
 

@@ -160,6 +160,6 @@ test('the form says where the words to remember came from', async () => {
   const { rememberSource } = await import('../../src/features/memories/memoryGroups.ts')
   assert.equal(rememberSource({}), 'From your message')
   assert.equal(rememberSource({ from: 'Mira' }), "From Mira's message")
-  assert.equal(rememberSource({ story: true, from: 'Mira' }), "From Mira's line in the Story")
-  assert.equal(rememberSource({ story: true }), 'From the Story')
+  assert.equal(rememberSource({ story: true, from: 'Mira' }), "From Mira's line in Story")
+  assert.equal(rememberSource({ story: true }), 'From Story')
 })
