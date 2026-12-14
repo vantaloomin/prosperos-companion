@@ -59,7 +59,11 @@ def test_a_companion_at_work_is_in_the_scene_and_answers_for_themself(client, ba
     notes = own['messages'][-1]['content']
     assert 'You are Mira, in person with the user at Club Charles. You are at work here.' in notes
     assert 'You were here first. The user has come in' in notes
-    assert notes.endswith("Write Mira's next turn in the scene: only what Mira says and does, with no name in front.")
+    assert notes.endswith("Write Mira's next turn in the scene: only what Mira says and does, with no name in front. "
+                          'The user is "you" in it, never "she", "he" or their name.')
+    # However the user writes about themself, they are "you" to the narrator and to Mira (A/B 2026-12-14).
+    assert 'The user is "you" in what you do as well as in what you say (Mira takes your coat.)' in own['system']
+    assert 'The user is always "you" to you, also when they write their own lines about themself by name' in narrator['system']
 
     # The next line: the narrator reads her line under her name, on the user's side.
     script(provider, 'Rain ticks on the window.', '"Long," Mira says.')

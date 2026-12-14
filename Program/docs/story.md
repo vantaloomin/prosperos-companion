@@ -92,6 +92,14 @@ where they are.
   leaves them behind.
 - **The narrator** is told who speaks for themself: in the scene, with a line to keep its own part
   short, and again after the user's latest line. It reads a companion's lines under their name.
+- **The user is "you":** however the user writes their own lines ("I sit down", "Dana sits down", "She sits
+  down"), the narrator and a companion's own line call them "you" outside of what is said out loud. The narrator's
+  rules say so in one sentence; a companion is told in the scene rules and again at the end of the ask, the last
+  thing they read. Wording test on Haiku and Sonnet 5.5 (2026-12-14,
+  `/mnt/project-files/companion-dove-feedback-v162/ab/report.md`): a companion's line called the user "her" or by
+  name in 31 of 60 replies before and 7 of 45 after (Sonnet 0 of 15; Haiku still copies a user who writes in the
+  third person, 7 of 20), and the narrator mixed "you" and "Dana" in 3 of 60 before and 0 of 45 after. A first
+  wording with an example ("You sit down.") made the narrator retell what the user had just done and was dropped.
 - **Leaving:** when their day moves on (the shift ends) they go with the next line. Someone the user is
   in the middle of talking with stays up to 45 minutes after the scene's last line (`LINGER`); someone who came
   here with the user stays longer ([Coming along and parting ways](#coming-along-and-parting-ways)).
