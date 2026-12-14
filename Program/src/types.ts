@@ -2086,6 +2086,8 @@ export interface StoryScene {
  * somewhere else, `working` someone at work here, who stays, and `home` their own home when the story can go there. */
 export interface StoryWith {
   id: string; name: string; coming: boolean; working: boolean
+  /** Someone whose own home the story is at: they stay unless ticked (companion/story_partings.py). */
+  host?: boolean
   home: { city_id: string; place_id: string; name: string } | null
 }
 /** A plan with a companion under way somewhere the story can go: `what` reads after "for" ("dinner"), `until` is

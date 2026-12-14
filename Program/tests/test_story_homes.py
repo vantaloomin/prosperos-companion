@@ -9,7 +9,7 @@ from test_story import ok, say
 from test_story_cast import at_work, script
 from test_together import mira
 
-from companion import story_cast, story_homes, story_visits
+from companion import story_cast, story_homes, story_partings, story_visits
 from companion.characters import current
 from companion.life import scene_now
 from companion.memory import records
@@ -201,3 +201,80 @@ def test_a_visit_planned_at_their_place_is_played_there(client, provider, clock,
     notes = own['messages'][-1]['content']
     assert 'You are Mira, in person with the user at your own home. The user has come over:' in notes
     assert 'The user came over as planned.' in notes and 'You came here together' not in notes
+
+
+def at_hers(client, clock, provider) -> dict:
+    """An evening at Mira's place with something said, so the two are together there."""
+    home = her_place(client)
+    clock.instant = clock.now() + timedelta(hours=7)  # 19:00.
+    go(client, home['id'])
+    script(provider, 'The hallway light is on.', 'Mira opens the door. "You came."')
+    say(client, 'I knock.', 'leave-0001')
+    return home
+
+
+def test_going_home_from_their_place_leaves_them_at_home(client, barkeep, provider, clock):
+    """1.6.2 (the primary tester walked out of an evening at Sett's and pressed Go home: "You and Sett arrive
+    home."): the one who lives there stays, and is parted from, unless the user takes them along."""
+    at_hers(client, clock, provider)
+    found = ok(client.get('/api/story'))['scene']['with_you']
+    assert [(item['name'], item['coming'], item['host'], item['working']) for item in found] == [('Mira', False, True, False)]
+    moved = go(client, '~you')
+    assert [(row['role'], row['text']) for row in moved['messages'][-2:]] == [
+        ('cast', 'You and Mira part ways.'), ('scene', "You're home.")]
+    assert moved['scene']['around'] == [] and moved['scene']['with_you'] == []
+    with client.app.state.database.connect() as connection:
+        assert story_visits.open_visits(connection) == []  # Her time with the user ended at her door.
+
+
+def test_a_tick_still_takes_them_along_from_their_own_place(client, barkeep, provider, clock):
+    at_hers(client, clock, provider)
+    mira_id = ok(client.get('/api/story'))['scene']['with_you'][0]['id']
+    moved = ok(client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': '~you', 'coming': [mira_id]}))
+    assert moved['messages'][-1]['text'] == 'You and Mira arrive home.' and moved['scene']['around'] == ['Mira']
+
+
+def test_walking_out_of_their_place_in_your_own_words_leaves_them_there(client, barkeep, provider, clock):
+    home = at_hers(client, clock, provider)
+    script(provider, 'The street is cold and quiet all the way back.')  # Only the narrator: she is not there to answer.
+    sent = say(client, 'I pick up my coat and walk home.', 'leave-0002')
+    assert [row['role'] for row in sent['replies']] == ['narrator']
+    scene = ok(client.get('/api/story'))['scene']
+    assert scene['place']['home'] and scene['around'] == []
+    # Taking her along in the line's own words still does.
+    go(client, home['id'])
+    script(provider, 'The hallway light is on.', '"Back already?"')
+    say(client, 'I knock again.', 'leave-0003')
+    script(provider, 'The two of you walk back through the evening.', '"Lead the way."')
+    say(client, 'We walk back to my place together.', 'leave-0004')
+    scene = ok(client.get('/api/story'))['scene']
+    assert scene['place']['home'] and scene['around'] == ['Mira']
+
+
+def test_the_narrator_walking_the_user_home_leaves_them_too(client, barkeep, provider, clock):
+    """The narrator's own telling can end at the user's door: whoever lives where they left does not answer it."""
+    at_hers(client, clock, provider)
+    script(provider, 'It is full dark by the time you walk home, and the quiet of your own rooms closes around you.',
+           '*sleep well*')
+    sent = say(client, 'I take my bag and leave without a word.', 'leave-0005')
+    assert [row['role'] for row in sent['replies']] == ['narrator']
+    scene = ok(client.get('/api/story'))['scene']
+    assert scene['place']['home'] and scene['around'] == [] and scene['with_you'] == []
+
+
+def test_who_stays_at_their_own_home():
+    mira, sam = ({'id': 'm', 'name': 'Mira', 'full': 'Mira'}, {'id': 's', 'name': 'Sam', 'full': 'Sam Reyes'})
+
+    def left(text, present=(mira,), host='m'):
+        return [item['name'] for item in story_partings.left_by(text, list(present), host)]
+    assert left('I walk home.') == ['Mira']
+    assert left('She simply walks home.') == ['Mira']
+    assert left('"We should talk tomorrow." I head home.') == ['Mira']  # What is said out loud takes nobody along.
+    assert left('We walk down to the harbour.') == []
+    assert left('Mira comes with me to the market.') == []
+    assert left('I walk home with Mira.') == []
+    assert left('I say goodnight and walk home.') == ['Mira']
+    # A guest at someone else's home comes along as anywhere else; the host stays.
+    assert left('I walk to the market.', (mira, sam)) == ['Mira']
+    assert left('I say goodnight to Sam and walk home.', (mira, sam)) == ['Sam', 'Mira']
+    assert left('I walk home.', (mira,), None) == []  # Not their home: they come along, as before.

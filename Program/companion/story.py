@@ -814,11 +814,18 @@ async def answer(state, user: dict) -> list[dict]:
     told, view = await narrate(state, user)
     if told['status'] != 'complete' or in_character.out_of_character(user['text']):
         return [told]
-    with state.database.connect() as connection:
+    with state.database.connect(write=True) as connection:
+        # The narrator's own telling can walk the user on ("...and the door of your own rooms closes behind you"):
+        # whoever that leaves behind is not there to answer (a tester's companion, left at their own home, answered
+        # the user's arrival at hers, 1.6.1).
+        left_behind(connection, view, user, state.database.clock.now())
+        cast = {row['companion_id'] for row in many(connection, 'SELECT companion_id FROM story_cast')}
         done = {row['speaker'] for row in replies(connection, user)}
         newest = optional(connection, "SELECT id FROM story_messages WHERE role='user' ORDER BY seq DESC LIMIT 1")
     if newest['id'] == user['id']:  # Only the latest line is still being answered.
         for item in story_cast.speakers(view['companions'], view['people'], user['text']):
+            if item['id'] not in cast:  # Left behind, or come in since the line was said: they read none of it.
+                continue
             if item['id'] not in done and (await speak(state, user, item))['status'] != 'complete':
                 break
     with state.database.connect() as connection:
@@ -851,10 +858,11 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
 def left_behind(connection, view: dict, user: dict, now: datetime) -> None:
     """A line that walks the user somewhere else and says they part ("I say goodnight and walk home") leaves whoever
     was with them where they were, as going on without them by the picker does; with several there, the ones the
-    parting names (companion/story_partings.py). Without it a companion they are talking with comes along."""
+    parting names (companion/story_partings.py). Without it a companion they are talking with comes along, but for
+    one whose own home the user walks out of: they stay unless the line takes them along."""
     if not view['companions'] or place_now(connection)[1]['id'] == view['place']['id']:
         return
-    left = {item['id'] for item in story_partings.left_by(user['text'], view['companions'])}
+    left = {item['id'] for item in story_partings.left_by(user['text'], view['companions'], view['place'].get('host'))}
     for visit in story_visits.open_visits(connection):
         if visit['companion_id'] in left:
             story_visits.close(connection, visit, now)
