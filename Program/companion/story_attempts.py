@@ -7,6 +7,7 @@ is told the outcome after the user's line and only plays it out, as it is told h
 
 What counts as a try is read from plain phrases (world/data/story_attempts.json): said plainly, only things that are
 a try in themselves ("I pick the lock"); with "try to" or "attempt", anything but the user's own thoughts and feelings.
+A try is the user's own: "…, and try to" with no "I" of its own counts only when it carries on what the user was doing.
 The chance follows Settings > Realism > Their days > When you try something (life_settings.story_odds: 0 off, the
 narrator decides as before; 1 forgiving; 2 true to life; 3 hard), then the words of the line (carefully, in one go),
 whether the user's Persona page says they know how, and, talking someone round, how many days they have met.
@@ -55,9 +56,24 @@ SUBJECT = (r"\bI(?:['’]ll|['’]m\s+going\s+to|\s+will|\s+am\s+going\s+to|\s+d
            r"\s+go\s+to)?\s+(?:\w+ly\s+){0,2}")
 TRY = re.compile(rf"(?:{SUBJECT}"
                  r"(?:try|attempt)s?(?:\s+(?:my\s+best|my\s+hardest|again|once\s+more))?\s+(?:to|and)\s+|"
-                 r"^\s*(?:try|trying|attempting)\s+to\s+|(?:\band|\bthen|,)\s+(?:try|trying|attempt|attempting)\s+(?:to|and)\s+|\bI\s+(?:see|check)\s+if\s+I\s+can\s+|"
+                 r"^\s*(?:try|trying|attempting)\s+to\s+|"
+                 r"(?P<joined>(?:\band|\bthen|,)\s+(?:try|trying|attempt|attempting)\s+(?:to|and)\s+)|"
+                 r"\bI\s+(?:see|check)\s+if\s+I\s+can\s+|"
                  r"\bI\s+do\s+my\s+(?:best|utmost)\s+to\s+|\bI\s+make\s+an\s+attempt\s+to\s+|\bI\s+have\s+a\s+go\s+at\s+)",
                  re.IGNORECASE)
+
+# "…, and try to", "…, trying to": a try said without an "I" of its own is the user's only when the words before it
+# are about the user. Read back through the sentence, a clause at a time, for whose doing it carries on.
+SENTENCE_END = re.compile(r'[.!?…\n]')
+CLAUSES = re.compile(r'[,;:]|\s+(?:and|but|then|while|so)\s+', re.IGNORECASE)
+LINKS = re.compile(r'^(?:(?:and|but|then|so|while|when|as|once|after|before|because|if|until|soon)\s+)+', re.IGNORECASE)
+MINE = re.compile(r"^I(?:['’]\w+)?\b")
+ANY_I = re.compile(r"\bI(?:['’]\w+)?\b")
+# Someone or something else doing a thing: "she growls", "the dog barks", and a name with more after it ("Minie
+# starts wriggling"); a name or "the dog" alone is only the end of what the user did ("I look at Sett and Mira").
+THEIRS = re.compile(r"^(?:(?:he|she|they|it|we|you|some(?:one|body)|every(?:one|body)|no\s?one|nobody)\s+\S|"
+                    r"(?:the|a|an|my|his|her|their|our|your|this|that|these|those)\s+\S+\s+\S)", re.IGNORECASE)
+NAMED = re.compile(r"^[A-Z][\w'’-]*\s+\S")
 
 
 @lru_cache(maxsize=1)
@@ -120,9 +136,40 @@ def kind_of(what: str) -> str | None:
     return max(fits, key=fits.get) if fits else None
 
 
+def subject(part: str, opens: bool) -> str | None:
+    """Whose doing a clause is: 'I', 'other', or None when it names nobody ("turn the handle"). `opens`: it opens
+    the sentence, where a capital letter says nothing."""
+    words = LINKS.sub('', part.strip())
+    if MINE.match(words):
+        return 'I'
+    named = NAMED.match(words) and not (opens and words == part.strip())
+    if THEIRS.match(words) or named:
+        return 'other'
+    return 'I' if ANY_I.search(words) else None
+
+
+def mine(lead: str) -> bool:
+    """Whether a try said without an "I" of its own carries on what the user was doing ("I stand up and try to …"),
+    not what someone else was ("Minie starts wriggling and tries to escape": the primary tester's dog, 1.6.1, was
+    told "It didn't work."). Nobody named at all is not the user's: when unsure, the narrator decides as before."""
+    sentences = [part for part in SENTENCE_END.split(lead) if part.strip()]
+    parts = [part for part in CLAUSES.split(sentences[-1]) if part.strip()] if sentences else []
+    for index in range(len(parts) - 1, -1, -1):
+        who = subject(parts[index], index == 0)
+        if who:
+            return who == 'I'
+    return False
+
+
+def said_match(text: str) -> re.Match | None:
+    """The first "try to" of the line that is the user's own."""
+    return next((match for match in TRY.finditer(text)
+                 if not match.group('joined') or mine(text[:match.start()])), None)
+
+
 def said_try(text: str) -> dict | None:
     """"I try to …": any try but the user's own thoughts and feelings."""
-    match = TRY.search(text)
+    match = said_match(text)
     if not match:
         return None
     what = clause(text[match.end():])
