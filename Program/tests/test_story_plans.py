@@ -37,7 +37,8 @@ def test_a_plan_under_way_is_played_where_it_is_with_the_companion_who_came_too(
     assert played['scene']['place']['id'] == outing['place']['id']
     assert played['scene']['plan'] == {
         'outing_id': outing['id'], 'companion_id': played['companions'][0]['id'], 'name': 'Mira', 'what': 'dinner',
-        'until': outing['until_time'], 'place': outing['place']['name'], 'storyline': False, 'people': []}
+        'until': outing['until_time'], 'place': outing['place']['name'], 'storyline': False, 'long': False,
+        'people': []}
     assert played['scene']['around'][0] == 'Mira'
     assert [(row['role'], row['text']) for row in played['messages'][-2:]] == [
         ('scene', played['messages'][-2]['text']), ('cast', 'Mira is here with you, for dinner.')]
@@ -122,3 +123,60 @@ def test_a_plan_played_in_the_story_leaves_the_plans_own_memory_and_tells_their_
         visit = connection.execute('SELECT * FROM story_visits').fetchone()
         assert visit['outing_id'] == outing['id'] and visit['said'] == 2 and visit['memory_id'] is None
         assert connection.execute("SELECT COUNT(*) AS n FROM memories WHERE subject LIKE 'In person at%'").fetchone()['n'] == 0
+
+
+def outing_now(client, outing_id: str) -> dict:
+    return next(item for item in ok(client.get('/api/life/outings'))['outings'] if item['id'] == outing_id)
+
+
+def played_dinner(client, provider, clock, monkeypatch) -> dict:
+    outing = dinner(client, provider, clock, monkeypatch)
+    ok(client.post('/api/story/plan', json={'outing_id': outing['id']}))
+    script(provider, 'Candles on every table.', 'Mira pulls out a chair. "Finally."')
+    ok(client.post('/api/story/begin', json={'client_id': 'story-end-0001'}))
+    return outing
+
+
+def test_head_home_ends_the_plan_and_takes_the_story_home(client, provider, clock, monkeypatch):
+    """1.6.2 (the primary tester: "I would like a button to just end dates like before"): one press, as in the chat."""
+    outing = played_dinner(client, provider, clock, monkeypatch)
+    assert ok(client.get('/api/life/where'))['outing']['state'] == 'now'
+    home = ok(client.post('/api/story/plan/home'))
+    assert [(row['role'], row['text']) for row in home['messages'][-2:]] == [
+        ('cast', 'You and Mira part ways.'), ('scene', "You're home.")]
+    assert home['scene']['place']['home'] and home['scene']['plan'] is None and home['scene']['around'] == []
+    # The plan is over in their chat too: it ended now, and the chat's own Undo can still take that back.
+    ended = outing_now(client, outing['id'])
+    assert ended['state'] == 'done' and ended['undo'] is True
+    assert ok(client.get('/api/life/where'))['story']['with'] is None
+    assert client.post('/api/story/plan/home').status_code == 409  # No plan is played here now.
+
+
+def test_parting_ways_from_a_plan_ends_it(client, provider, clock, monkeypatch):
+    outing = played_dinner(client, provider, clock, monkeypatch)
+    mira_id = ok(client.get('/api/story'))['scene']['plan']['companion_id']
+    parted = ok(client.post('/api/story/part', json={'companion_id': mira_id}))
+    assert parted['messages'][-1]['text'] == 'You and Mira part ways.' and parted['scene']['plan'] is None
+    assert outing_now(client, outing['id'])['state'] == 'done'
+
+
+def test_going_on_without_them_or_walking_off_ends_the_plan(client, provider, clock, monkeypatch):
+    outing = played_dinner(client, provider, clock, monkeypatch)
+    moved = ok(client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': '~you', 'coming': []}))
+    assert moved['messages'][-2]['text'] == 'You and Mira part ways.'
+    assert outing_now(client, outing['id'])['state'] == 'done'
+
+
+def test_a_goodnight_in_the_users_own_words_ends_the_plan(client, provider, clock, monkeypatch):
+    outing = played_dinner(client, provider, clock, monkeypatch)
+    script(provider, 'The street is quiet on the way back.')
+    say(client, 'I say goodnight and walk home.', 'story-end-0002')
+    assert ok(client.get('/api/story'))['scene']['place']['home']
+    assert outing_now(client, outing['id'])['state'] == 'done'
+
+
+def test_taking_them_along_keeps_the_plan(client, provider, clock, monkeypatch):
+    outing = played_dinner(client, provider, clock, monkeypatch)
+    mira_id = ok(client.get('/api/story'))['scene']['plan']['companion_id']
+    ok(client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': '~you', 'coming': [mira_id]}))
+    assert outing_now(client, outing['id'])['state'] == 'now'

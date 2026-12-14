@@ -28,7 +28,7 @@ only; no model is asked.
 import re
 from datetime import datetime, timedelta
 
-from companion import story_cast, story_homes
+from companion import story_cast, story_homes, story_plans
 from companion.characters import by_id
 from companion.clock import parse
 from companion.database import many, optional
@@ -168,6 +168,7 @@ def part(connection, add, view: dict, companion_id: str, where: dict, now: datet
     for visit in story_visits.open_visits(connection):
         if visit['companion_id'] == companion_id:
             story_visits.close(connection, visit, now)
+    story_plans.end(connection, companion_id, now)  # A plan the two were on is over.
     connection.execute('DELETE FROM story_cast WHERE companion_id=?', (companion_id,))
     connection.execute('INSERT INTO story_parted (companion_id, place_id, parted_at) VALUES (?, ?, ?) ON CONFLICT'
                        '(companion_id) DO UPDATE SET place_id=excluded.place_id, parted_at=excluded.parted_at',

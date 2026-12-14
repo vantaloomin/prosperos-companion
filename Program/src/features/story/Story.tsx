@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Pencil, RotateCcw, Send } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Moon, Pencil, RotateCcw, Send } from 'lucide-react'
 import { api, newId } from '../../api'
 import type { View } from '../../companion'
 import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryScene } from '../../types'
@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
+import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, leavePlan, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
 import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
@@ -127,7 +127,8 @@ export function Story({ go }: { go: (view: View) => void }) {
     <section ref={section} className="story" aria-labelledby="story-heading">
       <header className={`story-header${folded ? ' story-header-folded' : ''}`}>
         <h1 id="story-heading">Story</h1>
-        <SceneBar scene={story.data.scene} onMap={() => go(`map/${encodeURIComponent(story.data.scene.place.id)}`)} onMove={(body) => run(null, () => api<StoryData>('/story/scene', body, 'PUT').then(update))} />
+        <SceneBar scene={story.data.scene} onMap={() => go(`map/${encodeURIComponent(story.data.scene.place.id)}`)} onMove={(body) => run(null, () => api<StoryData>('/story/scene', body, 'PUT').then(update))}
+          busy={busy} onHome={() => void run(null, () => api<StoryData>('/story/plan/home', {}).then(update))} />
         <StoryPeople people={story.data.people} companions={story.data.companions} city={story.data.scene.city.name} canSwitch={story.data.can_switch} go={go}
           onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy}
           onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
@@ -165,8 +166,15 @@ function Opening({ at, story, busy, onStart }: { at: 'top' | 'bottom'; story: St
   )
 }
 
-function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => void; onMove: (body: MoveTo) => Promise<void> }) {
+interface SceneProps {
+  scene: StoryScene; onMap: () => void; onMove: (body: MoveTo) => Promise<void>
+  /** Ends the plan being played here and goes home, as Head home does in their chat (companion/story.py `head_home`). */
+  busy: boolean; onHome: () => void
+}
+
+function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
   const [moving, setMoving] = useState(false)
+  const leave = scene.plan && leavePlan(scene.plan)
   return (
     <div className="story-scene">
       <p><MapPin aria-hidden="true" /> <strong>{whereText(scene)}</strong></p>
@@ -179,6 +187,8 @@ function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => vo
         : <div className="form-actions">
           <button type="button" className="button" onClick={() => setMoving(true)}>Go somewhere else…</button>
           <button type="button" className="button" onClick={onMap}><MapIcon aria-hidden="true" />Map</button>
+          {/* A plan being played ends in one press, as in their chat (the primary tester, 1.6.1). */}
+          {leave && <button type="button" className="button" disabled={busy} onClick={onHome}>{leave === 'Head home' ? <Home aria-hidden="true" /> : <Moon aria-hidden="true" />}{leave}</button>}
         </div>}
     </div>
   )

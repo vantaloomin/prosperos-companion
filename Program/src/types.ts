@@ -2095,6 +2095,8 @@ export interface StoryWith {
 export interface StoryPlan {
   outing_id: string; companion_id: string; name: string; what: string; until: string; place: string; storyline: boolean
   people: { name: string; role: string }[]
+  /** A long day (a wedding, a big day): it ends with "Call it a night", as in their chat. */
+  long?: boolean
 }
 export interface StoryMessage {
   /** 'companion' is a companion's own line in the scene (`speaker`, `name`); 'cast' says one came or went. */
