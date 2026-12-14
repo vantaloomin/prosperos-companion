@@ -66,8 +66,9 @@ def test_a_long_text_is_cut_and_a_quiet_chat_adds_nothing(client, scene, provide
     say(client, 'I sit down. "Hi."', 'story-0001')
     assert 'were texting' not in notes(provider, 'Mira')
     provider.respond = None
-    text_mira(client, provider, 'word ' * 200, 'Noted.', 'chat-0001')
+    text_mira(client, provider, 'I told her "fine" and ' + 'word ' * 200, 'Noted.', 'chat-0001')
     with client.app.state.database.connect() as connection:
         from companion.characters import current
         [(_identity, line)] = story_chat.own_lines(connection, current(connection), clock.now())
     assert all(len(row) <= story_visits.LINE_CHARS + len('  The user: ') for row in line.split('\n')[1:]) and '…' in line
+    assert '  The user: I told her "fine" and word' in line  # A text is cut from its end, not kept by its quotes.

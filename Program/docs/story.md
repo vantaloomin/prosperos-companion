@@ -342,8 +342,11 @@ model call:
   make up ("We're good"). Their line in the scene is written knowing their mood and any rough patch with the user
   (`story_said.feeling_lines`; A/B in project files companion-story-stick/ab: shown 20/117 before, 97/117 after).
 - **Their chat afterward:** once the visit is over, for a day and a half, the 'where' section of their 1:1 chat
-  says when and where they were together, who came to whom, and the last six lines the two of them said
-  (`story_visits.context_lines`). After that it is the memory. While the visit is still going on the chat is face
+  says when and where they were together, who came to whom, and the last eight lines the two of them said
+  (`story_visits.context_lines`). Every visit of that day and a half is told, oldest first: the latest whole and
+  up to two before it by their last four lines, so a short second scene does not put the first out of mind. A
+  line over 300 characters is told by what was said out loud in it, so a paragraph of what someone did no longer
+  cuts off the words that mattered (`story_visits.clipped`). After that it is the memory. While the visit is still going on the chat is face
   to face instead ([Between the Story and the chat](#between-the-story-and-the-chat)).
 - **A line in their chat:** a finished visit with something said to them shows as one of the app's own lines in
   their 1:1 chat, at the point it happened: "In Story at Club Charles · 2:06 to 2:31 PM · Read it"
@@ -372,7 +375,7 @@ The links are rules; the one thing a model is told is that the two are together 
   outing has the pin (`status.where`, kind `story`; on a phone just "Club Charles" beside the icon and no time, as for
   an outing), and the box to write in says "Talk to Mira". Their reply is told "Right now you are with
   the user at Club Charles, in person. They came by while you were at work there. Talk as if you are there
-  together, face to face, not texting…" with the latest six lines said in the scene (`story_visits.now_text`), in
+  together, face to face, not texting…" with the latest eight lines said in the scene (`story_visits.now_text`), after any earlier visit of the day, in
   place of "You are apart again now, texting". A/B on ten models, 300 replies
   (`/mnt/project-files/companion-story-together/ab/report.md`): told they were apart, the reply treated the two as
   together in 33 of 100 and spoke from somewhere else in 42; told this, 99 and 0. By rules, as on an outing (`together.in_person`): the reply is read
@@ -393,7 +396,7 @@ The links are rules; the one thing a model is told is that the two are together 
   "· play it out in Story" ([Playing a plan](#playing-a-plan)), or "· Back to the story" once it is being played.
   There is no tab or header button: the app does not push the user into the Story.
 - **What they know of their chat:** a companion's own notes for a scene carry the latest of their 1:1 chat with the
-  user: at most eight lines from the last 24 hours, each cut at 220 characters, under "Earlier today, around 18:10,
+  user: at most eight lines from the last 24 hours, each cut at 300 characters, under "Earlier today, around 18:10,
   you and the user were texting. It really happened, and you remember it. The latest of it:"
   (`companion/story_chat.py`; rules only). Lines the user took out of memory, redacted or wrote out of character
   are left out, and the narrator and anyone else in the scene never read them. With such a note, "you did not know

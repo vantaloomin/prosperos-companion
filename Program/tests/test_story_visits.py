@@ -301,3 +301,46 @@ def test_their_chat_says_when_you_are_with_them_in_the_story_and_when_the_story_
     set_life(client, story_counts=False)
     talk(client, provider, lines=1, start=2)
     assert story_now() == {'with': None, 'meet': {'place': 'Club Charles', 'here': True}, 'plan': None}
+
+
+def test_their_chat_is_told_every_visit_of_the_day_not_only_the_last(client, barkeep, provider, clock):
+    """A tester walked out of a scene, came back for a short one, and their chat then knew nothing of the first."""
+    at_work(client)
+    script(provider, 'The bar hums quietly.', 'Mira frowns. "You promised you would stay."')
+    say(client, 'I pick up my coat. "I am going. You said it would be just us and it was not."', 'story-0001')
+    leave(client)
+    clock.advance(timedelta(hours=1))
+    at_work(client)
+    script(provider, 'The bar hums quietly.', 'Mira looks up. "You came back."')
+    say(client, 'I sit down again. "Hi."', 'story-0002')
+    with client.app.state.database.connect() as connection:
+        companion = story_visits.by_id(connection, ok(client.get('/api/story'))['companions'][0]['id'])
+        # While the second visit goes on: the first one is told before it, and says nothing of being apart now.
+        first, now = story_visits.context_lines(connection, companion, clock.now())
+        assert first[0].startswith('story-visit:') and now[0].startswith('story-now:')
+        assert 'You said it would be just us and it was not.' in first[1] and 'You promised you would stay.' in first[1]
+        assert 'spent time together in person. It really happened, and you remember it. How it ended' in first[1]
+        assert 'apart again' not in first[1] and 'Right now you are with the user at Club Charles' in now[1]
+    leave(client)
+    with client.app.state.database.connect() as connection:
+        # Afterward: both, oldest first, and only the latest says the two are apart again now.
+        first, second = story_visits.context_lines(connection, companion, clock.now())
+        assert 'just us and it was not' in first[1] and 'apart again' not in first[1]
+        assert 'You came back.' in second[1] and 'You are apart again now, texting. How it ended' in second[1]
+        # At most the latest and two before it, and an earlier one by its last four lines.
+        connection.execute('UPDATE story_visits SET excerpt=? WHERE id=?', (story_visits.encode(
+            [{'who': 'user', 'text': f'line {number}'} for number in range(8)]), first[0].split(':')[1]))
+        earlier = story_visits.context_lines(connection, companion, clock.now())[0][1]
+        assert 'line 4' in earlier and 'line 3' not in earlier
+        assert story_visits.EARLIER == 2
+
+
+def test_a_long_line_is_told_by_what_was_said_out_loud():
+    acts = 'She takes the leash and clips it on, struggling with the hook, and keeps the two bags on her arm. ' * 4
+    line = f'{acts}"It is nothing against her." She forces her voice. "But you know it is hard for me to meet strangers."'
+    assert story_visits.clipped(line) == \
+        '"It is nothing against her." … "But you know it is hard for me to meet strangers."'
+    assert story_visits.clipped('I nod. "Fine."') == 'I nod. "Fine."'
+    silent = story_visits.clipped(acts)
+    assert silent.endswith('…') and len(silent) <= story_visits.LINE_CHARS
+    assert len(story_visits.clipped(f'"{acts}"')) <= story_visits.LINE_CHARS
