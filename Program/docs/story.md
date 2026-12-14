@@ -384,6 +384,17 @@ The links are rules; the one thing a model is told is that the two are together 
   Story when it is there already. While a plan is under way somewhere the story can go, the outing's strip ends
   "· play it out in Story" ([Playing a plan](#playing-a-plan)), or "· Back to the story" once it is being played.
   There is no tab or header button: the app does not push the user into the Story.
+- **What they know of their chat:** a companion's own notes for a scene carry the latest of their 1:1 chat with the
+  user: at most eight lines from the last 24 hours, each cut at 220 characters, under "Earlier today, around 18:10,
+  you and the user were texting. It really happened, and you remember it. The latest of it:"
+  (`companion/story_chat.py`; rules only). Lines the user took out of memory, redacted or wrote out of character
+  are left out, and the narrator and anyone else in the scene never read them. With such a note, "you did not know
+  they were coming" is no longer said: the texts say whether they did. Before 1.6.2 a companion read nothing of the
+  chat in a scene, and a dinner for two promised by text an hour before was news to them at their own door.
+  Wording test on Haiku and Sonnet 5.5 (2026-12-14, `/mnt/project-files/companion-dove-feedback-v162/ab/report.md`):
+  surprised to see the user 12 of 20 before and 0 of 20 after, knew what was texted 2 and 18; after a falling-out
+  talked through by text, 10 and 16. A further sentence ("What the two of you settled there still holds.") bought
+  nothing and was dropped.
 - **Already here:** when a companion is in the scene and nothing has been said, the Story opens with one button,
   Start the scene, as a plan does (`POST /api/story/begin`). It never offers "Find Mira" for someone who is here.
 
