@@ -341,9 +341,12 @@ def shared_part(connection, view: dict, item: dict, rows: list[dict], budget: in
 def story_lines(connection, view: dict, item: dict, rows: list[dict], now: datetime) -> list[tuple[str, str]]:
     """Their own view of the scene, private to them: where they are and why, who came to whom, and how they stand
     with any other companion there (as in a group chat, companion/groups.py)."""
-    from companion import groups, story_said, story_visits
+    from companion import groups, story_chat, story_said, story_visits
     lines = story_plans.own_lines(connection, item, view['place'], now) if item.get('plan') else \
         chance_lines(connection, view, item)
+    chat = story_chat.own_lines(connection, item['companion'], now)  # The latest of their own chat with the user.
+    if chat:  # Whether they knew the user was coming is in what the two texted, not the app's to say.
+        lines = [(identity, UNASKED.get(text, text)) for identity, text in lines] + chat
     lines.append(('story:sealed', 'What happens here is in person. You have seen only what the lines above show.'))
     lines += story_private.own_lines(rows, view, item)  # The user's line was for them alone.
     if story_visits.counts(connection):  # How they feel right now, as their chat is told (companion/story_said.py).
@@ -376,11 +379,16 @@ def chance_lines(connection, view: dict, item: dict) -> list[tuple[str, str]]:
     return lines + (story_partings.own_lines(item) or came_lines(connection, item))
 
 
+HERE_FIRST = 'You were here first. The user has come in; you did not know they were coming.'
+# The same with their latest texts under it (companion/story_chat.py): those say whether the user was expected.
+UNASKED = {HERE_FIRST: 'You were here first. The user has come in.'}
+
+
 def came_lines(connection, item: dict) -> list[tuple[str, str]]:
     """Who came to whom, when the two did not come together."""
     stay = optional(connection, 'SELECT since_seq FROM story_cast WHERE companion_id=?', (item['id'],))
     if here_first(connection, stay['since_seq'] if stay else 0):
-        return [('story:came', 'You were here first. The user has come in; you did not know they were coming.')]
+        return [('story:came', HERE_FIRST)]
     return [('story:came', 'The user was here before you. You have come in and found them here.')]
 
 
