@@ -39,5 +39,5 @@ def own_lines(connection, companion: dict, now: datetime) -> list[tuple[str, str
     if not rows:
         return []
     when = when_text(parse(rows[-1]['created_at']), now, zone(companion['version']['timezone']))
-    said = '\n'.join(f"  {'The user' if row['role'] == 'user' else 'You'}: {clipped(row['text'])}" for row in rows)
+    said = '\n'.join(f"  {'The user' if row['role'] == 'user' else 'You'}: {clipped(row['text'], spoken=False)}" for row in rows)
     return [(f"story:chat:{rows[-1]['id']}", f'{SAID.format(when=when)}\n{said}')]

@@ -396,7 +396,7 @@ The links are rules; the one thing a model is told is that the two are together 
   "· play it out in Story" ([Playing a plan](#playing-a-plan)), or "· Back to the story" once it is being played.
   There is no tab or header button: the app does not push the user into the Story.
 - **What they know of their chat:** a companion's own notes for a scene carry the latest of their 1:1 chat with the
-  user: at most eight lines from the last 24 hours, each cut at 220 characters, under "Earlier today, around 18:10,
+  user: at most eight lines from the last 24 hours, each cut at 300 characters, under "Earlier today, around 18:10,
   you and the user were texting. It really happened, and you remember it. The latest of it:"
   (`companion/story_chat.py`; rules only). Lines the user took out of memory, redacted or wrote out of character
   are left out, and the narrator and anyone else in the scene never read them. With such a note, "you did not know

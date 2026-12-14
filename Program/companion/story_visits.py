@@ -244,14 +244,15 @@ def excerpt(lines: list[dict]) -> list[dict]:
     return [{'who': 'user' if line['role'] == 'user' else 'you', 'text': clipped(line['text'])} for line in kept]
 
 
-def clipped(text: str) -> str:
+def clipped(text: str, spoken: bool = True) -> str:
     """A line short enough to tell. One too long keeps what was said out loud: a paragraph of what someone did used
-    to be cut before the words that mattered ("you know it is hard for me to meet strangers")."""
+    to be cut before the words that mattered ("you know it is hard for me to meet strangers"). A text is not a
+    scene's line (spoken False): a word in quotes there is no more what was said than the rest."""
     text = ' '.join(text.split())
     if len(text) <= LINE_CHARS:
         return text
-    spoken = ' … '.join(found.group(0) for found in SPOKEN.finditer(text))
-    text = spoken or text
+    if spoken:
+        text = ' … '.join(found.group(0) for found in SPOKEN.finditer(text)) or text
     return text if len(text) <= LINE_CHARS else text[:LINE_CHARS - 1].rstrip() + '…'
 
 
