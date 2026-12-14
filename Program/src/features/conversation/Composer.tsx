@@ -141,7 +141,7 @@ function AddMenu({ chat, pictures, count, onDone }: { chat: string; pictures: { 
     {pictures.enabled && <input ref={picker} id="composer-pictures" type="file" accept="image/*" multiple className="visually-hidden" tabIndex={-1} aria-label="Add pictures"
       onChange={(event) => { void pictures.add(Array.from(event.target.files ?? [])); event.target.value = '' }} />}
     <Menu label="Add" icon={Plus} items={items} align="start" up keepFocus className="composer-add" />
-    <NoteTray chat={chat} note={note} open={open === 'note'} onClosed={() => { setOpen(null); onDone() }} />
+    <NoteTray chat={chat} note={note} open={open === 'note'} onClosed={(away) => { setOpen(null); if (!away) onDone() }} />
     {open === 'help' && <ConfirmDialog title="Writing messages" onClose={() => { setOpen(null); onDone() }} actions={<button type="button" className="button primary" onClick={() => { setOpen(null); onDone() }}>Done</button>}>
       <p>Enter sends, Shift+Enter adds a new line.</p>
       <p>Put an action between asterisks, like *waves*, and it shows in italics.</p>
