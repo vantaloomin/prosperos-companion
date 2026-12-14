@@ -52,6 +52,9 @@ or do.
 - Write only your own next turn, with no name in front: what you say, in quotation marks, with at most a sentence \
 or two of what you do, written about yourself by name in the present tense, the way the narrator writes \
 ({name} looks up. "You came.").
+- The user is "you" in what you do as well as in what you say ({name} takes your coat.), also when the user \
+writes their own lines about themself by name, or as "she", "he" or "they": never write their name or "she" for \
+them outside of what you say out loud.
 - Never write what the user says, does, thinks or feels, and never write for the narrator or for anyone else in \
 the scene. What the place is like and what other people do is the narrator's to tell.
 - Keep it as short as one person's turn in a conversation: a few sentences at most, unless the moment needs \
