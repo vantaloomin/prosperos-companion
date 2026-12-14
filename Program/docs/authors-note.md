@@ -35,8 +35,9 @@ A note button sits left of the message box in every chat style (Bubbles, Communi
 a text button `[note]`, `[note on]` when on and `[note off]` when written but switched off). Empty, it is quiet grey;
 on, it is lit in the accent with a dot, and hovering shows the note's first line; written but switched off, it has
 an accent outline and no dot. On a computer the note pulls up from the message box as a tray over the bottom of
-the chat, so nothing in the chat moves; on a phone it is a bottom sheet with a Done button. What is typed saves
-itself a moment after typing stops; the switch, Clear and closing save at once.
+the chat, so nothing in the chat moves; on a phone it is a bottom sheet. Either closes with its Done button, the
+note button pressed again, Escape, or a press anywhere outside it (which leaves the focus where the press put
+it). What is typed saves itself a moment after typing stops; the switch, Clear and closing save at once.
 
 The sidecar can suggest a note and fill it in, as a proposal the user applies like its other edits; applying it
 switches the note on.
