@@ -38,6 +38,13 @@ def lines(client):
     ('I try to catch the glass before it hits the floor.', 'catch the glass before it hits the floor', 'body'),
     ('I stand up and try to get the whole room to join me in a toast.', 'get the whole room to join me in a toast', None),
     ("I'm going to talk my way past the bouncer.", 'talk my way past the bouncer', 'words'),
+    # A try with no "I" of its own carries on what the user was doing.
+    ('I walk to the door, turn the handle and try to open it quietly.', 'open it quietly', 'body'),
+    ('"Stop it," I say, and try to pull my hand away.', 'pull my hand away', 'body'),
+    ('I walk to the door. Then try to open it.', 'open it', 'body'),
+    ('I look at Sett and Mira, then try to slip out the back.', 'slip out the back', 'quiet'),
+    ('While Sett is cooking, I sneak behind him and try to steal a bite.', 'steal a bite', 'quiet'),
+    ('Sett laughs. I grab the rope and try to climb it.', 'climb it', None),
 ])
 def test_a_try_is_read_from_plain_words(line, what, kind):
     found = story_attempts.found_try(line)
@@ -50,6 +57,18 @@ def test_a_try_is_read_from_plain_words(line, what, kind):
     'She turns and tries to leave.', 'I lean in. "Come on, I\'ll try to climb it tomorrow."', 'I look around.',
 ])
 def test_everyday_doings_thoughts_and_words_said_aloud_are_not_tries(line):
+    assert story_attempts.found_try(line) is None
+
+
+@pytest.mark.parametrize('line', [
+    # The primary tester's line (1.6.1), told "It didn't work. It had a 15% chance." for her dog's wriggling.
+    'Luna takes Chacha in her arms. As soon as Luna disappears, Minie starts wiggling on Sett and try to escape him.',
+    'I pick up Chacha, she growls and try to bite the vet.', 'You look at me and try to smile.',
+    'Minie jumps up, trying to lick my face.', 'I sit down. The dog runs off and try to hide under the table.',
+    'I sit down, Minie jumps up and try to lick me.', 'My dog wriggles and try to escape.',
+    'The girls will be staring and trying to change my mind.', 'Walk to the door and try to open it.',
+])
+def test_what_someone_else_tries_is_not_the_users_try(line):
     assert story_attempts.found_try(line) is None
 
 

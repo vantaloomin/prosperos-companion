@@ -500,7 +500,11 @@ something that might not work, rules roll how it goes, and the narrator only pla
   with the stallholder", "I sneak past the guard", "I bet ten dollars on the grey horse"); with "I try to",
   "attempt", "trying to" or "see if I can", anything but the user's own thoughts and feelings ("I try to relax" is
   not a try). Everyday doings said plainly are not ("I climb the stairs", "I order a coffee"), and words in quotes
-  are talk, not the try. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
+  are talk, not the try. A try is the user's own: "…, and try to" or "…, trying to" with no "I" of its own counts
+  only when it carries on what the user was doing ("I stand up and try to…"), read back a clause at a time
+  (`story_attempts.mine`). What someone else tries is not rolled ("she growls and tries to bite", "Minie starts
+  wriggling and tries to escape"; before 1.6.2 a pet's wriggling was told "It didn't work."), and a sentence that
+  names nobody is left to the narrator. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
   something sneaky, talking someone round, something that takes skill, a matter of luck), 98 to 145 each. Asking
   someone out is answered by their own rules (above), out-of-character lines try nothing, and talking a companion
   round is theirs to answer in their own line.
