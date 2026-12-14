@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Moon, Pencil, RotateCcw, Send } from 'lucide-react'
 import { api, newId } from '../../api'
 import type { View } from '../../companion'
-import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryScene } from '../../types'
+import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryPlan, StoryScene } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -172,9 +172,18 @@ interface SceneProps {
   busy: boolean; onHome: () => void
 }
 
+/** A plan being played ends in one press, as in their chat (the primary tester, 1.6.1). */
+function LeavePlan({ plan, busy, onHome }: { plan: StoryPlan; busy: boolean; onHome: () => void }) {
+  const leave = leavePlan(plan)
+  return (
+    <button type="button" className="button" disabled={busy} onClick={onHome}>
+      {leave === 'Head home' ? <Home aria-hidden="true" /> : <Moon aria-hidden="true" />}{leave}
+    </button>
+  )
+}
+
 function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
   const [moving, setMoving] = useState(false)
-  const leave = scene.plan && leavePlan(scene.plan)
   return (
     <div className="story-scene">
       <p><MapPin aria-hidden="true" /> <strong>{whereText(scene)}</strong></p>
@@ -187,8 +196,7 @@ function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
         : <div className="form-actions wrap">
           <button type="button" className="button" onClick={() => setMoving(true)}>Go somewhere else…</button>
           <button type="button" className="button" onClick={onMap}><MapIcon aria-hidden="true" />Map</button>
-          {/* A plan being played ends in one press, as in their chat (the primary tester, 1.6.1). */}
-          {leave && <button type="button" className="button" disabled={busy} onClick={onHome}>{leave === 'Head home' ? <Home aria-hidden="true" /> : <Moon aria-hidden="true" />}{leave}</button>}
+          {scene.plan && <LeavePlan plan={scene.plan} busy={busy} onHome={onHome} />}
         </div>}
     </div>
   )
