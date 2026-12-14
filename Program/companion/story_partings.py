@@ -11,6 +11,10 @@ else…"):
   someone who already came along from the last place, comes.
 - Someone at work at this place stays: they are working. So does someone the user has not said a word to, someone
   in bed at their own home, and everyone when the story goes to another city.
+- Someone whose own home the story is at stays there: they live here, and the user going home is the user leaving
+  (1.6.2, the primary tester: she walked out of an evening at their place, pressed Go home, and the story read "You
+  and Sett arrive home."). The user can still take them along: a tick in "Coming with you", or their own words ("we
+  walk down to the harbour").
 - Whoever the user leaves behind by their own choice gets the story's line "You and Mira part ways."
 
 Someone who came along is in the scene because the user is (`story_cast.along`), not because their day has them
@@ -99,7 +103,8 @@ def with_you(connection, view: dict) -> list[dict]:
     """Everyone the user is with, as "Go somewhere else…" shows them: someone in the scene they have said a line
     with, who is there on a plan with them, or who came here with them. `coming` is the rules' pick, `working`
     someone at work here, who stays whatever is picked, and `home` their own home when the story can go to it from
-    here. Someone the user has not said a word to is not with them."""
+    here; `host` someone whose own home this is, who stays unless the user takes them along. Someone the user has not
+    said a word to is not with them."""
     homes = {home['host']: home for home in view['homes']}
     result = []
     for item in view['companions']:
@@ -107,8 +112,9 @@ def with_you(connection, view: dict) -> list[dict]:
             continue
         working = item['doing'] == story_cast.AT_WORK
         in_bed = item['doing'] in (story_homes.STAYING, story_homes.WOKEN, OVERNIGHT)
-        home = homes.get(item['id'])
-        result.append({'id': item['id'], 'name': item['name'], 'coming': not working and not in_bed, 'working': working,
+        home, host = homes.get(item['id']), view['place'].get('host') == item['id']
+        result.append({'id': item['id'], 'name': item['name'], 'coming': not working and not in_bed and not host,
+                       'working': working, 'host': host,
                        'home': {'city_id': view['city']['id'], 'place_id': home['id'], 'name': home['name']}
                        if home and home['id'] != view['place']['id'] else None})
     return result
@@ -116,12 +122,13 @@ def with_you(connection, view: dict) -> list[dict]:
 
 def choice(connection, view: dict, city_id: str, coming: list[str] | None) -> tuple[list[dict], list[dict]]:
     """(who comes along, who the user parts from) for a picked move: the rules' pick, or the user's own (`coming`,
-    companion ids). Nobody at work here comes, and nobody comes to another city."""
+    companion ids). Nobody at work here comes, and nobody comes to another city. Someone left at their own home is
+    parted from as someone unticked is: the two were together, and the user is the one who goes."""
     found = [item for item in with_you(connection, view) if not item['working']]
     if city_id != view['city']['id']:
         return [], []
     bring = [item for item in found if (item['coming'] if coming is None else item['id'] in coming)]
-    return bring, [item for item in found if item['coming'] and item not in bring]
+    return bring, [item for item in found if (item['coming'] or item['host']) and item not in bring]
 
 
 def leave(connection, bring: list[dict]) -> None:
@@ -174,11 +181,23 @@ def back(connection, companion_id: str) -> bool:
 
 # Parting in the user's own words ------------------------------------------------------------------------
 
-def left_by(text: str, present: list[dict]) -> list[dict]:
+def left_by(text: str, present: list[dict], host: str | None = None) -> list[dict]:
     """Who a line that walks the user somewhere else leaves behind (companion/life/scene_now.py `parts`). With one
     companion there, them when the line says the two part. With several, the ones the parting names ("I say
     goodnight to Aphelios and walk home with Sett" leaves Aphelios), everyone when it names nobody or the user goes
-    alone, and nobody the line takes along by name ("with Sett")."""
+    alone, and nobody the line takes along by name ("with Sett"). `host` is the companion whose own home the user is
+    walking out of: they stay there unless the line takes them along ("we walk down to the harbour", "Sett comes
+    with me")."""
+    from companion.life import scene_now
+    left = parted_by(text, present)
+    told = scene_now.SPEECH.sub(' ', text or '')
+    if scene_now.TOGETHER.search(told):
+        return left
+    return left + [item for item in present if item['id'] == host and item not in left and not taken(item, told)]
+
+
+def parted_by(text: str, present: list[dict]) -> list[dict]:
+    """Who the line's own parting leaves, wherever the story is."""
     from companion.life import scene_now
     told = scene_now.SPEECH.sub(' ', text or '')
     if len(present) < 2 or not scene_now.PARTING.search(text or ''):
