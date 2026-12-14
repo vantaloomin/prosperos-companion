@@ -6,7 +6,7 @@ from conftest import Chunk, send
 from test_story import say
 from test_story_secrets import lines_say, set_scene
 
-from companion import story_chat
+from companion import story_chat, story_visits
 
 
 @pytest.fixture
@@ -70,4 +70,4 @@ def test_a_long_text_is_cut_and_a_quiet_chat_adds_nothing(client, scene, provide
     with client.app.state.database.connect() as connection:
         from companion.characters import current
         [(_identity, line)] = story_chat.own_lines(connection, current(connection), clock.now())
-    assert all(len(row) <= 232 for row in line.split('\n')[1:]) and '…' in line
+    assert all(len(row) <= story_visits.LINE_CHARS + len('  The user: ') for row in line.split('\n')[1:]) and '…' in line
