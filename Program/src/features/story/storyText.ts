@@ -122,6 +122,16 @@ export function leavePlan(plan: Pick<StoryPlan, 'long'>): 'Head home' | 'Call it
   return plan.long ? 'Call it a night' : 'Head home'
 }
 
+/** A reply of the Story as a shared moment to keep (the primary tester, 1.6.1: "I can't make memories happen by
+ * selecting a message there"). Memories are the main companion's, so the narrator's telling and that companion's own
+ * lines can be kept, not another companion's. The form opens with the line in it, for the user's own words; `on` is
+ * the day it was written once that is not today. */
+export function momentRequest(line: Pick<StoryMessage, 'role' | 'speaker' | 'name' | 'text' | 'local_time'>, main: { id: string } | undefined, today: string): { text: string; layer: 'shared_experience'; story: true; from?: string; on?: string } | null {
+  if (!main || (line.role !== 'narrator' && (line.role !== 'companion' || line.speaker !== main.id))) return null
+  const day = (line.local_time ?? '').slice(0, 10)
+  return { text: line.text, layer: 'shared_experience', story: true, ...(line.role === 'companion' && line.name ? { from: line.name } : {}), ...(day && day < today ? { on: day } : {}) }
+}
+
 /** Whether nothing has been said since the story arrived where it is: the last line is the app's own. */
 export function justArrived(messages: Pick<StoryMessage, 'role'>[]): boolean {
   const last = messages[messages.length - 1]
