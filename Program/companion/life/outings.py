@@ -584,14 +584,22 @@ def get(connection, outing_id: str) -> dict:
 
 
 def in_force(connection, timeline_id: str, since: str = '', include_cancelled: bool = False) -> list[dict]:
-    """Outings whose message, or a copy of it, is shown on this timeline, from `since` (a local date) on."""
+    """Outings whose message, or a copy of it, is shown on this timeline, from `since` (a local date) on. A plan a
+    first text booked (companion/life/openers.py `settle`) belongs to the text whichever version of it is shown:
+    another version is the same invitation in other words (companion/reply_versions.py)."""
     from companion.self_facts import shown
     status = '' if include_cancelled else "AND outings.status!='cancelled' "
+    where = ("WHERE messages.timeline_id=? AND messages.active=1 AND messages.status='complete' AND "
+             f'messages.redacted_at IS NULL AND outings.local_date>=? {status}')
     rows = many(connection, 'SELECT outings.*, messages.reply_to AS reply_to, messages.id AS shown_id FROM outings '
                 'JOIN messages ON (messages.id=outings.message_id OR messages.origin_id=outings.message_id) '
-                "WHERE messages.timeline_id=? AND messages.active=1 AND messages.status='complete' AND "
-                f'messages.redacted_at IS NULL AND outings.local_date>=? {status}'
-                'ORDER BY outings.local_date, outings.at_time', (timeline_id, since))
+                f'{where}ORDER BY outings.local_date, outings.at_time', (timeline_id, since))
+    reworded = many(connection, 'SELECT outings.*, messages.reply_to AS reply_to, messages.id AS shown_id FROM outings '
+                    'JOIN openers ON openers.message_id=outings.message_id '
+                    'JOIN messages AS first ON (first.id=outings.message_id OR first.origin_id=outings.message_id) '
+                    f'JOIN messages ON messages.version_of=first.id {where}', (timeline_id, since))
+    if reworded:
+        rows = sorted(rows + reworded, key=lambda row: (row['local_date'], row['at_time']))
     return [view(row) for row in shown(connection, timeline_id, rows)]
 
 

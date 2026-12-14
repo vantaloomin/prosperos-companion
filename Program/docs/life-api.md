@@ -1506,6 +1506,10 @@ talks about it:
   the season, their tastes and their budget (cheap places when money is tight). A place the user
   names is kept.
 
+A plan belongs to the message it came from: another reply in its place takes the plan with it unless
+that reply makes it too. A plan a first text booked (an invitation to dinner at theirs, a storyline's
+invitation) is the app's own, so it holds whichever version of that text is shown (`outings.in_force`).
+
 The plan becomes an agenda block with `with_user: true` (no busy hold, no away line). While it is
 under way the chat gets the scene: the place, the spot inside, dishes and prices, and the weather,
 and the companion talks face to face. When it ends it leaves a shared memory, a moment picture for
