@@ -76,7 +76,7 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
-## v1.6.2 (2026-12-14)
+## v1.6.2 (2026-12-15)
 
 - **A plan a first text booked holds through another version (#705):** `outings.in_force` keeps a plan booked by a
   first text (`openers.settle`) while any version of that text is shown, also on a timeline branched later; index on
