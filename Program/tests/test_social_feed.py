@@ -237,15 +237,19 @@ def test_a_branch_keeps_the_social_posts_from_before_it_split_off(client, city, 
     client.post(f"/api/feed/{question['id']}/answer", json={'option': question['options'][1], 'client_id': 'branch-0002'})
     client.post(f"/api/feed/{reacted['id']}/reaction", json={'reaction': 'wow'})
     live_days(client, clock, 2)
-    after = {(post['kind'], post['text'], post['occurs_at']) for post in feed(client)['posts']
-             if post['source'] == 'social' and post['occurs_at'] > sent['created_at']}
+    parent = [(post['kind'], post['text'], post['occurs_at']) for post in feed(client)['posts']
+              if post['source'] == 'social']
+    after = {key for key in parent if key[2] > sent['created_at']}
+    # A post written later can be dated the very moment the message was sent (the days after fill in the hours
+    # behind them): it is from before the split by its time, so what the branch keeps is read here, not above.
+    kept = sorted(key for key in parent if key[2] <= sent['created_at'])
+    assert set(keys) <= set(kept)
     branch = client.post('/api/timelines', json={'message_id': sent['id'], 'text': 'Hello'}).json()
     client.post(f"/api/timelines/{branch['id']}/activate")
     copied = [post for post in feed(client)['posts'] if post['source'] == 'social']
     # Posts at the same moment are ordered by id, and the copies have new ids, so compare them sorted.
     assert sorted((post['kind'], post['text'], post['occurs_at']) for post in copied
-                  if post['occurs_at'] <= sent['created_at']) \
-        == sorted((post['kind'], post['text'], post['occurs_at']) for post in before)
+                  if post['occurs_at'] <= sent['created_at']) == kept
     # What the parent posted after the split stays on the parent.
     assert after and not after & {(post['kind'], post['text'], post['occurs_at']) for post in copied
                                   if post['occurs_at'] > sent['created_at']}
