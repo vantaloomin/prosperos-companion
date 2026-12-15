@@ -12,11 +12,13 @@ away, or nothing has been said for a while. Rules only, no model:
   can bring a step up or answer one face to face, and the companion's own line answers it.
 - What the user tells them there is remembered, and moves how they feel, as a text would (companion/story_said.py).
 - Afterward their chat knows it happened: a line in the 'where' section says when and where, and how it ended in
-  the words that were said, for a day or so (memory/context.py).
+  the words that were said, for a day or so (memory/context.py). Every visit of that time is told, not only the
+  last: a tester walked out of a scene, came back for a short one, and their chat then knew nothing of the first.
 
 Settings > Realism > "Story scenes count" turns all of it off (life_settings.story_counts): the story is then apart
 from the companion's life again, as it was before 1.5.
 """
+import re
 from datetime import datetime, timedelta
 
 from companion import in_character, story_cast, story_private, story_said
@@ -31,8 +33,13 @@ IDLE = timedelta(hours=2)
 MEMORY_SAID = 2
 # How long their chat is told about a visit after it ends.
 TOLD_FOR = timedelta(hours=36)
-EXCERPT_LINES = 6
-LINE_CHARS = 220
+EXCERPT_LINES = 8
+LINE_CHARS = 300
+# The visits before the latest that their chat is still told of, and how much of each.
+EARLIER = 2
+EARLIER_LINES = 4
+# What is said out loud in a line: all that is kept of one too long to keep whole.
+SPOKEN = re.compile(r'"[^"]{2,}"|“[^”]{2,}”')
 
 CAME = {'user': 'the user came by {place} while you were {doing}',
         'them': 'you came by {place} and found the user there'}
@@ -50,6 +57,8 @@ TOLD = ('- {when}, {came}, and the two of you spent time together in person. It 
 # while it is still going on they are not apart.
 TOLD_PLAN = ('- {when}, at {place}, the two of you talked face to face, on the plan you had made. It really '
              'happened, and you remember it.')
+# A visit before the latest one, or any that is over while another goes on: where the two are now is not its to say.
+APART = ' You are apart again now, texting.'
 ENDED = ' How it ended, in the words that were said:'
 SAID = ' The latest of what was said:'
 # A visit still going on (`going`): they are with the user right now, so their chat is face to face, as on an outing
@@ -235,8 +244,15 @@ def excerpt(lines: list[dict]) -> list[dict]:
     return [{'who': 'user' if line['role'] == 'user' else 'you', 'text': clipped(line['text'])} for line in kept]
 
 
-def clipped(text: str) -> str:
+def clipped(text: str, spoken: bool = True) -> str:
+    """A line short enough to tell. One too long keeps what was said out loud: a paragraph of what someone did used
+    to be cut before the words that mattered ("you know it is hard for me to meet strangers"). A text is not a
+    scene's line (spoken False): a word in quotes there is no more what was said than the rest."""
     text = ' '.join(text.split())
+    if len(text) <= LINE_CHARS:
+        return text
+    if spoken:
+        text = ' … '.join(found.group(0) for found in SPOKEN.finditer(text)) or text
     return text if len(text) <= LINE_CHARS else text[:LINE_CHARS - 1].rstrip() + '…'
 
 
@@ -318,13 +334,14 @@ def when_text(ended: datetime, now: datetime, timezone) -> str:
     return f'{day}, around {then:%H:%M}'
 
 
-def told_text(visit: dict, lines: list[dict], now: datetime, timezone) -> str:
+def told_text(visit: dict, lines: list[dict], now: datetime, timezone, apart: bool = True) -> str:
     when = when_text(parse(visit['ended_at'] or visit['last_at']), now, timezone)
     if visit['outing_id']:
         text = TOLD_PLAN.format(when=when, place=visit['place_name'])
     else:
         came = CAME_THEIRS if at_theirs(visit) else CAME_HOME if visit['place_name'] == AT_YOURS else came_text(visit)
         text = TOLD.format(when=when, came=came)
+        text = text if apart else text.removesuffix(APART)
     if not lines:
         return text
     said_lines = '\n'.join(f"  {'The user' if line['who'] == 'user' else 'You'}: {line['text']}" for line in lines)
@@ -357,25 +374,37 @@ def now_text(visit: dict, lines: list[dict]) -> str:
 
 
 def context_lines(connection, companion: dict, now: datetime) -> list[tuple[str, str]]:
-    """(identity, line) for the 'where' section of their 1:1 chat: the visit going on right now, else the latest
-    one of the last day or so. A plan played in the Story keeps its own line: its 'together' section says the rest."""
+    """(identity, line) for the 'where' section of their 1:1 chat: the visits of the last day or so, oldest first,
+    then the one going on right now. A plan played in the Story keeps its own line: its 'together' section says the
+    rest."""
     if not counts(connection):
         return []
     here = going(connection, companion, now)
+    current = []
     if here and not here['outing_id']:
         lines = excerpt(lines_of(connection, here))
-        return [(f"story-now:{here['id']}:{len(lines)}", now_text(here, lines))]
-    visit = optional(connection, 'SELECT * FROM story_visits WHERE companion_id=? AND timeline_id=? AND said>0 '
-                     'ORDER BY last_at DESC LIMIT 1', (companion['id'], companion['active_timeline_id']))
-    if visit is None or now - parse(visit['ended_at'] or visit['last_at']) > TOLD_FOR:
-        return []
+        current = [(f"story-now:{here['id']}:{len(lines)}", now_text(here, lines))]
+    visits = many(connection, 'SELECT * FROM story_visits WHERE companion_id=? AND timeline_id=? AND said>0 '
+                  'ORDER BY last_at DESC LIMIT ?', (companion['id'], companion['active_timeline_id'], EARLIER + 2))
+    timezone, told = zone(companion['version']['timezone']), []
+    for visit in visits:
+        if current and visit['id'] == here['id']:
+            continue
+        if now - parse(visit['ended_at'] or visit['last_at']) > TOLD_FOR or len(told) > EARLIER - len(current):
+            break
+        told += told_line(connection, visit, now, timezone, latest=not told and not current)
+    return told[::-1] + current
+
+
+def told_line(connection, visit: dict, now: datetime, timezone, latest: bool) -> list[tuple[str, str]]:
+    """What their chat is told of one visit: the latest one whole, an earlier one by its last lines."""
     lines = decode(visit['excerpt']) if visit['ended_at'] else excerpt(lines_of(connection, visit))
     if not visit['ended_at'] and not any(line['who'] == 'you' for line in lines):
         return []  # Still going on and they have not said a word yet: nothing to remember.
     if visit['ended_at'] and not visit['heard']:
         return []
-    timezone = zone(companion['version']['timezone'])
-    return [(f"story-visit:{visit['id']}:{len(lines)}", told_text(visit, lines, now, timezone))]
+    lines = lines if latest else lines[-EARLIER_LINES:]
+    return [(f"story-visit:{visit['id']}:{len(lines)}", told_text(visit, lines, now, timezone, apart=latest))]
 
 
 # In their chat ---------------------------------------------------------------------------------------

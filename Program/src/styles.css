@@ -247,7 +247,7 @@ a.button { color: inherit; text-decoration: none; }
    column and covers no text. On a touch screen the reply is pressed and held for its sheet instead, as a chat's
    messages are (useMessageSheet.tsx). */
 .story-reply { position: relative; }
-.story-tools { position: absolute; top: calc(100% - 2px); right: 0; z-index: 2; display: flex; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
+.story-tools { position: absolute; top: calc(100% - 2px); right: 0; z-index: 2; display: flex; gap: 14px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); box-shadow: 0 2px 8px var(--shadow); font-family: var(--ui-font); line-height: 1.4; opacity: 0; pointer-events: none; }
 /* The narration's last paragraph keeps its space under it: the button starts there. */
 .story-narration .story-tools { top: calc(100% - 1em); }
@@ -480,7 +480,8 @@ a.button { color: inherit; text-decoration: none; }
 .memory-followup .text-button:hover, .memory-followup .text-button:focus-visible { text-decoration: underline; }
 @media (max-width: 720px) { .memory-followup .text-button { min-height: 44px; } }
 .badge.assumed { border: 1px dashed var(--accent); }
-.remember-form { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 18px; }
+/* Brought into view when opened from a message or a Story line (RememberForm.tsx): clear of the sticky tabs above it. */
+.remember-form { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 18px; scroll-margin-top: 72px; }
 .empty-memories { max-width: 560px; margin-top: 12px; }
 .closeness { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .closeness > p { margin: 0; line-height: 1.55; }
@@ -1851,7 +1852,9 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .note-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.8125rem; }
 .note-foot > span { flex: 1; min-width: 0; }
 .note-foot .text-button { padding: 0; flex-shrink: 0; margin-left: auto; }
-.note-done { margin-top: 6px; }
+/* Done ends the tray's last row, after Clear, on a computer; on a phone it is the sheet's own wide button below. */
+.note-foot .note-done { flex-shrink: 0; }
+@media (max-width: 720px) { .note-foot { flex-wrap: wrap; } .note-foot .note-done { flex: 1 0 100%; margin-top: 6px; } }
 .note-tray textarea.note-unused { color: var(--muted); }
 @media (max-width: 720px) { .note-foot .note-clear { min-height: 44px; padding: 0 4px; } }
 .note-grabber { align-self: center; width: 38px; height: 5px; border-radius: 3px; background: var(--border); }

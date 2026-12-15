@@ -2086,6 +2086,8 @@ export interface StoryScene {
  * somewhere else, `working` someone at work here, who stays, and `home` their own home when the story can go there. */
 export interface StoryWith {
   id: string; name: string; coming: boolean; working: boolean
+  /** Someone whose own home the story is at: they stay unless ticked (companion/story_partings.py). */
+  host?: boolean
   home: { city_id: string; place_id: string; name: string } | null
 }
 /** A plan with a companion under way somewhere the story can go: `what` reads after "for" ("dinner"), `until` is
@@ -2093,6 +2095,8 @@ export interface StoryWith {
 export interface StoryPlan {
   outing_id: string; companion_id: string; name: string; what: string; until: string; place: string; storyline: boolean
   people: { name: string; role: string }[]
+  /** A long day (a wedding, a big day): it ends with "Call it a night", as in their chat. */
+  long?: boolean
 }
 export interface StoryMessage {
   /** 'companion' is a companion's own line in the scene (`speaker`, `name`); 'cast' says one came or went. */

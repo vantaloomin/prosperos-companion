@@ -52,6 +52,9 @@ or do.
 - Write only your own next turn, with no name in front: what you say, in quotation marks, with at most a sentence \
 or two of what you do, written about yourself by name in the present tense, the way the narrator writes \
 ({name} looks up. "You came.").
+- The user is "you" in what you do as well as in what you say ({name} takes your coat.), also when the user \
+writes their own lines about themself by name, or as "she", "he" or "they": never write their name or "she" for \
+them outside of what you say out loud.
 - Never write what the user says, does, thinks or feels, and never write for the narrator or for anyone else in \
 the scene. What the place is like and what other people do is the narrator's to tell.
 - Keep it as short as one person's turn in a conversation: a few sentences at most, unless the moment needs \
@@ -59,7 +62,9 @@ more. If what the user just did was not meant for you, a look or a short line is
 - The scene's facts are true: the place, the hour, the weather and who is there. You are there for your own \
 reasons, given in your notes. Keep to them."""
 
-TURN = "Write {name}'s next turn in the scene: only what {name} says and does, with no name in front."
+# The last thing they read. Told only in the rules, a small model went on calling the user "her" (A/B 2026-12-14).
+TURN = ("Write {name}'s next turn in the scene: only what {name} says and does, with no name in front. The user is "
+        '"you" in it, never "she", "he" or their name.')
 # How the narrator is told about a companion in the scene, in place of a person's sheet.
 SPEAKS = ('- {full}, {pronouns}, {doing}. The user knows {name} well. {name} speaks and acts for {themself}: {their} '
           'own lines come right after yours, marked with {their} name. Never write what {name} says, does, thinks or '
@@ -341,9 +346,12 @@ def shared_part(connection, view: dict, item: dict, rows: list[dict], budget: in
 def story_lines(connection, view: dict, item: dict, rows: list[dict], now: datetime) -> list[tuple[str, str]]:
     """Their own view of the scene, private to them: where they are and why, who came to whom, and how they stand
     with any other companion there (as in a group chat, companion/groups.py)."""
-    from companion import groups, story_said, story_visits
+    from companion import groups, story_chat, story_said, story_visits
     lines = story_plans.own_lines(connection, item, view['place'], now) if item.get('plan') else \
         chance_lines(connection, view, item)
+    chat = story_chat.own_lines(connection, item['companion'], now)  # The latest of their own chat with the user.
+    if chat:  # Whether they knew the user was coming is in what the two texted, not the app's to say.
+        lines = [(identity, UNASKED.get(text, text)) for identity, text in lines] + chat
     lines.append(('story:sealed', 'What happens here is in person. You have seen only what the lines above show.'))
     lines += story_private.own_lines(rows, view, item)  # The user's line was for them alone.
     if story_visits.counts(connection):  # How they feel right now, as their chat is told (companion/story_said.py).
@@ -376,11 +384,16 @@ def chance_lines(connection, view: dict, item: dict) -> list[tuple[str, str]]:
     return lines + (story_partings.own_lines(item) or came_lines(connection, item))
 
 
+HERE_FIRST = 'You were here first. The user has come in; you did not know they were coming.'
+# The same with their latest texts under it (companion/story_chat.py): those say whether the user was expected.
+UNASKED = {HERE_FIRST: 'You were here first. The user has come in.'}
+
+
 def came_lines(connection, item: dict) -> list[tuple[str, str]]:
     """Who came to whom, when the two did not come together."""
     stay = optional(connection, 'SELECT since_seq FROM story_cast WHERE companion_id=?', (item['id'],))
     if here_first(connection, stay['since_seq'] if stay else 0):
-        return [('story:came', 'You were here first. The user has come in; you did not know they were coming.')]
+        return [('story:came', HERE_FIRST)]
     return [('story:came', 'The user was here before you. You have come in and found them here.')]
 
 

@@ -76,6 +76,39 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.6.2 (2026-12-14)
+
+- **A plan a first text booked holds through another version (#705):** `outings.in_force` keeps a plan booked by a
+  first text (`openers.settle`) while any version of that text is shown, also on a timeline branched later; index on
+  `messages.version_of`. Plans read from the words of a reply still belong to that reply alone. The plan row was
+  never removed, so worlds that lost one get it back.
+- **Story: a companion knows the latest of their chat (#709):** `story_chat.py` (rules only) puts at most eight
+  lines from the last 24 hours of their 1:1 chat into that companion's own notes for a scene; lines out of memory,
+  redacted, held or out of character are left out, and the narrator and others never read them. "You did not know
+  they were coming" is dropped when there are texts. A/B-tested.
+- **Their chat is told every Story visit of the day (#711):** `story_visits` tells every visit of the 36 hours a
+  visit is told for, oldest first: the latest whole (eight lines) and up to two before it by their last four lines.
+  A line over 300 characters is told by what was said out loud in it (`story_visits.clipped`).
+- **Story: the user is always "you" (#710):** one sentence in the narrator's first rule (`story.NARRATOR`), a rule
+  in `story_cast.RULES` and a sentence at the end of `story_cast.TURN`, for users who write their own lines by name
+  or as "she", "he" or "they". A/B-tested.
+- **Story: someone at their own home stays (#706):** `story_partings.with_you` marks a `host` who is not `coming`
+  by default; their tick under "Coming with you" starts unticked. A written move or the narrator's own telling
+  leaves them too unless the line takes them along, and whoever was left takes no turn.
+- **Story: Head home ends a plan (#708):** `story_plans.end`, `story.head_home`, `POST /api/story/plan/home` (409
+  with no plan under way), `long` on the plan view for "Call it a night". Parting any way ends the plan as the
+  chat's button does (`outings.head_home`); taking them along keeps it going.
+- **Story: keep a reply as a shared moment (#712):** front end only. "Keep as a shared moment" on the narrator's
+  replies and the main companion's own lines (`momentRequest` in `storyText.ts`) opens the Memories form with the
+  line, on Shared moments. The form is scrolled into view with its first field in focus, from a chat message too.
+- **Story: only the user's own try is rolled (#713, #714):** `story_attempts.mine` reads a try with no "I" of its
+  own back a clause at a time, so what a pet, a companion or "you" tries is not rolled, and a sentence that names
+  nobody is left to the narrator. `story_voice.py` (rules only) reads how the user writes themself from their own
+  lines: the doing between asterisks, their Persona's name, and "she", "he" or "they" by the Persona's gender once
+  most of their lines are written so. Unclear means no roll.
+- **The Author's note closes again (#707):** the tray closes with its button pressed again, Done (now on desktop
+  too), Escape or a press outside it (`AuthorsNote.tsx`, `Composer.tsx`). Since 1.3 it only ever opened.
+
 ## v1.6.1 (2026-12-10)
 
 - **Story at a companion's home (#697):** `story_homes.py` makes a companion's current home a Story place

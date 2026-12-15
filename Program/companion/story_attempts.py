@@ -7,6 +7,9 @@ is told the outcome after the user's line and only plays it out, as it is told h
 
 What counts as a try is read from plain phrases (world/data/story_attempts.json): said plainly, only things that are
 a try in themselves ("I pick the lock"); with "try to" or "attempt", anything but the user's own thoughts and feelings.
+A try is the user's own: "…, and try to" with no "I" of its own counts only when it carries on what the user was doing.
+The user is "I", and however else they write themself: by their Persona's name, as "she", with what they do between
+asterisks (companion/story_voice.py reads that from their own lines; `third` here has the same readings said so).
 The chance follows Settings > Realism > Their days > When you try something (life_settings.story_odds: 0 off, the
 narrator decides as before; 1 forgiving; 2 true to life; 3 hard), then the words of the line (carefully, in one go),
 whether the user's Persona page says they know how, and, talking someone round, how many days they have met.
@@ -18,7 +21,7 @@ import json
 import re
 from functools import lru_cache
 
-from companion import in_character, story_people
+from companion import in_character, story_people, story_voice
 from companion.database import optional
 from companion.world import catalog, generators
 
@@ -47,7 +50,6 @@ NOTES = {
 # The line the story keeps afterward, for the user. Working needs no line, unless the odds are on show.
 LINES = {'works': 'It worked.', 'partly': 'It only half worked.', 'fails': "It didn't work."}
 CHANCE = ' It had a {chance}% chance.'
-QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»')
 CLAUSE_END = re.compile(r'[.!?;:\n]|,\s*(?:and|but|then|while)\b|\s+(?:and then|but|while|so that)\s+')
 # The user's line says it is a try: "I try to", "I'll attempt to", "trying to"; the rest of the clause is the try.
 # Who says it: "I", "I'll", "I'm going to", "I quietly".
@@ -55,9 +57,27 @@ SUBJECT = (r"\bI(?:['’]ll|['’]m\s+going\s+to|\s+will|\s+am\s+going\s+to|\s+d
            r"\s+go\s+to)?\s+(?:\w+ly\s+){0,2}")
 TRY = re.compile(rf"(?:{SUBJECT}"
                  r"(?:try|attempt)s?(?:\s+(?:my\s+best|my\s+hardest|again|once\s+more))?\s+(?:to|and)\s+|"
-                 r"^\s*(?:try|trying|attempting)\s+to\s+|(?:\band|\bthen|,)\s+(?:try|trying|attempt|attempting)\s+(?:to|and)\s+|\bI\s+(?:see|check)\s+if\s+I\s+can\s+|"
+                 r"^\s*(?:try|trying|attempting)\s+to\s+|"
+                 r"(?P<joined>(?:\band|\bthen|,)\s+(?:try|tries|trying|attempt|attempts|attempting)\s+(?:to|and)\s+)|"
+                 r"\bI\s+(?:see|check)\s+if\s+I\s+can\s+|"
                  r"\bI\s+do\s+my\s+(?:best|utmost)\s+to\s+|\bI\s+make\s+an\s+attempt\s+to\s+|\bI\s+have\s+a\s+go\s+at\s+)",
                  re.IGNORECASE)
+
+# "…, and try to", "…, trying to": a try said without an "I" of its own is the user's only when the words before it
+# are about the user. Read back through the sentence, a clause at a time, for whose doing it carries on.
+SENTENCE_END = re.compile(r'[.!?…\n]')
+CLAUSES = re.compile(r'[,;:]|\s+(?:and|but|then|while|so)\s+', re.IGNORECASE)
+LINKS = re.compile(r'^(?:(?:and|but|then|so|while|when|as|once|after|before|because|if|until|soon)\s+)+', re.IGNORECASE)
+MINE = re.compile(r"^I(?:['’]\w+)?\b")
+ANY_I = re.compile(r"\bI(?:['’]\w+)?\b")
+# Someone or something else doing a thing: "she growls", "the dog barks", and a name with more after it ("Minie
+# starts wriggling"); a name or "the dog" alone is only the end of what the user did ("I look at Sett and Mira").
+ADVERB = re.compile(r'^\w+ly,?\s+(?=I\b)')
+# "sweet talks", "parallel parks": the verb is the second word.
+TWO_WORD_VERBS = frozenset({'sweet', 'parallel'})
+THEIRS = re.compile(r"^(?:(?:he|she|they|it|we|you|some(?:one|body)|every(?:one|body)|no\s?one|nobody)\s+\S|"
+                    r"(?:the|a|an|my|his|her|their|our|your|this|that|these|those)\s+\S+\s+\S)", re.IGNORECASE)
+NAMED = re.compile(r"^[A-Z][\w'’-]*\s+\S")
 
 
 @lru_cache(maxsize=1)
@@ -65,10 +85,48 @@ def bank() -> dict:
     return json.loads((catalog.DATA / 'story_attempts.json').read_text(encoding='utf-8'))
 
 
-def phrase_pattern(phrase: str) -> str:
-    """A bank phrase as a pattern: words as written, a '*' is one to three words."""
-    parts = [r"(?:[\w'’-]+\s+){0,2}[\w'’-]+" if part == '*' else re.escape(part) for part in phrase.split()]
+def phrase_pattern(phrase: str, own: dict | None = None) -> str:
+    """A bank phrase as a pattern: words as written, a '*' is one to three words. With `own`, as it is written of
+    someone ("picks the lock", "talks her way past"): the verb with or without its "s", "my" as "her"."""
+    words = phrase.split()
+    verb = 1 if own and len(words) > 1 and words[0] in TWO_WORD_VERBS else 0
+    parts = []
+    for index, part in enumerate(words):
+        if part == '*':
+            parts.append(r"(?:[\w'’-]+\s+){0,2}[\w'’-]+")
+        elif own and index == verb:
+            parts.append(rf'(?:{re.escape(part)}|{re.escape(third_form(part))})')
+        else:
+            parts.append((own or {}).get(part) or re.escape(part))
     return r'\s+'.join(parts)
+
+
+def third_form(verb: str) -> str:
+    """"pick" as "picks", "catch" as "catches", "try" as "tries"."""
+    if re.search(r'(?:s|x|z|ch|sh|o)$', verb):
+        return f'{verb}es'
+    return f'{verb[:-1]}ies' if re.search(r'[^aeiou]y$', verb) else f'{verb}s'
+
+
+@lru_cache(maxsize=8)
+def third(names: tuple[str, ...], pronoun: str | None) -> dict:
+    """The same readings for a user who writes themself by name or as "she" (companion/story_voice.py): "Luna tries
+    to", "she picks the lock". {'tries': pattern, 'bold': {kind: pattern}}; group `who` is who it says."""
+    their, them, themself = story_voice.OWN[pronoun or 'they']
+    own = {'my': their, 'me': them, 'myself': themself, 'I': pronoun or 'they'}
+    who = '|'.join([re.escape(name) for name in names] + ([pronoun] if pronoun else [])) or '(?!)'  # Or nobody.
+    subject = (rf"(?<![\w'’-])(?P<who>{who})(?:\s+will|\s+is\s+going\s+to|\s+decides\s+to|\s+wants\s+to|"
+               r"\s+starts\s+to|\s+goes\s+to)?\s+(?:\w+ly\s+){0,2}")
+    tries = re.compile(
+        rf"{subject}(?:(?:tries|attempts|try|attempt)(?:\s+(?:{their}\s+best|{their}\s+hardest|again|once\s+more))?"
+        rf"\s+(?:to|and)\s+|(?:is|are)\s+(?:trying|attempting)\s+to\s+|(?:sees?|checks?)\s+if\s+{own['I']}\s+can\s+|"
+        rf"(?:does|do)\s+{their}\s+(?:best|utmost)\s+to\s+|makes?\s+an\s+attempt\s+to\s+|(?:has|have)\s+a\s+go\s+at\s+)", re.IGNORECASE)
+    bold = {}
+    for kind, entry in bank()['kinds'].items():
+        phrases = '|'.join(phrase_pattern(phrase, own) for phrase in sorted(entry['bold'], key=len, reverse=True))
+        bold[kind] = re.compile(rf'{subject}(?P<what>(?:{phrases})\b)', re.IGNORECASE)
+    return {'tries': tries, 'bold': bold, 'opens': re.compile(rf'^(?P<who>{who})\s+\S', re.IGNORECASE),
+            'adverb': re.compile(rf'^\w+ly,?\s+(?=(?:I|{who})\b)', re.IGNORECASE)}
 
 
 @lru_cache(maxsize=1)
@@ -103,9 +161,10 @@ def level(connection) -> int:
     return row['story_odds'] if row and row['story_odds'] in LEVELS else DEFAULT_LEVEL
 
 
-def spoken_out(text: str) -> str:
-    """The line without what the user says aloud: words in quotes are talk, not the try itself."""
-    return QUOTED.sub(' … ', text)
+def spoken_out(text: str, voice: dict | None = None) -> str:
+    """The line without what the user says aloud: words in quotes are talk, not the try itself, and so is what
+    stands outside the asterisks in a line that keeps its doing between them (companion/story_voice.py)."""
+    return story_voice.doing(text, bool(voice and voice.get('starred')))
 
 
 def clause(text: str) -> str:
@@ -120,9 +179,70 @@ def kind_of(what: str) -> str | None:
     return max(fits, key=fits.get) if fits else None
 
 
-def said_try(text: str) -> dict | None:
+def who_tries(who: str, before: str, voice: dict) -> bool:
+    """Whether the one a third-person reading names is the user: their own name always, "she" for a user who writes
+    themself so, when nobody else could be meant in the line up to there (`before`)."""
+    if who.lower() != voice['pronoun']:
+        return True
+    return voice['third'] and story_voice.clear(before, voice)
+
+
+def named_try(found: re.Match, voice: dict) -> bool:
+    return who_tries(found.group('who'), found.string[:found.start('who')], voice)
+
+
+def own_subject(words: str, before: str, voice: dict) -> str | None:
+    """A clause that opens with the user's name or pronoun: 'I' when it is them, 'other' when "she" is someone
+    else, None when it opens with neither."""
+    found = third(tuple(voice['names']), voice['pronoun'])['opens'].match(words)
+    if not found:
+        return None
+    return 'I' if who_tries(found.group('who'), before, voice) else 'other'
+
+
+def subject(part: str, opens: bool, voice: dict | None = None, before: str = '') -> str | None:
+    """Whose doing a clause is: 'I', 'other', or None when it names nobody ("turn the handle"). `opens`: it opens
+    the sentence, where a capital letter says nothing. `before`: the line up to the clause."""
+    words = LINKS.sub('', part.strip())
+    words = (third(tuple(voice['names']), voice['pronoun'])['adverb'] if voice else ADVERB).sub('', words)
+    if MINE.match(words):
+        return 'I'
+    own = own_subject(words, before + part[:len(part) - len(words)], voice) if voice else None
+    if own:
+        return own
+    named = NAMED.match(words) and not (opens and words == part.strip())
+    if THEIRS.match(words) or named:
+        return 'other'
+    return 'I' if ANY_I.search(words) else None
+
+
+def mine(lead: str, voice: dict | None = None) -> bool:
+    """Whether a try said without an "I" of its own carries on what the user was doing ("I stand up and try to …"),
+    not what someone else was ("Minie starts wriggling and tries to escape": the primary tester's dog, 1.6.1, was
+    told "It didn't work."). Nobody named at all is not the user's: when unsure, the narrator decides as before."""
+    sentences = [part for part in SENTENCE_END.split(lead) if part.strip()]
+    parts = [part for part in CLAUSES.split(sentences[-1]) if part.strip()] if sentences else []
+    for index in range(len(parts) - 1, -1, -1):
+        who = subject(parts[index], index == 0, voice, lead[:lead.rfind(parts[index])])
+        if who:
+            return who == 'I'
+    return False
+
+
+def said_match(text: str, voice: dict | None = None) -> re.Match | None:
+    """The first "try to" of the line that is the user's own, in whichever way they write themself."""
+    found = [(match, False) for match in TRY.finditer(text)]
+    if voice:
+        found += [(match, True) for match in third(tuple(voice['names']), voice['pronoun'])['tries'].finditer(text)]
+    for match, named in sorted(found, key=lambda item: item[0].start()):
+        if named_try(match, voice) if named else (not match.group('joined') or mine(text[:match.start()], voice)):
+            return match
+    return None
+
+
+def said_try(text: str, voice: dict | None = None) -> dict | None:
     """"I try to …": any try but the user's own thoughts and feelings."""
-    match = TRY.search(text)
+    match = said_match(text, voice)
     if not match:
         return None
     what = clause(text[match.end():])
@@ -131,20 +251,30 @@ def said_try(text: str) -> dict | None:
     return {'what': what, 'kind': kind_of(what), 'said': True}
 
 
-def bold_try(text: str) -> dict | None:
+def bold_try(text: str, voice: dict | None = None) -> dict | None:
     """"I pick the lock": a phrase that is a try in itself, said plainly."""
     for kind, found in patterns().items():
         match = found['bold'].search(text)
         if match:
             start = re.match(SUBJECT, text[match.start():], re.IGNORECASE).end() + match.start()
             return {'what': clause(text[start:]), 'kind': kind, 'said': False}
+    return bold_named(text, voice) if voice else None
+
+
+def bold_named(text: str, voice: dict) -> dict | None:
+    """"Luna picks the lock", "she haggles with the stallholder": the same, written of the user."""
+    for kind, pattern in third(tuple(voice['names']), voice['pronoun'])['bold'].items():
+        match = next((found for found in pattern.finditer(text) if named_try(found, voice)), None)
+        if match:
+            return {'what': clause(text[match.start('what'):]), 'kind': kind, 'said': False}
     return None
 
 
-def found_try(text: str) -> dict | None:
-    """The first try in the user's line, outside what they say aloud, or None."""
-    line = spoken_out(text)
-    return said_try(line) or bold_try(line)
+def found_try(text: str, voice: dict | None = None) -> dict | None:
+    """The first try in the user's line, outside what they say aloud, or None. `voice`: how this user writes
+    themself (companion/story_voice.voice); without it only "I" is the user."""
+    line = spoken_out(text, voice)
+    return said_try(line, voice) or bold_try(line, voice)
 
 
 def target(text: str, people: list[dict]) -> dict | None:
@@ -196,7 +326,7 @@ def attempt(connection, view: dict, line: dict, asked: bool) -> dict | None:
     text = line['text']
     if not ACTIVE or asked or line.get('hidden') or in_character.out_of_character(text) or level(connection) == 0:
         return None
-    found = found_try(text)
+    found = found_try(text, story_voice.voice(connection, view))
     if not found or (found['kind'] == WORDS_KIND and at_companion(found['what'], view['companions'])):
         return None
     person = target(found['what'], view['people']) if found['kind'] == WORDS_KIND else None

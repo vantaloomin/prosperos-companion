@@ -1,16 +1,16 @@
 import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Home, Map as MapIcon, MapPin, Pencil, RotateCcw, Send } from 'lucide-react'
+import { ChevronLeft, ChevronRight, HeartHandshake, Home, Map as MapIcon, MapPin, Moon, Pencil, RotateCcw, Send } from 'lucide-react'
 import { api, newId } from '../../api'
 import type { View } from '../../companion'
-import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryScene } from '../../types'
+import type { CitySummary, Story as StoryData, StoryChapter, StoryMessage, StoryPerson, StoryPlan, StoryScene } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
+import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, leavePlan, momentRequest, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
 import { StoryPeople } from './StoryPeople'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
@@ -22,6 +22,8 @@ import { AuthorsNote } from '../conversation/AuthorsNote'
 import { fitAfterSend, setFolded, useMessageBox } from '../conversation/messageBox'
 import { MessageBox } from '../conversation/MessageBoxControls'
 import { useGroupLookStyles } from '../conversation/useTheirLook'
+import { todayIso } from '../character/money'
+import { REMEMBER_KEY } from '../memories/memoryGroups'
 import { useMessageSheet, type Action } from '../conversation/useMessageSheet'
 import { PageButton } from '../conversation/TurnView'
 
@@ -71,6 +73,15 @@ export function Story({ go }: { go: (view: View) => void }) {
   if (story.isPending) return <Loading label="Opening your story" />
   if (story.isError) return <ErrorNotice error={story.error} />
   const update = (data: StoryData) => client.setQueryData(STORY_KEY, data)
+  // A reply kept as a shared moment: Memories opens with it in the form, for the user's own words (as from a chat).
+  const keep = (line: StoryMessage) => {
+    const request = momentRequest(line, main, todayIso())
+    if (!request) return undefined
+    return () => {
+      try { sessionStorage.setItem(REMEMBER_KEY, JSON.stringify(request)) } catch { /* The form opens empty. */ }
+      go('memories')
+    }
+  }
   const run = async (sent: Pending | null, request: () => Promise<unknown>) => {
     setPending(sent)
     setBusy(true)
@@ -127,7 +138,8 @@ export function Story({ go }: { go: (view: View) => void }) {
     <section ref={section} className="story" aria-labelledby="story-heading">
       <header className={`story-header${folded ? ' story-header-folded' : ''}`}>
         <h1 id="story-heading">Story</h1>
-        <SceneBar scene={story.data.scene} onMap={() => go(`map/${encodeURIComponent(story.data.scene.place.id)}`)} onMove={(body) => run(null, () => api<StoryData>('/story/scene', body, 'PUT').then(update))} />
+        <SceneBar scene={story.data.scene} onMap={() => go(`map/${encodeURIComponent(story.data.scene.place.id)}`)} onMove={(body) => run(null, () => api<StoryData>('/story/scene', body, 'PUT').then(update))}
+          busy={busy} onHome={() => void run(null, () => api<StoryData>('/story/plan/home', {}).then(update))} />
         <StoryPeople people={story.data.people} companions={story.data.companions} city={story.data.scene.city.name} canSwitch={story.data.can_switch} go={go}
           onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy}
           onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
@@ -138,7 +150,7 @@ export function Story({ go }: { go: (view: View) => void }) {
       <StoryLog messages={story.data.messages} pending={pending} companions={story.data.scene.companions} lookFor={lookFor}
         chapters={story.data.chapters} next={pending ? null : story.data.next_chapter} onUndo={() => void chapter('DELETE')}
         people={story.data.people} onStartOver={startOver}
-        onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onModels={() => go('settings/models')} />
+        onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onMoment={keep} onModels={() => go('settings/models')} />
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
       <Strangers people={story.data.forgotten} busy={busy} onUndo={() => void startOver()} />
       {error && <div className="story-notice"><Notice tone="error">{error}</Notice></div>}
@@ -165,7 +177,23 @@ function Opening({ at, story, busy, onStart }: { at: 'top' | 'bottom'; story: St
   )
 }
 
-function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => void; onMove: (body: MoveTo) => Promise<void> }) {
+interface SceneProps {
+  scene: StoryScene; onMap: () => void; onMove: (body: MoveTo) => Promise<void>
+  /** Ends the plan being played here and goes home, as Head home does in their chat (companion/story.py `head_home`). */
+  busy: boolean; onHome: () => void
+}
+
+/** A plan being played ends in one press, as in their chat (the primary tester, 1.6.1). */
+function LeavePlan({ plan, busy, onHome }: { plan: StoryPlan; busy: boolean; onHome: () => void }) {
+  const leave = leavePlan(plan)
+  return (
+    <button type="button" className="button" disabled={busy} onClick={onHome}>
+      {leave === 'Head home' ? <Home aria-hidden="true" /> : <Moon aria-hidden="true" />}{leave}
+    </button>
+  )
+}
+
+function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
   const [moving, setMoving] = useState(false)
   return (
     <div className="story-scene">
@@ -176,9 +204,10 @@ function SceneBar({ scene, onMap, onMove }: { scene: StoryScene; onMap: () => vo
       {scene.plan && <p className="story-plan">{planText(scene.plan)}</p>}
       {scene.plan?.storyline && <p>Part of a storyline.</p>}
       {moving ? <GoElsewhere scene={scene} onDone={() => setMoving(false)} onMove={onMove} />
-        : <div className="form-actions">
+        : <div className="form-actions wrap">
           <button type="button" className="button" onClick={() => setMoving(true)}>Go somewhere else…</button>
           <button type="button" className="button" onClick={onMap}><MapIcon aria-hidden="true" />Map</button>
+          {scene.plan && <LeavePlan plan={scene.plan} busy={busy} onHome={onHome} />}
         </div>}
     </div>
   )
@@ -245,11 +274,13 @@ interface LogProps {
   people: StoryPerson[]; onStartOver: (keys: string[]) => Promise<unknown>
   /** Under the newest reply (companion/story_again.py): told again, another telling paged to, a line edited. */
   busy: boolean; onAgain: (line: StoryMessage) => void; onPage: (version: number) => void; onEdit: (line: StoryMessage) => void
+  /** Keeps a reply as a shared moment, for the replies that can be (storyText.ts `momentRequest`). */
+  onMoment: Keep
   /** Opens Settings > Models, where "Longest reply" is, from the note on a reply that was cut short. */
   onModels: () => void
 }
 
-function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, people, onStartOver, onScrolled, busy, onAgain, onPage, onEdit, onModels }: LogProps) {
+function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, people, onStartOver, onScrolled, busy, onAgain, onPage, onEdit, onMoment, onModels }: LogProps) {
   const end = useRef<HTMLDivElement>(null)
   const line = busy ? null : latestLine(messages)
   // Again once the replies are all in: Another reply and Edit your line show under them then. And when another
@@ -258,7 +289,7 @@ function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUn
   usePagedScroll(end, line)
   return (
     <div className="story-log" aria-live="polite" onScroll={(event) => onScrolled(event.currentTarget.scrollTop, event.currentTarget.scrollHeight - event.currentTarget.clientHeight)}>
-      <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} />
+      <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} onMoment={onMoment} />
       {line && <LatestActions messages={messages} line={line} onAgain={onAgain} onPage={onPage} onEdit={onEdit} onModels={onModels} />}
       {next && <NextChapter chapter={next} people={people} onUndo={onUndo} onStartOver={onStartOver} />}
       {pending && <Writing messages={messages} pending={pending} companions={companions} />}
@@ -327,12 +358,12 @@ function EditLine({ line, onClose, onSave }: { line: StoryMessage; onClose: () =
 
 /** The lines in their chapters: a chapter's heading stands above its first line (companion/story_chapters.py),
  * once the story has more than one (`headed`). */
-function StoryLines({ messages, chapters, headed, lookFor, onEdit }: Pick<LogProps, 'messages' | 'chapters' | 'lookFor' | 'onEdit'> & { headed: boolean }) {
+function StoryLines({ messages, chapters, headed, lookFor, onEdit, onMoment }: Pick<LogProps, 'messages' | 'chapters' | 'lookFor' | 'onEdit' | 'onMoment'> & { headed: boolean }) {
   return <>{messages.map((message, index) => {
     const chapter = chapters.find((item) => item.number === message.chapter)
     return <Fragment key={message.id}>
       {headed && chapter && messages[index - 1]?.chapter !== message.chapter && <ChapterHeading chapter={chapter} />}
-      <StoryLine message={message} began={chapter?.local_time} look={message.speaker ? lookFor(message.speaker) : undefined} onEdit={onEdit} />
+      <StoryLine message={message} began={chapter?.local_time} look={message.speaker ? lookFor(message.speaker) : undefined} onEdit={onEdit} onMoment={onMoment} />
     </Fragment>
   })}</>
 }
@@ -347,22 +378,28 @@ function MoveLine({ message, time }: { message: StoryMessage; time: ReactNode })
   return <p className="story-move">{message.text.slice(0, at + 1)}<span className="story-keep">{message.text.slice(at + 1)} {time}</span>{gone && <> · <a className="text-button inline" href={`#chat/${gone}`}>{say(words, 'message_to', message.name ?? '')}</a></>}</p>
 }
 
-function StoryLine({ message, began, look, onEdit }: { message: StoryMessage; began?: string; look?: CSSProperties; onEdit: (line: StoryMessage) => void }) {
+function StoryLine({ message, began, look, onEdit, onMoment }: { message: StoryMessage; began?: string; look?: CSSProperties; onEdit: (line: StoryMessage) => void; onMoment: Keep }) {
   const time = <LineTime at={message.local_time} began={began} />
   if (message.role === 'scene' || message.role === 'cast') return <MoveLine message={message} time={time} />
   if (message.hidden) return null
   if (message.role === 'user') return <><div className="story-mine"><p className="story-user">{message.text}</p>{time}</div>{message.crisis_help && <CrisisNote />}</>
   if (message.status === 'failed') return <Notice tone="error">{message.role === 'companion' ? `${message.name} could not answer` : 'The narrator could not go on'}: {message.error}</Notice>
-  return <StoryReply message={message} look={look} onEdit={onEdit} />
+  return <StoryReply message={message} look={look} onEdit={onEdit} onMoment={onMoment(message)} />
 }
 
+/** What keeps a reply as a shared moment, or nothing for a reply that cannot be kept. */
+type Keep = (line: StoryMessage) => (() => void) | undefined
+const MOMENT = 'Keep as a shared moment'
+
 /** The narrator's reply, or a companion's own line under their name (their character wrote it, not the narrator).
- * Either can be reworded: Edit shows on it with a mouse or the keyboard, and on a touch screen it is pressed and
- * held for its sheet, as a chat's messages are (useMessageSheet.tsx). */
-function StoryReply({ message, look, onEdit }: { message: StoryMessage; look?: CSSProperties; onEdit: (line: StoryMessage) => void }) {
+ * Either can be reworded, and kept as a shared moment when there is someone to keep it for: the two show on it with
+ * a mouse or the keyboard, and on a touch screen it is pressed and held for its sheet, as a chat's messages are
+ * (useMessageSheet.tsx). */
+function StoryReply({ message, look, onEdit, onMoment }: { message: StoryMessage; look?: CSSProperties; onEdit: (line: StoryMessage) => void; onMoment?: () => void }) {
   // A reply shows no time of its own: it comes moments after the line above it. Pointing at it says when.
   const when = chapterWhen(message.local_time)
   const actions: Action<StoryMessage>[] = [['Edit', <Pencil key="icon" aria-hidden="true" />, onEdit]]
+  if (onMoment) actions.push([MOMENT, <HeartHandshake key="icon" aria-hidden="true" />, onMoment])
   const sheet = useMessageSheet(message, actions)
   const said = message.role === 'companion'
   const parts = message.text.split(/\n{2,}/).map((part, index) => <p key={index}>{part}</p>)
@@ -370,7 +407,7 @@ function StoryReply({ message, look, onEdit }: { message: StoryMessage; look?: C
     <div className={`story-reply ${said ? `story-said${look ? ' their-name' : ''}` : 'story-narration'}${sheet.pressing ? ' pressing' : ''}`} style={look} title={when} data-answers={message.reply_to ?? undefined} {...sheet.press}>
       {said && <p className="story-speaker">{message.name}</p>}
       {parts}
-      <span className="story-tools"><button type="button" className="text-button" onClick={() => onEdit(message)}><Pencil aria-hidden="true" />Edit<span className="visually-hidden"> {said ? `${message.name}'s line` : "the narrator's reply"}</span></button></span>
+      <span className="story-tools"><button type="button" className="text-button" onClick={() => onEdit(message)}><Pencil aria-hidden="true" />Edit<span className="visually-hidden"> {said ? `${message.name}'s line` : "the narrator's reply"}</span></button>{onMoment && <button type="button" className="text-button" onClick={onMoment}><HeartHandshake aria-hidden="true" />{MOMENT}</button>}</span>
       {sheet.sheet}
     </div>
   )

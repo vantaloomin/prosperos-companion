@@ -69,6 +69,11 @@ def play(request: Request, body: StoryPlan):
     return story.play(request.app.state.database, body.outing_id)
 
 
+@router.post('/plan/home')
+def head_home(request: Request):
+    return story.head_home(request.app.state.database)
+
+
 class StoryBegin(Input):
     client_id: str = Field(min_length=8, max_length=100)
 

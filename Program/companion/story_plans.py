@@ -122,6 +122,20 @@ def playable(connection, companion: dict, outing: dict) -> bool:
     return at(connection, companion, outing, outings.city_data(connection, companion['version']['definition'])) is not None
 
 
+def end(connection, companion_id: str, now: datetime) -> bool:
+    """The user parted from the one a plan under way is with (Head home, Part ways, going on without them, or
+    walking off in their own words): the plan ends here, as Head home ends it in their chat
+    (companion/life/outings.py `head_home`: kept with its memory and its bill, and the chat's strip can take it back
+    for a minute or two). Before 1.6.2 the plan ran on to its hour, so their chat still read "Together at ..." and
+    the only way to end a date from the Story was the chat's own button. Whether a plan ended."""
+    companion = by_id(connection, companion_id)
+    plan = under_way(connection, companion, now) if companion else None
+    if plan is None:
+        return False
+    outings.head_home(connection, companion, plan['id'], now)
+    return True
+
+
 def find(connection, outing_id: str, now: datetime) -> tuple[dict, dict]:
     """(companion, plan) for an outing the user asked to play: it has to be under way now."""
     outing = outings.get(connection, outing_id)
@@ -143,6 +157,8 @@ def view(item: dict) -> dict:
     plan = item['plan']
     return {'outing_id': plan['id'], 'companion_id': item['id'], 'name': item['name'], 'what': what(plan, SHOWN),
             'until': plan['until_time'], 'place': plan['place']['name'], 'storyline': bool(plan['place'].get('storyline')),
+            # A long day ends with "Call it a night", as in their chat (a wedding, a big day that is not a quiet one).
+            'long': plan['activity'] == 'wedding' or (plan['activity'] == 'big-day' and not plan['place'].get('quiet')),
             'people': [{'name': their_people.first(person['name']), 'role': person['role']} for person in people(plan)]}
 
 

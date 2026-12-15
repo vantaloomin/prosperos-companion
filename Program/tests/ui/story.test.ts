@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText } from '../../src/features/story/storyText.ts'
+import { againLabel, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -144,6 +144,9 @@ test('a plan under way opens as a scene the two are already in', () => {
   assert.equal(companionLine(mira, 'Baltimore'), 'At Lupa for dinner with you')
   // The story is where the plan is: it says so, and starts with the two of them there.
   assert.match(planText(plan), /^Here with Mira for dinner, until 9:00.PM\.$/)
+  // Its button ends it in the words their chat uses: a wedding or a long big day is a night to call.
+  assert.equal(leavePlan({ ...plan, long: false }), 'Head home')
+  assert.equal(leavePlan({ long: true }), 'Call it a night')
   assert.equal(openingText({ ...scene, plan }, { ...mira, here: true }), '')
   assert.deepEqual(openingAction({ ...mira, here: true }, plan), { label: 'Start the scene', line: '', find: null, begin: true })
   assert.equal(companionLine({ ...mira, here: true }, 'Baltimore'), 'Here with you for dinner')
@@ -239,4 +242,21 @@ test('a reply cut short at the reply limit says so beside Another reply, naming 
   assert.equal(cutShort([line, row('n1', 'narrator', 'u1', true), row('m1', 'companion', 'u1', true, 'Mira')], line), 'Cut short at the')
   // A note that someone came or went is no reply.
   assert.equal(cutShort([line, row('n1', 'narrator', 'u1', true), row('c1', 'cast', 'u1')], line), 'Cut short at the')
+})
+
+test('a reply of the Story can be kept as a shared moment for the main companion', async () => {
+  const { momentRequest } = await import('../../src/features/story/storyText.ts')
+  const main = { id: 'c1' }
+  const line = { role: 'companion' as const, speaker: 'c1', name: 'Mira', text: 'Mira laughs. "Stay."', local_time: '2026-12-11T17:39:00' }
+  // Their own line: the form opens with it, as a shared moment, on the day it was said once that is not today.
+  assert.deepEqual(momentRequest(line, main, '2026-12-14'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true, from: 'Mira', on: '2026-12-11' })
+  assert.deepEqual(momentRequest(line, main, '2026-12-11'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true, from: 'Mira' })
+  // The narrator's telling is nobody's line.
+  assert.deepEqual(momentRequest({ ...line, role: 'narrator', speaker: null, name: null }, main, '2026-12-11'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true })
+  // Memories are the main companion's: another companion's line, the app's own lines and the user's are not kept,
+  // and with no companion there is nobody to keep one for.
+  assert.equal(momentRequest({ ...line, speaker: 'c2', name: 'Sam' }, main, '2026-12-14'), null)
+  assert.equal(momentRequest({ ...line, role: 'cast' }, main, '2026-12-14'), null)
+  assert.equal(momentRequest({ ...line, role: 'user', speaker: null }, main, '2026-12-14'), null)
+  assert.equal(momentRequest(line, undefined, '2026-12-14'), null)
 })

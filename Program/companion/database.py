@@ -568,6 +568,7 @@ def initialize(connection, timestamp: str):
     connection.execute('CREATE INDEX IF NOT EXISTS circle_children_timeline ON circle_children(timeline_id, status, born_on)')
     connection.execute('CREATE INDEX IF NOT EXISTS circle_children_parent ON circle_children(parent_id)')
     connection.execute('CREATE INDEX IF NOT EXISTS messages_origin ON messages(origin_id)')
+    connection.execute('CREATE INDEX IF NOT EXISTS messages_version_of ON messages(version_of)')
     connection.execute('CREATE INDEX IF NOT EXISTS memories_person ON memories(person_id)')
     backfill_subject_keys(connection)
     from companion.imports.characters import card_sliders_upgrade

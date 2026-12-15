@@ -25,33 +25,47 @@ export function AuthorsNote({ chat, story = false }: { chat: string; story?: boo
       onClick={() => setOpen(!open)}>
       <FileText aria-hidden="true" /><span className="note-retro" aria-hidden="true">{RETRO[look]}</span>
     </button>
-    <NoteTray chat={chat} story={story} note={note} open={open} onClosed={() => { setOpen(false); button.current?.focus({ preventScroll: true }) }} />
+    <NoteTray chat={chat} story={story} note={note} open={open} onClosed={(away) => { setOpen(false); if (!away) button.current?.focus({ preventScroll: true }) }} />
   </>
 }
 
 type NoteControl = ReturnType<typeof useNote>
 
-interface TrayProps { chat: string; story?: boolean; note: NoteControl; open: boolean; onClosed: () => void }
+/** Whether a press landed outside the tray and off the button that opens it (`aria-controls` names the tray). */
+function pressedOutside(target: EventTarget | null, tray: HTMLElement | null, id: string): boolean {
+  if (!(target instanceof Element) || !tray) return false
+  return !tray.contains(target) && !target.closest(`[aria-controls="${id}"]`)
+}
 
-/** The note's tray, shown while `open`; closing it (Escape, Done, a click outside) calls `onClosed`. */
+/** `onClosed(away)`: `away` when a press somewhere else closed it, so the cursor stays where that press put it. */
+interface TrayProps { chat: string; story?: boolean; note: NoteControl; open: boolean; onClosed: (away: boolean) => void }
+
+/** The note's tray, shown while `open`; closing it (Escape, Done, a click outside, or `open` going false: the
+ * story's note button pressed again) calls `onClosed`. */
 export function NoteTray({ chat, story = false, note, open, onClosed }: TrayProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
+  const away = useRef(false)
   const close = () => { dialog.current?.close() }
   useEffect(() => {
     const element = dialog.current
-    if (!element || !open || element.open) return
+    if (!element || open === element.open) return
+    // Closed by whoever opened it: since 1.3 the story's button only said so and the tray stayed (a tester, 1.6.1).
+    if (!open) { element.close(); return }
     if (window.matchMedia(PHONE).matches) element.showModal(); else element.show()
     const box = area.current
     if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length) }
   }, [open])
   useEffect(() => {
     if (!open) return
-    // The tray on a computer is not modal, so Escape is ours to handle.
+    // The tray on a computer is not modal, so Escape and a click outside it are ours to handle. A press on the
+    // button that opened it is that button's own to answer (it closes the tray), or the tray would open again.
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); close() } }
+    const outside = (event: PointerEvent) => { if (pressedOutside(event.target, dialog.current, `note-${chat}`)) { away.current = true; close() } }
     document.addEventListener('keydown', escape)
-    return () => document.removeEventListener('keydown', escape)
-  }, [open])
+    document.addEventListener('pointerdown', outside)
+    return () => { document.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside) }
+  }, [open, chat])
   // The box grows with the note (up to its maximum height in styles.css), so a long note reads whole.
   useLayoutEffect(() => {
     const box = area.current
@@ -61,7 +75,7 @@ export function NoteTray({ chat, story = false, note, open, onClosed }: TrayProp
   }, [note.text, open])
   return (
     <dialog ref={dialog} id={`note-${chat}`} className="note-tray" aria-label="Author's note"
-      onClose={() => { note.flush(); onClosed() }}
+      onClose={() => { note.flush(); onClosed(away.current); away.current = false }}
       onClick={(event) => { if (event.target === event.currentTarget) close() }}>
       <div className="note-body">
         <span className="note-grabber phone-only" aria-hidden="true" />
@@ -77,8 +91,8 @@ export function NoteTray({ chat, story = false, note, open, onClosed }: TrayProp
         {note.error instanceof Error && <ErrorNotice error={note.error} />}
         <div className="note-foot">
           <button type="button" className="text-button note-clear" disabled={!note.text} onClick={() => { note.change('', note.enabled, true); area.current?.focus() }}>Clear</button>
+          <button type="button" className="button primary note-done" onClick={close}>Done</button>
         </div>
-        <button type="button" className="button primary note-done phone-only" onClick={close}>Done</button>
       </div>
     </dialog>
   )

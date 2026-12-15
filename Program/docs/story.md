@@ -92,6 +92,14 @@ where they are.
   leaves them behind.
 - **The narrator** is told who speaks for themself: in the scene, with a line to keep its own part
   short, and again after the user's latest line. It reads a companion's lines under their name.
+- **The user is "you":** however the user writes their own lines ("I sit down", "Dana sits down", "She sits
+  down"), the narrator and a companion's own line call them "you" outside of what is said out loud. The narrator's
+  rules say so in one sentence; a companion is told in the scene rules and again at the end of the ask, the last
+  thing they read. Wording test on Haiku and Sonnet 5.5 (2026-12-14,
+  `/mnt/project-files/companion-dove-feedback-v162/ab/report.md`): a companion's line called the user "her" or by
+  name in 31 of 60 replies before and 7 of 45 after (Sonnet 0 of 15; Haiku still copies a user who writes in the
+  third person, 7 of 20), and the narrator mixed "you" and "Dana" in 3 of 60 before and 0 of 45 after. A first
+  wording with an example ("You sit down.") made the narrator retell what the user had just done and was dropped.
 - **Leaving:** when their day moves on (the shift ends) they go with the next line. Someone the user is
   in the middle of talking with stays up to 45 minutes after the scene's last line (`LINGER`); someone who came
   here with the user stays longer ([Coming along and parting ways](#coming-along-and-parting-ways)).
@@ -111,6 +119,13 @@ no model and nothing asked first; the user can change the pick.
 - **Who comes:** everyone the user is with, except someone at work at this place, who stays ("Ilex is working and
   stays here."), and someone in bed for the night, who can be brought but is not by default. Nobody comes to another
   city, and a plan played as a scene is gone to without them: it has its own people.
+- **At their own home they stay** (1.6.2; the primary tester walked out of an evening at a companion's place,
+  pressed Go home, and read "You and Sett arrive home."): the one who lives where the story is does not come by
+  default (`host` in `with_you`, unticked in "Coming with you"), and the move reads "You and Sett part ways." and
+  then "You're home." A tick takes them along. A written move leaves them too ("I pick up my coat and walk home"),
+  unless the line takes them along ("we walk down to the harbour", "Sett comes with me"), and so does the narrator's
+  own telling when it ends at the user's door: the move is read once the narrator has answered, and whoever was left
+  takes no turn.
 - **Changing it:** while someone is with the user, "Go somewhere else…" opens on one row, "Coming with you: [x] Mira
   [x] Sett", ticked as the rules picked. Unticking someone parts ways with them on this move. Each companion who is
   coming and has a home in this city has it beside Go home ("Go to Mira's place"). With nobody along the form is as
@@ -193,13 +208,14 @@ without it the narrator wrote the companion's words in 50 of 85 replies, with it
 
 | Request | Does |
 | --- | --- |
-| `GET /api/story` | `{scene, messages, people, companions, ready, can_switch}`. `messages` each carry `chapter` (from 1) and `local_time` (when the line was written, on its city's clock, no offset); `chapters` are the chapters those lines are in with the `local_time` of each one's first line, and `next_chapter` is the one waiting for its first line (`{number, by, local_time}`, `by` 'asked' or 'time'), else null ([Chapters and times](#chapters-and-times)). `people` are those met, newest first, with `meetings`, `notes`, `doing` and `place` now, and `chapter` (the chapter they were last met in, null when that was before the pages there are now). Each also has `matched` (they said yes to the user), `story_yes` (the yes was given in the story), `companion_id` and `ask` (`{label, line}` while they are in the scene and can be asked, else null). `companions` are every companion, the main one first, with `here` (in the scene) and `place` now (null when the story cannot go to them). `scene.plan` is the plan being played here and each companion's `plan` is theirs under way (`{outing_id, companion_id, name, what, until, place, storyline, people}`), else null. `scene.home` is the user's own home as somewhere to go (`{city_id, place_id, name, here}`, null when they have none) and `scene.place.home` is true while the story is there. `scene` has the city, place, `local_time` (city clock, no offset), `weather`, the city's `places`, `around` (who is there, named only once met; companions first), `companions` (those in the scene) and `with_you`, the companions the user is with (`{id, name, coming, working, home}`: `coming` is the rules' pick for a move, `working` someone at work here, who stays, `home` their own home as somewhere to go, or null; [Coming along and parting ways](#coming-along-and-parting-ways)). A companion in `companions` has `with_you` true while the user can part ways with them. A message's `role` is `user`, `narrator`, `scene`, `companion` (with `speaker` and `name`) or `cast`. A `cast` line with no `speaker` says how asking someone out went. `ready` is false without a model. |
+| `GET /api/story` | `{scene, messages, people, companions, ready, can_switch}`. `messages` each carry `chapter` (from 1) and `local_time` (when the line was written, on its city's clock, no offset); `chapters` are the chapters those lines are in with the `local_time` of each one's first line, and `next_chapter` is the one waiting for its first line (`{number, by, local_time}`, `by` 'asked' or 'time'), else null ([Chapters and times](#chapters-and-times)). `people` are those met, newest first, with `meetings`, `notes`, `doing` and `place` now, and `chapter` (the chapter they were last met in, null when that was before the pages there are now). Each also has `matched` (they said yes to the user), `story_yes` (the yes was given in the story), `companion_id` and `ask` (`{label, line}` while they are in the scene and can be asked, else null). `companions` are every companion, the main one first, with `here` (in the scene) and `place` now (null when the story cannot go to them). `scene.plan` is the plan being played here and each companion's `plan` is theirs under way (`{outing_id, companion_id, name, what, until, place, storyline, people, long}`), else null. `scene.home` is the user's own home as somewhere to go (`{city_id, place_id, name, here}`, null when they have none) and `scene.place.home` is true while the story is there. `scene` has the city, place, `local_time` (city clock, no offset), `weather`, the city's `places`, `around` (who is there, named only once met; companions first), `companions` (those in the scene) and `with_you`, the companions the user is with (`{id, name, coming, working, host, home}`: `coming` is the rules' pick for a move, `working` someone at work here, who stays, `host` someone whose own home the story is at, who stays unless ticked, `home` their own home as somewhere to go, or null; [Coming along and parting ways](#coming-along-and-parting-ways)). A companion in `companions` has `with_you` true while the user can part ways with them. A message's `role` is `user`, `narrator`, `scene`, `companion` (with `speaker` and `name`) or `cast`. A `cast` line with no `speaker` says how asking someone out went. `ready` is false without a model. |
 | `GET /api/story/visits` | `{visits}`: the main companion's finished visits with something said to them, oldest first (the latest 60), each `{id, at, place, from, until, chapter}` for a line in their chat. `at` places it in the history, `from` and `until` are when it began and when the last thing was said, `chapter` is the chapter it can be read in or null. Empty while Story scenes count is off. |
 | `PUT /api/story/scene` `{city_id, place_id?, coming?}` | Moves there; a city alone means its opening place. `place_id` `~you` is the user's own home, in the city they live in. `coming` is the companion ids who come along, when the user chose; left out, rules pick ([Coming along and parting ways](#coming-along-and-parting-ways)). 404 for an unknown city or place. |
 | `POST /api/story/part` `{companion_id}` | Parts ways with a companion the user is with and stays put, returning what `GET /api/story` does. 409 when they are not here with the user. |
 | `POST /api/story/messages` `{text, client_id}` | Saves the user's line once per `client_id` and returns `{message, reply, replies}`: `reply` is the narrator's, `replies` all of them in order, a companion's own lines after it. A failed reply is saved with `status: failed` and its `error`. Sending the same `client_id` again returns the saved replies and writes only what is missing. 409 `no_connection` without a model; the line stays saved. |
 | `POST /api/story/find` `{key}` | Moves the story to where someone the user has met is now, or a companion (`companion:<id>`); a companion the user parted ways with is in the scene again. 404 if not met, 409 if they are nowhere the story can go. |
 | `POST /api/story/plan` `{outing_id}` | Plays a plan under way as a scene: moves the story to where the plan is ([Playing a plan](#playing-a-plan)). 404 for an unknown outing, 409 when it is not under way or is somewhere the story cannot go. |
+| `POST /api/story/plan/home` | Ends the plan being played here and heads home ([Playing a plan](#playing-a-plan)), returning what `GET /api/story` does. 409 when no plan is under way in the scene. |
 | `POST /api/story/begin` `{client_id}` | Starts the scene with a companion who is here, with no line from the user: saves a hidden user line ("I turn to Mira.") once per `client_id` and returns what `POST /api/story/messages` does. It turns to the companion whose plan is played here, else the first companion in the scene. 409 with no companion here. `POST /api/story/plan/begin` is the same call under its old name. |
 | `POST /api/story/retry` | Writes again what failed in the replies to the latest user line; with nothing failed, tells them all again in their place ([Another reply and Edit](#another-reply-and-edit)). 409 once the story has gone on. |
 | `POST /api/story/retry/version` `{version}` | The pager on Another reply: the telling at `version` (from 0) is back in the story in place of the one that was there, returning what `GET /api/story` does. Nothing is written; the one already showing changes nothing. 409 for a telling that is not kept, or once the story has gone on. The user's latest line carries `versions` (how many tellings) and `version` (the one in the story). |
@@ -326,9 +342,19 @@ model call:
   make up ("We're good"). Their line in the scene is written knowing their mood and any rough patch with the user
   (`story_said.feeling_lines`; A/B in project files companion-story-stick/ab: shown 20/117 before, 97/117 after).
 - **Their chat afterward:** once the visit is over, for a day and a half, the 'where' section of their 1:1 chat
-  says when and where they were together, who came to whom, and the last six lines the two of them said
-  (`story_visits.context_lines`). After that it is the memory. While the visit is still going on the chat is face
+  says when and where they were together, who came to whom, and the last eight lines the two of them said
+  (`story_visits.context_lines`). Every visit of that day and a half is told, oldest first: the latest whole and
+  up to two before it by their last four lines, so a short second scene does not put the first out of mind. A
+  line over 300 characters is told by what was said out loud in it, so a paragraph of what someone did no longer
+  cuts off the words that mattered (`story_visits.clipped`). After that it is the memory. While the visit is still going on the chat is face
   to face instead ([Between the Story and the chat](#between-the-story-and-the-chat)).
+- **Keeping a line:** a reply in the Story has "Keep as a shared moment" beside Edit (on a touch screen, in the
+  sheet a press and hold opens), as a chat message has. It opens Memories with the line in the form ("From Mira's line in Story:
+  “…”", or "From Story:" for the narrator's), on Shared moments, for the user to put in their own words. The form
+  is brought to the top of the view with its first field in focus, as it now is when opened from a chat message; a line from an earlier day sets "When it happened" to that day.
+  Memories are the main companion's, so the narrator's replies and that companion's own lines can be kept, not
+  another companion's (`momentRequest` in `src/features/story/storyText.ts`). Nothing is stored until the user
+  saves the form, and the memory has no source message: a Story line is not a chat message.
 - **A line in their chat:** a finished visit with something said to them shows as one of the app's own lines in
   their 1:1 chat, at the point it happened: "In Story at Club Charles · 2:06 to 2:31 PM · Read it"
   (`story_visits.chat_lines`, `GET /api/story/visits`). The times are on the clock the chat's own stamps are on
@@ -356,7 +382,7 @@ The links are rules; the one thing a model is told is that the two are together 
   outing has the pin (`status.where`, kind `story`; on a phone just "Club Charles" beside the icon and no time, as for
   an outing), and the box to write in says "Talk to Mira". Their reply is told "Right now you are with
   the user at Club Charles, in person. They came by while you were at work there. Talk as if you are there
-  together, face to face, not texting…" with the latest six lines said in the scene (`story_visits.now_text`), in
+  together, face to face, not texting…" with the latest eight lines said in the scene (`story_visits.now_text`), after any earlier visit of the day, in
   place of "You are apart again now, texting". A/B on ten models, 300 replies
   (`/mnt/project-files/companion-story-together/ab/report.md`): told they were apart, the reply treated the two as
   together in 33 of 100 and spoke from somewhere else in 42; told this, 99 and 0. By rules, as on an outing (`together.in_person`): the reply is read
@@ -376,6 +402,17 @@ The links are rules; the one thing a model is told is that the two are together 
   Story when it is there already. While a plan is under way somewhere the story can go, the outing's strip ends
   "· play it out in Story" ([Playing a plan](#playing-a-plan)), or "· Back to the story" once it is being played.
   There is no tab or header button: the app does not push the user into the Story.
+- **What they know of their chat:** a companion's own notes for a scene carry the latest of their 1:1 chat with the
+  user: at most eight lines from the last 24 hours, each cut at 300 characters, under "Earlier today, around 18:10,
+  you and the user were texting. It really happened, and you remember it. The latest of it:"
+  (`companion/story_chat.py`; rules only). Lines the user took out of memory, redacted or wrote out of character
+  are left out, and the narrator and anyone else in the scene never read them. With such a note, "you did not know
+  they were coming" is no longer said: the texts say whether they did. Before 1.6.2 a companion read nothing of the
+  chat in a scene, and a dinner for two promised by text an hour before was news to them at their own door.
+  Wording test on Haiku and Sonnet 5.5 (2026-12-14, `/mnt/project-files/companion-dove-feedback-v162/ab/report.md`):
+  surprised to see the user 12 of 20 before and 0 of 20 after, knew what was texted 2 and 18; after a falling-out
+  talked through by text, 10 and 16. A further sentence ("What the two of you settled there still holds.") bought
+  nothing and was dropped.
 - **Already here:** when a companion is in the scene and nothing has been said, the Story opens with one button,
   Start the scene, as a plan does (`POST /api/story/begin`). It never offers "Find Mira" for someone who is here.
 
@@ -410,6 +447,12 @@ decide all of it and nothing new is stored.
 - **What it leaves:** the plan's own memory, bill and storyline beat, as when it is played in chat. The time counts
   as a day talked, and their chat is told what was said (`story_visits.outing_id`), but the visit leaves no shared
   moment of its own. While the plan is still going on their chat is not told they are apart.
+- **Ending it:** while a plan is played, the scene has one more button beside Map: **Head home** ("Call it a night"
+  for a wedding or a long big day, `scene.plan.long`), the chat's own words for it (`POST /api/story/plan/home`).
+  It ends the plan as the chat's button does (`outings.head_home`), parts ways with them and takes the story to
+  the user's home; with no home in this city, or already there, the story stays where it is. Parting any other way
+  ends the plan too: Part ways on their card, going somewhere without them, or leaving them in the user's own
+  words. Taking them along somewhere else keeps the plan going.
 
 The wording was chosen by A/B on ten models (`/mnt/project-files/companion-story-plans/ab/report.md`): without it
 the companion acted as if they had not expected the user in 52 of 85 replies, with it in 4 of 88, and a friend
@@ -457,7 +500,26 @@ something that might not work, rules roll how it goes, and the narrator only pla
   with the stallholder", "I sneak past the guard", "I bet ten dollars on the grey horse"); with "I try to",
   "attempt", "trying to" or "see if I can", anything but the user's own thoughts and feelings ("I try to relax" is
   not a try). Everyday doings said plainly are not ("I climb the stairs", "I order a coffee"), and words in quotes
-  are talk, not the try. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
+  are talk, not the try. A try is the user's own: "…, and try to" or "…, trying to" with no "I" of its own counts
+  only when it carries on what the user was doing ("I stand up and try to…"), read back a clause at a time
+  (`story_attempts.mine`). What someone else tries is not rolled ("she growls and tries to bite", "Minie starts
+  wriggling and tries to escape"; before 1.6.2 a pet's wriggling was told "It didn't work."), and a sentence that
+  names nobody is left to the narrator.
+- **However the user writes themself:** not everyone writes "I pick the lock". How a user writes their own lines
+  is read from their own typing, by rules (`companion/story_voice.py`), and a try is read the same way in each:
+  - *Where the doing is.* A line that keeps what is done between asterisks ("\*she looks at the tins\* I only know
+    he asked for the strongest.") has its tries read from there, and the rest is talk; otherwise the whole line is
+    read, less what is in quotes. A stressed word ("I \*really\* try") is not something done, unless two of the
+    user's last thirty lines keep their doing between asterisks: then even "\*she nods\*" is read so.
+  - *Who the user is.* "I" always. Their Persona's name whenever it is the one trying ("Luna tries to climb the
+    fence", "Luna picks the lock"). And "she", "he" or "they", by the gender on their Persona page, once the
+    user's own lines are mostly written that way (at least two of the last thirty, and more than are written as
+    "I"), when nobody else who could be meant has been named since the user last was: someone in the scene who
+    goes by another pronoun cannot be the "she", anyone else can ("Luna takes Chacha in her arms and she tries to
+    bite" is not rolled). With no gender on the Persona page, only the name is read.
+  - The phrases that are a try in themselves are read with their "s" and "her" ("she picks the lock", "talks her
+    way past the bouncer"). When it is unclear whose try it is, nothing is rolled and the narrator decides, as
+    with the setting off: a roll left out is quiet, a wrong "It didn't work." is not. The phrases are in `world/data/story_attempts.json`, in five kinds (something physical,
   something sneaky, talking someone round, something that takes skill, a matter of luck), 98 to 145 each. Asking
   someone out is answered by their own rules (above), out-of-character lines try nothing, and talking a companion
   round is theirs to answer in their own line.

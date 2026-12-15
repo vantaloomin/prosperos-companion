@@ -82,7 +82,8 @@ at a real hour; you describe the world around them and voice everyone they meet.
 
 How to narrate:
 - Write in the second person and present tense ("You push open the door..."), in two or three short paragraphs \
-at most, then stop where the user can act.
+at most, then stop where the user can act. The user is always "you" to you, also when they write their own lines \
+about themself by name or as "she", "he" or "they".
 - Never decide what the user says, does, thinks or feels. Describe, voice the people, and leave the next move \
 to them.
 - Not everything the user tries works. When a note says how something the user tries goes, that is settled: \
@@ -521,13 +522,14 @@ def play(database, outing_id: str) -> dict:
         place = story_plans.at(connection, companion, plan, data)
     require(place is not None, "This plan isn't somewhere your story can go.", 409)
     # Whoever else the user was with stays where they were: the plan is with its own people.
-    return move(database, data['id'], place['id'], [])
+    return move(database, data['id'], place['id'], [], played=True)
 
 
-def move(database, city_id: str, place_id: str | None, coming: list[str] | None = None) -> dict:
+def move(database, city_id: str, place_id: str | None, coming: list[str] | None = None, played: bool = False) -> dict:
     """Go somewhere else: another place in this city, or another city (its opening place unless one is named).
     Whoever the user is with comes along (companion/story_partings.py): the rules' pick, or `coming` when the user
-    chose who (companion ids)."""
+    chose who (companion ids). `played` is going to a plan to play it: nobody's plan ends for being left on the
+    way there."""
     with database.connect(write=True) as connection:
         data = city_data(connection, city_id)
         place = place_of(connection, data, place_id) if place_id else opening_place(data)
@@ -537,17 +539,19 @@ def move(database, city_id: str, place_id: str | None, coming: list[str] | None 
         away = row['city_id'] == data['id'] and walked(
             connection, data, place_of(connection, data, row['place_id']))['id'] != place['id']
         if row != {'city_id': data['id'], 'place_id': place['id']} or away:
-            go(connection, database, row, data, place, coming)
+            go(connection, database, row, data, place, coming, played)
     return story(database)
 
 
-def go(connection, database, row: dict, data: dict, place: dict, coming: list[str] | None) -> None:
+def go(connection, database, row: dict, data: dict, place: dict, coming: list[str] | None, played: bool = False) -> None:
     """The move itself: the story's own lines for it, who comes along and who is left where they were."""
     now, stamped = database.clock.now(), database.now()
     bring, apart = story_partings.choice(connection, scene(connection, now), data['id'], coming)
-    for item in apart:  # The user chose to go on without them.
+    for item in apart:  # The user chose to go on without them: a plan the two were on ends here.
         add(connection, stamped, story_cast.NOTE, story_partings.PARTED.format(name=item['name']), row,
             speaker=item['id'], name=item['name'])
+        if not played:
+            story_plans.end(connection, item['id'], now)
     connection.execute(
         'INSERT INTO story_scene (id, city_id, place_id, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO '
         'UPDATE SET city_id=excluded.city_id, place_id=excluded.place_id, updated_at=excluded.updated_at',
@@ -579,6 +583,25 @@ def part(database, companion_id: str) -> dict:
     with database.connect(write=True) as connection:
         view = scene(connection, database.clock.now())
         story_partings.part(connection, add, view, companion_id, scene_row(connection), database.clock.now(), database.now())
+    return story(database)
+
+
+def head_home(database) -> dict:
+    """Head home from a plan being played here (the chat's own button, for the Story; the primary tester, 1.6.1: "I
+    would like a button to just end dates like before"): the plan ends, the user and the one it is with part ways,
+    and the story goes home. With no home to go to in this world, the two part and the story stays put."""
+    with database.connect(write=True) as connection:
+        now = database.clock.now()
+        view = scene(connection, now)
+        item = next((item for item in view['companions'] if item.get('plan')), None)
+        require(item is not None, 'No plan is under way here.', 409)
+        home = home_spot(connection)
+        if not home:
+            story_partings.part(connection, add, view, item['id'], scene_row(connection), now, database.now())
+    if home:
+        move(database, home['city_id'], home['place_id'], [])
+    with database.connect(write=True) as connection:
+        story_plans.end(connection, item['id'], database.clock.now())  # Whatever the move did: home in another city.
     return story(database)
 
 
@@ -814,11 +837,18 @@ async def answer(state, user: dict) -> list[dict]:
     told, view = await narrate(state, user)
     if told['status'] != 'complete' or in_character.out_of_character(user['text']):
         return [told]
-    with state.database.connect() as connection:
+    with state.database.connect(write=True) as connection:
+        # The narrator's own telling can walk the user on ("...and the door of your own rooms closes behind you"):
+        # whoever that leaves behind is not there to answer (a tester's companion, left at their own home, answered
+        # the user's arrival at hers, 1.6.1).
+        left_behind(connection, view, user, state.database.clock.now())
+        cast = {row['companion_id'] for row in many(connection, 'SELECT companion_id FROM story_cast')}
         done = {row['speaker'] for row in replies(connection, user)}
         newest = optional(connection, "SELECT id FROM story_messages WHERE role='user' ORDER BY seq DESC LIMIT 1")
     if newest['id'] == user['id']:  # Only the latest line is still being answered.
         for item in story_cast.speakers(view['companions'], view['people'], user['text']):
+            if item['id'] not in cast:  # Left behind, or come in since the line was said: they read none of it.
+                continue
             if item['id'] not in done and (await speak(state, user, item))['status'] != 'complete':
                 break
     with state.database.connect() as connection:
@@ -851,13 +881,16 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
 def left_behind(connection, view: dict, user: dict, now: datetime) -> None:
     """A line that walks the user somewhere else and says they part ("I say goodnight and walk home") leaves whoever
     was with them where they were, as going on without them by the picker does; with several there, the ones the
-    parting names (companion/story_partings.py). Without it a companion they are talking with comes along."""
+    parting names (companion/story_partings.py). Without it a companion they are talking with comes along, but for
+    one whose own home the user walks out of: they stay unless the line takes them along."""
     if not view['companions'] or place_now(connection)[1]['id'] == view['place']['id']:
         return
-    left = {item['id'] for item in story_partings.left_by(user['text'], view['companions'])}
+    left = {item['id'] for item in story_partings.left_by(user['text'], view['companions'], view['place'].get('host'))}
     for visit in story_visits.open_visits(connection):
         if visit['companion_id'] in left:
             story_visits.close(connection, visit, now)
+    for companion_id in sorted(left):
+        story_plans.end(connection, companion_id, now)  # A plan the two were on is over.
     story_cast.leave(connection, sorted(left))
 
 

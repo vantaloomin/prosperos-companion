@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Layer, Memory, PlanStatus } from '../../types'
 import { Field, TextArea, TextInput, Toggle } from '../../components/Fields'
 import { Notice } from '../../components/Feedback'
 import { todayIso } from '../character/money'
-import { LAYERS, PAST_LAYERS, happenedAt, titleFrom, type RememberRequest } from './memoryGroups'
+import { LAYERS, PAST_LAYERS, happenedAt, rememberSource, titleFrom, type RememberRequest } from './memoryGroups'
 
 export interface NewMemory {
   layer: Layer
@@ -19,14 +19,16 @@ export interface NewMemory {
 }
 
 export function RememberForm({ name, request, onSave, onCancel }: { name: string; request: RememberRequest | null; onSave: (memory: NewMemory) => Promise<Memory | string>; onCancel: () => void }) {
-  const [layer, setLayer] = useState<Layer>(request?.layer ?? 'user_fact')
+  const start = startOf(request)
+  const form = useShown(request !== null)
+  const [layer, setLayer] = useState<Layer>(start.layer)
   const [subject, setSubject] = useState('')
-  const [value, setValue] = useState(request?.text.slice(0, 4000) ?? '')
+  const [value, setValue] = useState(start.value)
   const [boundary, setBoundary] = useState(false)
   const [sensitive, setSensitive] = useState(false)
   const [planStatus, setPlanStatus] = useState<PlanStatus>('proposed')
   const [until, setUntil] = useState('')
-  const [happened, setHappened] = useState('')
+  const [happened, setHappened] = useState(start.happened)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Never a silently greyed-out button: a missing value says so here, and a refusal is shown under the form.
@@ -40,7 +42,7 @@ export function RememberForm({ name, request, onSave, onCancel }: { name: string
     else onCancel()
   }
   return (
-    <form className="remember-form form-stack" onSubmit={submit} aria-label="Remember something">
+    <form ref={form} className="remember-form form-stack" onSubmit={submit} aria-label="Remember something">
       <h2>Remember something</h2>
       {request && <FromMessage request={request} />}
       <div className="form-grid">
@@ -69,12 +71,44 @@ export function RememberForm({ name, request, onSave, onCancel }: { name: string
   )
 }
 
+/** Opened from a message or a line of the Story, the form is what the user came for: it is brought to the top of the
+ * view, and kept there for a moment while the page above it (closeness, running jokes) loads and pushes it down,
+ * until the user does anything. On a phone it used to open below the fold (Iris, 1.6.2). Its first field has the
+ * focus already. */
+function useShown(asked: boolean) {
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const element = form.current
+    if (!asked || !element) return
+    let top = Number.NaN
+    const show = () => {
+      const now = element.getBoundingClientRect().top
+      if (now !== top) element.scrollIntoView({ block: 'start' })
+      top = element.getBoundingClientRect().top
+    }
+    show()
+    const timer = window.setInterval(show, 100)
+    const stop = () => window.clearInterval(timer)
+    const done = window.setTimeout(stop, 1500)
+    const events = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const
+    events.forEach((event) => window.addEventListener(event, stop, { once: true, passive: true }))
+    return () => { stop(); window.clearTimeout(done); events.forEach((event) => window.removeEventListener(event, stop)) }
+  }, [asked])
+  return form
+}
+
+/** What the form opens with: empty, or the message or Story line it was asked to remember. */
+function startOf(request: RememberRequest | null): { layer: Layer; value: string; happened: string } {
+  if (!request) return { layer: 'user_fact', value: '', happened: '' }
+  return { layer: request.layer ?? 'user_fact', value: request.text.slice(0, 4000), happened: request.on ?? '' }
+}
+
 function newMemory({ layer, subject, value, boundary, sensitive, planStatus, until, happened, request }: { layer: Layer; subject: string; value: string; boundary: boolean; sensitive: boolean; planStatus: PlanStatus; until: string; happened: string; request: RememberRequest | null }): NewMemory {
   const fiction = layer === 'companion_life'
   return {
     layer, subject: subject.trim() || titleFrom(value), value: value.trim(), reality: fiction ? 'fiction' : 'real', boundary: boundary && !fiction, sensitive: sensitive && !fiction,
     plan_status: layer === 'plan' ? planStatus : null, applies_from: PAST_LAYERS.includes(layer) ? happenedAt(happened) : null, applies_until: until ? new Date(`${until}T23:59:59`).toISOString() : null,
-    source_message_ids: request ? [request.messageId] : [],
+    source_message_ids: request?.messageId ? [request.messageId] : [],
   }
 }
 
@@ -94,5 +128,5 @@ function TimingFields({ layer, planStatus, setPlanStatus, until, setUntil }: { l
 
 function FromMessage({ request }: { request: RememberRequest }) {
   const text = request.text.length > 200 ? `${request.text.slice(0, 200)}…` : request.text
-  return <p className="subtle">From {request.from ? `${request.from}'s` : 'your'} message: <q>{text}</q>. Write it the way it should be remembered.</p>
+  return <p className="subtle">{rememberSource(request)}: <q>{text}</q>. Write it the way it should be remembered.</p>
 }
