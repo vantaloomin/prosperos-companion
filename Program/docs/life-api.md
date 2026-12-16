@@ -1066,6 +1066,7 @@ each at most once per timeline:
 | `news` | They met another companion around town for the first time in the last day (Small world, above) | No (template: "You'll never guess who I ran into at …") |
 | `reminder` | An event committed in the last day shares two distinctive words with a user fact or shared experience, or the word the memory is named for. The companion's and the user's names do not count, and a memory used this way rests for a week. The model is told how long ago the memory is from | Yes |
 | `silence` | Only with an absence trait: no word from the user for two days | No (template by intensity) |
+| `check_in` | Only with the adult side on, for a couple (exclusive or further along), when "Flirty texts" is one of the things the companion is into: a plan with the user is on for later today and still an hour or more off, on a seeded 50% of such days, from a seeded minute after 10:00 in the companion's timezone, at a moment they could pick up their phone (`companion/life/flirty_texts.py`). Held back like an invitation during a rough patch or grief | Yes (no template) |
 | `usual_time` | The user usually starts a conversation around now (see below) and the companion is free, on a seeded 50% roll per day and stretch, at a seeded minute 0 to 25 minutes into it | No (template by time of the user's day, e.g. "Any lunch plans today?") |
 | `check_in` | A free moment, on a seeded roll per day and moment (lunch 50%, after work or class 70%, free evening 35%), at a seeded minute 5 to 50 minutes into it | No (template per moment) |
 

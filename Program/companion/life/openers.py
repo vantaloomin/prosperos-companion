@@ -42,6 +42,7 @@ from companion.life import (
     dreams,
     encounters,
     expecting,
+    flirty_texts,
     hobbies,
     kitchen,
     long_distance,
@@ -503,14 +504,14 @@ PAST_WAITING = {'occasion', 'postcard'}
 # for a day, so it goes ahead of the invitations and the daily news, and ahead of a pastime's own milestone news, which
 # it shares a key with when that milestone is what moved it.
 FINDERS = [occasion, breakups.news_due, rough_patches.apology_due, trips.postcard_due, together.knock_due, calls.ring_due, calls.missed_due, moving_in.share_due, steps.ask_due, their_people.meet_due, wedding.propose_due, loss.news_due, expecting.news_due, big_days.invite_due, own_family.ask_due, love_life.spotted_due, love_life.came_out_due, shared_storylines.beats_due, plan_follow_ups, promises, finished, chapter_news, love_life.news_due, storyline_news, news, aim_words.news_due, crossed_paths, heard_news, reminders, silence,
-           kitchen.invite_due, together.suggest_due, long_distance.news_due, media.recommend_due, hobbies.invite_due, hobbies.news_due, dream_news, little_news, usual_time, check_in]
+           kitchen.invite_due, together.suggest_due, long_distance.news_due, media.recommend_due, hobbies.invite_due, hobbies.news_due, dream_news, little_news, flirty_texts.due, usual_time, check_in]
 
 
 # While a rough patch of the user's making is open (companion/life/rough_patches.py) they hold back: no check-ins,
 # invitations, knocks, calls or next steps of their own.
 COOLED = {check_in, usual_time, together.suggest_due, together.knock_due, calls.ring_due, kitchen.invite_due,
           hobbies.invite_due, media.recommend_due, steps.ask_due, their_people.meet_due, wedding.propose_due,
-          big_days.invite_due, own_family.ask_due}
+          big_days.invite_due, own_family.ask_due, flirty_texts.due}
 
 
 # While apart (companion/life/breakups.py) texting drops off: on a break only what the break itself brings; exes still
@@ -524,7 +525,7 @@ EX_OCCASION = 'occasion:user_birthday:'
 # While they grieve (companion/life/loss.py) they make fewer plans: no plans of their own while it is raw, about half the
 # days while it is heavy.
 PLANS = {together.suggest_due, together.knock_due, kitchen.invite_due, hobbies.invite_due, media.recommend_due,
-         usual_time}
+         usual_time, flirty_texts.due}
 
 
 def apart_allows(held_back: str | None, trigger: Trigger) -> bool:
