@@ -38,6 +38,7 @@ from companion.life import (
     big_days,
     breakups,
     calls,
+    first_text_reason,
     firsts,
     moving_in,
     occasions,
@@ -384,24 +385,29 @@ class Conversation:
                 'connection': 'ready', 'dropped': prepared['dropped']}
 
     async def first_text_again(self, first: dict, wait: bool, profile_id: str | None) -> dict:
-        """Another version of a message the companion sent first, written from the same reason (`first`,
-        reply_versions.first_text) and from the chat as it was before it. Like Another reply it is never paced."""
+        """Another version of a message the companion sent first, written from its reason (`first`,
+        reply_versions.first_text) as that stands now and from the chat as it was before it. Like Another reply it
+        is never paced."""
         root = first['message']
         with self.database.connect(write=True) as connection:
             config = profile_config(connection, profile_id, CHAT) if profile_id else reply_config(connection, CHAT)
             if config is None:
                 return {'message': None, 'reply': None, 'connection': 'not_configured'}
             companion = chat_owner(connection, root['timeline_id'])
-            attempt_id = identifier()
+            attempt_id, seq = identifier(), next_seq(connection, root['timeline_id'])
             connection.execute(
                 'INSERT INTO messages (id, timeline_id, seq, role, text, reply_to, status, active, '
                 'character_version_id, memory_revision, created_at, version_of) '
                 "VALUES (?, ?, ?, 'companion', '', NULL, 'streaming', 0, ?, ?, ?, ?)",
-                (attempt_id, root['timeline_id'], next_seq(connection, root['timeline_id']),
+                (attempt_id, root['timeline_id'], seq,
                  companion['active_version_id'], settings(connection)['memory_revision'], self.database.now(),
                  root['id']))
-            earlier = another_way.versions(connection, root['id'])
-        prepared = {'attempt_id': attempt_id, 'config': config, 'root': root, 'reason': first['reason'],
+            # Why they wrote, as it stands now: what the user ended or corrected since is not told again, and only
+            # the versions written from this reason are quoted (companion/life/first_text_reason.py).
+            reason = first_text_reason.reason(connection, companion, first['opener'], self.database.clock.now())
+            since = first_text_reason.standing(connection, first['opener'], reason, seq)
+            earlier = another_way.versions(connection, root['id'], companion['active_version_id'], since)
+        prepared = {'attempt_id': attempt_id, 'config': config, 'root': root, 'reason': reason,
                     'definition': companion['version']['definition'],
                     'another_way': another_way.chat(earlier, 'take on this text you sent them')}
         live = self.start(prepared, self.write_first_text)
@@ -512,7 +518,8 @@ class Conversation:
                 held == pacing.NOT_HELD else (held, [])
             held = pacing.join(connection, user['timeline_id'], held, now)
             # Another reply is told how the earlier versions went, to take a different turn (companion/another_way.py).
-            another = another_way.chat(another_way.replies(connection, user, follow_up)) \
+            another = another_way.chat(another_way.replies(connection, user, follow_up,
+                                                           companion['active_version_id'])) \
                 if again and not in_character.out_of_character(user['text']) else None
             note = None
             if held['held_line']:

@@ -36,12 +36,13 @@ def choose(database, message_id: str) -> dict:
 
 def first_text(connection, message: dict) -> dict | None:
     """When `message` is a message the companion sent first (companion/life/openers.py), or another version of one:
-    its first version and the reason they wrote it. None for any other message. Only their newest message gets
-    another version, and a photo text or a voice note keeps the words it was sent with."""
+    its first version, the reason they wrote it as kept then, and its `openers` row (another version reads the reason
+    again, companion/life/first_text_reason.py). None for any other message. Only their newest message gets another
+    version, and a photo text or a voice note keeps the words it was sent with."""
     if message['role'] != 'companion' or message['reply_to'] or message['held_line']:
         return None
     root = one(connection, 'SELECT * FROM messages WHERE id=?', (message['version_of'] or message['id'],))
-    opener = optional(connection, 'SELECT facts FROM openers WHERE message_id=?', (root['id'],))
+    opener = optional(connection, 'SELECT * FROM openers WHERE message_id=?', (root['id'],))
     if opener is None:
         return None
     later = optional(connection, 'SELECT id FROM messages WHERE timeline_id=? AND seq>? AND superseded_at IS NULL '
@@ -49,7 +50,7 @@ def first_text(connection, message: dict) -> dict | None:
     require(later is None, 'Another version is only for their newest message.', 409)
     require(not photos.for_messages(connection, [root['id']]) and not voice_notes.for_messages(connection, [root['id']]),
             'A photo or a voice note keeps the words it was sent with.', 409)
-    return {'message': root, 'reason': decode(opener['facts'])['reason']}
+    return {'message': root, 'reason': decode(opener['facts'])['reason'], 'opener': opener}
 
 
 def mark_first_texts(connection, messages: list[dict]) -> list[dict]:
