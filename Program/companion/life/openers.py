@@ -42,6 +42,7 @@ from companion.life import (
     dreams,
     encounters,
     expecting,
+    flirty_texts,
     hobbies,
     kitchen,
     long_distance,
@@ -117,6 +118,10 @@ CHECK_IN = {'lunch': ("Lunch break, finally. How's your day going?", 'Escaped my
             'after': ("Finally done with {done} for today. How's your day been?", 'Okay, out of {done}. How was your day?'),
             'evening': ("Hey you. How's your evening going?", 'Hi :) how was your day?')}
 DONE = {'work': 'work', 'study': 'class'}
+# What a check-in asks for, whatever the moment.
+CASUAL = ('Send a casual check-in, the way you would text someone you are close to: ask how their day is going, or pick '
+          'up something from your last conversation. You may mention where you are in your day; do not invent events, '
+          'places or people.')
 # Reaching out when the user is usually around (usual_hours.py): a seeded roll per day and stretch, at a
 # seeded minute in its first half hour. Picked by where the stretch starts in the user's day.
 USUAL_CHANCE = 0.5
@@ -168,11 +173,14 @@ def plan_follow_ups(connection, companion, now) -> list[Trigger]:
         if not end or not now - FOLLOW_UP_WITHIN <= parse(end) <= now - FOLLOW_UP_AFTER:
             continue
         result.append(Trigger(
-            f"plan:{memory['id']}", 'follow_up',
-            f"The user told you about a plan ({memory['subject']}: {memory['value']}) and its time has passed. "
-            'You do not know how it went. Ask about it warmly.',
+            f"plan:{memory['id']}", 'follow_up', plan_reason(memory),
             f"Hey! How did the {memory['subject'][0].lower() + memory['subject'][1:]} go?", (memory['id'],)))
     return result
+
+
+def plan_reason(memory: dict) -> str:
+    return (f"The user told you about a plan ({memory['subject']}: {memory['value']}) and its time has passed. "
+            'You do not know how it went. Ask about it warmly.')
 
 
 def recent_events(connection, timeline_id, now, where) -> list[dict]:
@@ -185,15 +193,17 @@ def news(connection, companion, now) -> list[Trigger]:
     """An open question in the companion's life that just settled."""
     timeline_id = companion['active_timeline_id']
     rows = recent_events(connection, timeline_id, now, "kind='thread' AND json_extract(details, '$.state')='settled'")
+    return [Trigger(f"news:{row['id']}", 'news', settled_reason(connection, companion, row), None, (row['id'],))
+            for row in rows]
+
+
+def settled_reason(connection, companion, row: dict) -> str:
+    """Why they text about a question in their life that settled (`row`), with how it began when that is on record."""
     definition = companion['version']['definition']
-    result = []
-    for row in rows:
-        began = optional(connection, "SELECT summary FROM life_events WHERE timeline_id=? AND status='committed' AND idempotency_key=?",
-                         (timeline_id, decode(row['details']).get('thread_key')))
-        result.append(Trigger(f"news:{row['id']}", 'news', news_reason(
-            composer.said(began['summary'], definition) if began else None,
-            composer.said(row['summary'], definition)), None, (row['id'],)))
-    return result
+    began = optional(connection, "SELECT summary FROM life_events WHERE timeline_id=? AND status='committed' AND "
+                     'idempotency_key=?', (row['timeline_id'], decode(row['details']).get('thread_key')))
+    return news_reason(composer.said(began['summary'], definition) if began else None,
+                       composer.said(row['summary'], definition))
 
 
 def news_reason(opening: str | None, ending: str) -> str:
@@ -440,10 +450,7 @@ def check_in(connection, companion, now) -> list[Trigger]:
     since = (f"You last talked {round((now - parse(last['created_at'])).total_seconds() / 3600)} hours ago."
              if last else 'You have not talked yet.')
     return [Trigger(key, 'check_in',
-                    f"It is {MOMENTS[moment].format(done=done)} for you and you have a free minute. {since} Send a "
-                    'casual check-in, the way you would text someone you are close to: ask how their day is going, '
-                    'or pick up something from your last conversation. You may mention where you are in your day; '
-                    'do not invent events, places or people.',
+                    f"It is {MOMENTS[moment].format(done=done)} for you and you have a free minute. {since} {CASUAL}",
                     rng.choice(CHECK_IN[moment]).format(done=done))]
 
 
@@ -497,14 +504,14 @@ PAST_WAITING = {'occasion', 'postcard'}
 # for a day, so it goes ahead of the invitations and the daily news, and ahead of a pastime's own milestone news, which
 # it shares a key with when that milestone is what moved it.
 FINDERS = [occasion, breakups.news_due, rough_patches.apology_due, trips.postcard_due, together.knock_due, calls.ring_due, calls.missed_due, moving_in.share_due, steps.ask_due, their_people.meet_due, wedding.propose_due, loss.news_due, expecting.news_due, big_days.invite_due, own_family.ask_due, love_life.spotted_due, love_life.came_out_due, shared_storylines.beats_due, plan_follow_ups, promises, finished, chapter_news, love_life.news_due, storyline_news, news, aim_words.news_due, crossed_paths, heard_news, reminders, silence,
-           kitchen.invite_due, together.suggest_due, long_distance.news_due, media.recommend_due, hobbies.invite_due, hobbies.news_due, dream_news, little_news, usual_time, check_in]
+           kitchen.invite_due, together.suggest_due, long_distance.news_due, media.recommend_due, hobbies.invite_due, hobbies.news_due, dream_news, little_news, flirty_texts.due, usual_time, check_in]
 
 
 # While a rough patch of the user's making is open (companion/life/rough_patches.py) they hold back: no check-ins,
 # invitations, knocks, calls or next steps of their own.
 COOLED = {check_in, usual_time, together.suggest_due, together.knock_due, calls.ring_due, kitchen.invite_due,
           hobbies.invite_due, media.recommend_due, steps.ask_due, their_people.meet_due, wedding.propose_due,
-          big_days.invite_due, own_family.ask_due}
+          big_days.invite_due, own_family.ask_due, flirty_texts.due}
 
 
 # While apart (companion/life/breakups.py) texting drops off: on a break only what the break itself brings; exes still
@@ -518,7 +525,7 @@ EX_OCCASION = 'occasion:user_birthday:'
 # While they grieve (companion/life/loss.py) they make fewer plans: no plans of their own while it is raw, about half the
 # days while it is heavy.
 PLANS = {together.suggest_due, together.knock_due, kitchen.invite_due, hobbies.invite_due, media.recommend_due,
-         usual_time}
+         usual_time, flirty_texts.due}
 
 
 def apart_allows(held_back: str | None, trigger: Trigger) -> bool:

@@ -76,7 +76,22 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
-## v1.6.2 (2026-12-14)
+## v1.6.3 (2026-12-17)
+
+- **Another reply is written from the world as it is now (#718):** `companion/life/first_text_reason.py` reads the
+  reason of a text they sent first again from what it came from (a storyline's beat, a chapter, the day's moment, a
+  plan's memory, a reminder, settled news): the kept reason while it stands, written from it as it reads now when it
+  changed, and an ordinary check-in (`openers.CASUAL`) once it is gone. `another_way.holds` quotes an earlier version
+  only while its telling still holds: written as the character is now, with nothing its receipt names corrected,
+  ended or removed since. No new prompt wording.
+- **A habit of texting ahead of a plan is a first text of its own (#719):** `companion/life/flirty_texts.py` (rules
+  only) finds one more reason to text first for a companion with that entry: a couple, a plan with the user later
+  today and an hour or more off, a seeded half of such days from a seeded minute after 10:00, at a moment they could
+  pick up their phone. Everything that holds a first text back holds it, and nothing is sent without a model.
+  A/B-tested. The other entries stay tastes.
+- **Tests (#716):** the Feed's branch test reads what the parent held at the split, so a rare seed no longer fails it.
+
+## v1.6.2 (2026-12-15)
 
 - **A plan a first text booked holds through another version (#705):** `outings.in_force` keeps a plan booked by a
   first text (`openers.settle`) while any version of that text is shown, also on a timeline branched later; index on

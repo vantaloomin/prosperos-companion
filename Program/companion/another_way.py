@@ -7,6 +7,10 @@ the same facts, none did, they reused far fewer of its words and a blind judge f
 no fact lost and nothing said about trying again. No extra model call is made: the line goes in this reply's notes.
 
 - In a chat (and on another version of a message they sent first) the earlier versions are quoted, the newest few.
+  Only the ones whose telling still holds (`holds`): a version written before the user ended a storyline, corrected
+  or deleted a memory, reworded a day's entry or changed the character was told something that is no longer so, and
+  quoting it under "keep to the same facts" told it again (tester report on 1.6.2). With none left there is no note,
+  and the reply is written from the notes as they are now.
 - In the Story the narrator is told only how each earlier telling began, in a bracket after the user's line, the last
   of the brackets: quoted whole, a telling led the narrator to write a companion's part more often. Anything a rule
   decided for the line (how asking someone out went, companion/story_pursuit.py) stays as it was, and the line says
@@ -14,7 +18,7 @@ no fact lost and nothing said about trying again. No extra model call is made: t
 """
 import re
 
-from companion.database import many
+from companion.database import decode, many, optional
 
 KEEP = 3  # The newest earlier versions told; older ones add little and cost room.
 LONGEST = 600  # Characters of one earlier version quoted.
@@ -87,23 +91,63 @@ def after(chat_messages: list[dict], note: str | None) -> list[dict]:
 
 # The earlier versions -------------------------------------------------------------------------------------
 
-def replies(connection, user: dict, follow_up: dict | None) -> list[str]:
-    """The finished earlier versions of the reply to `user`, oldest first: the replies to it, or the full reply sent
-    after a holding text and its versions (`follow_up`). A holding text itself ("brb, boss is here") is not one."""
+def replies(connection, user: dict, follow_up: dict | None, version_id: str | None = None) -> list[str]:
+    """The finished earlier versions of the reply to `user` whose telling still holds, oldest first: the replies to
+    it, or the full reply sent after a holding text and its versions (`follow_up`). A holding text itself ("brb, boss
+    is here") is not one. `version_id` is the character as it is now."""
     if follow_up:
-        return versions(connection, follow_up['id'])
-    rows = many(connection, "SELECT text FROM messages WHERE reply_to=? AND role='companion' AND status='complete' "
+        return versions(connection, follow_up['id'], version_id)
+    rows = many(connection, "SELECT * FROM messages WHERE reply_to=? AND role='companion' AND status='complete' "
                 "AND redacted_at IS NULL AND superseded_at IS NULL AND text NOT IN (SELECT held_line FROM messages "
                 "WHERE timeline_id=? AND held_line IS NOT NULL) ORDER BY seq", (user['id'], user['timeline_id']))
-    return [row['text'] for row in rows]
+    return standing(connection, rows, version_id)
 
 
-def versions(connection, root_id: str) -> list[str]:
+def versions(connection, root_id: str, version_id: str | None = None, since: int = 0) -> list[str]:
     """A message that answers nothing of its own (a full reply after a holding text, or one they sent first) and its
-    other versions, finished ones only, oldest first."""
-    rows = many(connection, "SELECT text FROM messages WHERE (id=? OR version_of=?) AND status='complete' "
-                'AND redacted_at IS NULL ORDER BY seq', (root_id, root_id))
-    return [row['text'] for row in rows]
+    other versions, finished ones only, oldest first: the ones whose telling still holds, from `since` on (where the
+    versions written from a first text's reason as it stands begin, companion/life/first_text_reason.py)."""
+    rows = many(connection, "SELECT * FROM messages WHERE (id=? OR version_of=?) AND status='complete' "
+                'AND redacted_at IS NULL AND seq>=? ORDER BY seq', (root_id, root_id, since))
+    return standing(connection, rows, version_id)
+
+
+# What an earlier version was told ------------------------------------------------------------------------
+
+# Where something a reply was told (its receipt names what went into it, companion/memory/context.py) no longer
+# stands: a memory corrected, left out or deleted, a storyline ended, a day's entry corrected or taken back, a
+# chapter taken back, something they said about themselves removed, someone removed from their circle.
+CHANGED = ("SELECT id FROM memories WHERE status<>'active' AND id IN ({marks})",
+           "SELECT target_id FROM deletion_markers WHERE kind='memory' AND target_id IN ({marks})",
+           "SELECT id FROM storylines WHERE status='ended' AND id IN ({marks})",
+           "SELECT id FROM life_events WHERE status IN ('superseded', 'rejected') AND id IN ({marks})",
+           'SELECT id FROM life_chapters WHERE undone_at IS NOT NULL AND id IN ({marks})',
+           "SELECT id FROM self_facts WHERE status='rejected' AND id IN ({marks})",
+           "SELECT id FROM circle_people WHERE status='removed' AND id IN ({marks})")
+# The chat itself and the character are not looked up: the first is cut where the reply starts, the second is
+# compared as a whole.
+NOT_FACTS = {'conversation', 'character'}
+
+
+def holds(connection, row: dict, version_id: str | None = None) -> bool:
+    """Whether what this earlier version was told still stands: it was written as the character is now, and nothing
+    its receipt names has since been corrected, ended or removed. One with no receipt (their first version of a
+    first text, a version from before receipts were kept) cannot be checked, and counts as holding."""
+    if version_id and row.get('character_version_id') and row['character_version_id'] != version_id:
+        return False
+    included = (decode(row['receipt']) if row.get('receipt') else {}).get('included') or {}
+    named = sorted({str(identity) for section, found in included.items() if section not in NOT_FACTS
+                    for identity in found})
+    for start in range(0, len(named), 500):
+        part = tuple(named[start:start + 500])
+        marks = ','.join('?' * len(part))
+        if any(optional(connection, f'{query.format(marks=marks)} LIMIT 1', part) for query in CHANGED):
+            return False
+    return True
+
+
+def standing(connection, rows: list[dict], version_id: str | None = None) -> list[str]:
+    return [row['text'] for row in rows if holds(connection, row, version_id)]
 
 
 def told(tellings: list[dict | None], role: str, speaker: str | None = None) -> list[str]:
