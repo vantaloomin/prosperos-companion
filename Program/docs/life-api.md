@@ -134,6 +134,14 @@ park. A rainy day at home sometimes gets a rainy caption. Agenda entries carry i
 as typical for the season and not a real forecast. Cities without climate data, and world sources
 without a `weather` method, have no weather and every day is fair.
 
+There is one sky over the two of you (`companion/life/sky.py`): the chat's context, the moments when you're out, an
+outing's scene and the Story in the companion's city all read the day recorded on the agenda, looked up or simulated,
+and the other city's on a day away. `GET /api/life/where` carries it as `weather` while they are together in person
+(`{sky, indoors, evening}`, else `null`: apart, on a call, aboard a ship), and the chat tints its edges with it.
+`indoors` comes from the place's own `setting`, else its kind, never from what was said; `evening` is an hour either
+side of the city's sunset (5 to 9 PM where it has none). `show_weather` (Settings >
+General > Weather in chat, on by default) turns the tint off.
+
 ### City events
 
 The world data lists each city's annual events by month. Each year one Saturday in one of those

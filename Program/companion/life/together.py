@@ -656,6 +656,8 @@ def view(connection, companion: dict, now: datetime) -> dict:
     """The strip's state with what it can do: the outing (for Head home and Undo) under way, or just ended, and the
     call on, ringing or just over (companion/life/calls.py)."""
     found = state(connection, companion, now)
+    from companion.life import sky
+    weather = sky.shown(connection, companion, found, now)
     outing = found.pop('outing')
     if outing is None:
         timezone = companion['version']['timezone']
@@ -690,7 +692,14 @@ def view(connection, companion: dict, now: datetime) -> dict:
     found['home'] = moving_in.view_strip(connection, companion, now)  # Living together: home, or the user out.
     from companion import story  # With them in the Story now, or somewhere the Story can go to them.
     found['story'] = story.for_chat(connection, companion, now)
+    # The weather around the two of them, at the edges of the chat (companion/life/sky.py).
+    found['weather'] = story.weather_now(connection, now) if story_only(found) else weather
     return found
+
+
+def story_only(found: dict) -> bool:
+    """Together in the Story and nowhere else: a plan, a visit or a call has the chat first."""
+    return found['state'] == 'apart' and bool(found['story']['with'])
 
 
 # --- They come to you (first texts, companion/life/openers.py) ------------------------------------------------

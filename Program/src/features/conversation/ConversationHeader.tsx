@@ -15,6 +15,9 @@ import { toggleSidecar } from '../sidecar/toggle'
 import { useEraWords, useMagicCalls } from '../world/useEraWords'
 import { say } from '../world/eraWords'
 import { useWhere } from './useWhere'
+import { useChatStyle } from './useChatStyle'
+import { useChatWeather } from './useChatWeather'
+import { weatherWord } from './weather'
 import { WHERE_KEY, canCall, type WhereState } from './whereText'
 import { ChatMenu } from './ChatMenu'
 import { firstName } from '../watch/watchText'
@@ -98,7 +101,8 @@ function StatusLine({ companion, timeline, phone }: { companion: Companion; time
   const time = useLocalTime(timezone, phone)
   const when = phone ? !sameClock(companion.status) && time : time && `${time} their time`
   const place = phone ? null : location?.split(',')[0]
-  const rest = [timeline, when, place].filter(Boolean).join(' · ')
+  const sky = useRetroWeather()
+  const rest = [timeline, when, place, sky].filter(Boolean).join(' · ')
   return (
     <p className="conversation-status">
       <StatusText name={companion.version.name} status={companion.status} />
@@ -106,6 +110,12 @@ function StatusLine({ companion, timeline, phone }: { companion: Companion; time
       {rest && <span className="conversation-meta">{rest}</span>}
     </p>
   )
+}
+
+/** Retro IM shows the weather as a word in its title bar and nothing else: the window is period chrome (Iris). */
+function useRetroWeather(): string {
+  const weather = useChatWeather()
+  return useChatStyle().style === 'retro' ? weatherWord(weather) : ''
 }
 
 /** Call them (companion/life/calls.py): they pick up when they are free, and the strip above the composer shows the

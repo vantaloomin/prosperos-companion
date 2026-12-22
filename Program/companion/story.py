@@ -14,7 +14,7 @@ When the story is where a companion is at that hour, they are in the scene and s
 narrator's reply comes first, then each companion's own line, written by their own character
 (companion/story_cast.py).
 """
-from datetime import datetime
+from datetime import date, datetime
 
 from companion import (
     another_way,
@@ -45,7 +45,7 @@ from companion.characters import current
 from companion.clock import zone
 from companion.database import identifier, many, one, optional
 from companion.errors import DomainError, require
-from companion.life import agenda, ages, encounters, network, where
+from companion.life import agenda, ages, encounters, network, sky, where
 from companion.memory.budget import counting, token_estimate
 from companion.memory.context import NOTE_CLOSE, NOTE_OPEN
 from companion.providers.chat import INCOMPLETE
@@ -56,11 +56,9 @@ from companion.world import (
     catalog,
     changes,
     custom,
-    generators,
     inside,
     life_details,
     newcomers,
-    skies,
     temperature,
     townsfolk,
 )
@@ -239,6 +237,30 @@ def around(connection, data: dict, place_id: str, now: datetime) -> list[dict]:
     return people + story_family.here(connection, data, place_id, now, people)
 
 
+def conditions(connection, data: dict, day: date) -> dict | None:
+    """The weather in the story's city: the same the companion's chat has for it while they are in that city
+    (companion/life/sky.py)."""
+    companion = current(connection)
+    if companion:
+        trip = sky.trip_on(connection, companion, day)
+        there = trip['city_id'] if trip else newcomers.city_for(connection, companion['version']['definition'])['id']
+        if there == data['id']:
+            return sky.over(connection, companion, day)
+    return sky.worked_out(connection, data, day)
+
+
+def weather_now(connection, now: datetime) -> dict | None:
+    """The weather where the story is, as it shows at the edges of the screen."""
+    city_id, place = place_now(connection)
+    data = city_data(connection, city_id)
+    return drawn(conditions(connection, data, local_moment(data, now).date()), data, place, now)
+
+
+def drawn(weather: dict | None, data: dict, place: dict, now: datetime) -> dict | None:
+    """This weather as the edges of a screen show it, by the kind of place and the light in the city."""
+    return sky.seen(weather, sky.indoors(place, data), now.astimezone(zone(data['timezone'])), data)
+
+
 def scene(connection, now: datetime) -> dict:
     row = scene_row(connection)
     data = city_data(connection, row['city_id'])
@@ -246,7 +268,7 @@ def scene(connection, now: datetime) -> dict:
     place = story_walk.walked(connection, data, place_of(connection, data, row['place_id']))
     place = inside.with_edits(place, inside.edited(connection, data['id']))
     moment = local_moment(data, now)
-    weather = generators.conditions(data, moment.date(), skies.level_of(connection))
+    weather = conditions(connection, data, moment.date())
     hood = townsfolk.neighborhood_name(data, place['neighborhood'])
     home = home_spot(connection)
     # Their own home has only the rooms they named on the map; anywhere else gets its kind's spots.

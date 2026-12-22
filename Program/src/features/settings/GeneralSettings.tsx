@@ -101,6 +101,7 @@ function ChatStyleRows() {
         <SwitchRow label="Retro IM dark mode" checked={chat.retroDarkSetting} onChange={(checked) => void save({ chat_retro_dark: checked })} />
       </RowGroup>}
       <RowGroup>
+        <SwitchRow label="Weather in chat" tip="While you're together in person, the edges of the chat take on the weather you're both in." checked={chat.weather} onChange={(checked) => void save({ show_weather: checked })} />
         <SwitchRow label="Period words in period cities" tip="In cities of another time, chats, posts and calls use that era's words. Settings always use today's." checked={chat.periodWords} onChange={(checked) => void save({ period_words: checked })} />
         <SwitchRow label="Keep my colors everywhere" tip="Companions' own colors and name fonts stay out of every chat. Your colors and reading font are used everywhere." checked={chat.keepMyColours} onChange={(checked) => void save({ keep_my_colours: checked })} />
       </RowGroup>
