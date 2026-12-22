@@ -21,7 +21,7 @@ from datetime import date, datetime, timedelta
 
 from companion.clock import parse, stamp, zone
 from companion.database import encode, identifier, many, optional, settings
-from companion.life import onward, outings, own_plans, pacing, routine, trips, where
+from companion.life import onward, outings, own_plans, pacing, routine, trips, waking, where
 
 ACTIVE = True
 # Knocks and suggestions to meet up (first texts); off in most tests (tests/conftest.py).
@@ -73,8 +73,29 @@ RIGHT_NOW = re.compile(r"\b(?:now|right now|rn|right away|asap)\b", re.IGNORECAS
 # Tonight, asked while it is still the afternoon, or later on: a visit this evening, not one from now.
 EVENING = re.compile(r"\b(?:tonight|this evening|later(?: on| tonight)?|after (?:work|dinner))\b", re.IGNORECASE)
 EVENING_FROM = '17:00'
+# Talk of a visit rather than an ask: "maybe next time you come over you'll see it", "when you come over", "I like it
+# when I come over". An "if" still asks when it names a time ("if you come over tonight I'll cook").
+SPOKEN_OF = re.compile(r"\b(?:(?:next|last|every|each|any|first|the) time|when(?:ever)?|once|until|till?|before|after|"
+                       r"since|while|as soon as|the (?:day|moment)|glad|happy|nice|good|great|lovely|sweet)(?: that)?"
+                       r" (?:you|u|ya|i|we)(?:'?ll|'?re|'?d)?(?: (?:do|did|can|could|will|would|get to|finally|actually|"
+                       r"next|first|really|both|all))* $", re.IGNORECASE)
+IF_THEY = re.compile(r"\bif (?:you|u|ya|i|we)(?:'?ll|'?d)?(?: (?:do|can|could|will|ever|finally|actually))* $", re.IGNORECASE)
+# Who the clause says would come. Someone else ("my parents come over", "is she going to come over?") is no ask.
+WHO = re.compile(r"\b(?:(?P<them>he|she|they|it|who|someone|somebody|everyone|people|"
+                 r"mom|mum|ma|dad|pa|parents|friends|kids|(?:my|your|his|her|their|our|the) "
+                 r"(?!place\b|house\b|apartment\b|flat\b)\w+)|you|u|ya|i|we|me|us)(?:'?ll|'?re|'?s|'?d)?\b", re.IGNORECASE)
+# What makes "come over" an ask of them: a question or wish put to them.
+INVITING = re.compile(r"\b(?:you|u|ya|wanna|want to|fancy|care to|feel like|up for|let'?s|dinner|supper|please|pls)\b",
+                      re.IGNORECASE)
+THEY_WANT = re.compile(r"\s*(?:all |both |really )?want to\b", re.IGNORECASE)  # "My friends want to come over."
+# Words right before "come over" that make it a statement ("Dana will come over", "I always come over"), where nothing
+# asks them; without one it is a plain "I'm bored, come over".
+STATED = re.compile(r"(?:\b(?:will|would|could|can|might|may|must|should|to|gonna|did|does|do|not|i|we|always|often|usually|"
+                    r"sometimes|never|rarely)|'(?:ll|d|t|m|re)) $", re.IGNORECASE)
+CLAUSE_END = re.compile(r"[,;:()\u2026]|\s[-\u2013\u2014]+\s|\u2014")
 # No day at all ("come over sometime next week?"): a wish for another time, so no visit is settled now.
-SOMEDAY = re.compile(r"\b(?:some ?time|one of these days|some ?day|at some point|soon|next (?:week|month)|this week|"
+SOMEDAY = re.compile(r"\b(?:some ?time|next time|when (?:can|could|will|would|do|are) (?:you|u|i|we)|"
+                     r"one of these days|some ?day|at some point|soon|next (?:week|month)|this week|"
                      r"whenever|another (?:day|time))\b", re.IGNORECASE)
 # The user ending it in the chat while together, and turning a knock away.
 LEAVING = re.compile(r"\b(?:i should (?:head|get going|go|get home)|i(?:'?m| am|m) (?:gonna |going to )?(?:head(?:ing)? "
@@ -121,6 +142,35 @@ def their_place(connection, companion: dict) -> dict:
 
 # --- Reading the chat -------------------------------------------------------------------------------------------
 
+def before_coming(sentence: str) -> str | None:
+    """The words of the clause that lead up to "come over", None when nothing in the sentence says it."""
+    found = COME_OVER.search(sentence) or COME_TO_YOURS.search(sentence)
+    return CLAUSE_END.split(sentence[:found.start()])[-1] if found else None
+
+
+def spoken_of(sentence: str) -> bool:
+    """Whether a visit is only talked about ("maybe next time you come over you'll see it"), not asked for."""
+    before = before_coming(sentence) or ''
+    if SPOKEN_OF.search(before):
+        return True
+    return bool(IF_THEY.search(before)) and not (RIGHT_NOW.search(sentence) or EVENING.search(sentence)
+                                                 or own_plans.clock(sentence)[0])
+
+
+def invites_over(sentence: str) -> bool:
+    """Whether the sentence asks them over: "wanna come over?", "Come over tonight, I miss you", "you should come by".
+    Never a visit talked about, or someone else's ("my parents come over in the morning")."""
+    before = before_coming(sentence) if COME_OVER.search(sentence) else None
+    if before is None or not ASKS.search(sentence) or spoken_of(sentence):
+        return False
+    who = list(WHO.finditer(before))
+    if who and who[-1]['them']:
+        rest = before[who[-1].end():]
+        if THEY_WANT.match(rest) or not INVITING.search(rest):
+            return False
+    return bool(INVITING.search(before)) or not STATED.search(before)
+
+
 def asked(text: str) -> str | None:
     """The visit a user message asks for: 'visit-yours' (they come to the user), 'dinner-yours' (the user cooks),
     'visit-in' (the user comes to theirs), 'door' (the user is at their door), else None."""
@@ -130,9 +180,9 @@ def asked(text: str) -> str | None:
             continue
         if AT_DOOR.search(sentence):
             return 'door'
-        if COME_TO_YOURS.search(sentence) and ASKS.search(sentence):
+        if COME_TO_YOURS.search(sentence) and ASKS.search(sentence) and not spoken_of(sentence):
             return 'visit-in'
-        if COME_OVER.search(sentence) and ASKS.search(sentence):
+        if invites_over(sentence):
             return 'dinner-yours' if outings.FOOD.search(text) and outings.USER_HOSTS.search(text) else 'visit-yours'
     return None
 
@@ -190,6 +240,8 @@ def why_not(connection, companion: dict, now: datetime, hours: float = VISIT_HOU
     found = pacing.block_now(connection, companion, now)
     block = found[0] if found else None
     kind = busy_kind(block)
+    if kind == 'asleep' and waking.still_up(connection, companion, now):
+        return {'why': 'late'}  # Past bedtime, but still texting the user (companion/life/waking.py).
     if kind:
         until = parse(found[1]).astimezone(zone(version['timezone'])).strftime('%H:%M')
         return {'why': kind, 'label': (block.get('label') or block['kind']).lower(), 'until': until}

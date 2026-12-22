@@ -49,3 +49,24 @@ def test_a_late_night_that_takes_the_start_of_a_named_block_is_followed_by_it():
     assert agenda.rest_of({**entry, 'admin': {'until': '20:00'}}, plan, BATHHOUSE)['summary'] == entry['summary']
     assert agenda.rest_of(entry, plan, {**BATHHOUSE, 'label': 'Free time'}) == entry
     assert agenda.rest_of(entry, {'outing': {}}, BATHHOUSE) == entry
+
+
+COUNTING = {'key': 'counting-the-take', 'label': 'Counting the take', 'kind': 'work', 'start': '10:30', 'end': '13:30',
+            'days': [0, 1], 'themes': ['money']}
+FIGHTS = {'key': 'fight-night', 'label': 'Fight night at the Office', 'kind': 'work', 'start': '16:00', 'end': '00:30',
+          'days': [5, 6], 'themes': ['in the ring']}
+BOSS = {'name': 'Sett', 'schedule': [COUNTING, FIGHTS, {**BATHHOUSE, 'days': [0]}]}
+
+
+def test_a_short_named_work_block_beside_real_shifts_is_a_side_task():
+    """Dove, 2026-12-21: three hours of counting the take on a Monday was posted as a deadline week he overslept for."""
+    assert composer.side_task(BOSS, COUNTING)
+    assert not composer.side_task(BOSS, FIGHTS)
+    assert not composer.side_task(BOSS, BATHHOUSE)
+    # A half day of the same job, one that names only its hours, and someone whose only work it is, are shifts.
+    assert not composer.side_task(BOSS, {**COUNTING, 'label': 'Fight night warmup'})
+    assert not composer.side_task(BOSS, {**COUNTING, 'label': 'Morning shift'})
+    assert not composer.side_task({**BOSS, 'schedule': [COUNTING]}, COUNTING)
+    assert not composer.side_task(BOSS, {**COUNTING, 'holiday': 'New Year'})
+    assert composer.own_block({'block': COUNTING}, BOSS)['summary'] == \
+        'Sett spent the morning as usual: Counting the take (money).'
