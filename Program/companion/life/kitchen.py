@@ -2,7 +2,7 @@
 
 A light pantry, not an inventory. Once per timeline, without a model, the companion gets a seeded way of eating from
 who they are: a diet (most eat everything; some are vegetarian, vegan or pescatarian, always when their description
-says so), things they avoid (an allergy or not eating pork, only from their description or the user), a cooking
+says so, and one who only eats animal products has a bank of their own, animal.json), things they avoid (an allergy or not eating pork, only from their description or the user), a cooking
 skill (from can't really cook to a serious cook: a line cook or someone who loves cooking is a good one), whether they
 love baking, and a few dishes they make a lot. Dishes come from banks per era and cuisine
 (companion/world/data/kitchen/*.json, 110+ specific dishes each): their city decides which.
@@ -13,7 +13,7 @@ takeout, keeping it simple) leans on their skill, how busy the day is (a long sh
 quick), how they feel (a cold means something simple), what money is left this pay period (tight means cooking) and
 the season. What their day already holds wins: a "cooked at home" entry is a cooking night, dinner out with a friend
 or with the user is dinner out, and dinner at their place with the user (outings.py, `dinner-in`) is them cooking
-for you. A few staples (coffee, eggs, milk; tea and bread in London; ale in Camelot) last a seeded number of days
+for you, from dishes the user can eat too (companion/life/your_food.py). A few staples (coffee, eggs, milk; tea and bread in London; ale in Camelot) last a seeded number of days
 after each grocery run and run out until the next one.
 
 The Realism tab's kitchen slider (life_settings.kitchen_realism: 0 off, 1 light, 2 true to life, 3 dramatic) scales the
@@ -32,7 +32,7 @@ from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from companion.clock import stamp, zone
+from companion.clock import app_now, stamp, zone
 from companion.database import decode, encode, many, optional
 from companion.errors import require
 from companion.life import circle, money, routine
@@ -40,7 +40,9 @@ from companion.world import decades, generators
 
 COMPANION = 'companion'
 BANKS = Path(__file__).resolve().parents[1] / 'world' / 'data' / 'kitchen'
-DIETS = ('omnivore', 'pescatarian', 'vegetarian', 'vegan')
+DIETS = ('omnivore', 'pescatarian', 'vegetarian', 'vegan', 'carnivore')
+# Dishes for someone who only eats animal products, beside the few their city's own bank has.
+ANIMAL = 'animal'
 AVOIDS = ('nuts', 'shellfish', 'dairy', 'gluten', 'pork')
 SKILLS = ("can't really cook", 'keeps it simple', 'a good home cook', 'a serious cook')
 # The same, said to them in the chat's kitchen section.
@@ -53,7 +55,9 @@ INVITES = True
 # Diets and things avoided named in who they are; first match wins for the diet.
 DIET_WORDS = (('vegan', re.compile(r'\bvegan\b', re.I)),
               ('vegetarian', re.compile(r"\bvegetarian\b|\bdoesn'?t eat meat\b|\bno meat\b", re.I)),
-              ('pescatarian', re.compile(r'\bpescatarian\b|\bpescetarian\b', re.I)))
+              ('pescatarian', re.compile(r'\bpescatarian\b|\bpescetarian\b', re.I)),
+              ('carnivore', re.compile(r'\bcarnivore diet\b|\bcarnivorous diet\b|\bonly eats? animal products\b',
+                                       re.I)))
 AVOID_WORDS = {
     'nuts': re.compile(r'\b(?:peanut|nut|tree[- ]nut)s?\b[^.]{0,20}\ballerg|\ballerg\w*\b[^.]{0,30}\b(?:peanut|nut)s?\b',
                        re.I),
@@ -107,6 +111,8 @@ RUNS_A_WEEK = 2
 INVITE_CHANCE = 0.45
 INVITE_AHEAD = (2, 5)
 # A swap that came later, and what a vegan bought before it was in the shops (a world in a past year, decades.py).
+# Staples besides eggs and dairy that someone who only eats animal products keeps.
+KEPT_STAPLES = {'coffee', 'coffee beans', 'tea', 'salt', 'salt pork', 'block of ice for the icebox'}
 EARLIER_SWAPS = {'oat milk': (2016, 'soy milk')}
 
 
@@ -117,10 +123,20 @@ def bank(bank_id: str) -> dict:
     """One dish bank, with its dishes as {name, skill, tags} and takeout as {dish, cuisine, source, tags}."""
     raw = json.loads((BANKS / f'{bank_id}.json').read_text(encoding='utf-8'))
     return {'id': raw['id'], 'label': raw['label'], 'staples': raw['staples'],
-            'dishes': tuple({'name': name, 'skill': skill, 'tags': frozenset(tags.split())}
-                            for name, skill, tags in raw['dishes']),
-            'takeout': tuple({'dish': dish, 'cuisine': cuisine, 'source': source, 'tags': frozenset(tags.split())}
-                             for dish, cuisine, source, tags in raw['takeout'])}
+            'dishes': tuple({'name': name, 'skill': skill, 'tags': frozenset(tags.split()), 'when': ''.join(when)}
+                            for name, skill, tags, *when in raw['dishes']),
+            'takeout': tuple({'dish': dish, 'cuisine': cuisine, 'source': source, 'tags': frozenset(tags.split()),
+                              'when': ''.join(when)} for dish, cuisine, source, tags, *when in raw['takeout'])}
+
+
+def offered(bank_id: str, kind: str, *diets: str) -> list[dict]:
+    """A bank's 'dishes' or 'takeout', and when someone at the table only eats animal products those that fit any
+    city too (`when`: 'modern' or 'past' for the ones that belong to one)."""
+    listed = list(bank(bank_id)[kind])
+    if 'carnivore' not in diets:
+        return listed
+    era = 'modern' if modern_bank(bank_id) else 'past'
+    return listed + [item for item in bank(ANIMAL)[kind] if item['when'] in ('', era)]
 
 
 def swap_then(name: str) -> str:
@@ -180,9 +196,25 @@ def allowed(tags: frozenset, diet: str, avoids) -> bool:
         return False
     if diet == 'vegetarian' and not tags & {'vegan', 'veg'}:
         return False
+    if diet == 'carnivore' and 'animal' not in tags:
+        return False
     if diet == 'pescatarian' and not tags & {'vegan', 'veg', 'fish', 'shellfish'}:
         return False
     return not set(avoids) & tags
+
+
+# Someone the app knows nothing about, or who eats everything.
+ANYTHING = {'diet': '', 'avoids': []}
+
+
+def restricted(guest: dict) -> bool:
+    """Whether there is anything the user can't eat."""
+    return guest['diet'] not in ('', 'omnivore') or bool(guest['avoids'])
+
+
+def fits(item: dict, guest: dict) -> bool:
+    """Whether the user can eat a dish."""
+    return allowed(item['tags'], guest['diet'], guest['avoids'])
 
 
 def profile(seed: str, definition: dict, data: dict | None) -> dict:
@@ -222,7 +254,7 @@ def profile(seed: str, definition: dict, data: dict | None) -> dict:
 def dishes_for(found: dict, *, skill: int | None = None, tag: str | None = None) -> list[dict]:
     """Dishes in their bank that fit their diet and what they avoid, up to a skill."""
     ceiling = max(1, found['skill'] if skill is None else skill)
-    return [dish for dish in bank(found['bank'])['dishes'] if dish['skill'] <= ceiling
+    return [dish for dish in offered(found['bank'], 'dishes', found['diet']) if dish['skill'] <= ceiling
             and allowed(dish['tags'], found['diet'], found['avoids']) and (tag is None or tag in dish['tags'])]
 
 
@@ -266,8 +298,16 @@ def ensure(connection, timeline_id: str, definition: dict, world, now) -> dict:
 
 
 def settled(state: dict) -> dict:
-    """Their way of eating with the user's changes on top."""
-    return {**decode(state['profile']), **decode(state['overrides'] or '{}')}
+    """Their way of eating with the user's changes on top. After a new diet the dishes they make a lot are ones they
+    still eat: the others go, and with none left the app picks new ones. The user's own words stay."""
+    overrides = decode(state['overrides'] or '{}')
+    found = {**decode(state['profile']), **overrides}
+    if not {'diet', 'avoids'} & set(overrides):
+        return found
+    tags = {dish['name']: dish['tags'] for dish in offered(found['bank'], 'dishes', 'carnivore')}
+    kept = [name for name in found.get('favorites') or () if name not in tags or
+            allowed(tags[name], found['diet'], found['avoids'])]
+    return {**found, 'favorites': kept or (favorites(state['seed'], found) if found.get('favorites') else [])}
 
 
 def with_health(found: dict, definition: dict) -> dict:
@@ -391,7 +431,7 @@ class Day:
 
     def own_dishes(self) -> list[dict]:
         """Favourites the user wrote that the bank does not have: cooked as they are, good enough for company."""
-        known = {dish['name'] for dish in bank(self.found['bank'])['dishes']}
+        known = {dish['name'] for dish in offered(self.found['bank'], 'dishes', 'carnivore')}
         return [{'name': name, 'skill': 1, 'tags': frozenset({'treat'})}
                 for name in self.found.get('favorites') or () if name not in known]
 
@@ -448,10 +488,12 @@ class Day:
             options = [dish for dish in options if dish['name'] not in recent] or options
         return generators.pick(self.seed, f'simple:{day.isoformat()}', options or dishes_for(self.found, skill=1))
 
-    def takeout(self, day: date, label: str = 'takeout', fresh: bool = True) -> dict | None:
-        """What they order and where from: a real restaurant in their city with that cuisine when there is one."""
-        options = [item for item in bank(self.found['bank'])['takeout']
-                   if allowed(item['tags'], self.found['diet'], self.found['avoids'])]
+    def takeout(self, day: date, label: str = 'takeout', fresh: bool = True, guest: dict | None = None) -> dict | None:
+        """What they order and where from: a real restaurant in their city with that cuisine when there is one. With
+        a `guest` (`hosted`), something the guest can eat."""
+        guest = guest or ANYTHING
+        options = [item for item in offered(self.found['bank'], 'takeout', self.found['diet'], guest['diet'])
+                   if allowed(item['tags'], self.found['diet'], self.found['avoids']) and fits(item, guest)]
         if label == 'takeout' and fresh:
             recent = self.recent_dishes(day)
             options = [item for item in options if item['dish'] not in recent] or options
@@ -571,23 +613,48 @@ class Day:
         return meal['dish'] if 'big' in self.tags_of(meal['dish']) else None
 
     def tags_of(self, name: str) -> frozenset:
-        return next((dish['tags'] for dish in bank(self.found['bank'])['dishes'] if dish['name'] == name), frozenset())
+        return next((dish['tags'] for dish in offered(self.found['bank'], 'dishes', self.found['diet'])
+                     if dish['name'] == name), frozenset())
 
     def hosted(self, day: date, outing: dict | None = None) -> dict:
         """What they cook when the user comes over: a dish for company within their skill (a favourite when it is
-        one), dessert when they bake; someone who can't cook orders in and sets the table."""
+        one), dessert when they bake; someone who can't cook orders in and sets the table. All of it is something the
+        user can eat (companion/life/your_food.py)."""
         label = f"hosting:{outing['id']}" if outing else 'hosting'
-        if self.found['skill'] == 0:
-            return {'takeout': self.takeout(day, label), 'dish': None, 'bake': None}
-        options = [dish for dish in [*dishes_for(self.found), *self.own_dishes()] if 'treat' in dish['tags'] and
-                   'bake' not in dish['tags']]
-        favourite = set(self.found.get('favorites') or ())
-        dish = generators.pick(self.seed, f'{label}:dish', options, [4.0 if item['name'] in favourite else 1.0
-                                                                      for item in options]) or self.dish(day)
+        guest = self.guest()
+        drawn_for = {'for': guest} if restricted(guest) else {}
+        if self.found['skill'] == 0 and (takeout := self.takeout(day, label, guest=guest)):
+            return {'takeout': takeout, 'dish': None, 'bake': None, **drawn_for}
         bake = None
         if self.found.get('bakes'):
-            bake = generators.pick(self.seed, f'{label}:dessert', self.bakes())
-        return {'dish': dish['name'] if dish else None, 'bake': bake['name'] if bake else None, 'takeout': None}
+            bake = generators.pick(self.seed, f'{label}:dessert', [dish for dish in self.bakes() if fits(dish, guest)])
+        return {'dish': self.company_dish(day, label, guest), 'bake': bake['name'] if bake else None, 'takeout': None,
+                **drawn_for}
+
+    def company_dish(self, day: date, label: str, guest: dict) -> str | None:
+        """The dish they make for the user: one both eat, or with none in common one for each, on one table."""
+        def pick(options: list[dict]) -> dict | None:
+            options = [dish for dish in options if 'bake' not in dish['tags']]
+            options = [dish for dish in options if 'treat' in dish['tags']] or options
+            return generators.pick(self.seed, f'{label}:dish', options, [4.0 if dish['name'] in favourite else 1.0
+                                                                         for dish in options])
+
+        favourite = set(self.found.get('favorites') or ())
+        ceiling = max(1, self.found['skill'])
+        table = [dish for dish in offered(self.found['bank'], 'dishes', self.found['diet'], guest['diet'])
+                 if dish['skill'] <= ceiling and fits(dish, guest)]
+        shared = [dish for dish in table if allowed(dish['tags'], self.found['diet'], self.found['avoids'])]
+        # The user's own words for a favourite do not say what is in it: only for a guest who eats everything.
+        if found := pick([*shared, *(() if restricted(guest) else self.own_dishes())]):
+            return found['name']
+        each = [dish['name'] for dish in (pick(table), self.dish(day)) if dish]
+        return ' and '.join(each) or None
+
+    def guest(self) -> dict:
+        """What the user eats, as far as this companion knows: {diet, avoids}."""
+        from companion.life import your_food
+        them = {'id': self.companion_id, 'active_timeline_id': self.timeline_id}
+        return self.remember('guest', lambda: your_food.of(self.connection, them, app_now()))
 
     # Groceries and staples
 
@@ -632,7 +699,8 @@ class Day:
         result = []
         for staple in bank(self.found['bank'])['staples']:
             tags = set(staple.get('tags', '').split())
-            avoided = self.found['diet'] == 'vegan' and 'vegan' not in tags or tags & set(self.found['avoids'])
+            avoided = self.found['diet'] == 'vegan' and 'vegan' not in tags or tags & set(self.found['avoids']) or \
+                self.found['diet'] == 'carnivore' and not tags & {'egg', 'dairy'} and staple['name'] not in KEPT_STAPLES
             if avoided and staple.get('swap'):
                 result.append({**staple, 'name': swap_then(staple['swap']), 'tags': 'vegan'})
             elif not avoided:
@@ -766,7 +834,8 @@ def skill_text(found: dict) -> str:
 def diet_text(found: dict, person: str = 'they') -> str:
     """'eat everything', 'eat everything except nuts', 'are vegetarian and avoid nuts'."""
     verb, be = ('eat', 'are') if person in ('they', 'you') else ('eats', 'is')
-    parts = [f'{verb} everything' if found['diet'] == 'omnivore' else f"{be} {found['diet']}"]
+    named = {'omnivore': f'{verb} everything', 'carnivore': f'only {verb} animal products'}
+    parts = [named.get(found['diet'], f"{be} {found['diet']}")]
     allergies = [name for name in found['avoids'] if name in ('nuts', 'shellfish', 'dairy', 'gluten')]
     if allergies and found['diet'] == 'omnivore':  # Never "eat everything and avoid nuts" (Iris, 2026-10-18).
         parts = [f'{verb} everything except {listing(allergies)}']
@@ -1038,6 +1107,39 @@ def settle_invite(connection, companion: dict, message: dict, trigger, timestamp
         connection, companion['version']['definition']), day, DINNER_AT, timestamp)
 
 
+def refit(connection, companion: dict, now) -> int:
+    """Dinners at their place still ahead, planned before they knew what the user eats: a menu the user can't eat is
+    drawn again. Returns how many changed."""
+    from companion.life import outings
+    timeline_id, version = companion['active_timeline_id'], companion['version']
+    today = now.astimezone(zone(version['timezone'])).date().isoformat()
+    ahead = [outing for outing in outings.in_force(connection, timeline_id, today)
+             if outing['activity'] == 'dinner-in' and outing['status'] == 'planned' and
+             outings.state(outing, version['timezone'], now) == 'planned']
+    if not ahead:
+        return 0
+    found, changed = day_for(connection, timeline_id, version['definition'], None, now), 0
+    guest = found.guest()
+    for outing in ahead:
+        menu = outing['place'].get('menu') or {}
+        if not restricted(guest) or menu.get('for') == guest or suits(menu, guest):
+            continue
+        place = {**outing['place'], 'menu': found.hosted(date.fromisoformat(outing['local_date']), outing)}
+        connection.execute('UPDATE outings SET place=? WHERE id=?', (encode(place), outing['id']))
+        changed += 1
+    return changed
+
+
+def suits(menu: dict, guest: dict) -> bool:
+    """Whether everything on a planned menu is a dish the app knows the user can eat."""
+    names = {name for name in (menu.get('dish'), menu.get('bake'), (menu.get('takeout') or {}).get('dish')) if name}
+    known = {}
+    for path in BANKS.glob('*.json'):
+        found = bank(path.stem)
+        known |= {dish['name']: dish for dish in found['dishes']} | {item['dish']: item for item in found['takeout']}
+    return all(name in known and fits(known[name], guest) for name in names)
+
+
 # --- View and edits ---
 
 def view(connection, timeline_id: str, definition: dict, world, now, timezone: str, show_odds: bool = False) -> dict:
@@ -1075,6 +1177,20 @@ def view(connection, timeline_id: str, definition: dict, world, now, timezone: s
     return result
 
 
+def checked(key: str, value):
+    """One change to their way of eating, as it is kept."""
+    if key == 'diet':
+        require(value in DIETS, 'Pick one of the listed diets.', 422)
+    if key == 'avoids':
+        require(set(value) <= set(AVOIDS), 'Pick from the listed things to avoid.', 422)
+        value = [name for name in AVOIDS if name in value]
+    if key == 'skill':
+        require(value in range(len(SKILLS)), 'Pick one of the listed cooking skills.', 422)
+    if key == 'favorites':
+        value = [name.strip() for name in value if name.strip()][:5]
+    return value
+
+
 def change(connection, timeline_id: str, body: dict, definition: dict, world, now):
     """The user's changes to their way of eating; None for a field puts back the app's own pick."""
     state = ensure(connection, timeline_id, definition, world, now)
@@ -1085,16 +1201,7 @@ def change(connection, timeline_id: str, body: dict, definition: dict, world, no
         if value is None:
             overrides.pop(key, None)
             continue
-        if key == 'diet':
-            require(value in DIETS, 'Pick one of the listed diets.', 422)
-        if key == 'avoids':
-            require(set(value) <= set(AVOIDS), 'Pick from the listed things to avoid.', 422)
-            value = [name for name in AVOIDS if name in value]
-        if key == 'skill':
-            require(value in range(len(SKILLS)), 'Pick one of the listed cooking skills.', 422)
-        if key == 'favorites':
-            value = [name.strip() for name in value if name.strip()][:5]
-        overrides[key] = value
+        overrides[key] = checked(key, value)
     if body.get('reset'):
         overrides = {}
     connection.execute('UPDATE kitchen_state SET overrides=?, updated_at=? WHERE timeline_id=?',

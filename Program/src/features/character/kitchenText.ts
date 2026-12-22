@@ -6,6 +6,7 @@ export const KITCHEN_KEY = ['kitchen']
 
 export const DIET_LABELS: Record<string, string> = {
   omnivore: 'Eats everything', pescatarian: 'Pescatarian', vegetarian: 'Vegetarian', vegan: 'Vegan',
+  carnivore: 'Only animal products',
 }
 
 export const AVOID_LABELS: Record<string, string> = {
