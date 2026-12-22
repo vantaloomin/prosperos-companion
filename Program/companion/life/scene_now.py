@@ -22,8 +22,8 @@ what was said after it counts. Nothing is stored: the scene is worked out from t
 Lupa on the strip, for UNDO after a move, sets `scene_from` on the outing's place, and moves said before it no longer
 count. When the meetup ends, everything goes back to normal.
 
-Story mode (companion/story.py) reads the same moves from the story since the last place picked, one after another:
-places the map knows, and the user's own home ("walks home", "back to my place", `story_place`).
+The Story (companion/story.py) reads its own lines with the same phrases, and rules of its own for who is going and
+where to (companion/life/story_moves.py).
 """
 import json
 import re
@@ -199,18 +199,22 @@ def near(data: dict, start: dict | None, item: dict) -> bool:
     return 'lat' in origin and 'lat' in there and catalog.distance_km(origin, there) <= NEAR_KM
 
 
-def known_place(data: dict | None, words: str, start: dict | None) -> dict | None:
-    """The place the city map knows by these words, near where they were: its whole name said, or every telling word
-    of what was said in its name ('the riverwalk' for Chicago Riverwalk)."""
+def known_places(data: dict | None, words: str, start: dict | None) -> list[dict]:
+    """The places the city map knows by these words, near where they were, shortest name first: the whole name said, or
+    every telling word of what was said in its name ('the riverwalk' for Chicago Riverwalk)."""
     if not data or not words:
-        return None
+        return []
     said = tokens(ARTICLE.sub('', words.lower()))
     telling = said - GENERIC
     found = [item for item in data.get('places', ()) if len(item['name']) >= 4 and (
         re.search(rf"\b{re.escape(item['name'])}\b", words, re.IGNORECASE) or
         telling and telling <= tokens(item['name']))]
-    found = [item for item in found if item['id'] != (start or {}).get('id') and near(data, start, item)]
-    return min(found, key=lambda item: len(item['name'])) if found else None
+    return sorted((item for item in found if item['id'] != (start or {}).get('id') and near(data, start, item)),
+                  key=lambda item: len(item['name']))
+
+
+def known_place(data: dict | None, words: str, start: dict | None) -> dict | None:
+    return next(iter(known_places(data, words, start)), None)
 
 
 def where_to(data, words: str, how: str, phrase: str, start: dict, people: tuple) -> dict | None:
@@ -238,22 +242,16 @@ def where_to(data, words: str, how: str, phrase: str, start: dict, people: tuple
             'label': f"on the way to {name}" if how == 'moves' else f"outside {name}"}
 
 
-def moves_in(sentence: str, data, start: dict, people: tuple, story: tuple | None = None) -> list[dict]:
-    """Each move or arrival a sentence makes, in order. `story` (Story mode: the names of the people the user knows
-    there) reads whose home it is the Story's way, and going home with no "to"."""
+def moves_in(sentence: str, data, start: dict, people: tuple) -> list[dict]:
+    """Each move or arrival a sentence makes, in order."""
     found = []
     for how, pattern in (('moves', bank()['moves']), ('arrivals', bank()['arrivals']), ('moves', TAKING)):
         for match in pattern.finditer(sentence):
             if NOUN_BEFORE.search(sentence[:match.start()]):
                 continue  # "tilts my head back to", "the walk to": a thing, not a move.
-            words = destination(sentence[match.end():])
-            to = where_to(data, words, how, match.group(0), start, people)
-            if story is not None:
-                to = story_home(to, words, sentence, people[0] == 'user', story)
+            to = where_to(data, destination(sentence[match.end():]), how, match.group(0), start, people)
             if to is not None:
                 found.append((match.start(), to))
-    if story is not None:
-        found += homeward(sentence, people[0] == 'user', story)
     return [to for _at, to in sorted(found, key=lambda pair: pair[0])]
 
 
@@ -585,126 +583,3 @@ def back(connection, companion: dict, outing_id: str, now: datetime) -> dict:
     connection.execute('UPDATE outings SET place=? WHERE id=?',
                        (encode({**raw['place'], 'scene_from': found['move']['at']}), outing_id))
     return together.view(connection, companion, now)
-
-
-# --- Story mode ----------------------------------------------------------------------------------------------------
-
-# In the Story the user writes as themself ("I", or about themself: "She walks home") and the narrator calls them "you".
-# A companion's home is a place the story can go (companion/story_homes.py); anyone else's is not.
-HOME_OF = re.compile(rf"\b(?P<who>my|our|your|his|her|their)\s+(?:own\s+)?{HOME_WORDS}\b|\b(?P<own>mine|ours|yours)\b",
-                     re.IGNORECASE)
-# "Sett's place", "Mira's apartment": a home named by whose it is.
-HOME_NAMED = re.compile(rf"\b(?P<name>[A-Z][\w-]+)['’]s\s+(?:own\s+)?{HOME_WORDS}\b")
-FIRST_PERSON = re.compile(r"\b(?:i|i'm|i've|i'd|i'll|me|my|mine|we|us|our)\b", re.IGNORECASE)
-ADVERBS = r"(?:(?:\w+ly|just|then|now|soon|also|only|still|even|all|at last|at once|and|so|both)\s+)*"
-# Who does it, right before the phrase: "she simply | walks home".
-DOER = re.compile(rf"\b(?P<who>i|we|you|he|she|they|the two of you|you two|you both)\s+{ADVERBS}$", re.IGNORECASE)
-# The same doer goes on: "pays the bill and | walks home".
-GOES_ON = re.compile(rf"(?:^|,|\b(?:and|then|before|after))\s*{ADVERBS}$", re.IGNORECASE)
-# Someone else doing it: "I watch Dana | walk home", "tells her to | go home".
-OTHERS_DO = re.compile(r"\b(?:watch|watches|watched|watching|see|sees|saw|seeing|let|lets|letting|tell|tells|told|"
-                       r"telling|ask|asks|asked|asking|send|sends|sent|sending|help|helps|helped|hear|hears|heard|"
-                       r"want|wants|wanted|wait for|waits for|waited for)\s+(?:[\w']+\s+){1,3}$", re.IGNORECASE)
-# Taken there: "Dana walks you home", "he sees me home".
-TAKEN_HOME = re.compile(r"\b(?:walk|walks|walked|walking|take|takes|took|taking|see|sees|saw|seeing|drive|drives|"
-                        r"drove|driving|carry|carries|carried|bring|brings|brought|escort|escorts|escorted|lead|"
-                        r"leads|led)\s+(?P<who>you|me|us)\s+(?:(?:back|safely|all the way)\s+)?home\b", re.IGNORECASE)
-NAME = re.compile(r"\b[A-Z][a-z]+")
-# Not the user: "nobody | is home", "everyone | goes home".
-ANYONE = re.compile(r"\b(?:nobody|no one|no-one|none|everyone|everybody|someone|somebody|anyone|anybody|who|people)\s+"
-                    rf"{ADVERBS}$", re.IGNORECASE)
-
-
-def own_home(words: str, sentence: str, mine: bool) -> bool:
-    """Whether a home these words name is the user's own: "my place" or "our place" in their own line, "her
-    apartment" when they write about themself in the third person (no "I" in it), "your place" in the narrator's."""
-    found = HOME_OF.search(words)
-    who = (found.group('who') or found.group('own')).lower() if found else ''
-    if not mine:
-        return who in ('your', 'yours')
-    return who in ('my', 'mine', 'our', 'ours') or who in ('his', 'her', 'their') and not FIRST_PERSON.search(sentence)
-
-
-def story_home(to: dict | None, words: str, sentence: str, mine: bool, known: tuple) -> dict | None:
-    """Story mode: whose home the words after a move name, when they name one: "Sett's place" is his by name, "my
-    place" the user's, "your place" in the user's line or "his place" in the narrator's a companion's."""
-    named = HOME_NAMED.search(words)
-    if named and named.group('name') in known and (not to or to['kind'] != 'place'):
-        return {'kind': 'theirs', 'name': named.group('name')}
-    if to and to['kind'] != 'place' and HOME_OF.search(words):
-        return {'kind': 'yours' if own_home(words, sentence, mine) else 'theirs'}
-    return to
-
-
-def goes_home(before: str, mine: bool, known: tuple) -> bool:
-    """Whether it is the user who goes home, from the words of the sentence before "walks home". In their own line
-    it is, unless someone else does it: "you", someone they watch or tell, or someone they know who the sentence
-    opens on. In the narrator's it is only "you", said right there or still doing what the sentence opened on."""
-    if OTHERS_DO.search(before) or ANYONE.search(before):
-        return False
-    doer = DOER.search(before)
-    if mine:
-        opens_on = NAME.match(before.lstrip())
-        return not (doer and doer.group('who').lower().startswith('you')) and \
-            not (opens_on and opens_on.group(0) in known)
-    if doer:
-        return doer.group('who').lower() not in ('i', 'we', 'he', 'she', 'they')
-    opening = re.match(rf"\W*{ADVERBS}you\b(?P<rest>.*)$", before, re.IGNORECASE | re.DOTALL)
-    return bool(opening and GOES_ON.search(before) and not NAME.search(opening.group('rest')) and
-                not re.search(r'\b(?:he|she|they)\b', opening.group('rest'), re.IGNORECASE))
-
-
-def homeward(sentence: str, mine: bool, known: tuple) -> list[tuple[int, dict]]:
-    """Story mode: where in a sentence the user goes home with no "to" ("walks home", "gets back home", "Dana walks
-    you home"), as (position, move)."""
-    found = [match.start() for match in bank()['homeward'].finditer(sentence)
-             if not NOUN_BEFORE.search(sentence[:match.start()]) and goes_home(sentence[:match.start()], mine, known)]
-    found += [match.start() for match in TAKEN_HOME.finditer(sentence) if (match.group('who').lower() == 'you') != mine]
-    return [(at, {'kind': 'yours'}) for at in found]
-
-
-# A line that says they part: whoever was with the user does not come along when it walks them somewhere.
-PARTING = re.compile(r"\b(?:(?i:goodbye|good-bye|bye|farewell|good ?night|alone|by (?:my|her|him|them)sel(?:f|ves)|"
-                     r"on (?:my|her|his|their) own|take my leave|takes (?:her|his|their) leave|excuse myself|"
-                     r"excuses (?:her|him|them)sel(?:f|ves)|part ways|parts ways|see you (?:later|tomorrow|soon|around))|"
-                     r"(?i:leave|leaves|leaving) (?:(?i:her|him|them)|[A-Z][a-z]+)(?: (?:behind|there|to it))?)\b")
-TOGETHER = re.compile(r"\b(?:we|us|together|both|come with|comes with|coming with|with (?:me|her|him|them|you))\b",
-                      re.IGNORECASE)
-
-
-def parts(text: str) -> bool:
-    """Story mode: whether the user's line says they go on without whoever is with them ("I say goodnight and walk
-    home"). A companion they are talking with comes along otherwise, as they stay through a lull."""
-    return bool(PARTING.search(text or '')) and not TOGETHER.search(SPEECH.sub(' ', text or ''))
-
-
-def story_place(data: dict, place: dict, rows: list[dict], home: dict | None = None, known: tuple = (),
-                theirs: dict | None = None) -> dict:
-    """Story mode: the place the story's own lines have moved to since the last place was picked, or `place`. Each
-    move starts from where the one before it ended, so the story can walk somewhere and back. `home` is the user's
-    own home as a place, when it is in this city; `known` the first names of the people they know; `theirs` the
-    companions' homes by first name, '' for the one who is with the user (companion/story_homes.py)."""
-    if not ACTIVE:
-        return place
-    since = max((index for index, row in enumerate(rows) if row['role'] == 'scene'), default=-1)
-    for row in rows[since + 1:]:
-        if row['role'] not in ('user', 'narrator') or row.get('status', 'complete') != 'complete':
-            continue
-        people = ('user' if row['role'] == 'user' else 'companion', ('they',))
-        for sentence in clauses(row['text'], True):
-            start = {'id': place['id'], 'name': place['name'], 'neighborhood': place['neighborhood']}
-            for to in moves_in(sentence, data, start, people, known):
-                place = story_arrival(to, place, home, theirs or {})
-    return place
-
-
-def story_arrival(to: dict, place: dict, home: dict | None, theirs: dict) -> dict:
-    """Where a move in the Story's lines ends: a place the city has, the user's home, a companion's, or where they
-    were (somewhere the story cannot go)."""
-    if to['kind'] == 'place':
-        return to['item']
-    if to['kind'] == 'yours':
-        return home or place
-    if to['kind'] == 'theirs':
-        return theirs.get(to.get('name', '')) or place
-    return place

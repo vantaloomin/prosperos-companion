@@ -505,6 +505,8 @@ ADDED_COLUMNS = (
     ('story_messages', 'private_for', 'TEXT'),
     # A reply the service stopped at the reply limit, trimmed to its last full sentence (companion/story_cut.py).
     ('story_messages', 'cut', 'INTEGER NOT NULL DEFAULT 0'),
+    # The last line that moves the story nowhere, once the user said they stay (companion/story_walk.py `stay`).
+    ('story_scene', 'read_from', 'INTEGER NOT NULL DEFAULT 0'),
     # Deeper moods (companion/moods.py, Settings > Realism > In chat > Their moods): 0 off (always even), 1 light (mild
     # moods that clear overnight, as before 1.6), 2 true to life (big things linger, and a background mood with a
     # cause), 3 deeply felt. `since` on a mood is the local day a lingering one began; NULL clears overnight.

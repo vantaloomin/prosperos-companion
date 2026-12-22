@@ -7,7 +7,7 @@ life together (companion/story_visits.py): their chat is told of it and it leave
 The app decides the scene from the city data and the townsfolk rules: the place, the local time and
 weather, and who is there at that hour, the same people the companion's world has. The narrator model
 only voices it. Moving somewhere else is the user's choice, not the model's: in the place picker, or by what they
-write ("I walk over to the market", "She walks home"), read by rules (companion/life/scene_now.py). The user's own
+write ("I walk over to the market", "She walks home"), read by rules (companion/story_walk.py). The user's own
 home is a place the story can be at (`HOME`), in the city they live in.
 
 When the story is where a companion is at that hour, they are in the scene and speak for themselves: the
@@ -38,12 +38,13 @@ from companion import (
     story_pursuit,
     story_secrets,
     story_visits,
+    story_walk,
 )
 from companion.characters import current
 from companion.clock import zone
 from companion.database import identifier, many, one, optional
 from companion.errors import DomainError, require
-from companion.life import agenda, ages, encounters, network, scene_now, where
+from companion.life import agenda, ages, encounters, network, where
 from companion.memory.budget import counting, token_estimate
 from companion.memory.context import NOTE_CLOSE, NOTE_OPEN
 from companion.providers.chat import INCOMPLETE
@@ -66,7 +67,6 @@ from companion.world import (
 JOB = 'story'
 DEFAULT_CITY = 'baltimore'
 HISTORY_LIMIT = 200
-MOVES_READ = 60  # The latest story lines read for a move (companion/life/scene_now.py).
 # The least room the narrator's turns get, in tokens, however small the context.
 STORY_FLOOR = 500
 # The kinds a story starts at when nothing else is chosen: somewhere people sit and talk.
@@ -182,29 +182,11 @@ def scene_row(connection) -> dict:
     return {'city_id': data['id'], 'place_id': opening_place(data)['id']}
 
 
-def walked(connection, data: dict, place: dict) -> dict:
-    """Where the story's own lines have taken them since the place was picked (companion/life/scene_now.py): to a
-    place the city has, or home. The people they know by name are not the user when a line opens on one."""
-    names = tuple(row['name'].split()[0] for row in story_people.known(connection).values() if row['name']) + \
-        tuple(companion['version']['definition']['name'].split()[0] for companion, _main in story_cast.everyone(connection))
-    return scene_now.story_place(data, place, messages(connection, MOVES_READ), home_place(connection, data), names,
-                                 theirs(connection, data))
-
-
-def theirs(connection, data: dict) -> dict:
-    """The companions' homes a line can walk the story to (companion/story_homes.py), by first name; '' is "your
-    place" or "his place" with no name: the home of the one companion who is with the user."""
-    homes = {home['host_name']: home for home in story_homes.everyones(connection, data)}
-    cast = many(connection, 'SELECT companion_id FROM story_cast')
-    with_them = [home for home in homes.values() if len(cast) == 1 and home['host'] == cast[0]['companion_id']]
-    return homes | ({'': with_them[0]} if with_them else {})
-
-
 def place_now(connection) -> tuple[str, dict]:
     """(city id, place) the story is at right now, for the map's pin."""
     row = scene_row(connection)
     data = city_data(connection, row['city_id'])
-    return row['city_id'], walked(connection, data, place_of(connection, data, row['place_id']))
+    return row['city_id'], story_walk.walked(connection, data, place_of(connection, data, row['place_id']))
 
 
 def local_moment(data: dict, now: datetime) -> datetime:
@@ -233,8 +215,8 @@ def present(connection, data: dict, place_id: str, moment: datetime) -> list[dic
 def scene(connection, now: datetime) -> dict:
     row = scene_row(connection)
     data = city_data(connection, row['city_id'])
-    # Where the story's own lines have walked them since the place was picked (companion/life/scene_now.py).
-    place = walked(connection, data, place_of(connection, data, row['place_id']))
+    # Where the story's own lines have walked them since the place was picked (companion/story_walk.py).
+    place = story_walk.walked(connection, data, place_of(connection, data, row['place_id']))
     place = inside.with_edits(place, inside.edited(connection, data['id']))
     moment = local_moment(data, now)
     weather = generators.conditions(data, moment.date(), skies.level_of(connection))
@@ -401,7 +383,11 @@ def story(database) -> dict:
         view = scene(connection, database.clock.now())
         # Each line with its chapter and the time on its city's clock (companion/story_chapters.py).
         # Who comes along when the user goes somewhere else (companion/story_partings.py), for "Go somewhere else".
-        shown = scene_view(view) | {'with_you': story_partings.with_you(connection, view)}
+        staying = story_walk.staying(connection, view['data'])
+        shown = scene_view(view) | {
+            'with_you': story_partings.with_you(connection, view),
+            # Where the user can still stay when the latest lines took the story on (companion/story_walk.py).
+            'stay': {key: staying[key] for key in ('line', 'name', 'home')} if staying else None}
         together = {item['id'] for item in shown['with_you']}
         return {'scene': shown, **story_chapters.dated(connection, messages(connection), view),
                 'people': people(connection, view),
@@ -535,8 +521,8 @@ def move(database, city_id: str, place_id: str | None, coming: list[str] | None 
         place = place_of(connection, data, place_id) if place_id else opening_place(data)
         require(place is not None, 'No such place in this city.', 404)
         row = scene_row(connection)
-        # Picking the place the story walked them away from takes them back there (companion/life/scene_now.py).
-        away = row['city_id'] == data['id'] and walked(
+        # Picking the place the story walked them away from takes them back there (companion/story_walk.py).
+        away = row['city_id'] == data['id'] and story_walk.walked(
             connection, data, place_of(connection, data, row['place_id']))['id'] != place['id']
         if row != {'city_id': data['id'], 'place_id': place['id']} or away:
             go(connection, database, row, data, place, coming, played)
@@ -552,10 +538,7 @@ def go(connection, database, row: dict, data: dict, place: dict, coming: list[st
             speaker=item['id'], name=item['name'])
         if not played:
             story_plans.end(connection, item['id'], now)
-    connection.execute(
-        'INSERT INTO story_scene (id, city_id, place_id, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO '
-        'UPDATE SET city_id=excluded.city_id, place_id=excluded.place_id, updated_at=excluded.updated_at',
-        (data['id'], place['id'], stamped))
+    story_walk.settle(connection, data['id'], place['id'], stamped)
     where = {'city_id': data['id'], 'place_id': place['id']}
     arrived = add(connection, stamped, 'scene', arrival(data, place, bring), where)
     story_visits.close_all(connection, now)  # Their time together at the last place ends here.
@@ -605,12 +588,21 @@ def head_home(database) -> dict:
     return story(database)
 
 
+def stay(database) -> dict:
+    """The user stays where they were before the latest lines took the story on (companion/story_walk.py)."""
+    with database.connect(write=True) as connection:
+        story_walk.stay(connection, add, database.clock.now())
+    return story(database)
+
+
 def clear(database) -> dict:
     """Clear the pages: the written lines go and nothing else does. The people met still know the user, whoever said
     yes still has, and the scene stays where it is: they are the world's, not the page's."""
     with database.connect(write=True) as connection:
         # Time spent with a companion still happened (companion/story_visits.py): it is settled before the lines go.
         story_visits.close_all(connection, database.clock.now())
+        city_id, place = place_now(connection)  # Where the lines had walked to, which goes with them otherwise.
+        story_walk.settle(connection, city_id, place['id'], database.now())
         connection.execute('DELETE FROM story_messages')
         connection.execute('DELETE FROM story_chapters')
         connection.execute('DELETE FROM story_parted')
@@ -842,6 +834,7 @@ async def answer(state, user: dict) -> list[dict]:
         # whoever that leaves behind is not there to answer (a tester's companion, left at their own home, answered
         # the user's arrival at hers, 1.6.1).
         left_behind(connection, view, user, state.database.clock.now())
+        story_walk.mark(connection, add, user, state.database.clock.now())  # Where this took the story, if anywhere.
         cast = {row['companion_id'] for row in many(connection, 'SELECT companion_id FROM story_cast')}
         done = {row['speaker'] for row in replies(connection, user)}
         newest = optional(connection, "SELECT id FROM story_messages WHERE role='user' ORDER BY seq DESC LIMIT 1")
@@ -946,6 +939,7 @@ def choose(database, version: int) -> dict:
         require(user is not None and 0 <= version < len(story_again.tellings(user)[0]), story_again.NO_VERSION, 409)
         require(story_again.at_the_end(connection, user), story_again.MOVED_ON, 409)
         story_again.choose(connection, user, version, database.now())
+        story_walk.mark(connection, add, user, database.clock.now())
     return story(database)
 
 
@@ -972,6 +966,7 @@ async def edit_line(state, message_id: str, text: str) -> dict:
         view = scene(connection, database.clock.now())
         story_again.take_back(connection, user, database.now())
         user = story_again.reword(connection, user, text, view, database.clock.now(), database.now())
+        story_walk.said_anew(connection, user)
     return exchange(user, await answer(state, user))
 
 
@@ -984,4 +979,7 @@ def edit_reply(database, message_id: str, text: str) -> dict:
         view = scene(connection, database.clock.now())
         known = [(person, sheet) for person, sheet, _data in met(connection, view)]
         changed = story_again.reword_reply(connection, row, text.strip(), view, known, database.now())
+        user = story_again.latest(connection)
+        if user and row['reply_to'] == user['id'] and story_again.at_the_end(connection, user):
+            story_walk.mark(connection, add, user, database.clock.now())
     return {'message': story_again.shown(changed)}
