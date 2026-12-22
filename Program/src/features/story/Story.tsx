@@ -10,8 +10,9 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, leavePlan, momentRequest, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
-import { StoryPeople } from './StoryPeople'
+import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, leavePlan, momentRequest, numbered, openingAction, openingPlace, openingText, placeChoice, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, usuallyText, whereText, writingText, stayLabel } from './storyText'
+import { PeopleToFind, StoryPeople } from './StoryPeople'
+import { useStoryAround } from './useStoryAround'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
 import { ChapterHeading, LineTime, NextChapter, StoryFooter } from './StoryChapters'
@@ -143,6 +144,7 @@ export function Story({ go }: { go: (view: View) => void }) {
         <StoryPeople people={story.data.people} companions={story.data.companions} city={story.data.scene.city.name} canSwitch={story.data.can_switch} go={go}
           onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy}
           onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
+        <PeopleToFind count={story.data.to_find} busy={busy} onFind={(key) => void run(null, () => find(key))} />
       </header>
       {!story.data.ready && <div className="story-notice"><Notice action={<button type="button" className="text-button" onClick={() => go('settings/models')}>Open Models</button>}>
         Add a text model in Settings &gt; Models to tell the story.</Notice></div>}
@@ -150,6 +152,7 @@ export function Story({ go }: { go: (view: View) => void }) {
       <StoryLog messages={story.data.messages} pending={pending} companions={story.data.scene.companions} lookFor={lookFor}
         chapters={story.data.chapters} next={pending ? null : story.data.next_chapter} onUndo={() => void chapter('DELETE')}
         people={story.data.people} onStartOver={startOver}
+        stay={pending ? null : story.data.scene.stay} onStay={() => void run(null, () => api<StoryData>('/story/stay', {}).then(update))}
         onScrolled={onScrolled} busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onMoment={keep} onModels={() => go('settings/models')} />
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
       <Strangers people={story.data.forgotten} busy={busy} onUndo={() => void startOver()} />
@@ -201,6 +204,7 @@ function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
       <p className="subtle">{sceneTime(scene.local_time)}{scene.weather ? ` · ${scene.weather}` : ''}</p>
       {!!scene.place.spots?.length && <p className="subtle">{spotsText(scene.place.spots)}</p>}
       <p>{aroundText(scene.around, scene.place.home, scene.place.host_name)}</p>
+      <UsuallyHere key={scene.place.id} usually={scene.usually} />
       {scene.plan && <p className="story-plan">{planText(scene.plan)}</p>}
       {scene.plan?.storyline && <p>Part of a storyline.</p>}
       {moving ? <GoElsewhere scene={scene} onDone={() => setMoving(false)} onMove={onMove} />
@@ -211,6 +215,20 @@ function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
         </div>}
     </div>
   )
+}
+
+const USUALLY_SHOWN = 2
+
+/** When the well-known people who come here are usually here, for the ones who are not here now: two of them, and
+ * the rest at a press (Iris, 2026-12-22). */
+function UsuallyHere({ usually }: { usually: StoryScene['usually'] }) {
+  const [all, setAll] = useState(false)
+  const lines = usuallyText(usually)
+  const more = all ? 0 : lines.length - USUALLY_SHOWN
+  return (<>
+    {(more > 0 ? lines.slice(0, USUALLY_SHOWN) : lines).map((line) => <p key={line} className="subtle">{line}</p>)}
+    {more > 0 && <p className="subtle">{more} more usually {more === 1 ? 'comes' : 'come'} here · <button type="button" className="text-button inline" onClick={() => setAll(true)}>Show</button></p>}
+  </>)
 }
 
 type MoveTo = { city_id: string; place_id?: string; coming?: string[] }
@@ -225,7 +243,6 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
   const [place, setPlace] = useState(scene.place.id)
   const [changed, setChanged] = useState<Record<string, boolean>>({})
   const home = goHome(scene)
-  const here = homeChoice(scene)
   const along = comingAlong(scene.with_you, changed)
   const stays = staysText(scene.with_you)
   const theirs = along.filter((item) => item.ticked && item.home)
@@ -247,21 +264,31 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
           <CityOptions cities={cities.data ?? [scene.city]} />
         </select>
       </label>
-      <label>Place
-        <select value={place} onChange={(event) => setPlace(event.target.value)}>
-          {here && <option value={here.id}>{here.name}</option>}
-          {!!scene.homes?.length && <optgroup label="Homes">
-            {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
-          </optgroup>}
-          {placeGroups(scene.places).map(([hood, places]) => (
-            <optgroup key={hood} label={hood}>
-              {places.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}
-            </optgroup>))}
-        </select>
-      </label>
+      <PlacePicker scene={scene} place={place} onPick={setPlace} />
       <button type="button" className="button primary" onClick={() => go({ city_id: scene.city.id, place_id: place })}>Go</button>
       <button type="button" className="text-button" onClick={onDone}>Stay here</button>
     </div>
+  )
+}
+
+/** Every place in the city, with who is there now (companion/story_around.py): nobody has to go everywhere to find
+ * someone. */
+function PlacePicker({ scene, place, onPick }: { scene: StoryScene; place: string; onPick: (place: string) => void }) {
+  const around = useStoryAround().data?.places
+  const here = homeChoice(scene)
+  return (
+    <label>Place
+      <select value={place} onChange={(event) => onPick(event.target.value)}>
+        {here && <option value={here.id}>{here.name}</option>}
+        {!!scene.homes?.length && <optgroup label="Homes">
+          {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
+        </optgroup>}
+        {placeGroups(scene.places).map(([hood, places]) => (
+          <optgroup key={hood} label={hood}>
+            {places.map((item) => <option key={item.id} value={item.id}>{placeChoice(item, around?.[item.id])}</option>)}
+          </optgroup>))}
+      </select>
+    </label>
   )
 }
 
@@ -276,11 +303,13 @@ interface LogProps {
   busy: boolean; onAgain: (line: StoryMessage) => void; onPage: (version: number) => void; onEdit: (line: StoryMessage) => void
   /** Keeps a reply as a shared moment, for the replies that can be (storyText.ts `momentRequest`). */
   onMoment: Keep
+  /** Taking back where the latest lines took the story (storyText.ts `stayLabel`). */
+  stay: StoryScene['stay']; onStay: () => void
   /** Opens Settings > Models, where "Longest reply" is, from the note on a reply that was cut short. */
   onModels: () => void
 }
 
-function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, people, onStartOver, onScrolled, busy, onAgain, onPage, onEdit, onMoment, onModels }: LogProps) {
+function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUndo, people, onStartOver, onScrolled, busy, onAgain, onPage, onEdit, onMoment, stay, onStay, onModels }: LogProps) {
   const end = useRef<HTMLDivElement>(null)
   const line = busy ? null : latestLine(messages)
   // Again once the replies are all in: Another reply and Edit your line show under them then. And when another
@@ -289,7 +318,7 @@ function StoryLog({ messages, pending, companions, lookFor, chapters, next, onUn
   usePagedScroll(end, line)
   return (
     <div className="story-log" aria-live="polite" onScroll={(event) => onScrolled(event.currentTarget.scrollTop, event.currentTarget.scrollHeight - event.currentTarget.clientHeight)}>
-      <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} onMoment={onMoment} />
+      <StoryLines messages={messages} chapters={chapters} headed={numbered(chapters, next)} lookFor={lookFor} onEdit={onEdit} onMoment={onMoment} stay={busy ? null : stay} onStay={onStay} />
       {line && <LatestActions messages={messages} line={line} onAgain={onAgain} onPage={onPage} onEdit={onEdit} onModels={onModels} />}
       {next && <NextChapter chapter={next} people={people} onUndo={onUndo} onStartOver={onStartOver} />}
       {pending && <Writing messages={messages} pending={pending} companions={companions} />}
@@ -347,40 +376,42 @@ function EditLine({ line, onClose, onSave }: { line: StoryMessage; onClose: () =
   const changed = !!text.trim() && text.trim() !== line.text
   const words = editWords(line)
   return (
-    <ConfirmDialog title={words.title} onClose={onClose} actions={<>
+    <ConfirmDialog wide title={words.title} onClose={onClose} actions={<>
       <button type="button" className="button" onClick={onClose}>Cancel</button>
       <button type="button" className="button primary" disabled={!changed} onClick={() => onSave(text.trim())}>Save</button>
     </>}>
-      <TextArea label={words.label} labelHidden value={text} onChange={setText} rows={line.role === 'user' ? 4 : 10} maxLength={40000} hint={words.hint} />
+      <TextArea label={words.label} labelHidden value={text} onChange={setText} rows={line.role === 'user' ? 6 : 14} maxLength={40000} hint={words.hint} />
     </ConfirmDialog>
   )
 }
 
 /** The lines in their chapters: a chapter's heading stands above its first line (companion/story_chapters.py),
  * once the story has more than one (`headed`). */
-function StoryLines({ messages, chapters, headed, lookFor, onEdit, onMoment }: Pick<LogProps, 'messages' | 'chapters' | 'lookFor' | 'onEdit' | 'onMoment'> & { headed: boolean }) {
+function StoryLines({ messages, chapters, headed, lookFor, stay, onStay, ...rest }: Pick<LogProps, 'messages' | 'chapters' | 'lookFor' | 'onEdit' | 'onMoment' | 'stay' | 'onStay'> & { headed: boolean }) {
   return <>{messages.map((message, index) => {
     const chapter = chapters.find((item) => item.number === message.chapter)
     return <Fragment key={message.id}>
       {headed && chapter && messages[index - 1]?.chapter !== message.chapter && <ChapterHeading chapter={chapter} />}
-      <StoryLine message={message} began={chapter?.local_time} look={message.speaker ? lookFor(message.speaker) : undefined} onEdit={onEdit} onMoment={onMoment} />
+      {message.role === 'scene' || message.role === 'cast'
+        ? <MoveLine message={message} time={<LineTime at={message.local_time} began={chapter?.local_time} />} stay={stayLabel(message, stay)} onStay={onStay} />
+        : <StoryLine message={message} began={chapter?.local_time} look={message.speaker ? lookFor(message.speaker) : undefined} {...rest} />}
     </Fragment>
   })}</>
 }
 
 /** One of the app's own lines: an arrival, or who came and went. When a companion leaves, the line offers their
- * chat: the two of them are apart again. */
-function MoveLine({ message, time }: { message: StoryMessage; time: ReactNode }) {
+ * chat: the two of them are apart again. When what was just written took the user somewhere, the line offers the way
+ * back to where they were, for when they did not mean to go (`stay`). */
+function MoveLine({ message, time, stay, onStay }: { message: StoryMessage; time: ReactNode; stay: string | null; onStay: () => void }) {
   const words = useEraWords()
   const gone = goneFrom(message)
   // The last word keeps the time beside it, so "· 12:09 PM" never sits on a line by itself (Iris, PR #690).
   const at = message.text.lastIndexOf(' ')
-  return <p className="story-move">{message.text.slice(0, at + 1)}<span className="story-keep">{message.text.slice(at + 1)} {time}</span>{gone && <> · <a className="text-button inline" href={`#chat/${gone}`}>{say(words, 'message_to', message.name ?? '')}</a></>}</p>
+  return <p className="story-move">{message.text.slice(0, at + 1)}<span className="story-keep">{message.text.slice(at + 1)} {time}</span>{gone && <> · <a className="text-button inline" href={`#chat/${gone}`}>{say(words, 'message_to', message.name ?? '')}</a></>}{stay && <> · <button type="button" className="text-button inline" onClick={onStay}>{stay}</button></>}</p>
 }
 
 function StoryLine({ message, began, look, onEdit, onMoment }: { message: StoryMessage; began?: string; look?: CSSProperties; onEdit: (line: StoryMessage) => void; onMoment: Keep }) {
   const time = <LineTime at={message.local_time} began={began} />
-  if (message.role === 'scene' || message.role === 'cast') return <MoveLine message={message} time={time} />
   if (message.hidden) return null
   if (message.role === 'user') return <><div className="story-mine"><p className="story-user">{message.text}</p>{time}</div>{message.crisis_help && <CrisisNote />}</>
   if (message.status === 'failed') return <Notice tone="error">{message.role === 'companion' ? `${message.name} could not answer` : 'The narrator could not go on'}: {message.error}</Notice>

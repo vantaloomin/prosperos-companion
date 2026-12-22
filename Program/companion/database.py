@@ -505,6 +505,8 @@ ADDED_COLUMNS = (
     ('story_messages', 'private_for', 'TEXT'),
     # A reply the service stopped at the reply limit, trimmed to its last full sentence (companion/story_cut.py).
     ('story_messages', 'cut', 'INTEGER NOT NULL DEFAULT 0'),
+    # The last line that moves the story nowhere, once the user said they stay (companion/story_walk.py `stay`).
+    ('story_scene', 'read_from', 'INTEGER NOT NULL DEFAULT 0'),
     # Deeper moods (companion/moods.py, Settings > Realism > In chat > Their moods): 0 off (always even), 1 light (mild
     # moods that clear overnight, as before 1.6), 2 true to life (big things linger, and a background mood with a
     # cause), 3 deeply felt. `since` on a mood is the local day a lingering one began; NULL clears overnight.
@@ -519,6 +521,14 @@ ADDED_COLUMNS = (
     # It doesn't always work (companion/story_attempts.py, Settings > Realism): how hard the world is on what the user
     # tries in the Story, 0 off (the narrator decides, as before 1.6), 1 forgiving, 2 true to life, 3 hard.
     ('life_settings', 'story_odds', 'INTEGER NOT NULL DEFAULT 2 CHECK (story_odds BETWEEN 0 AND 3)'),
+    # Whether the story's pages were read for people met before 1.6.4 kept them (companion/story_family.py).
+    ('story_scene', 'looked_back', 'INTEGER NOT NULL DEFAULT 0 CHECK (looked_back IN (0, 1))'),
+    # What the user eats, picked on the Persona page (companion/life/your_food.py): '' for the diet, and '' or a JSON
+    # list for what they avoid; '' is read from their own words.
+    ('persona', 'diet', "TEXT NOT NULL DEFAULT ''"),
+    ('persona', 'avoids', "TEXT NOT NULL DEFAULT ''"),
+    # Whether the user and this companion only see each other (companion/life/steps.py): NULL while the app decides.
+    ('step_settings', 'only_us', 'INTEGER CHECK (only_us IN (0, 1))'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

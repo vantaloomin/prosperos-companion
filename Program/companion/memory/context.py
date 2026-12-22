@@ -88,6 +88,7 @@ from companion.life import (
     wedding,
     where,
     work,
+    your_food,
 )
 from companion.life import mood as moods
 from companion.life.feed import linked_post
@@ -126,6 +127,8 @@ RECALL_LIMIT = 8
 RECENT_EVENTS = 5
 # Blocks that are the companion's job or classes, for "your next shift" in the Time section.
 WORKING = {'work', 'study'}
+# Bedtime this close is told in the chat's "Right now" line.
+BEDTIME_NEAR = timedelta(minutes=30)
 RECALLED_LAYERS = {'shared_experience', 'relationship', 'companion_life', 'plan'}
 # Experiences that can bring a related one along (M11): a link is a retrieval aid, never an identity.
 LINKED_LAYERS = {'shared_experience', 'relationship'}
@@ -436,7 +439,8 @@ NO_PHOTO = ('- No picture goes with this reply: it could not be sent right now. 
 NOT_ROMANTIC = 'The relationship is not romantic: never express jealousy or possessiveness as romantic exclusivity.'
 
 
-def persona_text(connection, today: date | None = None, definition: dict | None = None) -> str | None:
+def persona_text(connection, today: date | None = None, definition: dict | None = None,
+                 companion: dict | None = None) -> str | None:
     """The user's persona in this world (companion/worlds.py): only what they filled in, never a placeholder. A
     long-lived kind's age comes with their kind and their age in human terms (companion/life/ages.py)."""
     row = connection.execute('SELECT * FROM persona WHERE id=1').fetchone()
@@ -448,6 +452,7 @@ def persona_text(connection, today: date | None = None, definition: dict | None 
              # Where they live in this world (companion/life/where.py): the app's pick until they change it.
              f'Lives in: {home}' if (home := where.home_text(connection)) else '', row['about'].strip()]
     # The user's own pets, as they wrote them, and how each is today (companion/life/pets.py).
+    parts.append(your_food.line(connection, companion, app_now()))
     if found := pets.persona_lines(connection, today or app_now().date()):
         parts.append('Pets: ' + '; '.join(found))
     return '\n'.join(f'- {part}' for part in parts if part) or None
@@ -627,6 +632,25 @@ def block_name(block: dict) -> str:
     return f'{label} (work shift)' if block['kind'] == 'work' else label
 
 
+def right_now_text(connection, companion, ahead: list, now: datetime, tz) -> str:
+    """What they are in right now and until when. Bedtime within BEDTIME_NEAR is named, and so is being up past it
+    (companion/life/waking.py): without this they chatted at 01:29 with no idea they went to bed at 01:30 (Dove,
+    2026-12-21). Only the fact, no advice: told to say goodnight too, they ended the talk in 47 of 64 late texts, not
+    21 (wording test 2026-12-22, docs/prompts.md)."""
+    bedtime = next((starts_at for block, starts_at, ends_at in ahead if block['kind'] == 'sleep' and ends_at > now), None)
+    block, until = next(((block, ends_at) for block, starts_at, ends_at in ahead if starts_at <= now < ends_at),
+                        (None, bedtime))
+    if block and block['kind'] == 'sleep' and waking.still_up(connection, companion, now):
+        return (f'Right now you are: still up past your bedtime ({clock_time(bedtime, tz)}), because the two of you are '
+                'talking.')
+    to_bed = bedtime and until == bedtime and now < bedtime <= now + BEDTIME_NEAR
+    if not block:
+        return f"Right now you are: free{f', until you go to bed at {clock_time(bedtime, tz)}' if to_bed else ''}."
+    # Out together, where the chat has taken them since (companion/life/scene_now.py).
+    name = scene_now.right_now(connection, companion, now) or block_name(block)
+    return f"Right now you are: {name}, until {'you go to bed at ' if to_bed else ''}{clock_time(until, tz)}."
+
+
 def day_text(connection, companion, now: datetime) -> str:
     """What the companion's own day holds: today's blocks, what they are in right now and their next shift, so
     a reply never claims a shift on a day off ("just got home from the ER" at 10 AM on a day off) or the reverse."""
@@ -653,15 +677,10 @@ def day_text(connection, companion, now: datetime) -> str:
     lines = [f"Your day today: {'; '.join(parts) or 'nothing planned'}. Time between these is free."]
     if working and not any(start <= starts_at < end for _block, starts_at, _ends_at in working):
         lines.append('You have no work or classes today.')
-    now_block = next(((block, ends_at) for block, starts_at, ends_at in ahead if starts_at <= now < ends_at), None)
-    if now_block:
-        # Out together, where the chat has taken them since (companion/life/scene_now.py).
-        moved = scene_now.right_now(connection, companion, now)
-        lines.append(f'Right now you are: {moved or block_name(now_block[0])}, until {clock_time(now_block[1], tz)}.')
-    else:
-        lines.append('Right now you are: free.')
+    lines.append(right_now_text(connection, companion, ahead, now, tz))
+    now_block = next((block for block, starts_at, ends_at in ahead if starts_at <= now < ends_at), None)
     following = next(((block, starts_at, ends_at) for block, starts_at, ends_at in working if starts_at > now), None)
-    if following and not (now_block and now_block[0]['kind'] in WORKING):
+    if following and not (now_block and now_block['kind'] in WORKING):
         block, starts_at, ends_at = following
         lines.append(f"Your next {'shift' if block['kind'] == 'work' else 'class'}: "
                      f"{starts_at.astimezone(tz).strftime('%A %d %B')}, {clock_time(starts_at, tz)}-"
@@ -1208,7 +1227,7 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     today = now.astimezone(zone(version['timezone'])).date().isoformat()
     for part in required_parts(connection, companion, now, (groups['boundaries'], recent), group, extra['adult']):
         packet.require(*part)
-    if who := persona_text(connection, date.fromisoformat(today), version['definition']):
+    if who := persona_text(connection, date.fromisoformat(today), version['definition'], companion):
         packet.offer('persona', 'persona', who)
     if today := day_text(connection, companion, now):
         packet.offer('time', 'day', today)

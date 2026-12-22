@@ -125,6 +125,71 @@ def test_a_pit_boss_the_city_has_no_career_for_runs_fight_projects():
         assert len(work.projects('service', era, frozenset({'ring'}), month=10)) >= work.MIN_OPTIONS, era
 
 
+def test_a_job_the_user_wrote_in_is_read_for_its_kind_of_work():
+    """A "Pitt Boss" of the fighting pits was handed a clerk's work: a copy of the castle's charter (Dove, 2026-12-21)."""
+    city = {**catalog.city('camelot'), 'id': 'ionia'}
+    boss = {'name': 'Sett', 'identity': 'A formidable pit fighter who owns the most prominent fighting venue in town.',
+            'money': {'career': 'own', 'job': 'Pitt Boss', 'pay': 1000.0}}
+    career = work.job_of(boss, city)
+    assert (career['id'], career['name'], work.kind_of(career)) == ('own', 'Pitt Boss', 'service')
+    assert work.trades_of(career) == {'ring'}
+    # Nothing in the words: office work, as before. A career its words name keeps that career's kind.
+    assert work.kind_of(work.job_of({**boss, 'identity': 'Quiet and tidy.'}, city)) == 'office'
+    baker = work.job_of({**boss, 'money': {'career': 'own', 'job': 'Teacher'}}, catalog.city('baltimore'))
+    assert work.trades_of(baker) != {'ring'}
+
+
+def test_a_deadline_or_an_inbox_is_posted_only_where_it_fits():
+    modern, old = catalog.city('baltimore'), catalog.city('camelot')
+    assert set(work.slammed_posts(modern, True)) == set(work.SLAMMED_POSTS)
+    assert work.DEADLINE_POST not in work.slammed_posts(modern, False)
+    assert work.slammed_posts(old, False) == ('Long day. Longer week.',)
+
+
+def test_no_late_night_after_a_side_task(client, nell):
+    """A slammed week never keeps them late after three hours of bookkeeping, and one planned before comes off."""
+    reconcile(client)
+    count = {'key': 'books', 'label': 'Counting the take', 'kind': 'work', 'start': '10:30', 'end': '13:30', 'days': [5]}
+    make_slammed(client, nell)
+    with connect(client) as connection:
+        companion = require_current(connection)
+        now = client.app.state.database.clock.now()
+        today = work.local_today(companion, now)
+        saturday = work.monday_of(today) + timedelta(days=5)
+        definition = companion['version']['definition']
+        definition['schedule'] = [*definition['schedule'], count]
+        assert composer.side_task(definition, count)
+        admin.add(connection, companion, key=f'work:late:{work.monday_of(today).isoformat()}:9', source='work',
+                  kind='late-night', title=work.LATE_TITLE, done='stayed late at work', day=saturday, at='14:00',
+                  minutes=90, fixed=True, deadline=saturday, out=False, now=now)
+        work.plan_late_nights(connection, companion, work.state(connection, companion['active_timeline_id']), today, 2,
+                              now)
+        kept = [row['local_date'] for row in connection.execute(
+            "SELECT local_date FROM life_admin WHERE source='work' AND status='planned'")]
+    assert kept and all(date.fromisoformat(day).weekday() < 5 for day in kept)
+
+
+def test_a_day_ahead_written_around_a_replaced_project_is_written_again(client, nell):
+    from companion.life import agenda
+    reconcile(client)
+    with connect(client) as connection:
+        companion = require_current(connection)
+        now, timeline_id = client.app.state.database.clock.now(), companion['active_timeline_id']
+        found = work.state(connection, timeline_id)
+        old, day = found['project']['title'], work.local_today(companion, now) + timedelta(days=1)
+        assert not work.names_replaced(connection, companion, f'Nell worked on {old}.', day)
+        row = connection.execute("SELECT id FROM life_agenda WHERE timeline_id=? AND subject='companion' AND starts_at>? "
+                                 "AND json_extract(block, '$.kind')='work' AND entry IS NOT NULL ORDER BY starts_at",
+                                 (timeline_id, now.isoformat())).fetchone()
+        connection.execute("UPDATE life_agenda SET entry=json_set(entry, '$.summary', ?, '$.activity', 'steady-shift', "
+                           "'$.composer_version', ?) WHERE id=?",
+                           (f'Nell worked on {old}.', composer.COMPOSER_VERSION, row['id']))
+        work.set_project(connection, companion, 'a quilt for the fair', now)
+        assert work.names_replaced(connection, companion, f'Nell worked on {old}.', day)
+        assert agenda.named_again(connection, timeline_id, now, companion) >= 1
+        assert not connection.execute('SELECT id FROM life_agenda WHERE id=?', (row['id'],)).fetchone()
+
+
 def test_a_running_project_out_of_season_is_replaced_unless_the_user_set_its_date(client, nell):
     reconcile(client)
     view = client.get('/api/life/work').json()['work']
@@ -558,7 +623,8 @@ def test_a_lunch_out_is_never_worded_as_the_project(monkeypatch, week, activity,
     # for.", so a post read "I made steady progress on the festival rush" under a lunch caption.
     monkeypatch.setattr(work, 'ACTIVE', True)
     monkeypatch.setattr(work, 'week_of', lambda *_: week)
-    monkeypatch.setattr(work, 'state', lambda *_: {'status': 'working'})
+    monkeypatch.setattr(work, 'state', lambda *_: {'status': 'working', 'project': {'due': '2026-07-02'}})
+    monkeypatch.setattr(work.outings, 'city_data', lambda *_: catalog.city('baltimore'))
     monkeypatch.setattr(work, 'project_on', lambda *_: {'title': 'the midsummer festival rush'})
     monkeypatch.setattr(work.shifts, 'setup', lambda *_: None)
     companion = {'active_timeline_id': 't', 'version': {'definition': {'name': 'Sett'}}}

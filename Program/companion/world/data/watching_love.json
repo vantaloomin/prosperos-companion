@@ -3,7 +3,7 @@
  "steps": {
   "romance": {
    "dating": ["You and {first} started dating.", "You and {first} went from maybe to dating.", "You and {first} are seeing each other now."],
-   "exclusive": ["You and {first} became exclusive.", "You and {first} agreed to see only each other.", "You and {first} made it official: just the two of you now."],
+   "exclusive": ["You and {first} became a couple.", "You and {first} are a couple now, and both of you said so.", "You and {first} made it official."],
    "love": ["You and {first} said \"I love you\".", "{first} said \"I love you\", and you said it back.", "The words came out at last: you and {first} said \"I love you\"."],
    "their_people": ["You and {first} agreed it was time to meet each other's people.", "{first} decided it was time you met the people who matter.", "You and {first} agreed to meet each other's family and friends."],
    "key": ["You and {first} swapped keys.", "{first} gave you a key, and you gave one back.", "Keys changed hands: you and {first} can let yourselves in now."],
@@ -20,7 +20,7 @@
  },
  "theirs": {
   "met": ["{first} started seeing {other}.", "{first} and {other} went on a first date.", "{first} has someone new: {other}."],
-  "exclusive": ["{first} and {other} became exclusive.", "{first} and {other} agreed to see only each other.", "{first} and {other} made it official."],
+  "exclusive": ["{first} and {other} became a couple.", "{first} and {other} are a couple now.", "{first} and {other} made it official."],
   "love": ["{first} and {other} said \"I love you\".", "{first} told {other} \"I love you\", and heard it back.", "{first} and {other} said the words at last: \"I love you\"."],
   "their_people": ["{first} and {other} met each other's people.", "{first} introduced {other} to the people who matter.", "{first} and {other} met each other's family and friends."],
   "key": ["{first} and {other} swapped keys.", "{first} gave {other} a key.", "{first} and {other} can let themselves into each other's places now."],

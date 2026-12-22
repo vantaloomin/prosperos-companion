@@ -13,7 +13,7 @@ from companion.memory.context import HEADINGS, NOTE_CLOSE, NOTE_OPEN, RECENT_MES
 from companion.providers.chat import ChatProvider
 from tests.conftest import START, send
 
-CLAUDE = {'provider': 'anthropic', 'model': 'claude-sonnet-5-5'}
+CLAUDE = {'provider': 'anthropic', 'model': 'claude-sonnet-5-6'}
 TEXT = 'The harbour lights came on one by one. ' * 100  # 3,900 bytes: 1,300 tokens at three bytes a token.
 
 

@@ -788,7 +788,7 @@ def readiness(connection, row: dict) -> tuple[bool, list[str]]:
 def share_facts(connection, companion: dict, now) -> tuple[dict, str]:
     """What the engine reads for sharing a home: an open-relationship interest, a trait like jealous or possessive,
     a rough patch over the user seeing someone else, their personality sliders, the drama level, their description."""
-    from companion.life import love_life, rough_patches
+    from companion.life import rough_patches
     from companion.world import personality
     definition = companion['version']['definition']
     traits = [trait['name'] for trait in definition.get('emotional_traits') or []
@@ -796,7 +796,7 @@ def share_facts(connection, companion: dict, now) -> tuple[dict, str]:
     levels = personality.levels_of(definition.get('personality_sliders') or {})
     upset = rough_patches.ACTIVE and any(found['cause'] == 'seeing_someone' for found in rough_patches.open_rows(
         connection, companion, rough_patches.level(connection), now))
-    return ({'open': int(love_life.is_open(definition)), 'minds': int(bool(traits)), 'upset': int(bool(upset)),
+    return ({'open': int(steps.open_between(connection, companion)), 'minds': int(bool(traits)), 'upset': int(bool(upset)),
              'social': levels.get('social', 1), 'warmth': levels.get('warmth', 1), 'drama': steps.drama(connection),
              'sheet': {group for group in consequences.WORDS if consequences.sheet_has(definition, group)}},
             traits[0] if traits else '')

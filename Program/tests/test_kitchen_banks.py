@@ -13,7 +13,7 @@ IDS = ('modern-us', 'modern-uk', 'modern-japan', 'modern-korea', 'modern-world',
 PROTEINS = {'vegan', 'veg', 'fish', 'shellfish', 'meat', 'pork'}
 ALLERGENS = {'dairy', 'egg', 'gluten', 'nuts'}
 OTHER = {'big', 'quick', 'bake', 'treat', 'cold', 'warm', 'breakfast'}
-TAGS = PROTEINS | ALLERGENS | OTHER
+TAGS = PROTEINS | ALLERGENS | OTHER | {'animal'}  # animal: only animal products, with salt and herbs at most
 # Brand and business names never belong in a bank; neither do vague dishes.
 VAGUE = re.compile(r'^(?:food|dinner|a meal|something|stuff|leftovers|soup|pasta|salad|sandwich|stew|curry|rice)$')
 
@@ -73,6 +73,44 @@ def test_bank_shape_and_size(bank_id):
         assert set(staple) <= {'name', 'tags', 'swap', 'days'} and staple['name']
         assert set(staple.get('tags', '').split()) <= ALLERGENS | {'vegan'}
         assert 3 <= staple.get('days', 7) <= 30
+
+
+# Nothing that grows, in a dish for someone who only eats animal products.
+PLANTS = re.compile(r'potato|rice|bread|noodle|onion|cabbage|bean|pea\b|peas|corn|toast|mushroom|carrot|apple|plum|berr|'
+                    r'dumpling|pie\b|cake|pasta|sp[aä]tzle|garlic|lentil|barley|oats?\b|honey|sugar|jam|wine|beer|sauce|'
+                    r'gravy|crumb|batter|vegetable|fruit|tomato|pepper|salad', re.I)
+
+
+def test_the_dishes_for_someone_who_only_eats_animal_products():
+    bank = load('animal')
+    names = [dish[0] for dish in bank['dishes']]
+    assert len(names) >= 110 and len(set(map(str.casefold, names))) == len(names)
+    anywhere = [dish for dish in bank['dishes'] if len(dish) == 3]
+    assert len(anywhere) >= 100, 'dishes that fit any era'
+    assert all(dish[3] in ('modern', 'past') for dish in bank['dishes'] if len(dish) > 3)
+    assert sum('treat' in tags_of(dish[2]) for dish in anywhere) >= 30, 'for having someone over'
+    assert sum('treat' in tags_of(dish[2]) and not tags_of(dish[2]) & ALLERGENS and 'pork' not in tags_of(dish[2])
+               for dish in anywhere) >= 10, 'and for someone who avoids more than plants'
+    for bank_id in ('animal', *IDS):
+        found = load(bank_id)
+        for name, tags in [*((dish[0], dish[2]) for dish in found['dishes']),
+                           *((item[0], item[3]) for item in found['takeout'])]:
+            kept = tags_of(tags)
+            assert bank_id != 'animal' or 'animal' in kept, name
+            if 'animal' in kept:
+                assert kept <= TAGS and len(kept & PROTEINS) == 1 and not kept & {'vegan', 'gluten', 'nuts'}, name
+                assert not PLANTS.search(name), name
+
+
+@pytest.mark.parametrize('bank_id', IDS)
+def test_every_city_can_feed_someone_who_only_eats_animal_products(bank_id):
+    takeout = [item for item in kitchen.offered(bank_id, 'takeout', 'carnivore')
+               if kitchen.allowed(item['tags'], 'carnivore', ())]
+    quick = [dish for dish in kitchen.offered(bank_id, 'dishes', 'carnivore')
+             if kitchen.allowed(dish['tags'], 'carnivore', ()) and dish['skill'] == 1 and 'quick' in dish['tags']]
+    assert len(takeout) >= 14 and len(quick) >= 20
+    past = {item['when'] for item in [*takeout, *quick]}
+    assert past <= ({'', 'modern'} if kitchen.modern_bank(bank_id) else {'', 'past'})
 
 
 def test_an_evening_meal_is_never_named_for_breakfast():

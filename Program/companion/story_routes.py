@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from companion import story
+from companion import story, story_around
 from companion.models import Input
 
 # The Story is part of every world (1.5): no switch, so the API is always there.
@@ -26,6 +26,12 @@ def read(request: Request):
     return story.story(request.app.state.database)
 
 
+@router.get('/around')
+def around(request: Request):
+    """Who is where in the story's city right now, and who the user could look for (companion/story_around.py)."""
+    return story_around.around(request.app.state.database)
+
+
 @router.get('/visits')
 def visits(request: Request):
     """The main companion's finished visits, for a line each in their 1:1 chat (companion/story_visits.py)."""
@@ -39,6 +45,12 @@ def visits(request: Request):
 @router.put('/scene')
 def move(request: Request, body: StoryScene):
     return story.move(request.app.state.database, body.city_id, body.place_id, body.coming)
+
+
+@router.post('/stay')
+def stay(request: Request):
+    """Stay where the story was before its latest lines took it somewhere else (companion/story_walk.py)."""
+    return story.stay(request.app.state.database)
 
 
 class StoryParting(Input):

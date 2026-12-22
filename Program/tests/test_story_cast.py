@@ -217,7 +217,7 @@ def test_a_companion_comes_home_with_the_user_unless_the_line_says_they_part(cli
     before = len(provider.requests)
     script(provider, 'The street is quiet on your way back.')
     sent = say(client, '"Goodnight, Mira." I walk home.', 'story-0004')
-    assert [row['role'] for row in sent['replies']] == ['narrator'] and len(provider.requests) == before + 1
+    assert [row['text'] for row in sent['replies'][1:]] == ["You're home."] and len(provider.requests) == before + 1
     scene = ok(client.get('/api/story'))['scene']
     assert scene['place']['home'] and scene['around'] == [] and 'Mira speaks' not in provider.requests[-1]['system']
 

@@ -17,7 +17,7 @@ from companion.providers.requests import CACHED, REQUESTS, headers_for, transcri
 from companion.providers.vault import MemoryVault
 
 LOCAL = {'provider': 'local', 'model': 'local-model'}
-ANTHROPIC = {'provider': 'anthropic', 'model': 'claude-sonnet-5-5', 'max_output_tokens': 1000}
+ANTHROPIC = {'provider': 'anthropic', 'model': 'claude-sonnet-5-6', 'max_output_tokens': 1000}
 
 
 def add(client, config, name='', api_key=None, status=201):
@@ -212,7 +212,7 @@ def test_claude_caches_the_system_prompt_and_the_conversation_before_the_latest_
     assert body['messages'][1] == {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Morning!',
                                                                      'cache_control': CACHED}]}
     assert 'cache_control' not in str(body['messages'][2]) and 'cache_control' not in str(body['messages'][0])
-    _path, body = REQUESTS['openrouter'](config('openrouter', model='anthropic/claude-sonnet-5.5'), 'sys', CONVERSATION)
+    _path, body = REQUESTS['openrouter'](config('openrouter', model='anthropic/claude-sonnet-5.6'), 'sys', CONVERSATION)
     assert body['messages'][0]['content'] == [{'type': 'text', 'text': 'sys', 'cache_control': CACHED}]
     assert body['messages'][2]['content'] == [{'type': 'text', 'text': 'Hi', 'cache_control': CACHED}]
     assert body['messages'][3] == {'role': 'user', 'content': 'Still there?'}
@@ -306,7 +306,7 @@ def test_testing_a_form_lists_models_with_their_reported_limits(tmp_path, clock)
     def handler(request):
         seen['auth'] = request.headers.get('authorization')
         return httpx.Response(200, json={'data': [
-            {'id': 'anthropic/claude-sonnet-5.5', 'name': 'Claude Sonnet 5.5', 'context_length': 200000,
+            {'id': 'anthropic/claude-sonnet-5.6', 'name': 'Claude Sonnet 5.6', 'context_length': 200000,
              'top_provider': {'max_completion_tokens': 64000}, 'supported_parameters': ['temperature', 'reasoning']},
             {'id': 'mystery/model'}]})
     app = create_app(tmp_path / 'w' / 'companion.sqlite3', clock=clock, vault=MemoryVault(),
@@ -320,8 +320,8 @@ def test_testing_a_form_lists_models_with_their_reported_limits(tmp_path, clock)
         result = client.post('/api/models/discover', json={'config': {'provider': 'openrouter'}, 'api_key': 'or'})
         assert result.status_code == 200, result.text
         details = {model['id']: model for model in result.json()['model_details']}
-        assert details['anthropic/claude-sonnet-5.5']['context_tokens'] == 200000
-        assert details['anthropic/claude-sonnet-5.5']['max_output_tokens'] == 64000
+        assert details['anthropic/claude-sonnet-5.6']['context_tokens'] == 200000
+        assert details['anthropic/claude-sonnet-5.6']['max_output_tokens'] == 64000
         assert details['mystery/model']['limit_source'] == 'unreported'
         assert seen['auth'] == 'Bearer or'
         # A saved profile's key is reused for its own test, never typed again.

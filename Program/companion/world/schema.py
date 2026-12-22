@@ -348,6 +348,9 @@ class Notable(Record):
     staff: bool = False
     about: Text
     temperament: Id | None = None
+    # The part of the day they are at their place, when it matters who they are (something of the night: 'late'); left
+    # out, one of the place's own is drawn.
+    day_part: DayPart | None = None
     source: Id
     # Whether they can move away or retire like other townsfolk (companion/world/turnover.py). A setting's own
     # characters stay put unless the pack says otherwise.

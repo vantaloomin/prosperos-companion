@@ -29,16 +29,28 @@ The app decides the scene, the same way the life sim decides the companion's day
   one) at its first cafe. Moving by the picker adds a line to the story ("You arrive at …", or
   "You're home.") that the narrator sees as a note.
 - **Moves in the text:** rules read the user's and the narrator's lines since the last picked move
-  (`scene_now.story_place`, phrases in `companion/world/data/scene_moves.json`), one after another,
-  and the scene follows: to a place the map knows ("I walk over to the Charles Theatre") and to the
-  user's own home ("She simply walks home", "I head back to my apartment", "You let yourself in at
-  your place"). No model is asked and nothing is confirmed; the header, the picker and the map's
-  "story is here" pin all read the same place (`story.place_now`). Only the user's own going counts:
-  "Dana walks home", "you should go home" and "I watch them head home" move nobody. A companion in
-  the scene comes along, unless the user's line says they part ("I say goodnight and walk home",
-  "I go home alone"), which ends the time together
-  ([Coming along and parting ways](#coming-along-and-parting-ways)). Places the map does not
-  know, vehicles and other people's homes are not followed.
+  (`companion/life/story_moves.py`, phrases in `companion/world/data/scene_moves.json`), one after
+  another however many there are, and the scene follows: to a place the map knows ("I walk over to the
+  Charles Theatre"), to a companion's own home ("I go to his place") and to the user's ("She simply
+  walks home", "She drives away back to her house"). No model is asked; the header, the picker and the
+  map's "story is here" pin all read the same place (`story.place_now`).
+  - Only the user's own going counts. The sentence is read a part at a time, each with who does it:
+    "Dana walks home", "he starts walking towards his building", "I watch them head home" and "her eyes
+    move to the Great Pit" move nobody. Someone who writes as "she" or by name is the user too
+    (`companion/story_voice.py`). What is only wished, planned, denied or pictured goes nowhere.
+  - A place in the same part of the city goes by its kind ("the shrine") or its name; one across the
+    city needs its whole name.
+  - A companion in the scene comes along, unless the user's line says they part ("I say goodnight and
+    walk home", "I go home alone"), which ends the time together
+    ([Coming along and parting ways](#coming-along-and-parting-ways)). Places the map does not know and
+    vehicles are not followed, and neither is an OOC: line or its answer.
+  - **The story says so** (`companion/story_walk.py`): when the latest line or its reply took the user
+    somewhere, a line of the app's own follows the narrator's ("You arrive at The Great Pit, The Pits,
+    Ionia.", "You're home."), as for a picked move, so the header never changes on its own. It belongs to
+    that exchange: another reply, the pager and Edit put it right.
+  - **Stay:** while that line is the newest, it offers the way back ("Stay at Sett's place", "Stay at
+    home"). The lines so far then move nobody (`story_scene.read_from`), the line goes, and a companion
+    the move had left there is in the scene as before, with everything said to them.
 - **Home:** where the user lives in this world (`companion/life/where.py`) is a place the story can
   be at, in its own city only (`story.home_place`, id `~you`, "Your home"). "Go home" is the first
   choice under "Go somewhere else…" and on their home's card on the map; the Place list names
@@ -52,7 +64,9 @@ The app decides the scene, the same way the life sim decides the companion's day
 - **Who is there:** the townsfolk rules at that moment (`encounters.present`): people seeded at the
   place and residents whose routines bring them there. These are the same people the companion's
   world has. When the story is in the companion's city, it uses the companion's own town seed and
-  family names, so a name means the same person in both.
+  family names, so a name means the same person in both. The city's well-known people (its `notables`) and
+  anyone the user has met are there wherever their day takes them, not only at their usual place. A companion's own
+  people are there too ([A companion's people](#a-companions-people)).
 - **Which companions are there:** each companion's own day (`companion/story_cast.py`, below). They are
   never placed by the townsfolk rules and the narrator never voices them.
 
@@ -61,7 +75,15 @@ The narrator model only voices the scene. Its prompt is "The Story narrator" in 
 the user's latest line, so that the start of the prompt stays the same from line to line. The
 narrator gets the names of the people present, with a rule not to use a name until that person
 gives it. The screen lists them only as the user would see them ("the barista", "a
-regular").
+regular"); a well-known person is known by name ("Nocturne, a regular"), and so is a companion's own person
+("Lestara, Sett's mother").
+
+The narrator reads the whole story, wherever it was told, and voices everyone. So the last bracket after the
+user's line says who here is new to the user (`story_walk.after`, `ELSEWHERE`): someone first met since the story
+came to this place knows only what was said and shown here, and asks or speaks from their own life. Rules pick
+them by when they met (`story_people.first_met_at`), leaving out a companion's own people, who have heard of the user; the note names nobody else, so a person or companion who came
+along, or was there, keeps what they know. A companion reads the story themself, from when they joined the user.
+Counted by an A/B on a player's story (2026-12-22, `/mnt/project-files/companion-dove-feedback-v164-story/ab/report.md`).
 
 The narrator stays in the story as companions do. Sentences saying it is an AI are dropped
 (`in_character.Guard`), and OOC: or ((…)) gets a plain answer. Its model is the **Story narrator**
@@ -208,12 +230,14 @@ without it the narrator wrote the companion's words in 50 of 85 replies, with it
 
 | Request | Does |
 | --- | --- |
-| `GET /api/story` | `{scene, messages, people, companions, ready, can_switch}`. `messages` each carry `chapter` (from 1) and `local_time` (when the line was written, on its city's clock, no offset); `chapters` are the chapters those lines are in with the `local_time` of each one's first line, and `next_chapter` is the one waiting for its first line (`{number, by, local_time}`, `by` 'asked' or 'time'), else null ([Chapters and times](#chapters-and-times)). `people` are those met, newest first, with `meetings`, `notes`, `doing` and `place` now, and `chapter` (the chapter they were last met in, null when that was before the pages there are now). Each also has `matched` (they said yes to the user), `story_yes` (the yes was given in the story), `companion_id` and `ask` (`{label, line}` while they are in the scene and can be asked, else null). `companions` are every companion, the main one first, with `here` (in the scene) and `place` now (null when the story cannot go to them). `scene.plan` is the plan being played here and each companion's `plan` is theirs under way (`{outing_id, companion_id, name, what, until, place, storyline, people, long}`), else null. `scene.home` is the user's own home as somewhere to go (`{city_id, place_id, name, here}`, null when they have none) and `scene.place.home` is true while the story is there. `scene` has the city, place, `local_time` (city clock, no offset), `weather`, the city's `places`, `around` (who is there, named only once met; companions first), `companions` (those in the scene) and `with_you`, the companions the user is with (`{id, name, coming, working, host, home}`: `coming` is the rules' pick for a move, `working` someone at work here, who stays, `host` someone whose own home the story is at, who stays unless ticked, `home` their own home as somewhere to go, or null; [Coming along and parting ways](#coming-along-and-parting-ways)). A companion in `companions` has `with_you` true while the user can part ways with them. A message's `role` is `user`, `narrator`, `scene`, `companion` (with `speaker` and `name`) or `cast`. A `cast` line with no `speaker` says how asking someone out went. `ready` is false without a model. |
+| `GET /api/story` | `{scene, messages, people, companions, to_find, ready, can_switch}` (`to_find` is how many the user could look for, see `GET /api/story/around`). `messages` each carry `chapter` (from 1) and `local_time` (when the line was written, on its city's clock, no offset); `chapters` are the chapters those lines are in with the `local_time` of each one's first line, and `next_chapter` is the one waiting for its first line (`{number, by, local_time}`, `by` 'asked' or 'time'), else null ([Chapters and times](#chapters-and-times)). `people` are those met, newest first, with `meetings`, `notes`, `doing` and `place` now, `here` (in the scene), `usual` (when and where they usually are, or null), and `chapter` (the chapter they were last met in, null when that was before the pages there are now). Each also has `matched` (they said yes to the user), `story_yes` (the yes was given in the story), `companion_id` and `ask` (`{label, line}` while they are in the scene and can be asked, else null). `companions` are every companion, the main one first, with `here` (in the scene) and `place` now (null when the story cannot go to them). `scene.plan` is the plan being played here and each companion's `plan` is theirs under way (`{outing_id, companion_id, name, what, until, place, storyline, people, long}`), else null. `scene.home` is the user's own home as somewhere to go (`{city_id, place_id, name, here}`, null when they have none) and `scene.place.home` is true while the story is there. `scene` has the city, place, `local_time` (city clock, no offset), `weather`, the city's `places`, `around` (who is there, named once met or well known; companions first), `usually` (the well-known people who come here and are not here now, `{name, usual}`), `companions` (those in the scene) and `with_you`, the companions the user is with (`{id, name, coming, working, host, home}`: `coming` is the rules' pick for a move, `working` someone at work here, who stays, `host` someone whose own home the story is at, who stays unless ticked, `home` their own home as somewhere to go, or null; [Coming along and parting ways](#coming-along-and-parting-ways)). `scene.stay` is where the user can still stay when the latest exchange took the story on (`{line, name, home}`: `line` is the id of the story's line that says where they arrived), else null. A companion in `companions` has `with_you` true while the user can part ways with them. A message's `role` is `user`, `narrator`, `scene`, `companion` (with `speaker` and `name`) or `cast`. A `cast` line with no `speaker` says how asking someone out went. One whose `speaker` is `~place` says where the lines took the user. `ready` is false without a model. |
+| `GET /api/story/around` | Who is where in the story's city now ([Finding people](#finding-people)): `{places, find}`. `places` is `{names, others}` by place id, places with nobody left out. `find` is who the user could look for: `{key, name, first, role, doing, place, usual}`, `place` null while the story cannot go to them and `usual` (`{place, days, start, end}`, days from 0 for Monday) null for a companion's own person. |
 | `GET /api/story/visits` | `{visits}`: the main companion's finished visits with something said to them, oldest first (the latest 60), each `{id, at, place, from, until, chapter}` for a line in their chat. `at` places it in the history, `from` and `until` are when it began and when the last thing was said, `chapter` is the chapter it can be read in or null. Empty while Story scenes count is off. |
 | `PUT /api/story/scene` `{city_id, place_id?, coming?}` | Moves there; a city alone means its opening place. `place_id` `~you` is the user's own home, in the city they live in. `coming` is the companion ids who come along, when the user chose; left out, rules pick ([Coming along and parting ways](#coming-along-and-parting-ways)). 404 for an unknown city or place. |
+| `POST /api/story/stay` | Takes back where the latest exchange took the story: the user stays where they were (`scene.stay`), returning what `GET /api/story` does. 409 when nothing did, or once the story has gone on. |
 | `POST /api/story/part` `{companion_id}` | Parts ways with a companion the user is with and stays put, returning what `GET /api/story` does. 409 when they are not here with the user. |
 | `POST /api/story/messages` `{text, client_id}` | Saves the user's line once per `client_id` and returns `{message, reply, replies}`: `reply` is the narrator's, `replies` all of them in order, a companion's own lines after it. A failed reply is saved with `status: failed` and its `error`. Sending the same `client_id` again returns the saved replies and writes only what is missing. 409 `no_connection` without a model; the line stays saved. |
-| `POST /api/story/find` `{key}` | Moves the story to where someone the user has met is now, or a companion (`companion:<id>`); a companion the user parted ways with is in the scene again. 404 if not met, 409 if they are nowhere the story can go. |
+| `POST /api/story/find` `{key}` | Moves the story to where someone the user has met or could look for is now, or a companion (`companion:<id>`); a companion the user parted ways with is in the scene again. 404 if not met, 409 if they are nowhere the story can go. |
 | `POST /api/story/plan` `{outing_id}` | Plays a plan under way as a scene: moves the story to where the plan is ([Playing a plan](#playing-a-plan)). 404 for an unknown outing, 409 when it is not under way or is somewhere the story cannot go. |
 | `POST /api/story/plan/home` | Ends the plan being played here and heads home ([Playing a plan](#playing-a-plan)), returning what `GET /api/story` does. 409 when no plan is under way in the scene. |
 | `POST /api/story/begin` `{client_id}` | Starts the scene with a companion who is here, with no line from the user: saves a hidden user line ("I turn to Mira.") once per `client_id` and returns what `POST /api/story/messages` does. It turns to the companion whose plan is played here, else the first companion in the scene. 409 with no companion here. `POST /api/story/plan/begin` is the same call under its old name. |
@@ -288,6 +312,46 @@ Other features that put the user with someone (a date, say) record the meeting w
 Clearing the story's pages keeps the people met: they are part of the world, and they still know the user
 ([Chapters and times](#chapters-and-times)). Companions are not in this list's table: they are listed above it from
 their own days.
+
+### Finding people
+
+The user can go anywhere at once, so going everywhere to see whether anyone is there would only be a chore
+(tester, 2026-12-22). `companion/story_around.py` says who is where before the user goes, by the same rules
+that decide who is in the scene, reading the whole city in one pass. Nothing is asked of a model.
+
+- **The place picker** says who is at each place: "The Blossom Glade (garden) · Kindred and 3 others". The
+  companions, people the user has met, the city's well-known people and the companions' own people are named;
+  anyone else is counted, since who they are is found out by going. One name at most goes with a count, so a phone
+  does not cut it off.
+- **"People you could meet"**, under People you know, lists the well-known people and the companions' own people the user
+  has not met, those out somewhere first, with "Go to …". Someone who is not out shows when they usually are:
+  "Usually at the Scarred Wall Mon and Wed, 9:00 PM–11:30 PM" (`townsfolk.usual`). So does anyone met.
+- **At a place** whose well-known person is not there, the header says when they usually are.
+
+### A companion's people
+
+The people in a companion's circle who live in the city and are grown are in the Story by their own day
+(`companion/story_family.py`): while the agenda the life sim keeps for them has them out at a place the city
+has, they are in the scene there. At work, at home or asleep they are nowhere the story can go. The narrator
+is told who they are to the companion, their age, kind and job, the note on their page (or how others see them),
+and whether they know the user already. They are met and kept as anyone else is, under their person key, and the
+user cannot ask them out here. A companion in the scene reads them as theirs ("Lestara, your mother"). The pair's own
+grown children are left out while the adult side is on, as in a group chat.
+
+**Talking to them privately.** Someone from a companion's circle whom the user has met here can become a companion
+of their own ("Start talking to Lestara…", which opens their profile and says who steps back;
+`companion/family_companion.py`), through the same draft and switch as a townsperson. They start one step closer to
+the user than the meetings alone would make them. Who they are, their age, kind, job and hours are what their page in the circle
+says, with the note on it as their personality; only what the page leaves out is drawn. The two of them start as close
+as they are in the circle, and know what they are to each other. The companion they come from keeps them in their
+circle and keeps their own chat. In the Story and among group guests they are one person from then on, the companion.
+
+**Written in by name.** When the user's own lines name one of these people, or a well-known one, who is not there,
+and the narrator then has that person do or say something, they are there: they have met the user, and they stay in
+the scene while one of the narrator's last three replies has them do something, until they leave, the story goes
+somewhere else or two hours pass. Being talked about is not being there, a name only the narrator brought up counts
+for nothing, and a first name shared with someone else the user knows brings nobody. Telling the reply again takes the
+meeting back. Pages written before 1.6.4 are read for such meetings once (`story_scene.looked_back`).
 
 ### Starting over with someone
 

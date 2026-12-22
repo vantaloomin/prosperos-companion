@@ -498,6 +498,8 @@ a.button { color: inherit; text-decoration: none; }
 @media (max-width: 720px) { .closeness-stages li { grid-template-columns: 1fr; gap: 2px; } }
 .dialog { max-width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
 .dialog::backdrop { background: #050504b0; }
+.dialog-wide { width: min(808px, calc(100vw - 32px)); max-width: none; }
+.dialog-wide textarea { max-height: calc(100dvh - 260px); }
 .dialog-body { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 20px; line-height: 1.6; font-size: 0.9375rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 /* Back when (Character page): the app's moments and a year of the user's own, one per row. */
@@ -2312,8 +2314,14 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .persona-grid .kind-human-terms { grid-column: 1 / -1; }
 .persona-grid select, .persona-grid input { width: 100%; }
 .persona-grid .label-row { min-height: 24px; }
+.persona-food { display: grid; gap: 12px; }
+.persona-food > .field { margin: 0; min-width: 0; }
+.persona-food select { width: 100%; max-width: 22rem; }
+.persona-food .label-row { min-height: 24px; }
+.persona-avoids { min-width: 0; border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.persona-avoids legend { font-size: 0.875rem; font-weight: 500; line-height: 24px; color: var(--label, #d6d0c4); margin-bottom: 6px; padding: 0; }
 @media (max-width: 1100px) { .persona-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .persona-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .persona-grid { grid-template-columns: minmax(0, 1fr); } .persona-food select { max-width: none; } }
 /* A world in a past year: the year it is there, beside its name. */
 .year-badge { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; font-family: inherit; font-size: 0.75rem; }
 .year-badge svg { width: 0.8rem; height: 0.8rem; }
@@ -2797,10 +2805,22 @@ p.breakup-line { align-items: center; }
 .steps-list .step-date-edit { width: 24px; height: 24px; margin-left: 2px; vertical-align: -5px; }
 .steps-list .step-date-edit svg { width: 14px; height: 14px; }
 .step-date-form { margin: 6px 0 4px; align-items: center; }
+.steps-reached { list-style: none; padding-left: 0; }
+.steps-reached li { position: relative; padding-left: 24px; }
+.steps-reached .step-tick { position: absolute; left: 0; top: 0.25em; width: 16px; height: 16px; color: var(--accent); }
+.steps-not-yet, .steps-done p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; }
+.steps-not-yet .text-button { padding: 4px 0; font-size: 0.9375rem; color: var(--accent); }
+.steps-done:empty { margin-top: -12px; }
 .step-date-form input { flex: 0 1 180px; }
 @media (max-width: 720px) {
   .steps-list .step-date-edit { width: 44px; height: 44px; margin: -10px 0 -10px -6px; vertical-align: middle; }
   .step-date-form input { flex: 1 1 100%; }
+  .steps-reached li { padding-right: 36px; }
+  .steps-reached li > .subtle { display: block; }
+  .steps-reached .step-dot { display: none; }
+  .steps-reached .step-date-edit { position: absolute; top: 0; right: -8px; }
+  .steps-reached .step-date-form { margin-right: -36px; }
+  .steps-not-yet .text-button, .steps-done .text-button { min-height: 44px; }
 }
 /* Wanting children (companion/life/parenthood.py): room under the last toggle, as under the steps list. */
 .family-panel .toggle { margin-bottom: 24px; }

@@ -17,6 +17,11 @@ router = APIRouter(prefix='/api/life/steps')
 class StepsUpdate(Input):
     step: str | None = Field(default=None, max_length=40, pattern=r'^[a-z_]+$')
     just_friends: bool | None = None
+    # Whether the two only see each other.
+    only_us: bool | None = None
+    # One of the steps that come in any order, taken back or (Undo) standing again.
+    take_back: str | None = Field(default=None, max_length=40, pattern=r'^[a-z_]+$')
+    put_back: str | None = Field(default=None, max_length=40, pattern=r'^[a-z_]+$')
     # When a step happened, in the user's words: the step and its day.
     dated: str | None = Field(default=None, max_length=40, pattern=r'^[a-z_]+$')
     on: date | None = None
@@ -39,7 +44,8 @@ def read_steps(request: Request):
 
 @router.put('')
 def update_steps(request: Request, body: StepsUpdate):
-    """Set the step (further along or further back), the "just friends" lock, or the day a step happened."""
+    """Set the step (further along or further back), the "just friends" lock, whether the two only see
+    each other, or the day a step happened; take one of any order back."""
     database = request.app.state.database
     now = database.clock.now()
     with database.connect(write=True) as connection:
@@ -51,6 +57,11 @@ def update_steps(request: Request, body: StepsUpdate):
                 moving_in.move_in_now(connection, companion, now)  # A move into a shared home not made yet.
         if body.just_friends is not None:
             steps.set_lock(connection, companion, body.just_friends, database.now())
+        if body.only_us is not None:
+            steps.choose_only_us(connection, companion, body.only_us, now)
+        for key, act in ((body.take_back, steps.take_back), (body.put_back, steps.put_back)):
+            if key is not None:
+                act(connection, companion, key, now)
         if body.dated is not None and body.on is not None:
             steps.set_date(connection, companion, body.dated, body.on, now)
         return read(connection, companion, now)

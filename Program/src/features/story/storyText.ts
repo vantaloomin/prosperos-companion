@@ -1,4 +1,5 @@
-import type { StoryCompanion, StoryMessage, StoryPerson, StoryPlace, StoryPlan, StoryScene, StoryWith } from '../../types'
+import type { StoryAround, StoryCompanion, StoryMessage, StoryPerson, StoryPlace, StoryPlan, StoryScene, StoryToFind, StoryUsual, StoryWith } from '../../types'
+import { DAYS } from '../character/schedule.ts'
 import { timeText } from '../today/outingText.ts'
 
 /** The parts of a local time ("2026-11-26T20:06"), which is the city's own clock with no offset. */
@@ -104,12 +105,58 @@ export function spotsText(spots: string[]): string {
   return `Inside: ${spots.join(', ')}`
 }
 
+/** Who is at a place, after its name in the place picker: "Kindred", "Kindred and Zed", "Kindred and 3 others",
+ * "2 people"; '' where nobody is. One name at most with others, since a phone cuts a longer choice off (Iris). */
+export function whoIsThere(there?: StoryAround['places'][string]): string {
+  if (!there) return ''
+  const { names, others } = there
+  if (!names.length) return others === 1 ? '1 person' : `${others} people`
+  if (!others && names.length <= 2) return names.join(' and ')
+  const rest = names.length - 1 + others
+  return `${names[0]} and ${rest === 1 ? '1 other' : `${rest} others`}`
+}
+
+/** "The Blossom Glade (garden) · Kindred and 3 others", as the place picker lists a place. */
+export function placeChoice(place: Pick<StoryPlace, 'name' | 'kind'>, there?: StoryAround['places'][string]): string {
+  const who = whoIsThere(there)
+  return `${place.name} (${place.kind})${who && ` · ${who}`}`
+}
+
+const listed = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0] ?? '')
+
+/** "Mon, Wed and Fri–Sun, 7:30 AM–10:30 AM", "every day, 6:00 PM–9:00 PM". The hours stay on one line. */
+export function usualWhen(usual: StoryUsual): string {
+  const runs: number[][] = []
+  for (const day of usual.days) {
+    const last = runs[runs.length - 1]
+    if (last && last[last.length - 1] === day - 1) last.push(day)
+    else runs.push([day])
+  }
+  const days = runs.flatMap((run) => (run.length > 2 ? [`${DAYS[run[0]]}–${DAYS[run[run.length - 1]]}`] : run.map((day) => DAYS[day])))
+  return `${usual.days.length === 7 ? 'every day' : listed(days)}, ${timeText(usual.start)}\u2060–\u2060${timeText(usual.end)}`
+}
+
+/** Under where the story is, for the well-known people who are not here now: "Nocturne is usually here Mon and Wed, …" */
+export function usuallyText(usually: StoryScene['usually']): string[] {
+  return (usually ?? []).map((item) => `${item.name} is usually here ${usualWhen(item.usual)}.`)
+}
+
 /** "Met once · now working as the barista at The Daily Grind"; "Met 3 times · said yes · now …" once they said yes
  * to the user asking them out. */
 export function personLine(person: StoryPerson): string {
   const times = person.meetings === 1 ? 'once' : person.meetings === 2 ? 'twice' : `${person.meetings} times`
   const where = person.place && !person.doing.includes(person.place.name) ? ` at ${person.place.name}` : ''
   return `Met ${times}${person.matched ? ' · said yes' : ''} · now ${person.doing}${where}`
+}
+
+/** "Now at the Scarred Wall", for someone the user could look for; "Now at home". */
+export function findLine(person: StoryToFind): string {
+  return person.place ? `Now at ${person.place.name}` : `Now ${person.doing}`
+}
+
+/** "Usually at the Scarred Wall Mon and Wed, 9:00 PM–11:30 PM", for someone who is nowhere the story can go now. */
+export function usualLine(person: Pick<StoryPerson, 'place' | 'usual'> & { here?: boolean }): string {
+  return person.usual && !person.place && !person.here ? `Usually at ${person.usual.place} ${usualWhen(person.usual)}` : ''
 }
 
 /** The plan being played where the story is: "Here with Mira for dinner, until 9:00 PM." */
@@ -151,6 +198,13 @@ export function openingPlace(story: { scene: { plan?: StoryPlan | null }; messag
 export function goneFrom(message: Pick<StoryMessage, 'role' | 'text' | 'speaker' | 'name'>): string | null {
   const lines = [`${message.name} has gone.`, `You and ${message.name} part ways.`, `${message.name} goes back to work.`]
   return message.role === 'cast' && message.speaker && lines.includes(message.text) ? message.speaker : null
+}
+
+/** The way back on the line that says where the story has just taken the user, when they did not mean to go
+ * (companion/story_walk.py); null on every other line. */
+export function stayLabel(message: Pick<StoryMessage, 'id'>, stay: StoryScene['stay']): string | null {
+  if (!stay || stay.line !== message.id) return null
+  return stay.home ? 'Stay at home' : `Stay at ${stay.name}`
 }
 
 /** Who comes along when the user goes somewhere else (companion/story_partings.py): everyone they are with who is

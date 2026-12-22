@@ -633,7 +633,12 @@ export interface StepsView {
   text?: string
   can_fall?: boolean
   steps?: { step: string; label: string; on: string; how: 'start' | 'history' | 'them' | 'you' | 'set' | 'confession' }[]
+  /** The steps that go in order, for the picker. */
   ladder_steps?: { step: string; label: string }[]
+  /** "I love you", their people and a key: the ones not reached yet, each set on its own. */
+  any_order?: { step: string; label: string }[]
+  /** Whether a romance is exclusive: the app's pick until the user sets it. */
+  only_us?: boolean
   /** Their local day: the latest a step's date can be set to. */
   today?: string
   /** Only with Hidden values' odds on. */
@@ -2019,7 +2024,7 @@ export interface UntoldPair { a: string; b: string; a_name: string; b_name: stri
 /** What the user tells about two companions: a starting stage and a line, both optional. */
 export interface Backstory { a: string; b: string; level: number | null; how: string }
 /** A companion already here, as a new one would start with them (by their meetings around town). */
-export interface NewTie { companion_id: string; name: string; meetings: number; level: number; name_of_level: string }
+export interface NewTie { companion_id: string; name: string; meetings: number; level: number; name_of_level: string; /** What they are to each other, when the app knows. */ how?: string }
 /** A companion in the workspace: the main character, or one who stepped back. */
 export interface CastMember { id: string; name: string; main: boolean; from_town: boolean; stepped_back_at: string | null; created_at: string }
 /** A townsperson's drafted profile, before they become the main character. */
@@ -2029,6 +2034,8 @@ export interface CastDraft {
   /** Who steps back; null when there is no main character yet (a dating match as the first companion). */
   stepping_back: string | null
   matched?: boolean
+  /** Whose own person they are ("Sett"), for someone from a companion's circle met in Story. */
+  family?: string | null
   /** The companions already here, at the stage the new one would start with each. */
   ties?: NewTie[]
 }
@@ -2077,10 +2084,15 @@ export interface StoryScene {
   around: string[]
   /** Companions in the scene right now (companion/story_cast.py): each answers in their own lines. */
   companions: { id: string; name: string }[]
+  /** The well-known people who usually come here and are not here now, with when they are. */
+  usually?: { name: string; usual: StoryUsual }[]
   /** The plan being played here (companion/story_plans.py): the companion came with the user, on purpose. */
   plan: StoryPlan | null
   /** The companions the user is with, for "Go somewhere else…" (companion/story_partings.py). */
   with_you?: StoryWith[]
+  /** Where the user can still stay, while the latest lines have just taken the story away from there
+   * (companion/story_walk.py): `line` is the story's line that says where they arrived. */
+  stay?: { line: string; name: string; home: boolean } | null
 }
 /** Someone the user is with in the scene: `coming` is the app's pick of whether they come along when the user goes
  * somewhere else, `working` someone at work here, who stays, and `home` their own home when the story can go there. */
@@ -2128,9 +2140,26 @@ export interface StoryCompanion {
   /** Their plan with the user under way, at `place` (companion/story_plans.py). */
   plan: StoryPlan | null
 }
+/** When and where someone usually is: days from 0, Monday, and hours on the city's clock (companion/world/townsfolk.py `usual`). */
+export interface StoryUsual { place: string; days: number[]; start: string; end: string }
+/** Who is where in the story's city now, asked for when the user looks (companion/story_around.py). */
+export interface StoryAround {
+  /** By place id: whoever the user knows or knows of by name, and how many others. A place with nobody is left out. */
+  places: Record<string, { names: string[]; others: number }>
+  /** The people the user has not met and could look for: the city's well-known people and the companions' own. */
+  find: StoryToFind[]
+}
+export interface StoryToFind {
+  key: string; name: string; first: string; role: string; doing: string; usual: StoryUsual | null
+  place: { id: string; name: string; city_id: string } | null
+}
 /** Someone the user has met in their story (companion/story_people.py), with where their rules put them now. */
 export interface StoryPerson {
-  key: string; name: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
+  key: string; name: string; first: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
+  /** They are in the scene now. */
+  here: boolean; usual: StoryUsual | null
+  /** One of a companion's own people (companion/story_family.py). */
+  family?: boolean
   doing: string; place: { id: string; name: string; city_id: string } | null
   /** They said yes to the user: asked out in the story (companion/story_pursuit.py), or a match from the dating app. */
   matched?: boolean
@@ -2151,6 +2180,8 @@ export interface Story {
   scene: StoryScene; messages: StoryMessage[]; people: StoryPerson[]; companions: StoryCompanion[]; ready: boolean; can_switch: boolean
   /** The chapters the lines shown are in, and the one waiting for its first line, if any. */
   chapters: StoryChapter[]; next_chapter: StoryChapter | null
+  /** How many people the user has not met and could look for (`StoryAround.find`). */
+  to_find: number
   /** The people the user has just started over with, while that can be taken back (companion/story_forget.py). */
   forgotten: { key: string; name: string }[]
 }
@@ -2491,6 +2522,10 @@ export interface BackWhenMoments {
 export type PersonaGender = 'woman' | 'man' | 'nonbinary' | ''
 /** One of the user's own pets on their persona: their words, given a life by companion/life/pets.py. */
 export interface PersonaPet { name: string; kind: string; looks: string; born?: string; added?: string; age?: number | null }
+export interface FoodShown {
+  found: { diet: string; avoids: string[]; source: '' | 'about' | 'chat' }
+  diets: string[]; avoid_choices: string[]
+}
 export interface Persona {
   id: string; name: string; gender: PersonaGender; age: number | null; about: string; birthday: string; created_at: string
   /** How they look and their picture's file, for pictures of moments they share with a companion. */
@@ -2500,6 +2535,10 @@ export interface Persona {
   kind?: string; lifespan?: number | null
   /** What applies, the app's pick from their words, and what the pickers offer (companion/worlds.py `kind_shown`). */
   kind_shown?: KindShown & KindChoices & { found: string; found_label: string; picked: string }
+  /** What they eat as picked on the Persona page ('' and null: read from their words). */
+  diet?: string; avoids?: string[] | null
+  /** The app's own reading of their words and what the pickers offer (companion/worlds.py `food_shown`). */
+  food_shown?: FoodShown
   active: boolean
   worlds: World[]
 }

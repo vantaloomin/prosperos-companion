@@ -35,7 +35,7 @@ from pathlib import Path
 
 from companion.clock import parse, stamp, zone
 from companion.database import many, optional
-from companion.life import chapters, money, pacing, position, storylines, trips
+from companion.life import chapters, money, pacing, position, storylines, trips, waking
 from companion.world import catalog, decades, generators
 
 LIMIT = 120
@@ -172,6 +172,8 @@ def away(connection, companion: dict, now, retro: bool = False) -> dict | None:
     kind = 'sleep' if block['kind'] == 'sleep' else block['kind']
     if block.get('trip'):
         return trips.away_status(connection, block, f"{companion['id']}:{window(companion, now)}")
+    if kind == 'sleep' and waking.still_up(connection, companion, now):
+        return None  # Bedtime, but in the middle of a chat with the user (companion/life/waking.py).
     if kind not in AWAY or block.get('sick_day') or block.get('holiday') or block.get('with_user'):
         return None
     until = clock_text(local(companion, parse(ends_at)), retro)

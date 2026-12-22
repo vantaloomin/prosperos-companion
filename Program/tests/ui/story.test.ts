@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan } from '../../src/features/story/storyText.ts'
+import { againLabel, findLine, placeChoice, usualLine, usualWhen, usuallyText, whoIsThere, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan, stayLabel } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -97,7 +97,7 @@ test('going home is one press from anywhere, and the picker names your home once
 })
 
 test('a person met says how often and where they are now', () => {
-  const person = { key: 'k', name: 'Dana Kim', role: 'barista', city: 'Baltimore', meetings: 3, last_met_at: '', notes: [],
+  const person = { key: 'k', name: 'Dana Kim', first: 'Dana', here: false, usual: null, role: 'barista', city: 'Baltimore', meetings: 3, last_met_at: '', notes: [],
     doing: 'working as the barista', place: { id: 'p', name: 'The Daily Grind', city_id: 'baltimore' } }
   assert.equal(personLine(person), 'Met 3 times · now working as the barista at The Daily Grind')
   assert.equal(personLine({ ...person, meetings: 1, doing: 'at home', place: null }), 'Met once · now at home')
@@ -259,4 +259,42 @@ test('a reply of the Story can be kept as a shared moment for the main companion
   assert.equal(momentRequest({ ...line, role: 'cast' }, main, '2026-12-14'), null)
   assert.equal(momentRequest({ ...line, role: 'user', speaker: null }, main, '2026-12-14'), null)
   assert.equal(momentRequest(line, undefined, '2026-12-14'), null)
+})
+
+test('the place picker says who is at a place before the user goes there', () => {
+  assert.equal(whoIsThere(undefined), '')
+  assert.equal(whoIsThere({ names: [], others: 1 }), '1 person')
+  assert.equal(whoIsThere({ names: [], others: 4 }), '4 people')
+  assert.equal(whoIsThere({ names: ['Kindred'], others: 0 }), 'Kindred')
+  assert.equal(whoIsThere({ names: ['Kindred'], others: 3 }), 'Kindred and 3 others')
+  assert.equal(whoIsThere({ names: ['Kindred'], others: 1 }), 'Kindred and 1 other')
+  assert.equal(whoIsThere({ names: ['Ahri', 'Kindred'], others: 0 }), 'Ahri and Kindred')
+  assert.equal(whoIsThere({ names: ['Ahri', 'Kindred'], others: 1 }), 'Ahri and 2 others')
+  const glade = { name: 'The Blossom Glade', kind: 'garden' }
+  assert.equal(placeChoice(glade), 'The Blossom Glade (garden)')
+  assert.equal(placeChoice(glade, { names: ['Kindred'], others: 3 }), 'The Blossom Glade (garden) · Kindred and 3 others')
+})
+
+test('someone to look for says where they are now, or when they usually are', () => {
+  const usual = { place: 'The Scarred Wall', days: [0, 2, 4, 5, 6], start: '21:00', end: '23:30' }
+  assert.match(usualWhen(usual), /^Mon, Wed and Fri–Sun, 9:00\sPM\u2060–\u206011:30\sPM$/)
+  assert.match(usualWhen({ ...usual, days: [0, 1, 2, 3, 4, 5, 6] }), /^every day, /)
+  assert.match(usualWhen({ ...usual, days: [5, 6] }), /^Sat and Sun, /)
+  const away = { key: 'k', name: 'Lee Sin', first: 'Lee', role: 'Blind monk', doing: 'at home', place: null, usual }
+  assert.equal(findLine(away), 'Now at home')
+  assert.match(usualLine(away), /^Usually at The Scarred Wall Mon, Wed and Fri–Sun, /)
+  const out = { ...away, place: { id: 'p', name: 'Hirana Monastery', city_id: 'c' } }
+  assert.equal(findLine(out), 'Now at Hirana Monastery')
+  assert.equal(usualLine(out), '')
+  assert.equal(usualLine({ ...away, here: true }), '')
+  assert.match(usuallyText([{ name: 'Nocturne', usual }])[0], /^Nocturne is usually here Mon, Wed and Fri–Sun, /)
+  assert.deepEqual(usuallyText(undefined), [])
+})
+
+test('the line that says where the story has just gone offers the way back, and no other line does', () => {
+  const stay = { line: 'm9', name: "Sett's place", home: false }
+  assert.equal(stayLabel({ id: 'm9' }, stay), "Stay at Sett's place")
+  assert.equal(stayLabel({ id: 'm9' }, { line: 'm9', name: 'Your home', home: true }), 'Stay at home')
+  assert.equal(stayLabel({ id: 'm3' }, stay), null)
+  assert.equal(stayLabel({ id: 'm9' }, null), null)
 })

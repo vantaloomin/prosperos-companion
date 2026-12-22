@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import type { View } from '../../companion'
 import type { StoryCompanion, StoryPerson } from '../../types'
-import { companionLine, personLine } from './storyText'
+import { companionLine, findLine, personLine, usualLine } from './storyText'
+import { useStoryAround } from './useStoryAround'
 import { useStartWith } from '../character/useSwitchBack'
 import { Notice } from '../../components/Feedback'
 import { useEraWords } from '../world/useEraWords'
@@ -43,9 +45,10 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
           <li key={person.key}>
             <p><strong>{person.name}</strong> <span className="subtle">{person.role}, {person.city}</span></p>
             <p className="subtle">{personLine(person)}</p>
+            {usualLine(person) && <p className="subtle">{usualLine(person)}</p>}
             {person.notes.length > 0 && <p className="story-note">{person.notes[person.notes.length - 1]}</p>}
             <div className="form-actions">
-              {person.place && <button type="button" className="text-button" onClick={() => onFind(person.key)}>Go to {first(person)}</button>}
+              {person.place && !person.here && <button type="button" className="text-button" onClick={() => onFind(person.key)}>Go to {first(person)}</button>}
               {person.ask && <button type="button" className="text-button" disabled={busy} onClick={() => onSay(person.ask!.line)}>{person.ask.label}</button>}
               <Become person={person} canSwitch={canSwitch} go={go} starting={starting} />
             </div>
@@ -55,14 +58,37 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
   )
 }
 
+/** The city's well-known people and the companions' own whom the user has not met yet: where they are now, or when
+ * they usually are (companion/story_around.py). Read when it is opened. */
+export function PeopleToFind({ count, busy, onFind }: { count: number; busy: boolean; onFind: (key: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const people = useStoryAround(open).data?.find
+  if (!count) return null
+  return (
+    <details className="story-people" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>People you could meet ({count})</summary>
+      <ul>
+        {people?.map((person) => (
+          <li key={person.key}>
+            <p><strong>{person.name}</strong> <span className="subtle">{person.role}</span></p>
+            <p className="subtle">{findLine(person)}</p>
+            {usualLine(person) && <p className="subtle">{usualLine(person)}</p>}
+            {person.place && <div className="form-actions"><button type="button" className="text-button" disabled={busy} onClick={() => onFind(person.key)}>Go to {person.first}</button></div>}
+          </li>))}
+      </ul>
+    </details>
+  )
+}
+
 function first(person: StoryPerson): string {
-  return person.name.split(' ')[0]
+  return person.first
 }
 
 interface BecomeProps { person: StoryPerson; canSwitch: boolean; go: (view: View) => void; starting: ReturnType<typeof useStartWith> }
 
 /** How someone met becomes a companion: one who said yes starts as a romance, as a match does (one tap, or their
- * profile first); anyone else can be made the main character, as a friend. A companion already is one. */
+ * profile first); anyone else can be made the main character, as a friend, from their profile, which says who steps
+ * back (Iris: never a one-tap swap). A companion already is one. */
 function Become({ person, canSwitch, go, starting }: BecomeProps) {
   if (person.companion_id) return null
   if (person.matched) return (<>
@@ -71,5 +97,5 @@ function Become({ person, canSwitch, go, starting }: BecomeProps) {
     <button type="button" className="text-button" onClick={() => go(`match/${encodeURIComponent(person.key)}`)}>Read their profile first</button>
   </>)
   if (!canSwitch) return null
-  return <button type="button" className="text-button" onClick={() => go(`cast/${encodeURIComponent(person.key)}`)}>Make {first(person)} the main character…</button>
+  return <button type="button" className="text-button" onClick={() => go(`cast/${encodeURIComponent(person.key)}`)}>{person.family ? `Start talking to ${first(person)}…` : `Make ${first(person)} the main character…`}</button>
 }

@@ -31,7 +31,7 @@ export function SwitchTo({ townKey, go }: Props) {
       </section>
     )
   }
-  const { person, stepping_back: old, matched } = draft.data
+  const { person, stepping_back: old, matched, family } = draft.data
   const name = givenName(person.full)
   const current = start ?? { definition: draft.data.definition, drafted: false, attempt: 0 }
   const save = async (definition: CharacterDefinition) => {
@@ -47,7 +47,7 @@ export function SwitchTo({ townKey, go }: Props) {
         save, label: old ? `Make ${name} the main character` : `Start talking to ${name}`,
         heading: <header className="page-header"><div>
           <h1>{person.full}</h1>
-          <p className="subtle">{person.role.charAt(0).toUpperCase()}{person.role.slice(1)}, {person.neighborhood}. {matched ? `You matched with ${name}.` : `${old} has run into ${name} around town.`} Read their profile through and change anything you like before {old ? 'they take over' : 'you start talking'}.</p>
+          <p className="subtle">{person.role.charAt(0).toUpperCase()}{person.role.slice(1)}, {person.neighborhood}. {metText({ matched, family, name, old })} Read their profile through and change anything you like before {old ? 'they take over' : 'you start talking'}.</p>
         </div></header>,
         notice: <>
           <Written old={old} name={name} townKey={townKey} written={current.drafted} onWritten={(definition) => setStart({ definition, drafted: true, attempt: current.attempt + 1 })} onReset={() => setStart(null)} />
@@ -57,13 +57,19 @@ export function SwitchTo({ townKey, go }: Props) {
   )
 }
 
+/** How this person came up: a match, one of a companion's own people met in Story, or someone from around town. */
+function metText({ matched, family, name, old }: { matched?: boolean; family?: string | null; name: string; old: string | null }): string {
+  if (matched) return `You matched with ${name}.`
+  return family ? `You met ${name} in your story.` : `${old} has run into ${name} around town.`
+}
+
 interface Told { level: number | null; how: string }
 
 /** How they and each companion already here know each other: told once, here, before they become a companion.
  * Each starts at the stage their meetings around town give. */
 function SwitchTies({ name, ties, value, onChange }: { name: string; ties: NewTie[]; value: Record<string, Told>; onChange: (value: Record<string, Told>) => void }) {
   if (!ties.length) return null
-  const set = (id: string, change: Partial<Told>) => onChange({ ...value, [id]: { ...(value[id] ?? { level: null, how: '' }), ...change } })
+  const set = (id: string, change: Partial<Told>) => onChange({ ...value, [id]: { ...(value[id] ?? { level: null, how: ties.find((tie) => tie.companion_id === id)?.how ?? '' }), ...change } })
   return (
     <fieldset className="group-backstories">
       <legend>How {name} knows your other companions (optional)</legend>
@@ -76,7 +82,7 @@ function SwitchTies({ name, ties, value, onChange }: { name: string; ties: NewTi
               {PAIR_STAGES.map((stage, index) => <option key={stage} value={index + 1}>{stage}</option>)}
             </select>
           </label>
-          <input autoComplete="off" aria-label={`How ${name} and ${tie.name} know each other`} value={value[tie.companion_id]?.how ?? ''} maxLength={300}
+          <input autoComplete="off" aria-label={`How ${name} and ${tie.name} know each other`} value={value[tie.companion_id]?.how ?? tie.how ?? ''} maxLength={300}
             placeholder="e.g. Regulars at the same bar" onChange={(event) => set(tie.companion_id, { how: event.target.value })} />
         </div>
       ))}

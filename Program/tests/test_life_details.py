@@ -5,7 +5,7 @@ from datetime import date
 
 from test_perception import GENDERED
 
-from companion import cast
+from companion import cast, story
 from companion.life import encounters
 from companion.world import catalog, life_details, townsfolk
 
@@ -52,6 +52,19 @@ def test_the_same_person_always_has_the_same_life():
     assert found == life_details.for_sheet(data, sheet)
     assert found['origin'] and '{' not in found['origin'] and len(found['likes']) == 2
     assert len(found['stories']) == life_details.STORIES and found['family']
+
+
+def test_someone_who_never_ages_has_a_life_too():
+    # A pack's own people can be 900 or 3,000 and not age (lifespans.AGELESS); the narrator is told where they come
+    # from like anyone else (a tester's walk in the Wild Grove, where the oldest one there is 900, failed on it).
+    data = catalog.city('baltimore')
+    sheet = townsfolk.at_place(data, data['places'][0]['id'])[0]
+    for age in (201, 900, 5000):
+        found = life_details.for_sheet(data, {**sheet, 'age': age, 'folk': 'ageless'})
+        assert found['origin'] and found['family'] and len(found['stories']) == life_details.STORIES
+        assert story.life_text(data, {**sheet, 'age': age, 'folk': 'ageless'})
+    young = [item for kind in ('family', 'anecdotes') for item in life_details.bank()[kind] if 'max_age' in item]
+    assert young and not any(life_details.fits(item, 900) for item in young)
 
 
 def test_work_history_fits_their_age_and_job():

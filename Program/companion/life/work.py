@@ -31,7 +31,7 @@ from pathlib import Path
 from companion.clock import stamp, zone
 from companion.database import decode, encode, identifier, many, optional
 from companion.errors import require
-from companion.life import admin, happenings, job_words, money, outings, position, routine, shifts
+from companion.life import admin, composer, happenings, job_words, money, outings, position, routine, shifts
 from companion.world import catalog, decades, generators, wording
 
 DATA = Path(__file__).parents[1] / 'world' / 'data' / 'work_life.json'
@@ -178,6 +178,8 @@ JOB_WORDS = (
                 r'\barena fighter', re.IGNORECASE),
      'recreation', ('ring',)),
 )
+# The sector a job the user wrote in gets when its words name no career (companion/life/money.py `own_career`).
+OWN_SECTOR = 'business'
 # Careers whose sector would put them in the wrong bank.
 KIND_BY_CAREER = {'defense-engineer': 'tech', 'scribe': 'office', 'arbiter': 'office', 'convent-teacher': 'teaching',
                   'undergraduate': 'study', 'graduate-student': 'study'}
@@ -275,13 +277,15 @@ def job_of(definition: dict, city: dict | None) -> dict | None:
     """The career their projects come from: the city's career they have, else one read from the words of who they are
     (JOB_WORDS), with no id so their work state stays theirs. None when neither says."""
     career = career_of(definition, city)
-    if career:
+    if career and not (career.get('own') and career['sector'] == OWN_SECTOR):
         return career
-    text = ' '.join(definition.get(key) or '' for key in ('identity', 'background', 'routine'))
+    # Work the user wrote in ("Pit boss") that no career's words name: what it is, then who they are, say what kind.
+    fields = ('identity',) if career else ('identity', 'background', 'routine')
+    text = ' '.join([career['name'] if career else '', *(definition.get(key) or '' for key in fields)])
     for pattern, sector, trades in JOB_WORDS:
         if pattern.search(text):
-            return {'id': '', 'name': '', 'sector': sector, 'trades': trades}
-    return None
+            return {**(career or {'id': '', 'name': ''}), 'sector': sector, 'trades': trades}
+    return career
 
 
 def kind_of(career: dict | None) -> str:
@@ -729,6 +733,16 @@ def project_on(connection, companion: dict, found: dict, day: date) -> dict:
         next_project(connection, companion, found)
 
 
+def names_replaced(connection, companion: dict, summary: str, day: date) -> bool:
+    """Whether an upcoming day was written around a project that has since been replaced (`refreshed`, or the user's
+    own in its place), so it is written again (agenda.named_again)."""
+    found = state(connection, companion['active_timeline_id'])
+    if not found or not any(title in summary for title in used_titles(found)):
+        return False
+    current = project_on(connection, companion, found, day)['title']
+    return any(title in summary and title not in current for title in used_titles(found))
+
+
 def lose_job(connection, companion: dict, found: dict, day: date, slammed_run: int, now) -> dict | None:
     """Dramatic only: rarely laid off or quitting this week, then a job hunt of a few weeks."""
     seed = f"work:{companion['active_timeline_id']}:lose:{day.isoformat()}"
@@ -840,6 +854,19 @@ def advance(connection, companion: dict, now: datetime) -> dict | None:
     return state(connection, timeline_id)
 
 
+def drop_after_side_tasks(connection, companion: dict, monday: date, today: date, now):
+    """Take off late nights planned after a side task ("Counting the take") before those had none (1.6.4): there is no
+    shift that day to stay late at."""
+    definition = companion['version']['definition']
+    for item in many(connection, "SELECT id, local_date FROM life_admin WHERE timeline_id=? AND source='work' AND "
+                     "status='planned' AND key LIKE ? AND local_date>=?",
+                     (companion['active_timeline_id'], f'work:late:{monday.isoformat()}:%', today.isoformat())):
+        shift = work_block(definition, date.fromisoformat(item['local_date']))
+        if shift and composer.side_task(definition, shift):
+            connection.execute("UPDATE life_admin SET status='removed', updated_at=? WHERE id=?",
+                               (stamp(now), item['id']))
+
+
 def plan_late_nights(connection, companion: dict, found: dict, today: date, chosen: int, now) -> int:
     """A slammed week's late nights on the shared calendar, right after work, on seeded workdays. They hold their
     time against plans with the user on True to life and up (admin.stands), and move for them on Light."""
@@ -864,8 +891,10 @@ def plan_late_nights(connection, companion: dict, found: dict, today: date, chos
         count = low + int(generators.unit(seed, 'count') * (high - low + 1))
         # This week's workdays: a rota's shifts or a freelancer's gigs (companion/life/shifts.py) where they have them.
         options = [monday + timedelta(days=offset) for offset in range(7)
-                   if work_block(definition, monday + timedelta(days=offset))
+                   if (shift := work_block(definition, monday + timedelta(days=offset)))
+                   and not composer.side_task(definition, shift)
                    and (monday + timedelta(days=offset)).isoformat() not in off]
+        drop_after_side_tasks(connection, companion, monday, today, now)
         due = date.fromisoformat(found['project']['due'])
         picks = sorted(options, key=lambda day: (day != due - timedelta(days=1), generators.unit(seed, 'day', day)))
         last = max(options, default=None)
@@ -954,6 +983,8 @@ GIG_OLD = ('{name} spent the day on an engagement: {project}.',
            '{name} had an engagement today and put it into {project}.',
            "Work came {name}'s way, and they spent the day on {project}.", '{name} worked for a patron: {project}.')
 SLAMMED_POSTS = ('Long day. Longer week.', 'Deadline week, send snacks.', 'Inbox: overflowing.')
+# Said only where they fit: a deadline in the week the project is due, an inbox where there is one.
+DEADLINE_POST, INBOX_POST = SLAMMED_POSTS[1:]
 SLOW_POSTS = ('Quiet one today.', 'A slow day, for once.', 'Left on time, a miracle.')
 CAPTIONS_HUNT = ('Job hunting is a job.', 'Fingers crossed.', 'Applications out.')
 
@@ -991,9 +1022,20 @@ def touch(connection, companion: dict, entry: dict | None, block: dict, day: dat
     if not chosen:
         return entry
     lines, posts, mood = chosen
+    if week == 'slammed':
+        posts = slammed_posts(outings.city_data(connection, companion['version']['definition']),
+                              monday_of(day) == monday_of(date.fromisoformat(found['project']['due'])))
     summary = generators.pick(seed, 'work-week', list(lines)).format(name=name, label=label, project=project)
     return {**entry, 'summary': summary, 'mood': mood or entry.get('mood'),
             'post': generators.pick(seed, 'work-post', list(posts)) if posts else entry.get('post')}
+
+
+def slammed_posts(city: dict | None, due_this_week: bool) -> tuple[str, ...]:
+    """What a slammed week's posts can say: "Deadline week" only in the week the project is due, and nobody has an
+    inbox before the jazz age."""
+    left_out = {*(() if due_this_week else (DEADLINE_POST,)),
+                *(() if era_group(city) in ('modern', 'jazz-age') else (INBOX_POST,))}
+    return tuple(post for post in SLAMMED_POSTS if post not in left_out)
 
 
 def week_lines(week: str, seed: str, entry: dict) -> tuple | None:

@@ -76,6 +76,34 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.6.4 (2026-12-22)
+
+- **No upper age is no limit (#721):** `life_details.fits` read a missing `max_age` as 200, so an ageless person had no
+  origin and Story failed wherever they were.
+- **A visit talked about, a side task and a late chat are what they are (#722):** `together.invites_over` tells an ask
+  from talk of a visit; `composer.side_task` tells a short named work block beside real shifts as its label says;
+  `work.job_of` reads the words of a job the user wrote in; a photo text says what the photo shows
+  (`photos.photo_text`); `waking.still_up` keeps a companion awake in the middle of a chat. Rules only.
+- **What the user eats (#723):** `companion/life/your_food.py` reads the user's diet and what they avoid from their own
+  words until they pick on the Persona page. Dinners at a companion's are drawn from what both can eat, and the chat
+  always says it. "Only animal products" joins the diets (`kitchen/animal.json`). A/B-tested.
+- **Who is where in Story (#724):** `story_around.py` and `GET /api/story/around` read the whole city in one pass for
+  the place picker and "People you could meet"; `story_family.py` puts a companion's own people in the scene and keeps
+  them. A pack's well-known people can have a `day_part`.
+- **Story goes only where the user goes (#725):** `companion/life/story_moves.py` reads each move with who makes it;
+  `companion/story_walk.py` says where the lines took the user, and `POST /api/story/stay` takes it back. New column
+  `story_scene.read_from`.
+- **Someone met at a new place knows nothing of the last one (#727):** `story_walk.after` ends the narrator's prompt
+  with who here is new to the user. A/B-tested.
+- **A couple, with the steps in any order (#728):** "Exclusive" becomes "A couple" (the saved key is unchanged), and
+  seeing only each other is `step_settings.only_us`. "I love you", their people and a key come in any order and can be
+  taken back. A/B-tested.
+- **They know when bedtime is close (#729):** the chat's "Right now you are" line names a bedtime within 30 minutes, and
+  says when they are up past it. A/B-tested.
+- **Talk privately with a companion's own people (#730):** `family_companion.py` makes a companion of someone from the
+  circle. `pairs.circle_person` reads the timeline being lived.
+- **Tests (#726):** the example Claude model is Sonnet 5.6.
+
 ## v1.6.3 (2026-12-17)
 
 - **Another reply is written from the world as it is now (#718):** `companion/life/first_text_reason.py` reads the

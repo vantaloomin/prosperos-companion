@@ -584,3 +584,25 @@ def test_a_reply_that_never_finished_sends_no_picture(client, life, provider, ad
     sent = send(client, 'send me a pic!', 'ask-0001')['reply']
     drain(client)
     assert sent['photo'] is None and adapters['comfyui'].requests == []
+
+
+def test_a_photo_text_says_what_it_shows():
+    """A first text of "One less thing." with a selfie said nothing (Dove, 2026-12-21)."""
+    from companion.images.photos import photo_text
+    sam = {'name': 'Sam'}
+    errand = {'summary': 'Sam returned three library books.', 'caption': 'One less thing.'}
+    assert photo_text(errand, sam) == 'I returned three library books. One less thing.'
+    assert photo_text(errand, {**sam, 'texting': {'lowercase': True}}) == 'i returned three library books. one less thing.'
+    named = {'summary': 'Sam spent the afternoon as usual: Bathhouse and cards (rest, gambling).',
+             'caption': 'Bathhouse and cards.'}
+    assert photo_text(named, sam) == 'Bathhouse and cards.'
+
+
+def test_a_photo_text_waits_for_the_errand_it_tells(clock):
+    from companion.images.photos import errand_ahead
+    shown = {'starts_at': '2026-12-21T13:00:00.000000+00:00'}
+    late = {'admin': {'at': '14:00', 'until': '15:30'}}
+    at = clock.now().replace(year=2026, month=12, day=21, hour=13, minute=13)
+    assert errand_ahead(late, shown, at, 'Europe/Paris')
+    assert not errand_ahead(late, shown, at + timedelta(hours=2), 'Europe/Paris')
+    assert not errand_ahead({}, shown, at, 'Europe/Paris')

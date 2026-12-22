@@ -57,6 +57,9 @@ def span(block: dict) -> str:
 # told the user from the block's label (Vanta, 2026-11-09). Blocks named only as a stretch of time ("Free time after
 # work", "Day off", "Evening") are still filled by the composer.
 NAMED_KINDS = {'leisure', 'social', 'rest'}
+# A work block shorter than SIDE_HOURS is a side task when others in their week run SHIFT_HOURS or more.
+SIDE_HOURS = 4
+SHIFT_HOURS = 6
 GENERIC_WORDS = SPAN_WORDS | {
     'free', 'after', 'before', 'work', 'school', 'days', 'mornings', 'afternoons', 'evenings', 'nights', 'late',
     'early', 'midday', 'noon', 'tonight', 'today', 'weekday', 'weekends', 'quiet', 'in', 'at', 'out', 'home', 'the',
@@ -75,6 +78,27 @@ def named(block: dict) -> bool:
         return False
     words = set(re.findall(r"[a-z]+", (block.get('label') or '').casefold()))
     return bool(words - GENERIC_WORDS)
+
+
+def hours_long(block: dict) -> float:
+    (start, start_minute), (end, end_minute) = (map(int, block[key].split(':')) for key in ('start', 'end'))
+    return ((end * 60 + end_minute - start * 60 - start_minute) % 1440) / 60
+
+
+def own_label(block: dict) -> set[str]:
+    return set(re.findall(r'[a-z]+', (block.get('label') or '').casefold())) - GENERIC_WORDS
+
+
+def side_task(definition: dict, block: dict) -> bool:
+    """Whether a work block is a short task of its own beside their real shifts ("Counting the take", three hours on a
+    Monday, when fight nights run eight), not a day at work: it is told as what its label says, never as a shift with
+    a deadline, a late start or a late night after it (Dove, 2026-12-21: "it's a day he doesn't work")."""
+    if block.get('kind') != 'work' or not own_label(block) or hours_long(block) >= SIDE_HOURS or \
+            any(block.get(key) for key in ('holiday', 'sick_day', 'with_user', 'trip', 'arrival', 'planned')):
+        return False
+    shifts = [item for item in definition.get('schedule') or () if item.get('kind') == 'work'
+              and hours_long(item) >= SHIFT_HOURS]
+    return bool(shifts) and not any(own_label(block) & own_label(item) for item in shifts)
 
 
 def usual(block: dict) -> str:

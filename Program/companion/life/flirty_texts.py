@@ -8,7 +8,7 @@ line said, and 13 times of 16 once the reason for the text asked for it. So this
 check-in or an invitation (companion/life/openers.py):
 
 - the adult side is on, and it is one of the things they are into (rolled, or picked on their Character page);
-- the two are a couple (exclusive or further along, companion/life/steps.py) and not apart;
+- the two are a couple (or further along, companion/life/steps.py) and not apart;
 - they are seeing each other later today: a plan with the user is on for today and still an hour or more off;
 - the reply would carry their private lines at all (companion/memory/sides.py: never beside a child's name);
 - on a seeded half of such days, from a seeded minute of the day on, at a moment they could pick up their phone.
@@ -90,7 +90,7 @@ def due(connection, companion: dict, now: datetime) -> list:
     from companion.life.openers import Trigger
     if not into_it(connection, companion) or not free_now(connection, companion, now):
         return []
-    if steps.apart(connection, companion) or not steps.exclusive(connection, companion, now):
+    if steps.apart(connection, companion) or not steps.couple(connection, companion, now):
         return []
     outing = plan_today(connection, companion, now)
     if outing is None or not private_lines(connection, companion):

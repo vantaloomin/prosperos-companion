@@ -106,7 +106,7 @@ def test_the_panel_shows_their_week_in_words_and_the_user_can_change_it(client, 
     changed = client.patch('/api/life/kitchen', json={'diet': 'vegan', 'skill': 3, 'bakes': True}).json()
     assert changed['diet'] == 'vegan' and changed['skill'] == 3 and set(changed['changed']) == {'diet', 'skill', 'bakes'}
     assert changed['summary'].startswith('A serious cook who loves baking; they are vegan')
-    assert client.patch('/api/life/kitchen', json={'diet': 'carnivore'}).status_code == 422
+    assert client.patch('/api/life/kitchen', json={'diet': 'breatharian'}).status_code == 422
     back = client.patch('/api/life/kitchen', json={'reset': True}).json()
     assert back['changed'] == [] and back['diet'] == view['diet']
     show(client, show_home_meters=True)
@@ -317,6 +317,8 @@ def test_groceries_are_bought_at_most_twice_a_week(client, kim):
 
 def test_a_vegan_has_a_weeks_worth_of_takeout_and_quick_dishes_in_every_bank():
     for path in sorted(kitchen.BANKS.glob('*.json')):
+        if path.stem == kitchen.ANIMAL:
+            continue
         found = kitchen.bank(path.stem)
         takeout = [item for item in found['takeout'] if kitchen.allowed(item['tags'], 'vegan', ())]
         quick = [dish for dish in found['dishes'] if dish['skill'] <= 1 and {'vegan', 'quick'} <= dish['tags']

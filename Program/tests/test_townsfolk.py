@@ -491,3 +491,18 @@ def test_a_notable_who_is_around_stands_out():
     assert encounters.notable_here(data, tess['place']['id'], [start], met, encounters.NO_CAST, 'seed') is None
     elsewhere = next(place['id'] for place in data['places'] if place['id'] != tess['place']['id'])
     assert encounters.notable_here(data, elsewhere, [start], {}, encounters.NO_CAST, 'seed') is None
+
+
+def test_a_notable_is_out_most_days_and_at_the_hours_the_pack_gives():
+    """Tester, 2026-12-22: Nocturne was at the Scarred Wall three mornings a week, and never at night."""
+    data = with_notables()
+    ned = townsfolk.find(data, townsfolk.notable_keys(data)['old-ned'])
+    drawn = {generators.pick(townsfolk.drawn(ned), f'visit-{n}', list(range(7))) for n in range(3)}
+    assert drawn <= set(ned['visits']['days']) and len(ned['visits']['days']) >= len(drawn)
+    data['notables'][1]['day_part'] = 'late'
+    late = townsfolk.find(data, townsfolk.notable_keys(data)['old-ned'])
+    assert late['visits'] == {'days': ned['visits']['days'], 'part': 'late', 'window': list(townsfolk.VISITS['late'])}
+    day = date(2026, 3, 2) + timedelta(days=late['visits']['days'][0])
+    at = townsfolk.whereabouts(late, data, datetime.combine(day, datetime.min.time()) + timedelta(hours=23, minutes=10))
+    assert at['at_place'] and townsfolk.usual(late) == {
+        'place': late['place']['name'], 'days': late['visits']['days'], 'start': '21:00', 'end': '23:30'}

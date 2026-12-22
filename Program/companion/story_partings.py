@@ -3,7 +3,7 @@ tester, 2026-12-09: at the end of a scene with a companion she wanted to go home
 two and stay with the other).
 
 A companion the user is with comes along when the story goes somewhere else, whether the user writes the move
-("we walk back to my place", companion/life/scene_now.py) or picks it (Go home, the place picker, a card on the
+("we walk back to my place", companion/life/story_moves.py) or picks it (Go home, the place picker, a card on the
 map). Rules decide who that is, and the user can change it for a picked move ("Coming with you" under "Go somewhere
 else…"):
 
@@ -183,31 +183,31 @@ def back(connection, companion_id: str) -> bool:
 # Parting in the user's own words ------------------------------------------------------------------------
 
 def left_by(text: str, present: list[dict], host: str | None = None) -> list[dict]:
-    """Who a line that walks the user somewhere else leaves behind (companion/life/scene_now.py `parts`). With one
+    """Who a line that walks the user somewhere else leaves behind (companion/life/story_moves.py `parts`). With one
     companion there, them when the line says the two part. With several, the ones the parting names ("I say
     goodnight to Aphelios and walk home with Sett" leaves Aphelios), everyone when it names nobody or the user goes
     alone, and nobody the line takes along by name ("with Sett"). `host` is the companion whose own home the user is
     walking out of: they stay there unless the line takes them along ("we walk down to the harbour", "Sett comes
     with me")."""
-    from companion.life import scene_now
+    from companion.life import story_moves
     left = parted_by(text, present)
-    told = scene_now.SPEECH.sub(' ', text or '')
-    if scene_now.TOGETHER.search(told):
+    told = story_moves.SPEECH.sub(' ', text or '')
+    if story_moves.TOGETHER.search(told):
         return left
     return left + [item for item in present if item['id'] == host and item not in left and not taken(item, told)]
 
 
 def parted_by(text: str, present: list[dict]) -> list[dict]:
     """Who the line's own parting leaves, wherever the story is."""
-    from companion.life import scene_now
-    told = scene_now.SPEECH.sub(' ', text or '')
-    if len(present) < 2 or not scene_now.PARTING.search(text or ''):
-        return list(present) if scene_now.parts(text) else []
+    from companion.life import story_moves
+    told = story_moves.SPEECH.sub(' ', text or '')
+    if len(present) < 2 or not story_moves.PARTING.search(text or ''):
+        return list(present) if story_moves.parts(text) else []
     if not ALONE.search(text):  # A name in the goodbye itself counts: '"Goodnight, Sam." Mira and I walk home.'
         named = [item for item in present if story_cast.named(item, text) and not taken(item, told)]
         if named:
             return named
-    return list(present) if scene_now.parts(text) else []
+    return list(present) if story_moves.parts(text) else []
 
 
 def taken(item: dict, text: str) -> bool:

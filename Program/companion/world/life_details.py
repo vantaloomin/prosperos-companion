@@ -49,7 +49,9 @@ def phrases(item: dict, field: str, modern: bool) -> list[str]:
 
 
 def fits(item: dict, age: int) -> bool:
-    return item.get('min_age', 0) <= age <= item.get('max_age', 200)
+    """Whether someone this old could have it. With no `max_age` there is no limit: someone who doesn't age may be 900
+    or 3,000 (a pack's own people, companion/world/lifespans.py `AGELESS`), and still comes from somewhere."""
+    return item.get('min_age', 0) <= age <= item.get('max_age', age)
 
 
 def years(count: int) -> str:

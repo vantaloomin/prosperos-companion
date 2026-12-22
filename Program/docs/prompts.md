@@ -79,6 +79,13 @@ reads the same as it did a line ago. A companion's system prompt is the scene ru
 and what has been said so far come with their turn. On a long world this took a Story line with a companion there
 from about 8.5 cents to about 2.5 on Claude Sonnet (A/B 2026-11-27).
 
+The "Right now you are" line names bedtime when it is within 30 minutes ("free, until you go to bed at 01:30") and says
+so when they are still up past it because the two of you are talking (`right_now_text` in `context.py`,
+`companion/life/waking.py`). Wording test on Claude Haiku 5.5 and Sonnet 5.6 (2026-12-22, 240 replies, five late-night
+scenes): outside the scene where the user is upset, they showed they were about to sleep in 55 of 64 texts, 41 before,
+and in all 16 a minute before bedtime, 10 before. Adding "say goodnight before you go" made them end the talk in 47 of
+64, against 21, so the line gives only the fact.
+
 ## Storage and updates
 
 A rewording is kept in `prompt_overrides` (name, text, the default it replaced, time), so it
