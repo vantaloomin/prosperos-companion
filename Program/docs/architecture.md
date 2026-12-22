@@ -256,6 +256,12 @@ After fusion, a recalled item whose words mostly repeat one already chosen moves
 so near-identical turns don't fill the section. Both steps are rule-based; the idea of a separate
 time ranking comes from Kitzkatz/memoria (MIT), with no code copied.
 
+When it asks about a first or last time ("when did we first go to the pits?"), `memory/first_last.py` reads by rule
+which one and what it is about, and puts up to three dated, labelled lines before the ranked ones, inside the same
+limit. Outings, visits, trips and Story scenes come by the day they happened, then what came up in chat before the talk
+under way. It adds nothing when the question does not say what it is about or a word in it never came up. It reads the
+same eligible pool, so excluded and deleted sources stay out.
+
 How the companion reacts to time apart (`absence_reaction`) and its emotional traits
 (`emotional_traits`: a name such as jealousy or guilt over absence, an intensity of mild, moderate
 or strong, and an optional note) are part of the character definition (C6). A new character has
