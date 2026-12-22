@@ -120,6 +120,10 @@ SHIFTS = {'morning': (6 * 60, 14 * 60), 'afternoon': (11 * 60, 19 * 60), 'evenin
           'late': (18 * 60, 24 * 60)}
 VISITS = {'morning': (7 * 60 + 30, 10 * 60 + 30), 'afternoon': (12 * 60 + 30, 15 * 60 + 30), 'evening': (18 * 60, 21 * 60),
           'late': (21 * 60, 23 * 60 + 30)}
+# How many times a regular's visiting days are drawn (the same day can come up twice): one to three days a week for
+# most, about five for a city's well-known people (its notables), who had been out nine hours a week and were never
+# found (tester, 2026-12-22: Nocturne was at the Scarred Wall three mornings a week, and not at 11 PM).
+VISITS_DRAWN, NOTABLE_VISITS = 3, 8
 PARTS = (('morning', 5, 12), ('afternoon', 12, 17), ('evening', 17, 21), ('late', 21, 24))
 
 TEMPERAMENTS = {
@@ -341,16 +345,20 @@ def _build(data: dict, place_id: str, index: int) -> dict:
             sheet['love_life'] = False
         if notable.get('temperament') in TEMPERAMENTS:
             sheet['temperament'] = notable['temperament']
+        if notable.get('day_part') == 'late':
+            sheet['night_owl'] = True  # Not in bed halfway through the hours they are known to be out.
     sheet['goals'] = fitting(sheet, data)
     parts = place.get('day_parts') or ['afternoon']
     if role[2]:
         off = sorted(generators.pick(seed, f'off-{n}', list(range(7))) for n in range(2))
-        part = generators.pick(seed, 'shift', parts)
+        part = (notable or {}).get('day_part') or generators.pick(seed, 'shift', parts)
         sheet['shifts'] = {'days': [day for day in range(7) if day not in off] or [0, 1, 2], 'part': part,
                            'window': list(SHIFTS[part])}
     else:
-        days = sorted({generators.pick(seed, f'visit-{n}', list(range(7))) for n in range(3)})
-        part = generators.pick(seed, 'visit', parts)
+        # A well-known person is at their place most days, so whoever goes there to find them does.
+        days = sorted({generators.pick(seed, f'visit-{n}', list(range(7)))
+                       for n in range(NOTABLE_VISITS if notable else VISITS_DRAWN)})
+        part = (notable or {}).get('day_part') or generators.pick(seed, 'visit', parts)
         sheet['visits'] = {'days': days, 'part': part, 'window': list(VISITS[part])}
     return sheet
 
@@ -885,6 +893,20 @@ def area(data: dict, hood_id: str) -> dict:
     lines = {item['id']: item['name'] for item in data.get('transit', [])}
     stops = [lines[item] for item in hood.get('transit', []) if item in lines]
     return {'near': near, 'haunts': haunts or local[:3], 'spots': spots, 'stops': stops}
+
+
+def usual(sheet: dict) -> dict | None:
+    """When and where a townsperson usually is: {place, days (0 is Monday), start, end}. None for someone whose week
+    is not kept by days and hours."""
+    plan = sheet.get('shifts') or sheet.get('visits')
+    if not plan:
+        return None
+    start, end = plan['window']
+    return {'place': sheet['place']['name'], 'days': plan['days'], 'start': clock(start), 'end': clock(end)}
+
+
+def clock(minute: int) -> str:
+    return f'{minute // 60 % 24:02d}:{minute % 60:02d}'
 
 
 def residents(data: dict, hood_id: str, named: bool = True, day: date | None = None) -> list[dict]:

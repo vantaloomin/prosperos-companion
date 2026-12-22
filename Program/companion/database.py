@@ -521,6 +521,8 @@ ADDED_COLUMNS = (
     # It doesn't always work (companion/story_attempts.py, Settings > Realism): how hard the world is on what the user
     # tries in the Story, 0 off (the narrator decides, as before 1.6), 1 forgiving, 2 true to life, 3 hard.
     ('life_settings', 'story_odds', 'INTEGER NOT NULL DEFAULT 2 CHECK (story_odds BETWEEN 0 AND 3)'),
+    # Whether the story's pages were read for people met before 1.6.4 kept them (companion/story_family.py).
+    ('story_scene', 'looked_back', 'INTEGER NOT NULL DEFAULT 0 CHECK (looked_back IN (0, 1))'),
     # What the user eats, picked on the Persona page (companion/life/your_food.py): '' for the diet, and '' or a JSON
     # list for what they avoid; '' is read from their own words.
     ('persona', 'diet', "TEXT NOT NULL DEFAULT ''"),

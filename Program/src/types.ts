@@ -2082,6 +2082,8 @@ export interface StoryScene {
   around: string[]
   /** Companions in the scene right now (companion/story_cast.py): each answers in their own lines. */
   companions: { id: string; name: string }[]
+  /** The well-known people who usually come here and are not here now, with when they are. */
+  usually?: { name: string; usual: StoryUsual }[]
   /** The plan being played here (companion/story_plans.py): the companion came with the user, on purpose. */
   plan: StoryPlan | null
   /** The companions the user is with, for "Go somewhere else…" (companion/story_partings.py). */
@@ -2136,9 +2138,26 @@ export interface StoryCompanion {
   /** Their plan with the user under way, at `place` (companion/story_plans.py). */
   plan: StoryPlan | null
 }
+/** When and where someone usually is: days from 0, Monday, and hours on the city's clock (companion/world/townsfolk.py `usual`). */
+export interface StoryUsual { place: string; days: number[]; start: string; end: string }
+/** Who is where in the story's city now, asked for when the user looks (companion/story_around.py). */
+export interface StoryAround {
+  /** By place id: whoever the user knows or knows of by name, and how many others. A place with nobody is left out. */
+  places: Record<string, { names: string[]; others: number }>
+  /** The people the user has not met and could look for: the city's well-known people and the companions' own. */
+  find: StoryToFind[]
+}
+export interface StoryToFind {
+  key: string; name: string; first: string; role: string; doing: string; usual: StoryUsual | null
+  place: { id: string; name: string; city_id: string } | null
+}
 /** Someone the user has met in their story (companion/story_people.py), with where their rules put them now. */
 export interface StoryPerson {
-  key: string; name: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
+  key: string; name: string; first: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
+  /** They are in the scene now. */
+  here: boolean; usual: StoryUsual | null
+  /** One of a companion's own people (companion/story_family.py). */
+  family?: boolean
   doing: string; place: { id: string; name: string; city_id: string } | null
   /** They said yes to the user: asked out in the story (companion/story_pursuit.py), or a match from the dating app. */
   matched?: boolean
@@ -2159,6 +2178,8 @@ export interface Story {
   scene: StoryScene; messages: StoryMessage[]; people: StoryPerson[]; companions: StoryCompanion[]; ready: boolean; can_switch: boolean
   /** The chapters the lines shown are in, and the one waiting for its first line, if any. */
   chapters: StoryChapter[]; next_chapter: StoryChapter | null
+  /** How many people the user has not met and could look for (`StoryAround.find`). */
+  to_find: number
   /** The people the user has just started over with, while that can be taken back (companion/story_forget.py). */
   forgotten: { key: string; name: string }[]
 }

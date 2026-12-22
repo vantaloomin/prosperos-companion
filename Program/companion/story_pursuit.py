@@ -110,6 +110,8 @@ def answer(connection, sheet: dict, data: dict, meetings: int) -> dict:
     """How this person answers being asked out: {'verdict', 'status'}."""
     if matched(connection, sheet['key']):
         return {'verdict': 'already', 'status': ''}
+    if sheet['kind'] == 'circle':  # A companion's own people are never courted here (companion/story_family.py).
+        return {'verdict': 'never', 'status': ''}
     user = suitor(connection)
     found = dating.details(sheet, data, turnover.today(data))
     why = refusal(sheet, found, user)
@@ -182,7 +184,8 @@ def for_person(connection, data: dict, sheet: dict, here: bool) -> dict:
     user can make while they are in the scene."""
     companion = optional(connection, 'SELECT id FROM companions WHERE townsfolk_key=?', (sheet['key'],))
     said_yes = matched(connection, sheet['key'])
-    can_ask = here and not said_yes and not companion and sheet['age'] >= ADULT
+    can_ask = here and not said_yes and not companion and sheet['age'] >= ADULT and \
+        sheet['kind'] != 'circle'
     # A yes given in the story itself, which goes when the user starts over with them (companion/story_forget.py).
     here_yes = optional(connection, 'SELECT 1 FROM dating_swipes WHERE person_key=? AND matched=1 AND source=?',
                         (sheet['key'], SOURCE)) is not None
