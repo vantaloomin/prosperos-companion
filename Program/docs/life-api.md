@@ -138,7 +138,8 @@ There is one sky over the two of you (`companion/life/sky.py`): the chat's conte
 outing's scene and the Story in the companion's city all read the day recorded on the agenda, looked up or simulated,
 and the other city's on a day away. `GET /api/life/where` carries it as `weather` while they are together in person
 (`{sky, indoors, evening}`, else `null`: apart, on a call, aboard a ship), and the chat tints its edges with it.
-`indoors` comes from the place's own `setting`, else its kind, never from what was said. `show_weather` (Settings >
+`indoors` comes from the place's own `setting`, else its kind, never from what was said; `evening` is an hour either
+side of the city's sunset (5 to 9 PM where it has none). `show_weather` (Settings >
 General > Weather in chat, on by default) turns the tint off.
 
 ### City events

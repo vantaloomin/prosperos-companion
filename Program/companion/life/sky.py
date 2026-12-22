@@ -11,8 +11,9 @@ them can say rain on a day another says is sunny.
 window then, so it shows fainter and still) and whether it is evening. Indoors comes from the place's own entry in the
 city, never from the words of the chat.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
+from companion.almanac import sky as almanac
 from companion.clock import stamp, zone
 from companion.database import decode, optional
 from companion.world import catalog, changes, custom, destinations, generators, skies
@@ -21,7 +22,8 @@ from companion.world import catalog, changes, custom, destinations, generators, 
 OUTDOOR_KINDS = {'park', 'garden', 'trail', 'beach', 'square', 'docks', 'market', 'landmark', 'stadium', 'waterfront',
                  'viewpoint', 'street'}
 ON_FOOT = {'way', 'outside'}  # Where the chat has them between places (companion/life/scene_now.py); a bus has a roof.
-EVENING = range(17, 21)
+EVENING = range(17, 21)  # Where the sun's times are not known, or it does not set that day.
+DUSK = timedelta(hours=1)  # Else an hour either side of sunset.
 
 
 def worked_out(connection, data: dict | None, day: date) -> dict | None:
@@ -71,10 +73,20 @@ def indoors(place: dict | None, data: dict | None = None) -> bool:
     return known.get('kind') not in OUTDOOR_KINDS
 
 
-def seen(conditions: dict | None, inside: bool, local: datetime) -> dict | None:
+def evening(data: dict | None, local: datetime) -> bool:
+    """Whether the light is an evening's in this city: around its sunset, or from 5 to 9 PM where it has none (an
+    enclosed city, or one without coordinates)."""
+    data = data or {}
+    if data.get('enclosed') or 'lat' not in data or 'lon' not in data:
+        return local.hour in EVENING
+    sunset = almanac.sun(local.date(), data['lat'], data['lon'])[1]
+    return abs(local - sunset) <= DUSK if sunset else local.hour in EVENING
+
+
+def seen(conditions: dict | None, inside: bool, local: datetime, data: dict | None) -> dict | None:
     """The weather as the chat draws it. A day from a lookup that named no sky says only wet or dry."""
     sky = (conditions or {}).get('sky') or ('rain' if (conditions or {}).get('rain') else None)
-    return {'sky': sky, 'indoors': inside, 'evening': local.hour in EVENING} if sky else None
+    return {'sky': sky, 'indoors': inside, 'evening': evening(data, local)} if sky else None
 
 
 def shown(connection, companion: dict, found: dict, now: datetime) -> dict | None:
@@ -86,17 +98,19 @@ def shown(connection, companion: dict, found: dict, now: datetime) -> dict | Non
     from companion.life import long_distance, outings
     trip = long_distance.visiting(connection, companion, now)
     if trip:
-        inside = indoors(place_now(connection, companion, now), city(connection, trip['city_id']))
+        away = city(connection, trip['city_id'])
+        inside = indoors(place_now(connection, companion, now), away)
         there = now.astimezone(long_distance.visit_zone(companion, trip))
-        return seen(over(connection, companion, local.date()), inside, there)
+        return seen(over(connection, companion, local.date()), inside, there, away)
+    data = outings.city_data(connection, companion['version']['definition'])
     outing = found.get('outing')
     if not outing:
         inside = True  # Home together.
     elif outing.get('scene') and outing['place'].get('kind') == 'scene':
         inside = outing['scene']['kind'] not in ON_FOOT
     else:
-        inside = indoors(outing['place'], outings.city_data(connection, companion['version']['definition']))
-    return seen(over(connection, companion, local.date()), inside, local)
+        inside = indoors(outing['place'], data)
+    return seen(over(connection, companion, local.date()), inside, local, data)
 
 
 def place_now(connection, companion: dict, now: datetime) -> dict | None:

@@ -1,5 +1,6 @@
 """One sky over the two of them: the chat, the moments, the scene and the weather at the chat's edges agree."""
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from conftest import send, set_life
@@ -62,7 +63,7 @@ def test_the_chat_the_moments_and_the_scene_read_one_sky(client, mira, provider,
         scene = outings.scene(connection, companion, together.together_now(connection, companion, now), now)
     assert told['sky'] == found['sky'] == 'clear' and found['earth'] and not found['turned']
     assert 'clear skies' in scene and 'rain' not in scene
-    assert client.get('/api/life/where').json()['weather'] == {'sky': 'clear', 'indoors': True, 'evening': True}
+    assert client.get('/api/life/where').json()['weather'] == {'sky': 'clear', 'indoors': True, 'evening': False}
     story = client.get('/api/story').json()['scene']  # The Story in the same city says the same.
     assert 'clear skies' in story['weather']
 
@@ -71,7 +72,7 @@ def test_nothing_shows_apart_on_a_call_or_aboard_a_ship(client, mira, provider, 
     assert client.get('/api/life/where').json()['weather'] is None
     client.post('/api/life/calls', json={})
     assert client.get('/api/life/where').json()['weather'] is None
-    assert sky.seen(None, True, datetime(2026, 10, 5, 19, tzinfo=UTC)) is None
+    assert sky.seen(None, True, datetime(2026, 10, 5, 19, tzinfo=UTC), None) is None
 
 
 def test_a_dinner_ended_shows_nothing(client, mira, provider, clock):
@@ -128,9 +129,20 @@ def test_on_the_move(client, mira, monkeypatch, move, inside):
 
 def test_a_day_with_no_sky_named_says_only_wet():
     noon = datetime(2026, 10, 5, 12, tzinfo=UTC)
-    assert sky.seen({'rain': True}, False, noon)['sky'] == 'rain' and sky.seen({'rain': False}, False, noon) is None
+    assert sky.seen({'rain': True}, False, noon, None)['sky'] == 'rain' and sky.seen({'rain': False}, False, noon, None) is None
 
 
 def test_the_switch_is_on_until_turned_off(client):
     assert client.get('/api/settings').json()['show_weather'] is True
     assert client.put('/api/settings', json={'show_weather': False}).json()['show_weather'] is False
+
+
+def test_evening_follows_the_sunset_in_the_city():
+    new_york = {'lat': 40.71, 'lon': -74.01}
+
+    def at(month, hour, minute=0):
+        return datetime(2026, month, 21, hour, minute, tzinfo=ZoneInfo('America/New_York'))
+    assert sky.evening(new_york, at(12, 16, 30)) and not sky.evening(new_york, at(12, 18))  # Sunset about 4:32 PM.
+    assert sky.evening(new_york, at(6, 21)) and not sky.evening(new_york, at(6, 18))  # Sunset about 8:31 PM.
+    assert sky.evening(None, at(12, 18)) and sky.evening({**new_york, 'enclosed': True}, at(12, 18))
+    assert not sky.evening({'lat': 80.0, 'lon': 0.0}, at(12, 12))  # No sunset in the polar night: the fixed hours.

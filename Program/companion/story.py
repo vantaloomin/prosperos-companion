@@ -254,7 +254,7 @@ def weather_now(connection, now: datetime) -> dict | None:
     city_id, place = place_now(connection)
     data = city_data(connection, city_id)
     moment = local_moment(data, now)
-    return sky.seen(conditions(connection, data, moment.date()), sky.indoors(place), moment)
+    return sky.seen(conditions(connection, data, moment.date()), sky.indoors(place), moment, data)
 
 
 def scene(connection, now: datetime) -> dict:
