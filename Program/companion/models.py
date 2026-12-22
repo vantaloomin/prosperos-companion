@@ -763,6 +763,9 @@ class PersonaInput(Input):
     # their words, 0 years is "Doesn't age".
     kind: str | None = Field(None, max_length=40, pattern=r'^[a-z0-9-]*$')
     lifespan: int | None = None
+    # What they eat (companion/life/your_food.py): '' and None leave the diet and what they avoid to their words.
+    diet: Literal['', 'omnivore', 'pescatarian', 'vegetarian', 'vegan', 'carnivore'] | None = None
+    avoids: list[Literal['nuts', 'shellfish', 'dairy', 'gluten', 'pork']] | None = Field(None, max_length=5)
 
     @field_validator('lifespan')
     @classmethod

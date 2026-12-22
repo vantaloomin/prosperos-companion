@@ -49,6 +49,8 @@ LONG = ('self_facts', 'profile', 'history', 'their_people', 'recommendations')
 # People: one of them named in the day's lines or the last few turns keeps their line.
 WHO = ('circle', 'townsfolk', 'acquaintances', 'known_companions', 'kids', 'people')
 NAMED_TURNS = 6
+# Said once and true every day: a diet or an allergy told in October is not older news than Tuesday's coffee.
+ALWAYS = re.compile(r'(?:food_)?(?:diet|dietary|allerg(?:y|ies))(?:_|$)')
 NAME = re.compile(r'^- ([^\W\d_][^(:,\n]{1,40}?)(?= \(|,|:|\.)')
 # The most of the whole budget one section takes while something else is still waiting.
 CEILINGS = {'lore': 0.1, 'circle': 0.1, 'recalled': 0.1, 'self_facts': 0.06}
@@ -79,11 +81,11 @@ def latest(when: str | None) -> tuple:
 def memory_rank(section: str, memory: dict, now: str) -> tuple:
     """Which memories of a list stay when the list does not fit: plans still ahead, the nearest first, before the
     ones whose day has passed, the latest of those first; what the user is going through, the newest first; what is
-    known about the user, the pinned first and then the newest."""
+    known about the user, the pinned and what they can't eat first and then the newest."""
     if section == 'commitments':
         start = memory['applies_from']
         return (True, latest(start)) if start and start < now else (False, start or '~')
-    return (not memory['pinned'], latest(memory['stated_at']))
+    return (not memory['pinned'] and not ALWAYS.match(memory.get('subject_key') or ''), latest(memory['stated_at']))
 
 
 def tiered(offers: list[Offer], *tiers: tuple) -> list[Offer]:

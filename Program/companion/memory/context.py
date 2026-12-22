@@ -88,6 +88,7 @@ from companion.life import (
     wedding,
     where,
     work,
+    your_food,
 )
 from companion.life import mood as moods
 from companion.life.feed import linked_post
@@ -436,7 +437,8 @@ NO_PHOTO = ('- No picture goes with this reply: it could not be sent right now. 
 NOT_ROMANTIC = 'The relationship is not romantic: never express jealousy or possessiveness as romantic exclusivity.'
 
 
-def persona_text(connection, today: date | None = None, definition: dict | None = None) -> str | None:
+def persona_text(connection, today: date | None = None, definition: dict | None = None,
+                 companion: dict | None = None) -> str | None:
     """The user's persona in this world (companion/worlds.py): only what they filled in, never a placeholder. A
     long-lived kind's age comes with their kind and their age in human terms (companion/life/ages.py)."""
     row = connection.execute('SELECT * FROM persona WHERE id=1').fetchone()
@@ -448,6 +450,7 @@ def persona_text(connection, today: date | None = None, definition: dict | None 
              # Where they live in this world (companion/life/where.py): the app's pick until they change it.
              f'Lives in: {home}' if (home := where.home_text(connection)) else '', row['about'].strip()]
     # The user's own pets, as they wrote them, and how each is today (companion/life/pets.py).
+    parts.append(your_food.line(connection, companion, app_now()))
     if found := pets.persona_lines(connection, today or app_now().date()):
         parts.append('Pets: ' + '; '.join(found))
     return '\n'.join(f'- {part}' for part in parts if part) or None
@@ -654,7 +657,7 @@ def day_text(connection, companion, now: datetime) -> str:
     if working and not any(start <= starts_at < end for _block, starts_at, _ends_at in working):
         lines.append('You have no work or classes today.')
     now_block = next(((block, ends_at) for block, starts_at, ends_at in ahead if starts_at <= now < ends_at), None)
-    if now_block:
+    if now_block and not (now_block[0]['kind'] == 'sleep' and waking.still_up(connection, companion, now)):
         # Out together, where the chat has taken them since (companion/life/scene_now.py).
         moved = scene_now.right_now(connection, companion, now)
         lines.append(f'Right now you are: {moved or block_name(now_block[0])}, until {clock_time(now_block[1], tz)}.')
@@ -1208,7 +1211,7 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     today = now.astimezone(zone(version['timezone'])).date().isoformat()
     for part in required_parts(connection, companion, now, (groups['boundaries'], recent), group, extra['adult']):
         packet.require(*part)
-    if who := persona_text(connection, date.fromisoformat(today), version['definition']):
+    if who := persona_text(connection, date.fromisoformat(today), version['definition'], companion):
         packet.offer('persona', 'persona', who)
     if today := day_text(connection, companion, now):
         packet.offer('time', 'day', today)

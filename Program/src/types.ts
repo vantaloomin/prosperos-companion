@@ -2512,6 +2512,10 @@ export interface BackWhenMoments {
 export type PersonaGender = 'woman' | 'man' | 'nonbinary' | ''
 /** One of the user's own pets on their persona: their words, given a life by companion/life/pets.py. */
 export interface PersonaPet { name: string; kind: string; looks: string; born?: string; added?: string; age?: number | null }
+export interface FoodShown {
+  found: { diet: string; avoids: string[]; source: '' | 'about' | 'chat' }
+  diets: string[]; avoid_choices: string[]
+}
 export interface Persona {
   id: string; name: string; gender: PersonaGender; age: number | null; about: string; birthday: string; created_at: string
   /** How they look and their picture's file, for pictures of moments they share with a companion. */
@@ -2521,6 +2525,10 @@ export interface Persona {
   kind?: string; lifespan?: number | null
   /** What applies, the app's pick from their words, and what the pickers offer (companion/worlds.py `kind_shown`). */
   kind_shown?: KindShown & KindChoices & { found: string; found_label: string; picked: string }
+  /** What they eat as picked on the Persona page ('' and null: read from their words). */
+  diet?: string; avoids?: string[] | null
+  /** The app's own reading of their words and what the pickers offer (companion/worlds.py `food_shown`). */
+  food_shown?: FoodShown
   active: boolean
   worlds: World[]
 }

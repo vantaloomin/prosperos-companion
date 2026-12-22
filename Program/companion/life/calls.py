@@ -229,7 +229,8 @@ def insert(connection, companion: dict, direction: str, status: str, now: dateti
            reason: dict | None = None, trigger_key: str | None = None) -> dict:
     call_id = identifier()
     started = stamp(now) if status == 'on' else None
-    until = stamp(until_at(companion, now, length(call_id))) if status == 'on' else None
+    # Picked up past their bedtime (the phone woke them, or they were still up), it lasts a little while all the same.
+    until = stamp(max(until_at(companion, now, length(call_id)), now + SHORTEST)) if status == 'on' else None
     connection.execute('INSERT INTO calls (id, companion_id, timeline_id, direction, status, message_id, trigger_key, '
                        'reason, started_at, until_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                        (call_id, companion['id'], companion['active_timeline_id'], direction, status, message_id,
@@ -254,7 +255,8 @@ def call(connection, companion: dict, now: datetime) -> dict:
     reason = why_not(connection, companion, now)
     if reason and reason['why'] == 'asleep':
         from companion.life import waking  # The phone wakes them: they pick up, groggy (companion/life/waking.py).
-        waking.wake(connection, companion, now, waking.asleep(connection, companion, now), 'call')
+        if not waking.still_up(connection, companion, now):
+            waking.wake(connection, companion, now, waking.asleep(connection, companion, now), 'call')
         return insert(connection, companion, 'you', 'on', now)
     if reason:
         return insert(connection, companion, 'you', 'missed', now, reason=reason)
@@ -315,6 +317,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
         return True
     reason = why_not(connection, companion, now)
     if reason:
+        from companion.life import waking
+        if reason['why'] == 'asleep' and waking.still_up(connection, companion, now):
+            reason = {'why': 'late'}
         return together.record(connection, companion, message, 'call', reason, timestamp)
     hang_up_others(connection, companion, now)
     insert(connection, companion, 'you', 'on', now, message['id'])

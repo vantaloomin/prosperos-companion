@@ -36,6 +36,39 @@ def test_more_ways_to_ask_for_a_visit():
     assert outings.proposal("want to come to mine for dinner? I'll cook", date(2026, 10, 5), {}, None) is None
 
 
+def test_a_visit_talked_about_is_not_asked_for():
+    """"Maybe next time you come over you'll see it" brought him to her door at once (Dove, 2026-12-21)."""
+    for text in ("Have fun with your cards. Maybe next time you come over you'll see it. It doesn't speak.",
+                 "I'll show you when you come over", 'I love it when you come over', "if you come over you'll see",
+                 "I'm so glad you could come over", "next time I come over to your place I'll bring the soup",
+                 'My parents come over in the morning and I am tired', 'Lestara will come over tomorrow',
+                 'is your mom going to come over?', 'my friends want to come over', "I'm going to come over",
+                 'Mom and dad come over on Sunday'):
+        assert together.asked(text) is None, text
+    for text in ('Come over, I made soup', "I'm bored come over", 'if you want to come over, I made soup',
+                 'You should come over', 'my sister wants you to come over', "she's out, wanna come over?",
+                 'sett come over', 'could you come by?', 'get dressed and come over', 'when can you come over?'):
+        assert together.asked(text) == 'visit-yours', text
+    assert together.asked("If you come over tonight I'll cook") == 'dinner-yours'
+
+
+def test_asking_when_they_can_come_settles_nothing_yet():
+    from datetime import datetime
+    local = datetime(2026, 10, 5, 18)
+    assert together.timing('when can you come over?', local, None, None) == 'someday'
+    assert together.timing("I'll come over next time", local, None, None) == 'someday'
+    assert together.timing('wanna come over?', local, None, None) == 'now'
+
+
+def test_talk_of_next_time_starts_no_visit(client, nearby, provider, clock):
+    clock.instant = clock.now().replace(hour=18)
+    says(provider)
+    send(client, "Have fun tonight. Maybe next time you come over you'll see it.", 'client-together-next')
+    with client.app.state.database.connect() as connection:
+        assert connection.execute('SELECT COUNT(*) FROM outings').fetchone()[0] == 0
+        assert connection.execute('SELECT COUNT(*) FROM together_asks').fetchone()[0] == 0
+
+
 def mira(client, monkeypatch, **values):
     monkeypatch.setattr(body, 'state_on', lambda *_args: None)
     for name in ('QUIET_SHARE', 'PLAN_SHARE', 'THREAD_SHARE'):

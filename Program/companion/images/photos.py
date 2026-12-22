@@ -30,7 +30,7 @@ import re
 from datetime import timedelta
 from urllib.parse import quote
 
-from companion import events
+from companion import events, texting
 from companion.characters import current, require_current
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, many, one, optional, settings
@@ -42,7 +42,7 @@ from companion.life.synthesis import PROMPT_VERSION as WORDING_VERSION
 from companion.memory.context import PICTURE
 from companion.text_models import config_for
 from companion.workspace import overlapping_pause
-from companion.world import decades
+from companion.world import decades, looks
 
 ASKS = re.compile(
     r"\b(?:what(?:'?s| are| r|'re|cha|chu)? ?(?:you|u|ya)? ?(?:up to|doing|doin'?)"
@@ -336,17 +336,17 @@ class ChatPhotos:
         self.life.extend_agenda('background')
         with self.database.connect() as connection:
             moment = self.moment(connection, companion, now)
-        if not moment or moment['kind'] not in SHARE_KINDS or self.in_chat(moment['event_key']) or \
+        if not moment or moment['kind'] not in SHARE_KINDS or moment['ahead'] or self.in_chat(moment['event_key']) or \
                 random.Random(moment['event_key']).random() >= SHARE_CHANCE:
             return None
         kind = 'selfie' if random.Random(moment['event_key'] + ':selfie').random() < SHARE_SELFIE_SHARE else 'moment'
         post_id, job_id = self.picture(moment, kind)
         if job_id is None:
             return None
+        text = photo_text(moment, companion['version']['definition'])
         trigger = Trigger(feed.PHOTO_KEY + moment['event_key'], 'photo',
-                          f"You texted the user a photo you took: {yours(moment)}", moment['caption'],
-                          (moment['event_key'],))
-        sent = self.openers.save(companion, trigger, moment['caption'], 'template', now)
+                          f"You texted the user a photo you took: {yours(moment)}", text, (moment['event_key'],))
+        sent = self.openers.save(companion, trigger, text, 'template', now)
         if sent['message'] is None:
             return None
         self.record(sent['message']['id'], post_id, job_id, kind, moment['event_key'], moment['summary'],
@@ -416,7 +416,7 @@ class ChatPhotos:
                 'ends_at': shown['ends_at'], 'activity': composed.get('activity'), 'block_kind': shown['block']['kind'],
                 'local_date': slot.local_date.isoformat(), 'weather': composed.get('weather') or shown['block'].get('weather'),
                 'hour': now.astimezone(zone(version['timezone'])).hour, 'with': composed.get('with'),
-                'hobby': composed.get('hobby')})
+                'hobby': composed.get('hobby'), 'ahead': errand_ahead(composed, shown, now, version['timezone'])})
 
     def post_for(self, timeline_id, key, occurs_at) -> dict:
         """The post a picture is made on, made once: for a moment, the one its event will join."""
@@ -506,6 +506,32 @@ class Memes:
         lead = 'A reaction GIF you decided to send, unasked' if unasked else 'A reaction GIF you sent'
         return {'post_id': post['id'], 'text': f"- {lead} (a joke, not something that happened): "
                                                f"a GIF found by searching «{gif['tag']}»."}
+
+
+def errand_ahead(composed: dict, shown: dict, now, timezone: str) -> bool:
+    """Whether the slot tells an errand or a late night (companion/life/admin.py) that isn't over yet: a photo text
+    told as done would run ahead of the day."""
+    until = (composed.get('admin') or {}).get('until')
+    if not until:
+        return False
+    tz = zone(timezone)
+    starts = parse(shown['starts_at']).astimezone(tz)
+    ends = starts.replace(hour=int(until[:2]), minute=int(until[3:]), second=0, microsecond=0)
+    return now < (ends if ends >= starts else ends + timedelta(days=1))
+
+
+def photo_text(moment: dict, definition: dict) -> str:
+    """The words a photo text goes with. A post's caption leans on the line under it, so "One less thing." alone says
+    nothing: unless the caption already names what they are doing, that comes first, as they would say it."""
+    caption = (moment['caption'] or '').strip()
+    told = composer.mine(moment['summary'], definition.get('name', ''), looks.pronouns_of(definition)) or ''
+    words, said = content_words(caption), content_words(told)
+    text = caption if words and len(words & said) * 2 >= len(words) else f'{told} {caption}'.strip()
+    return texting.lowercase(text) if texting.style(definition)['lowercase'] else text
+
+
+def content_words(text: str) -> set[str]:
+    return {word[:5] for word in re.findall(r'[a-z]{4,}', text.casefold())}
 
 
 def meme_text(summary, meme, unasked) -> str:

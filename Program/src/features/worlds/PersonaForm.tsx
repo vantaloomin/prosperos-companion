@@ -8,6 +8,7 @@ import { GENDERS, ageHint, ageText, personaAges } from './worldsText'
 import { KindFields } from '../kinds/KindFields'
 import { lifeAge, longLived, pickedLifespan } from '../kinds/kindText'
 import { CityPick, SOMEWHERE_NEW } from './CityPick'
+import { PersonaFood } from './PersonaFood'
 import { PersonaPets } from './PersonaPets'
 import { PersonaHome } from './PersonaHome'
 import { PersonaPicture } from './PersonaPicture'
@@ -16,12 +17,12 @@ import { petDrafts, petsBody, type PetDraft } from './personaPetsText'
 
 const BIRTHDAY = /^(?:(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))?$/
 
-type Draft = { name: string; gender: PersonaGender; age: string; about: string; looks: string; birthday: string; pets: PetDraft[]; kind: string; lifespan: number | null }
+type Draft = { name: string; gender: PersonaGender; age: string; about: string; looks: string; birthday: string; pets: PetDraft[]; kind: string; lifespan: number | null; diet: string; avoids: string[] | null }
 
 function draftOf(persona?: Persona): Draft {
-  if (!persona) return { name: '', gender: '', age: '', about: '', looks: '', birthday: '', pets: [], kind: '', lifespan: null }
+  if (!persona) return { name: '', gender: '', age: '', about: '', looks: '', birthday: '', pets: [], kind: '', lifespan: null, diet: '', avoids: null }
   return { name: persona.name, gender: persona.gender, age: persona.age ? String(persona.age) : '', about: persona.about, looks: persona.looks ?? '', birthday: persona.birthday, pets: petDrafts(persona.pets),
-    kind: persona.kind ?? '', lifespan: persona.lifespan ?? null }
+    kind: persona.kind ?? '', lifespan: persona.lifespan ?? null, diet: persona.diet ?? '', avoids: persona.avoids ?? null }
 }
 
 /** A new persona needs the name the user gives it; everything else may stay blank. Past 120 only for a long-lived
@@ -97,6 +98,7 @@ export function PersonaForm({ persona, world, cityId, onSaved, onCancel, kinds }
       </div>
       <TextArea label="About you" value={draft.about} rows={3} maxLength={2000} onChange={(about) => set({ about })}
         placeholder="Works nights as a paramedic, loves old films." />
+      <PersonaFood persona={persona} diet={draft.diet} avoids={draft.avoids} onChange={set} />
       <TextArea label="How you look" value={draft.looks} rows={2} maxLength={600} onChange={(looks) => set({ looks })}
         placeholder="Short dark curls, freckles, round glasses."
         tip="For pictures of you with a companion. A few things a camera can see." />
