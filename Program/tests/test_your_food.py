@@ -104,8 +104,9 @@ def test_a_diet_told_long_ago_stays_when_the_context_is_full():
 
 
 def tags(name):
+    """A dish's tags: none for a favourite in the user's own words, which no bank has."""
     return {dish['name']: dish['tags'] for path in kitchen.BANKS.glob('*.json')
-            for dish in kitchen.bank(path.stem)['dishes']}[name]
+            for dish in kitchen.bank(path.stem)['dishes']}.get(name, frozenset())
 
 
 def test_what_they_make_for_the_user_is_something_the_user_can_eat(client, kim):  # noqa: F811
