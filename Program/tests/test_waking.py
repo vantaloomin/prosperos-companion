@@ -147,7 +147,8 @@ def right_now(client, clock):
 def test_bedtime_in_the_middle_of_a_chat_does_not_put_them_to_sleep(client, mira, provider, clock):
     before_bed(client, provider, clock, 'a new friend? where did you find it')
     day, away = right_now(client, clock)
-    assert 'Right now you are: free.' in day and away is None
+    assert 'Right now you are: still up past your bedtime (23:00), because the two of you are talking.' in day
+    assert away is None
     says(provider, 'sounds like quite the night')
     reply = send(client, 'at the old wall. is your shift over?', 'client-bed-2')['reply']
     assert reply['held_until'] is None and 'just woke you up' not in notes(provider)
@@ -187,3 +188,34 @@ def test_a_call_in_the_middle_of_a_late_chat_does_not_wake_them(client, mira, pr
     assert client.post('/api/life/calls').json()['call']['status'] == 'on'
     with client.app.state.database.connect() as connection:
         assert connection.execute('SELECT COUNT(*) FROM wakes').fetchone()[0] == 0
+
+
+def test_they_know_when_bedtime_is_close(client, mira, clock):
+    """At 01:29 nothing told him he went to bed at 01:30 (Dove, 2026-12-21)."""
+    clock.instant = clock.now().replace(hour=22, minute=29)
+    assert 'Right now you are: Evening, until 23:00.' in right_now(client, clock)[0]
+    clock.instant = clock.now().replace(minute=30)
+    assert 'Right now you are: Evening, until you go to bed at 23:00.' in right_now(client, clock)[0]
+
+
+def test_free_time_before_bed_says_so(client, mira, clock):
+    night = {'kind': 'sleep', 'label': 'Sleep'}
+    now = clock.now().replace(hour=22, minute=59)
+
+    def told(starts_in):
+        starts = now + timedelta(minutes=starts_in)
+        with client.app.state.database.connect() as connection:
+            return context.right_now_text(connection, current(connection), [(night, starts, starts + timedelta(hours=8))],
+                                          now, now.tzinfo)
+    assert told(1) == 'Right now you are: free, until you go to bed at 23:00.'
+    assert told(30) == 'Right now you are: free, until you go to bed at 23:29.'
+    assert told(31) == 'Right now you are: free.'
+
+
+def test_telling_the_user_to_go_to_bed_is_no_goodnight():
+    for text in ('good night!', 'Night, love', "ok I'm going to bed now", 'going to bed, love you', 'off to bed!',
+                 "I'm turning in", 'sleep well'):
+        assert waking.GOODNIGHT.search(text) or waking.OFF_TO_BED.search(text), text
+    for text in ('go to bed, luna', 'are you going to bed?', "i'm heading to bed soon", "i'm off to bed in a minute",
+                 "not sure i'm going to sleep", 'fight night was fun', 'night shift again', "she's going to bed"):
+        assert not waking.GOODNIGHT.search(text) and not waking.OFF_TO_BED.search(text), text

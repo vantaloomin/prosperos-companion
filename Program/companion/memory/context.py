@@ -127,6 +127,8 @@ RECALL_LIMIT = 8
 RECENT_EVENTS = 5
 # Blocks that are the companion's job or classes, for "your next shift" in the Time section.
 WORKING = {'work', 'study'}
+# Bedtime this close is told in the chat's "Right now" line.
+BEDTIME_NEAR = timedelta(minutes=30)
 RECALLED_LAYERS = {'shared_experience', 'relationship', 'companion_life', 'plan'}
 # Experiences that can bring a related one along (M11): a link is a retrieval aid, never an identity.
 LINKED_LAYERS = {'shared_experience', 'relationship'}
@@ -630,6 +632,25 @@ def block_name(block: dict) -> str:
     return f'{label} (work shift)' if block['kind'] == 'work' else label
 
 
+def right_now_text(connection, companion, ahead: list, now: datetime, tz) -> str:
+    """What they are in right now and until when. Bedtime within BEDTIME_NEAR is named, and so is being up past it
+    (companion/life/waking.py): without this they chatted at 01:29 with no idea they went to bed at 01:30 (Dove,
+    2026-12-21). Only the fact, no advice: told to say goodnight too, they ended the talk in 47 of 64 late texts, not
+    21 (wording test 2026-12-22, docs/prompts.md)."""
+    bedtime = next((starts_at for block, starts_at, ends_at in ahead if block['kind'] == 'sleep' and ends_at > now), None)
+    block, until = next(((block, ends_at) for block, starts_at, ends_at in ahead if starts_at <= now < ends_at),
+                        (None, bedtime))
+    if block and block['kind'] == 'sleep' and waking.still_up(connection, companion, now):
+        return (f'Right now you are: still up past your bedtime ({clock_time(bedtime, tz)}), because the two of you are '
+                'talking.')
+    to_bed = bedtime and until == bedtime and now < bedtime <= now + BEDTIME_NEAR
+    if not block:
+        return f"Right now you are: free{f', until you go to bed at {clock_time(bedtime, tz)}' if to_bed else ''}."
+    # Out together, where the chat has taken them since (companion/life/scene_now.py).
+    name = scene_now.right_now(connection, companion, now) or block_name(block)
+    return f"Right now you are: {name}, until {'you go to bed at ' if to_bed else ''}{clock_time(until, tz)}."
+
+
 def day_text(connection, companion, now: datetime) -> str:
     """What the companion's own day holds: today's blocks, what they are in right now and their next shift, so
     a reply never claims a shift on a day off ("just got home from the ER" at 10 AM on a day off) or the reverse."""
@@ -656,15 +677,10 @@ def day_text(connection, companion, now: datetime) -> str:
     lines = [f"Your day today: {'; '.join(parts) or 'nothing planned'}. Time between these is free."]
     if working and not any(start <= starts_at < end for _block, starts_at, _ends_at in working):
         lines.append('You have no work or classes today.')
-    now_block = next(((block, ends_at) for block, starts_at, ends_at in ahead if starts_at <= now < ends_at), None)
-    if now_block and not (now_block[0]['kind'] == 'sleep' and waking.still_up(connection, companion, now)):
-        # Out together, where the chat has taken them since (companion/life/scene_now.py).
-        moved = scene_now.right_now(connection, companion, now)
-        lines.append(f'Right now you are: {moved or block_name(now_block[0])}, until {clock_time(now_block[1], tz)}.')
-    else:
-        lines.append('Right now you are: free.')
+    lines.append(right_now_text(connection, companion, ahead, now, tz))
+    now_block = next((block for block, starts_at, ends_at in ahead if starts_at <= now < ends_at), None)
     following = next(((block, starts_at, ends_at) for block, starts_at, ends_at in working if starts_at > now), None)
-    if following and not (now_block and now_block[0]['kind'] in WORKING):
+    if following and not (now_block and now_block['kind'] in WORKING):
         block, starts_at, ends_at = following
         lines.append(f"Your next {'shift' if block['kind'] == 'work' else 'class'}: "
                      f"{starts_at.astimezone(tz).strftime('%A %d %B')}, {clock_time(starts_at, tz)}-"

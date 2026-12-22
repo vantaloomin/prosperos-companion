@@ -29,10 +29,15 @@ from companion.database import identifier, many, optional
 AWAKE_FOR = timedelta(minutes=20)
 # How far past bedtime a chat with the user keeps them up.
 UP_LATE = timedelta(minutes=45)
-# Either of them has said goodnight, so the chat is over and they are asleep on time.
-GOODNIGHT = re.compile(r"\b(?:good ?night|g'?night|nighty? night|sweet dreams|sleep (?:well|tight)|(?:off|going|heading|"
-                       r"headed|go) to (?:bed|sleep)|turning in|(?:see|talk to) you (?:in the morning|tomorrow))\b|"
+# Either of them has said goodnight or that they are off to bed, so the chat is over and they are asleep on time. "Go to
+# bed, you" is not that: the user may well answer it, and would wake them.
+GOODNIGHT = re.compile(r"\b(?:good ?night|g'?night|nighty? night|sweet dreams|sleep (?:well|tight)|(?:see|talk to) you "
+                       r"(?:in the morning|tomorrow))\b|"
                        r"(?:^|[.!?\n])\s*night\b(?! (?:shift|out|market|bus|train|owl))", re.IGNORECASE)
+OFF_TO_BED = re.compile(r"(?:(?<!sure )(?<!if )(?<!until )(?<!till )(?<!before )\b(?:i'?m|i am) |"
+                        r"(?:^|[.!?,\n])\s*(?:(?:and|so|ok|okay|right) )?)(?:now )?"
+                        r"(?:(?:off|going|heading|headed) to (?:bed|sleep)|turning in)\b"
+                        r"(?! (?:soon|in an?|in \w+ min|later|after|when|once))", re.IGNORECASE)
 WINDOW = timedelta(days=14)
 MORNING_FOR = timedelta(hours=14)
 # Nights woken in WINDOW (this one included) for 'again' and 'thin', by waking_realism; 0 never wears thin.
@@ -147,7 +152,8 @@ def still_up(connection, companion: dict, now: datetime) -> bool:
                     'ORDER BY sent.seq DESC LIMIT 1', (companion['active_timeline_id'], stamp(now)))
     if not last or now - parse(last['shown_at']) >= AWAKE_FOR:
         return False
-    return not any(GOODNIGHT.search(text or '') for text in (last['text'], last['answered']))
+    return not any(GOODNIGHT.search(text or '') or OFF_TO_BED.search(text or '')
+                   for text in (last['text'], last['answered']))
 
 
 def asleep(connection, companion: dict, now: datetime) -> str | None:
