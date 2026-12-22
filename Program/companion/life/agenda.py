@@ -172,6 +172,7 @@ def extend(connection, companion, world, now) -> dict:
     trips.plan_ahead(connection, companion, world, now)
     long_distance.finish_due(connection, companion, now)
     onward.plan_due(connection, companion, now)  # A second place for meetups (companion/life/onward.py).
+    kitchen.refit(connection, companion, now)  # Dinners at theirs follow what the user eats, once they know.
     outings.finish_due(connection, companion, now)
     from companion import story_visits  # Imported here: the Story reads the agenda.
     story_visits.settle(connection, now)  # Time together in the Story that has ended.

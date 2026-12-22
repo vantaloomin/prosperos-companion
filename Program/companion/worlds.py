@@ -47,7 +47,7 @@ from companion import (
 from companion.clock import AppClock, parse, stamp, zone
 from companion.database import Database, identifier, optional
 from companion.errors import require
-from companion.life import ages, narrator, pets, where
+from companion.life import ages, kitchen, narrator, pets, where, your_food
 from companion.memory import own_words
 from companion.models import PERSONA_AGES, CharacterDefinition
 from companion.world import catalog, changes, custom, generators, lifespans, mix, townsfolk
@@ -283,12 +283,13 @@ def write_persona(connection, persona: dict, timestamp: str, home: dict | None =
     dating.follow_home(connection, before['home_city_id'] if before else '', home.get('city_id', ''))
     connection.execute('INSERT OR REPLACE INTO persona (id, persona_id, name, gender, age, about, updated_at, '
                        'townsfolk_key, town_seed, pets, home_city_id, home_neighbourhood, kind, lifespan, looks, '
-                       'picture) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                       'picture, diet, avoids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                        (persona['id'], persona['name'], persona['gender'], age, persona['about'],
                         timestamp, persona.get('townsfolk_key', ''), persona.get('town_seed', ''),
                         json.dumps(persona.get('pets') or []), home.get('city_id', ''), home.get('neighbourhood', ''),
                         persona.get('kind') or '', persona.get('lifespan'), persona.get('looks') or '',
-                        persona.get('picture') or ''))
+                        persona.get('picture') or '', persona.get('diet') or '',
+                        '' if persona.get('avoids') is None else json.dumps(persona['avoids'])))
     connection.execute('UPDATE life_settings SET user_birthday=? WHERE id=1', (persona.get('birthday') or '',))
 
 
@@ -448,7 +449,9 @@ def view(database: Database) -> dict:
     with database.connect() as connection:
         cities = where.known_cities(connection)
         here = city_of(connection)
+        said = your_food.told(connection, None, database.clock.now())
     personas = [{**persona, 'active': persona['id'] == active['persona_id'], 'kind_shown': kind_shown(persona, here),
+                 'food_shown': food_shown(persona, said if persona['id'] == active['persona_id'] else []),
                  'worlds': [world_view(database, data, world, cities) for world in
                             sorted(data['worlds'], key=lambda item: item['used_at'], reverse=True)
                             if world['persona_id'] == persona['id']]}
@@ -791,6 +794,13 @@ def drop_persona(database: Database, persona_id: str):
 
 # Personas -------------------------------------------------------------------------------------------------
 
+def food_shown(persona: dict, said: list[str]) -> dict:
+    """The Persona page's What you eat (companion/life/your_food.py): the app's own reading of their words, there and
+    in the world they are in, and what the pickers offer."""
+    return {'found': your_food.read(persona.get('about') or '', said), 'diets': list(kitchen.DIETS),
+            'avoid_choices': list(kitchen.AVOIDS)}
+
+
 def kind_shown(persona: dict, data: dict | None) -> dict:
     """The Persona page's Kind and How long they live (companion/world/lifespans.py): what applies, the app's pick from
     their words, and what the pickers offer where they are."""
@@ -821,7 +831,7 @@ def create_persona(database: Database, body) -> dict:
                'created_at': database.now(),
                'pets': pets.persona_entries([], [pet.model_dump() for pet in body.pets or []],
                                             database.clock.now().date()),
-               'kind': body.kind or '', 'lifespan': body.lifespan}
+               'kind': body.kind or '', 'lifespan': body.lifespan, 'diet': body.diet or '', 'avoids': body.avoids}
     check_kind(database, persona)
     return with_world(database, persona, getattr(body, 'city_id', None))
 
@@ -839,7 +849,8 @@ def with_world(database: Database, persona: dict, city_id: str | None) -> dict:
 
 # What a copy of a persona takes from them: who they are, never what belongs to their worlds (where they live there,
 # or the townsperson they became in one).
-COPIED = ('name', 'gender', 'age', 'about', 'looks', 'picture', 'birthday', 'pets', 'kind', 'lifespan')
+COPIED = ('name', 'gender', 'age', 'about', 'looks', 'picture', 'birthday', 'pets', 'kind', 'lifespan', 'diet',
+          'avoids')
 
 
 def copy_persona(database: Database, persona_id: str, city_id: str | None) -> dict:
@@ -860,7 +871,7 @@ def update_persona(database: Database, persona_id: str, body) -> dict:
         if 'pets' in changes:
             changes['pets'] = pets.persona_entries(persona.get('pets') or [], changes['pets'] or [],
                                                    database.clock.now().date())
-        persona.update({key: '' if value is None and key not in ('age', 'lifespan') else value
+        persona.update({key: '' if value is None and key not in ('age', 'lifespan', 'avoids') else value
                         for key, value in changes.items()})
         check_kind(database, persona)
         active = current(database, data)
