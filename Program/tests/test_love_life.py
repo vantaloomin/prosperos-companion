@@ -189,7 +189,7 @@ def test_they_move_up_the_steps_and_can_split_up(client, mira, clock, monkeypatc
     # A step is news, and a first text to the user.
     with client.app.state.database.connect() as connection:
         items = love_life.news_items(connection, current(client), '2000-01-01', '2100-01-01')
-        assert any(item['text'].startswith(f"Mira and {found['name'].split()[0]} became exclusive") for item in items)
+        assert any(item['text'].startswith(f"Mira and {found['name'].split()[0]} became a couple") for item in items)
 
     clock.advance(timedelta(days=900))
     with client.app.state.database.connect(write=True) as connection:
@@ -477,9 +477,9 @@ def test_news_from_days_away_is_still_texted_once_and_says_when(client, mira, cl
         with client.app.state.database.connect() as connection:
             return love_life.news_due(connection, current(client), clock.now())
     [trigger] = due(start)
-    assert trigger.reason.startswith(f'Since you last talked with the user, you and {them} became exclusive on ')
+    assert trigger.reason.startswith(f'Since you last talked with the user, you and {them} became a couple on ')
     assert '5 days ago' in trigger.reason and 'catching them up' in trigger.reason
-    assert trigger.template == f'So much to catch you up on: {them} and I became exclusive!'
+    assert trigger.template == f'So much to catch you up on: {them} and I became a couple!'
     # The user was here three days ago: they were told then, or it waited for them; nothing from before.
     assert due(clock.now() - timedelta(days=3)) == []
     # Nothing from further back than two weeks.

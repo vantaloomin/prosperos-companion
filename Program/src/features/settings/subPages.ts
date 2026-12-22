@@ -6,7 +6,7 @@ export type RealismSub = 'love' | 'home' | 'closeness' | 'adult' | 'hidden'
  * the heading id a search result lands on. */
 export const REALISM_SUBS: Record<RealismSub, { title: string; tip: string; heading: string }> = {
   love: { title: 'Love and friendship', heading: 'love-heading',
-    tip: 'Relationships move on by themselves: being exclusive, saying "I love you", meeting their people, becoming best friends. You can always bring a step up yourself, or set it on their Character page.' },
+    tip: 'Relationships move on by themselves: becoming a couple, saying "I love you", meeting their people, becoming best friends. You can always bring a step up yourself, or set it on their Character page.' },
   home: { title: 'Around the home', heading: 'home-life-heading', tip: 'How much everyday life happens at home. Past days stay as they were; changes apply from today.' },
   closeness: { title: 'Closeness', heading: 'closeness-settings-heading',
     tip: 'Closeness grows from the days you talk and the moments you keep. Skip ahead, hold it still or put a limit on it. It only changes how they talk with you.' },

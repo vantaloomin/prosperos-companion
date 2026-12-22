@@ -1,11 +1,16 @@
 """Next steps (Hit List #60, v0.13 Life Together): the steps a relationship moves up, one ladder for every pair.
 
 A pair (the user and a companion now; a companion and their partner later) sits on a ladder of steps, each stored with
-the day it was reached (table relationship_steps). Romance goes dating, exclusive, the first "I love you", meeting their
+the day it was reached (table relationship_steps). Romance goes dating, a couple, the first "I love you", meeting their
 people, a key to their place, moving in, engaged and married; a friendship goes friends, best friends, a first trip
 together and standing up at their wedding. Mentor, family and other have no ladder. The step is never a score: it is
-where things stand, said in one plain line on the Character page ("Together 8 months, exclusive") and in the chat
+where things stand, said in one plain line on the Character page ("Together 8 months, living together") and in the chat
 context, which keeps the companion from acting further along than they are.
+
+"I love you", meeting their people and a key come in any order (`ANY_ORDER`, 1.6.4): each is reached on its own, while
+dating or as a couple, and never brings another along. Dating, a couple, living together, engaged and married stay in
+order. The app still brings them up in the usual order. A couple need not be exclusive: only seeing each other is a
+yes or no of its own (`only_us`), yes for a couple unless their description says otherwise, until the user sets it.
 
 The app decides, the user overrides ("the world exists outside of User", Vanta 2026-10-08):
 
@@ -19,7 +24,7 @@ The app decides, the user overrides ("the world exists outside of User", Vanta 2
   and they ask again weeks later, no keeps it where it is for a long while. Only the user's first reply after the ask is
   read whatever it says; a later message counts when it names the step, or is a clear yes or no right after they
   brought it up again (`answer_to`). No answer in a few days counts as not yet.
-- The user can raise the next step themselves ("can we be exclusive?", "I love you"), caught from the chat with fixed
+- The user can raise a step themselves ("can we be exclusive?", "I love you"), caught from the chat with fixed
   phrases the way recommendations are; the engine decides their answer (`steps:answer`) before the reply is written,
   and the reply says it.
 - Friends can fall for you: now and then a close friend falls for the user (`steps:falls`, rare on a real life, likelier
@@ -84,10 +89,10 @@ EARLY_TEXT = ('Just met', 'Getting to know each other')
 @dataclass(frozen=True)
 class Step:
     key: str
-    label: str  # The Character page: "Exclusive".
-    state: str  # Where things stand: "exclusive".
-    did: str  # What they did: "became exclusive".
-    topic: str  # What was brought up: "being exclusive".
+    label: str  # The Character page: "A couple".
+    state: str  # Where things stand: "a couple".
+    did: str  # What they did: "became a couple".
+    topic: str  # What was brought up: "being a couple".
     after: tuple[int, int, int]  # Days at the step before, by pace (slow, true to life, fast).
     closeness: int  # The closeness stage it needs (companion/memory/closeness.py).
     asks: bool  # Brought up by the app now; later features bring up the rest.
@@ -96,19 +101,17 @@ class Step:
 
 ROMANCE = (
     Step('dating', 'Dating', 'dating', 'started dating', 'dating', (0, 0, 0), 1, False,
-         'You are dating: it is still early. You are not exclusive yet and neither of you has said "I love you".'),
-    Step('exclusive', 'Exclusive', 'exclusive', 'became exclusive', 'being exclusive', (75, 35, 14), 2, True,
-         'You are exclusive: you are a couple and only see each other. If the user asks what you are, say so plainly. '
-         'Neither of you has said "I love you" yet.'),
+         'You are dating: it is still early, and you are not a couple yet.'),
+    # Saved as 'exclusive' since 0.13; read as "A couple" since 1.6.4.
+    Step('exclusive', 'A couple', 'a couple', 'became a couple', 'being a couple', (75, 35, 14), 2, True,
+         'You are a couple.'),
     Step('love', 'Said I love you', 'in love', 'said "I love you"', 'saying "I love you"', (90, 45, 21), 3, True,
-         'You are exclusive and you have both said "I love you". The user has not met your family and friends yet.'),
+         'You have both said "I love you".'),
     Step('their_people', 'Met their people', 'met their people', 'met each other\'s people', 'meeting your people',
          (90, 45, 21), 3, True,
-         'You are in love, and you have agreed it is time the user met your family and friends (if they have not '
-         'met yet, it is planned). You do not have keys to each other\'s places.'),
+         'You have agreed it is time the user met your family and friends (if they have not met yet, it is planned).'),
     Step('key', 'A key to their place', 'with a key to their place', 'swapped keys', 'a key to your place',
-         (120, 60, 30), 4, True,
-         'You are in love and the user has a key to your place. You do not live together.'),
+         (120, 60, 30), 4, True, 'The user has a key to your place. You do not live together.'),
     Step('moving_in', 'Living together', 'living together', 'decided to live together', 'moving in together',
          (240, 120, 60), 4, True, 'You have decided to live together (whether you have moved in yet is said where it '
          'says where you are with the user). You are not engaged.'),
@@ -131,6 +134,11 @@ FRIENDSHIP = (
          "other's wedding."),
 )
 LADDERS = {'romance': ROMANCE, 'friendship': FRIENDSHIP}
+COUPLE_STEP = 'exclusive'
+# Reached in any order, each on its own, and what the chat says while one has not happened.
+ANY_ORDER = {'love': 'Neither of you has said "I love you" yet.',
+             'their_people': 'The user has not met your family and friends yet.',
+             'key': "You do not have keys to each other's places."}
 # Starting a family (companion/life/parenthood.py): a step beside the romance ladder, from living together on, married
 # or not, so it is not one of the ladder's own (not in `state`'s steps, not set with the step picker).
 FAMILY_LADDER = 'parenthood'
@@ -146,12 +154,18 @@ STAY = Step('stay', 'Staying as you are', 'staying as you are', 'decided to stay
             'whether the two of you stay as you are or separate', (0, 0, 0), 4, True, '')
 SIDE = {FAMILY_LADDER: (FAMILY, SIBLING, STAY)}
 CONFESSION = 'confession'
+# Being a couple without being exclusive (`open_between`): how they ask then, and the bank's lines that don't fit.
+OPEN_COUPLE = ("You want to make things official with the user: you'd like the two of you to be a couple, and you both "
+               'stay free to see other people. Ask them, simply and honestly, in your own words, and leave them room to '
+               "say they aren't ready.")
+ONLY_YOU = re.compile(r"\b(?:exclusive|only|just (?:us|you|me|each|the two)|anyone|anybody|nobody|else|each other'?s?|mine|"
+                      r"yours|options|committed)\b", re.IGNORECASE)
 HOW = ('start', 'history', 'them', 'you', 'set', 'confession')
 
 # How the companion brings each step up, for the first text (the model writes it; a line from the bank stands in).
 REASONS = {
-    'exclusive': "You want to make things official with the user: you'd like the two of you to be exclusive and only "
-                 'see each other. Ask them, simply and honestly, in your own words, and leave them room to say they '
+    'exclusive': "You want to make things official with the user: you'd like the two of you to be a couple and only see "
+                 'each other. Ask them, simply and honestly, in your own words, and leave them room to say they '
                  "aren't ready.",
     'love': "You've realised you love the user, and you are telling them for the first time. Say it in your own words, "
             "simply. Don't ask them to say it back.",
@@ -241,6 +255,11 @@ FEELINGS = re.compile(r"\b(?:i (?:have|'?ve got|'?ve had|have had|got) (?:feelin
                       r"(?:falling for|into|crushing on|in love with) you|i like you (?:as more than|more than|like that)|"
                       r"(?:go|going) out with me|be more than friends|(?:want|like) to date you|i love you)\b",
                       re.IGNORECASE)
+# Being a couple and still free to see others: "yes, but not exclusive", "I don't want to be exclusive, but I do want us".
+NOT_ONLY = re.compile(r"(?:\bbut )?\b(?:(?:i |we )?(?:just )?(?:don'?t|do not|needn'?t|would rather not|'?d rather not) (?:want "
+                      r"|need |have )?(?:us |it |this )?(?:to )?be|not|without (?:it |us )?(?:being|having to be)) (?:completely |"
+                      r"fully |necessarily )?exclusive\b|\b(?:in )?an? open (?:relationship|couple)\b|\b(?:still|keep(?: on)?|free to|"
+                      r"both) (?:see|seeing|date|dating) other people\b", re.IGNORECASE)
 # Words around a phrase that mean it isn't said now and meant: "if I said I love you", "she said I love you".
 NOT_MEANT = re.compile(r"\b(?:if|what if|imagine|pretend|suppose|said|says|say|told|tell|telling|asked|asks|wish|"
                        r"would you ever|when (?:she|he|they))\b[^.!?]*$", re.IGNORECASE)
@@ -322,6 +341,29 @@ def drama(connection) -> int:
     return world_drama.level(connection)
 
 
+def set_only_us(connection, companion_id: str) -> bool | None:
+    """What the user set for "Only seeing each other", None while it is the app's."""
+    row = optional(connection, 'SELECT only_us FROM step_settings WHERE companion_id=?', (companion_id,))
+    return None if row is None or row['only_us'] is None else bool(row['only_us'])
+
+
+def open_between(connection, companion: dict) -> bool:
+    """Whether the user and this companion have both agreed to see other people: the user's own word, else the
+    companion's description (companion/life/love_life.py `is_open`)."""
+    from companion.life import love_life
+    chosen = set_only_us(connection, companion['id'])
+    return love_life.is_open(companion['version']['definition']) if chosen is None else not chosen
+
+
+def only_us(connection, companion: dict, step: str) -> bool:
+    """Whether a romance at this step is exclusive: a couple is unless the two agreed otherwise; two people dating are
+    only when the user says so."""
+    chosen = set_only_us(connection, companion['id'])
+    if chosen is not None:
+        return chosen
+    return index_of('romance', step) >= index_of('romance', COUPLE_STEP) and not open_between(connection, companion)
+
+
 # The ladder and where a pair is on it -----------------------------------------------------------------------------
 
 def ladder_of(definition: dict) -> str | None:
@@ -336,6 +378,42 @@ def step_of(ladder: str, key: str) -> Step | None:
 def index_of(ladder: str, key: str) -> int:
     found = LADDERS.get(ladder) or SIDE.get(ladder, ())
     return next((index for index, step in enumerate(found) if step.key == key), -1)
+
+
+def standing_at(ladder: str, keys: set[str]) -> Step:
+    """Where a pair with these steps stands: the furthest one of those that go in order."""
+    found = [step for step in LADDERS[ladder] if step.key in keys and not in_any_order(ladder, step.key)]
+    return found[-1] if found else LADDERS[ladder][0]
+
+
+def in_any_order(ladder: str, key: str) -> bool:
+    return ladder == 'romance' and key in ANY_ORDER
+
+
+def brings(ladder: str, key: str) -> list[str]:
+    """The steps a pair has once it reaches this one: itself and the ones in order before it. "I love you", their people
+    and a key take only having started dating, and are never brought along."""
+    keys = [step.key for step in LADDERS[ladder]]
+    if in_any_order(ladder, key):
+        return [keys[0], key]
+    return [item for item in keys[:keys.index(key) + 1] if not in_any_order(ladder, item)]
+
+
+def left(ladder: str, keys: set[str]) -> list[Step]:
+    """The steps of any order still to come. Living together, a key is no longer one."""
+    home = index_of('romance', standing_at(ladder, keys).key) >= index_of('romance', 'moving_in')
+    return [step for step in LADDERS[ladder] if in_any_order(ladder, step.key) and step.key not in keys
+            and not (home and step.key == 'key')]
+
+
+def following(ladder: str, keys: set[str]) -> Step | None:
+    """The step the app brings up next: the usual order, with the ones already reached left out. An engaged or married
+    pair is only asked about what goes in order."""
+    ladder_steps, current = LADDERS[ladder], standing_at(ladder, keys)
+    ahead = [step for step in ladder_steps[index_of(ladder, current.key) + 1:] if not in_any_order(ladder, step.key)]
+    if ladder == 'romance' and current.key not in ('dating', 'engaged', 'married') and (rest := left(ladder, keys)):
+        return rest[0]
+    return ahead[0] if ahead else None
 
 
 def local_today(companion: dict, now) -> date:
@@ -415,11 +493,13 @@ def turned_at(connection, companion: dict, ladder: str) -> str | None:
 
 
 def set_together(connection, companion: dict, ladder: str) -> None:
-    """The user made them a couple by hand: that day is remembered like one they talked their way to
-    (companion/life/firsts.py). Called once, when the steps are first dated to it."""
+    """The user made them a romance by hand: that day is remembered like one they talked their way to
+    (companion/life/firsts.py), as a couple or as dating by where it starts them. Called once, when the steps are first
+    dated to it."""
     from companion.life import firsts
     if changed := turned_at(connection, companion, ladder):
-        firsts.couple(connection, companion, changed)
+        have = {row['step'] for row in reached(connection, companion['active_timeline_id'], ladder)}
+        (firsts.couple if COUPLE_STEP in have else firsts.dating)(connection, companion, changed)
 
 
 def start(connection, companion: dict, ladder: str, now) -> list[tuple[str, str]]:
@@ -524,21 +604,21 @@ def state(connection, companion: dict, now, write: bool = True) -> dict | None:
             local_today(companion, now)
         rows = [{'step': key, 'reached_on': day.isoformat(), 'how': how, 'id': None, 'ask_id': None}
                 for key, how in start(connection, companion, ladder, now)]
-    ladder_steps = LADDERS[ladder]
-    top = max(index_of(ladder, row['step']) for row in rows)
-    current = ladder_steps[top]
-    following = ladder_steps[top + 1] if top + 1 < len(ladder_steps) else None
+    keys = {row['step'] for row in rows}
+    current, coming = standing_at(ladder, keys), following(ladder, keys)
     since = rows[0]['reached_on']
     today = local_today(companion, now)
     early = not_yet(connection, companion, ladder, current, rows, now)
     label = EARLY_TEXT[early - 1] if early else current.label
-    return {'ladder': ladder, 'step': current.key, 'label': label, 'next': following.key if following else None,
-            'next_label': following.label if following else None, 'since': since,
+    return {'ladder': ladder, 'step': current.key, 'label': label, 'next': coming.key if coming else None,
+            'next_label': coming.label if coming else None, 'since': since,
+            'only_us': ladder == 'romance' and only_us(connection, companion, current.key),
             'steps': [{'step': row['step'], 'label': step_of(ladder, row['step']).label, 'on': row['reached_on'],
                        'how': row['how']} for row in rows],
             'text': met_text(since, today) if early else plain_text(ladder, current, rows, today), 'not_yet': early,
             'ladder_steps': [{'step': step.key, 'label': label if step is current else step.label}
-                             for step in ladder_steps]}
+                             for step in LADDERS[ladder] if not in_any_order(ladder, step.key)],
+            'any_order': [{'step': step.key, 'label': step.label} for step in left(ladder, keys)]}
 
 
 def not_yet(connection, companion: dict, ladder: str, current: Step, rows: list[dict], now) -> int | None:
@@ -553,13 +633,22 @@ def not_yet(connection, companion: dict, ladder: str, current: Step, rows: list[
 
 
 def exclusive(connection, companion: dict, now) -> bool:
-    """Whether the user and this companion are exclusive (or further along): from then on, on a real life or more
-    drama, finding out the user is seeing someone else opens a rough patch (Vanta's decision "Exclusive minds"). Not
-    once they have broken up (companion/life/breakups.py)."""
+    """Whether the user and this companion only see each other: from then on, on a real life or more drama, finding out
+    the user is seeing someone else opens a rough patch (Vanta's decision "Exclusive minds"). Not once they have broken
+    up (companion/life/breakups.py)."""
     if apart(connection, companion) == 'ended':
         return False
     found = state(connection, companion, now, write=False)
-    return bool(found and found['ladder'] == 'romance' and index_of('romance', found['step']) >= 1)
+    return bool(found and found['only_us'])
+
+
+def couple(connection, companion: dict, now) -> bool:
+    """Whether the user and this companion are a couple or further along, exclusive or not, and have not broken up."""
+    if apart(connection, companion) == 'ended':
+        return False
+    found = state(connection, companion, now, write=False)
+    return bool(found and found['ladder'] == 'romance' and
+                index_of('romance', found['step']) >= index_of('romance', COUPLE_STEP))
 
 
 def apart(connection, companion: dict) -> str | None:
@@ -585,13 +674,18 @@ def span_text(days: int) -> str:
 
 
 def plain_text(ladder: str, current: Step, rows: list[dict], today: date) -> str:
-    """'Together 8 months, living together', 'Dating for 3 weeks', 'Friends for 2 years, best friends', 'Married'."""
+    """'Together 8 months, living together', 'Together 8 months, in love', 'Dating for 3 weeks', 'Friends for 2 years,
+    best friends', 'Married'."""
     first = rows[0]
     known = first['how'] != 'history'
     span = span_text((today - date.fromisoformat(first['reached_on'])).days) if known else ''
     if ladder == 'romance':
+        early = index_of(ladder, current.key) <= index_of(ladder, COUPLE_STEP)
+        love = ', in love' if early and any(row['step'] == 'love' for row in rows) else ''
         if current.key == 'dating':
-            return f'Dating for {span}' if span else 'Dating'
+            return (f'Dating for {span}' if span else 'Dating') + love
+        if early:
+            return (f'Together {span}' if span else 'A couple') + love
         return f'Together {span}, {current.state}' if span else current.state.capitalize()
     if current.key == 'friends':
         return f'Friends for {span}' if span else 'Friends'
@@ -622,16 +716,15 @@ def context_line(found: dict, others: tuple[str, str] = ('alone', ''), home: str
     if found.get('not_yet'):
         return (f"- {EARLY_LINES[found['not_yet'] - 1]} Keep to where things stand: do not act further along than "
                 'this.')
-    kind, sentence = others
-    line = SHARED_LINES.get(step.key, {}).get(kind, step.line) + (f' {sentence}' if sentence else '')
+    line = romance_line(found, *others) if found['ladder'] == 'romance' else step.line
     if home:
         line = line.replace(WHERE_SAID, home)
-    whose = 'Together' if found['ladder'] == 'romance' else 'Friends'
+    whose = 'Dating' if step.key == 'dating' else 'Together' if found['ladder'] == 'romance' else 'Friends'
     dated = [item for item in found['steps'] if item['how'] != 'history']
     since = f" {whose} since {long_date(found['since'])}." if dated and dated[0]['step'] == found['steps'][0]['step'] else ''
-    latest = found['steps'][-1]
+    latest = max(reversed(found['steps']), key=lambda item: item['on'])  # Of two on one day, the further one.
     if len(found['steps']) > 1 and latest['how'] not in ('history', 'start'):
-        since += f" You {step.did} on {long_date(latest['on'])}."
+        since += f" You {step_of(found['ladder'], latest['step']).did} on {long_date(latest['on'])}."
     return (f'- {line}{since} Keep to where things stand: do not act further along than this, and do not bring up '
             'a next step yourself unless a line here says you do.')
 
@@ -641,16 +734,31 @@ def context_line(found: dict, others: tuple[str, str] = ('alone', ''), home: str
 # from what the app already decided: they live under one roof, the companion's own open relationship, the others were
 # already there when the app started the pair out exclusive, the "Exclusive minds" roll (rough_patches.seeing_someone)
 # found them out, or an easy life, where nobody minds. Otherwise they don't know yet: "as far as you know".
-SHARED_LINES = {
-    'exclusive': {'unknown': 'You are exclusive: you are a couple, and as far as you know the user sees only you. If '
-                             'the user asks what you are, say so plainly. Neither of you has said "I love you" yet.',
-                  'known': 'You are a couple. If the user asks what you are, say so plainly. Neither of you has said '
-                           '"I love you" yet.'},
-    'love': {'unknown': 'You are exclusive and you have both said "I love you"; as far as you know, the user sees only '
-                        'you. The user has not met your family and friends yet.',
-             'known': 'You are a couple and you have both said "I love you". The user has not met your family and '
-                      'friends yet.'},
-}
+ONLY_EACH_OTHER = {'alone': 'you only see each other', 'unknown': 'as far as you know, the user sees only you'}
+WHAT_YOU_ARE = 'If the user asks what you are, say so plainly.'
+
+
+def romance_line(found: dict, kind: str, sentence: str) -> str:
+    """Where a romance stands, in words: the step in order, whether they only see each other, then what has happened of
+    "I love you", their people and a key, and what has not. An engaged or married pair is told only what has not
+    changed since: the rest goes without saying."""
+    step, have = step_of('romance', found['step']), {item['step'] for item in found['steps']}
+    only = ONLY_EACH_OTHER.get(kind, '') if found['only_us'] else ''
+    parts = [step.line]
+    if step.key == COUPLE_STEP:
+        parts = [f'You are a couple, and {only}.' if only else step.line, WHAT_YOU_ARE]
+    elif step.key == 'dating' and only:
+        parts.append(f'You have agreed to be exclusive: {only}.')
+    parts.append(sentence)
+    if step.key in ('dating', COUPLE_STEP, 'moving_in'):
+        coming = {item.key for item in left('romance', have)}
+        parts += [step_of('romance', key).line for key in ANY_ORDER if key in have and not
+                  (key == 'key' and step.key == 'moving_in')]
+        # A key is worth a word only once the others have happened.
+        parts += [ANY_ORDER[key] for key in ANY_ORDER if key in coming and (key != 'key' or len(coming) == 1)]
+    return ' '.join(part for part in parts if part)
+
+
 KNOWN = {
     'home': '{names} also {live} with you and the user: the user is with {names} too, and you all know it.',
     'open': 'Your relationship with the user is open: the user is also seeing {names}, and you know.',
@@ -664,11 +772,6 @@ KNOWN = {
 
 # Their own open relationship with no other romance of the user's here: never "you only see each other".
 OPEN_ALONE = 'Your relationship with the user is open: you both may see other people.'
-
-
-def open_alone(companion: dict) -> bool:
-    from companion.life import love_life
-    return love_life.is_open(companion['version']['definition'])
 
 
 def other_romances(connection, companion: dict, now, since: str = '') -> list[dict]:
@@ -686,11 +789,11 @@ def other_romances(connection, companion: dict, now, since: str = '') -> list[di
 
 def how_known(connection, companion: dict, other: dict, now) -> tuple[str, str]:
     """(kind, day) for what this companion knows of the user seeing `other`: a KNOWN key, or 'unknown'."""
-    from companion.life import love_life, moving_in, rough_patches
+    from companion.life import moving_in, rough_patches
     home, theirs = moving_in.living(connection, companion), moving_in.living(connection, other)
     if home and theirs and home['city_id'] == theirs['city_id']:
         return 'home', ''
-    if love_life.is_open(companion['version']['definition']):
+    if open_between(connection, companion):
         return 'open', ''
     row = optional(connection, 'SELECT * FROM rough_patches WHERE subject=?', (f"seeing:{companion['id']}:{other['id']}",))
     if row:
@@ -704,12 +807,12 @@ def how_known(connection, companion: dict, other: dict, now) -> tuple[str, str]:
 
 
 def others_known(connection, companion: dict, found: dict, now) -> tuple[str, str]:
-    """('alone' | 'unknown' | 'known', the sentence saying who they know about) for an exclusive pair or further."""
-    if found['ladder'] != 'romance' or index_of('romance', found['step']) < 1:
+    """('alone' | 'unknown' | 'known', the sentence saying who they know about) for a couple, or two who are exclusive."""
+    if found['ladder'] != 'romance' or (found['step'] == 'dating' and not found['only_us']):
         return 'alone', ''
     others = other_romances(connection, companion, now)
     if not others:
-        return ('known', OPEN_ALONE) if open_alone(companion) else ('alone', '')
+        return ('known', OPEN_ALONE) if open_between(connection, companion) else ('alone', '')
     groups: dict[tuple[str, str], list[str]] = {}
     for other in others:
         groups.setdefault(how_known(connection, companion, other, now), []).append(
@@ -734,8 +837,7 @@ def facts(connection, companion: dict, found: dict, step: Step, now) -> dict:
     definition = companion['version']['definition']
     level = closeness.state(connection, companion, now)['level']
     today = local_today(companion, now)
-    current = next(item for item in found['steps'] if item['step'] == found['step'])
-    held = (today - date.fromisoformat(current['on'])).days
+    held = (today - date.fromisoformat(max(item['on'] for item in found['steps']))).days  # Since the latest step.
     wanted = step.after[timing(connection) - 1]
     levels = personality.levels_of(definition.get('personality_sliders') or {})
     return {'pace': timing(connection), 'closeness': level, 'closeness_over': level - step.closeness,
@@ -924,11 +1026,19 @@ def ask_due(connection, companion: dict, now) -> list:
             continue  # Waits: not brought up with the adult side on (companion/life/parenthood.py).
         if consequences.total(connection, timeline_id, pairs.companion_key(companion['id']), 'mood', today.isoformat()) < 0:
             continue
-        lines = bank().get(row['step'])  # Staying or separating is only ever written by the model.
+        lines = lines_for(connection, companion, row['step'])
         template = random.Random(f"{row['id']}:line").choice(lines) if lines else None
         result.append(Trigger(f"step-ask:{row['id']}", 'next_step', reason_for(connection, companion, row['step']),
                               template, (row['id'],)))
     return result
+
+
+def lines_for(connection, companion: dict, step: str) -> list[str] | None:
+    """The bank's lines for a step; staying or separating is only ever written by the model."""
+    lines = bank().get(step)
+    if step == COUPLE_STEP and open_between(connection, companion):
+        return [line for line in lines if not ONLY_YOU.search(line)]
+    return lines
 
 
 def reason_for(connection, companion: dict, step: str) -> str:
@@ -937,6 +1047,8 @@ def reason_for(connection, companion: dict, step: str) -> str:
     if step == 'moving_in':
         from companion.life import moving_in  # Imported here: moving_in reads this module.
         return moving_in.ask_reason(connection, companion) or REASONS[step]
+    if step == COUPLE_STEP and open_between(connection, companion):
+        return OPEN_COUPLE
     if step == SIBLING.key:
         from companion.life import parenthood  # Imported here: parenthood reads this module.
         return REASONS[step].format(names=parenthood.children_names(connection, companion))
@@ -996,6 +1108,20 @@ def answer(text: str) -> str | None:
     return 'yes' if YES.search(text) else None
 
 
+def reader_of(step: str):
+    """How an answer to this step is read. To being a couple, "not exclusive" is about seeing others, not a no: what is
+    left of the message says yes or it does not."""
+    if step == STAY.key:
+        return stay_answer
+    if step != COUPLE_STEP:
+        return answer
+    return lambda text: 'yes' if not_only(text) and answer(NOT_ONLY.sub(' ', plain(text))) == 'yes' else answer(text)
+
+
+def not_only(text: str) -> bool:
+    return bool(NOT_ONLY.search(plain(text)))
+
+
 def answer_to(connection, row: dict, message: dict) -> str | None:
     """The user's answer to something the companion brought up, else None. Their first reply after it (the messages
     before the companion writes again) is read as an answer, as is bringing the same step up themselves ("can we be
@@ -1003,7 +1129,7 @@ def answer_to(connection, row: dict, message: dict) -> str | None:
     it is a clear yes or no right after the companion brought it up again. So a "lol ok" about something else days
     later is not a yes."""
     text = message['text']
-    reader = stay_answer if row['step'] == STAY.key else answer
+    reader = reader_of(row['step'])
     said = reader(text) or ('yes' if said_itself(row['step'], text) else None)
     if said is None:
         return None
@@ -1106,16 +1232,16 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
         return False  # On a break or broken up, asking to try again is read by companion/life/breakups.py.
     open_ask = next(iter(asks(connection, timeline_id, ('open',))), None)
     if open_ask and (said := answer_to(connection, open_ask, message)):
-        settle_answer(connection, companion, open_ask, said, message, now)
+        settle_answer(connection, companion, open_ask, said, message, now, message['text'])
         return True
     if found['ladder'] == 'friendship':
         if confessed(message['text']) and may_fall(connection, companion, now):
-            return friend_answers(connection, companion, found, message, now)
+            return friend_answers(connection, companion, found, message, now, message['text'])
     keys = upcoming(found)
     key = raised(message['text'], keys) if keys else None
     if key is None:
         return raised_family(connection, companion, found, message, now)
-    return answers(connection, companion, found, key, message, now)
+    return answers(connection, companion, found, key, message, now, message['text'])
 
 
 def said_in_person(connection, companion: dict, line: dict, their_last: str = '') -> bool:
@@ -1137,13 +1263,13 @@ def said_in_person(connection, companion: dict, line: dict, their_last: str = ''
     # Starting a family or separating is settled in chat, where the whole turn is read.
     if open_ask and open_ask['ladder'] != FAMILY_LADDER and \
             (said := answer_in_person(open_ask, text, out_loud(their_last))):
-        settle_answer(connection, companion, open_ask, said, line, now)
+        settle_answer(connection, companion, open_ask, said, line, now, text)
         return True
     if found['ladder'] == 'friendship' and confessed(text) and may_fall(connection, companion, now):
-        return friend_answers(connection, companion, found, line, now)
+        return friend_answers(connection, companion, found, line, now, text)
     keys = upcoming(found)
     key = raised(text, keys) if keys else None
-    return answers(connection, companion, found, key, line, now) if key else False
+    return answers(connection, companion, found, key, line, now, text) if key else False
 
 
 SPOKEN = re.compile(r'"([^"\n]+)"|“([^”\n]+)”')
@@ -1159,7 +1285,7 @@ def out_loud(text: str) -> str:
 
 def answer_in_person(row: dict, text: str, their_last: str) -> str | None:
     """'yes', 'not_yet' or 'no' when a line said in person answers the step that is waiting, else None."""
-    reader = stay_answer if row['step'] == STAY.key else answer
+    reader = reader_of(row['step'])
     if said_itself(row['step'], text):
         return 'yes'
     if names_step(row['step'], text):
@@ -1180,14 +1306,18 @@ def raised_family(connection, companion: dict, found: dict, message: dict, now) 
 
 
 def upcoming(found: dict) -> list[str]:
-    """The steps the user can bring up: the next two the app handles now (saying "I love you" while only dating is
-    being exclusive and in love at once)."""
+    """The steps the user can bring up: in a romance, what is left of any order and the next in order (the next two with
+    a key to their place: an engagement can come before moving in); in a friendship, the next two."""
     ladder = LADDERS[found['ladder']]
-    top = index_of(found['ladder'], found['step'])
-    return [step.key for step in ladder[top + 1:top + 3] if step.asks]
+    ahead = [step for step in ladder[index_of(found['ladder'], found['step']) + 1:]
+             if not in_any_order(found['ladder'], step.key)]
+    have = {item['step'] for item in found['steps']}
+    rest = left(found['ladder'], have)
+    found_steps = [*rest, *ahead[:2 if 'key' in have or not rest else 1]]
+    return [step.key for step in ladder if step in found_steps and step.asks]
 
 
-def settle_answer(connection, companion: dict, row: dict, said: str, message: dict, now) -> None:
+def settle_answer(connection, companion: dict, row: dict, said: str, message: dict, now, text: str) -> None:
     timestamp = stamp(now)
     connection.execute('UPDATE step_asks SET status=?, answer_id=?, settled_at=? WHERE id=?',
                        (said, message['id'], timestamp, row['id']))
@@ -1205,24 +1335,39 @@ def settle_answer(connection, companion: dict, row: dict, said: str, message: di
             wedding.answered(connection, companion, row, said, now)
         return
     if row['step'] == CONFESSION:
-        become_romance(connection, companion, row['id'], day, timestamp)
+        become_romance(connection, companion, row['id'], day, timestamp, as_couple(text))
         return
     insert_step(connection, companion['active_timeline_id'], row['ladder'], row['step'], day, 'them', timestamp,
                 row['id'])
+    if row['step'] == COUPLE_STEP:
+        became_couple(connection, companion, text, now)
     if row['step'] == 'engaged':
         from companion.life import wedding
         wedding.answered(connection, companion, row, said, now)
 
 
-def answers(connection, companion: dict, found: dict, key: str, message: dict, now) -> bool:
-    """The user brought a step up: the engine decides the companion's answer, and yes takes them there."""
+def became_couple(connection, companion: dict, text: str, now) -> None:
+    """The day they became a couple is remembered (companion/life/firsts.py), once, and so is the user saying they stay
+    free to see others."""
+    from companion.life import firsts
+    firsts.couple(connection, companion, stamp(now))
+    if not_only(text):
+        choose_only_us(connection, companion, False, now)
+
+
+def answers(connection, companion: dict, found: dict, key: str, message: dict, now, text: str) -> bool:
+    """The user brought a step up: the engine decides the companion's answer, and yes takes them there, with being a
+    couple when the same message asks for that too ("I love you. Can we make this official?")."""
     timeline_id, timestamp = companion['active_timeline_id'], stamp(now)
     step = step_of(found['ladder'], key)
     for row in asks(connection, timeline_id, ('planned',)):
         connection.execute("UPDATE step_asks SET status='dropped', settled_at=? WHERE id=?", (timestamp, row['id']))
     found_facts = facts(connection, companion, found, step, now)
-    skipped = [item for item in upcoming(found) if index_of(found['ladder'], item) < index_of(found['ladder'], key)]
+    have = {item['step'] for item in found['steps']}
+    skipped = [item for item in brings(found['ladder'], key) if item != key and item not in have]
     found_facts['skips'] = len(skipped)
+    if in_any_order(found['ladder'], key) and COUPLE_STEP not in have and raised(text, [COUPLE_STEP]):
+        skipped.append(COUPLE_STEP)
     outcome = decide(connection, companion, 'steps:answer', f"steps:{timeline_id}:{USER}:{key}:you:{message['id']}",
                      found_facts, step.topic, now)
     status = 'yes' if outcome['picked'] == 0 else 'not_yet'
@@ -1232,6 +1377,8 @@ def answers(connection, companion: dict, found: dict, key: str, message: dict, n
         day = local_today(companion, now)
         for item in [*skipped, key]:
             insert_step(connection, timeline_id, found['ladder'], item, day, 'you', timestamp, row['id'])
+        if COUPLE_STEP in (*skipped, key):
+            became_couple(connection, companion, text, now)
         for waiting_ask in asks(connection, timeline_id, ('open',)):  # Something they asked that this went past.
             if waiting_ask['step'] in (*skipped, key):
                 connection.execute("UPDATE step_asks SET status='dropped', settled_at=? WHERE id=?",
@@ -1275,7 +1422,7 @@ def other_turns(connection, companion: dict, message: dict, text: str, their_las
     timeline_id, timestamp = companion['active_timeline_id'], stamp(now)
     if wants_them(text):
         if not firsts.known(connection, companion, firsts.KISS_SUBJECT):
-            return friend_answers(connection, companion, {}, message, now)
+            return friend_answers(connection, companion, {}, message, now, text)
         # They have kissed: how they feel was shown already, so there is nothing left for the engine to weigh.
         row = insert_ask(connection, timeline_id, 'friendship', CONFESSION, 'you', 'yes', timestamp, message_id=message['id'])
     elif their_last and wants_them(their_last) and clear(text) == 'yes':
@@ -1283,11 +1430,12 @@ def other_turns(connection, companion: dict, message: dict, text: str, their_las
         connection.execute('UPDATE step_asks SET answer_id=? WHERE id=?', (message['id'], row['id']))
     else:
         return False
-    become_romance(connection, companion, row['id'], local_today(companion, now), timestamp)
+    become_romance(connection, companion, row['id'], local_today(companion, now), timestamp,
+                   as_couple(text) or as_couple(their_last))
     return True
 
 
-def friend_answers(connection, companion: dict, found: dict, message: dict, now) -> bool:
+def friend_answers(connection, companion: dict, found: dict, message: dict, now, text: str) -> bool:
     """The user told a friend how they feel: the engine decides whether the friend feels the same."""
     from companion.memory import closeness
     timeline_id, timestamp = companion['active_timeline_id'], stamp(now)
@@ -1298,14 +1446,21 @@ def friend_answers(connection, companion: dict, found: dict, message: dict, now)
     row = insert_ask(connection, timeline_id, 'friendship', CONFESSION, 'you', status, timestamp,
                      message_id=message['id'], consequence_id=outcome['id'])
     if status == 'yes':
-        become_romance(connection, companion, row['id'], local_today(companion, now), timestamp)
+        become_romance(connection, companion, row['id'], local_today(companion, now), timestamp,
+                       as_couple(text))
     return True
 
 
-def become_romance(connection, companion: dict, ask_id: str, day: date, timestamp: str) -> None:
+def as_couple(text: str) -> bool:
+    """Whether the words ask to be a couple, not only to go out: "be my partner", "are we official?"."""
+    return bool(COUPLE.search(re.sub(r'go out with me|we dating', ' ', plain(text or ''), flags=re.IGNORECASE)))
+
+
+def become_romance(connection, companion: dict, ask_id: str, day: date, timestamp: str,
+                   couple: bool = False) -> None:
     """A friendship that turned, or "Something else" that became a couple: a new character version with the
-    relationship set to romance (the saved one, without life chapters on top), dating from today, and a shared
-    memory of it (companion/life/firsts.py)."""
+    relationship set to romance (the saved one, without life chapters on top), dating from today, a couple when that is
+    what was asked (`couple`), and a shared memory of it (companion/life/firsts.py)."""
     from companion.characters import insert_version
     from companion.database import decode, one
     from companion.life import firsts
@@ -1316,8 +1471,9 @@ def become_romance(connection, companion: dict, ask_id: str, day: date, timestam
     version_id = insert_version(connection, companion['id'], row['number'] + 1, saved,
                                 BECAME.get(was.get('relationship'), BECAME['friendship']), timestamp)
     connection.execute('UPDATE companions SET active_version_id=? WHERE id=?', (version_id, companion['id']))
-    insert_step(connection, companion['active_timeline_id'], 'romance', 'dating', day, 'confession', timestamp, ask_id)
-    firsts.couple(connection, companion, timestamp)
+    for key in ('dating', COUPLE_STEP) if couple else ('dating',):
+        insert_step(connection, companion['active_timeline_id'], 'romance', key, day, 'confession', timestamp, ask_id)
+    (firsts.couple if couple else firsts.dating)(connection, companion, timestamp)
 
 
 # The version history's note for the turn.
@@ -1533,7 +1689,7 @@ def view(connection, companion: dict, now, show_odds: bool) -> dict:
     if moving and moving['joins'] and moving['status'] != 'moved' and found['step'] == 'moving_in':
         # Not living together until moving day: the panel stands at the step before (picking Living together moves
         # them in now, companion/life/moving_in.py `move_in_now`).
-        before = ROMANCE[index_of('romance', 'moving_in') - 1]
+        before = step_of('romance', COUPLE_STEP)
         found = {**found, 'text': not_moved_text(found['text'], moving['status']), 'step': before.key,
                  'label': before.label, 'next': 'moving_in', 'next_label': step_of('romance', 'moving_in').label}
     elif moving is None and found['step'] == 'moving_in' and moving_in.moved_apart(connection, companion):
@@ -1542,6 +1698,8 @@ def view(connection, companion: dict, now, show_odds: bool) -> dict:
     listed = with_family(connection, companion, found)
     if len(listed) > len(found['steps']):  # Beside the ladder: the summary says it, the step picker stays on the ladder.
         found = {**found, 'text': f"{found['text']}, {FAMILY.state}"}
+    if found['ladder'] == 'romance' and found['step'] != 'dating' and not found['only_us']:
+        found = {**found, 'text': f"{found['text']}, also seeing others"}  # Said only when it is not the usual case.
     return {**found, 'steps': listed, 'just_friends': lock, 'today': local_today(companion, now).isoformat(),
             'can_fall': found['ladder'] == 'friendship', 'planned': planned, 'moving_in': moving,
             'asks': [{'id': row['id'], 'step': row['step'], 'side': row['side'], 'status': row['status'],
@@ -1551,11 +1709,11 @@ def view(connection, companion: dict, now, show_odds: bool) -> dict:
 
 
 def with_family(connection, companion: dict, found: dict) -> list[dict]:
-    """The steps so far, with starting a family (and another child) among them by date
+    """The steps so far in the order they happened, with starting a family (and another child) among them
     (companion/life/parenthood.py)."""
-    rows = reached(connection, companion['active_timeline_id'], FAMILY_LADDER)
-    if not rows or found['ladder'] != 'romance':
+    if found['ladder'] != 'romance':
         return found['steps']
+    rows = reached(connection, companion['active_timeline_id'], FAMILY_LADDER)
     items = [{'step': row['step'], 'label': step_of(FAMILY_LADDER, row['step']).label, 'on': row['reached_on'],
               'how': row['how']} for row in rows]
     return sorted([*found['steps'], *items], key=lambda entry: entry['on'])
@@ -1588,41 +1746,85 @@ def apart_text(text: str) -> str:
 
 
 def set_step(connection, companion: dict, key: str, now) -> None:
-    """The user sets where things stand: a step further along is reached today (and any between), one further back
-    takes the steps after it back. Open and planned asks give way."""
+    """The user sets where things stand: a step further along is reached today (and any in order between), one further
+    back takes the ones in order after it back. "I love you", their people and a key are set on their own and stay
+    where they are; an engagement or a wedding set by hand takes them as done, and the user can take one back. Open and
+    planned asks give way."""
     ladder = ensure(connection, companion, now)
     require(ladder is not None, 'Only a romance or a friendship has steps.', 422)
     require(step_of(ladder, key) is not None, 'Pick one of the steps.', 422)
     timeline_id, timestamp = companion['active_timeline_id'], stamp(now)
     rows = reached(connection, timeline_id, ladder)
     have = {row['step'] for row in rows}
-    wanted = index_of(ladder, key)
-    for row in rows:
-        if index_of(ladder, row['step']) > wanted:
-            connection.execute('UPDATE relationship_steps SET undone_at=? WHERE id=?', (timestamp, row['id']))
+    wanted = brings(ladder, key)
+    if not in_any_order(ladder, key):
+        for row in rows:
+            if row['step'] not in wanted and not in_any_order(ladder, row['step']):
+                connection.execute('UPDATE relationship_steps SET undone_at=? WHERE id=?', (timestamp, row['id']))
+        if key in ('engaged', 'married') and key not in have:
+            wanted = [step.key for step in LADDERS[ladder][:index_of(ladder, key) + 1]]
     day = local_today(companion, now)
-    for step in LADDERS[ladder][:wanted + 1]:
-        if step.key not in have:
-            insert_step(connection, timeline_id, ladder, step.key, day, 'set', timestamp)
-    for row in asks(connection, timeline_id, ('planned', 'open')):
-        connection.execute("UPDATE step_asks SET status='dropped', settled_at=? WHERE id=?", (timestamp, row['id']))
+    for item in wanted:
+        if item not in have:
+            insert_step(connection, timeline_id, ladder, item, day, 'set', timestamp)
+    drop_asks(connection, timeline_id, timestamp)
     from companion.life import parenthood  # Imported here: parenthood reads this module.
     parenthood.follow_step(connection, companion, now)
 
 
+def drop_asks(connection, timeline_id: str, timestamp: str) -> None:
+    for row in asks(connection, timeline_id, ('planned', 'open')):
+        connection.execute("UPDATE step_asks SET status='dropped', settled_at=? WHERE id=?", (timestamp, row['id']))
+
+
+def take_back(connection, companion: dict, key: str, now) -> None:
+    """The user says one of the steps of any order has not happened: it goes, and the others stay."""
+    ladder = ensure(connection, companion, now)
+    require(ladder is not None and in_any_order(ladder, key), 'That step can not be taken back on its own.', 422)
+    timeline_id, timestamp = companion['active_timeline_id'], stamp(now)
+    connection.execute('UPDATE relationship_steps SET undone_at=? WHERE timeline_id=? AND other=? AND ladder=? AND step=? '
+                       'AND undone_at IS NULL', (timestamp, timeline_id, USER, ladder, key))
+    drop_asks(connection, timeline_id, timestamp)
+
+
+def put_back(connection, companion: dict, key: str, now) -> None:
+    """Undo for a step taken back: it stands again as it was, on its own day."""
+    ladder = ensure(connection, companion, now)
+    require(ladder is not None and in_any_order(ladder, key), 'That step can not be put back.', 422)
+    timeline_id = companion['active_timeline_id']
+    if any(row['step'] == key for row in reached(connection, timeline_id, ladder)):
+        return
+    row = optional(connection, 'SELECT id FROM relationship_steps WHERE timeline_id=? AND other=? AND ladder=? AND step=? '
+                   'ORDER BY undone_at DESC LIMIT 1', (timeline_id, USER, ladder, key))
+    require(row is not None, 'That step can not be put back.', 422)
+    connection.execute('UPDATE relationship_steps SET undone_at=NULL WHERE id=?', (row['id'],))
+
+
+def choose_only_us(connection, companion: dict, only: bool, now) -> None:
+    """The user says whether the two of them only see each other. Back at what the app would say, it is the app's
+    again, so two people dating who become a couple later are still taken to be exclusive."""
+    found = state(connection, companion, now)
+    require(found is not None and found['ladder'] == 'romance', 'Only a romance has this.', 422)
+    save_setting(connection, companion['id'], 'only_us', None, stamp(now))
+    if only != only_us(connection, companion, found['step']):
+        save_setting(connection, companion['id'], 'only_us', int(only), stamp(now))
+
+
 def set_date(connection, companion: dict, key: str, day: date, now) -> None:
     """The user says when a step happened (the app only knows the day it heard of it: a couple since last night was
-    "since today"). The steps stay in order: one before it that was later, or one after it that was earlier, moves to
-    the same day. A step with no date of its own (where the app started them, from how they know each other) has one
-    from now on: the user's."""
+    "since today"). The steps that go in order stay in order: one before it that was later, or one after it that was
+    earlier, moves to the same day. A step with no date of its own (where the app started them, from how they know each
+    other) has one from now on: the user's."""
     ladder = ensure(connection, companion, now)
     require(ladder is not None, 'Only a romance or a friendship has steps.', 422)
     rows = reached(connection, companion['active_timeline_id'], ladder)
     require(any(row['step'] == key for row in rows), 'You are not at that step yet.', 422)
     require(day <= local_today(companion, now), 'Pick today or a day before it.', 422)
-    at, chosen = index_of(ladder, key), day.isoformat()
+    at, chosen, alone = index_of(ladder, key), day.isoformat(), in_any_order(ladder, key)
     for row in rows:
         index = index_of(ladder, row['step'])
+        if index != at and (alone or in_any_order(ladder, row['step'])):
+            continue
         if index == at or (index < at and row['reached_on'] > chosen) or (index > at and row['reached_on'] < chosen):
             connection.execute("UPDATE relationship_steps SET reached_on=?, how=CASE WHEN how IN ('start', 'history') "
                                "THEN 'set' ELSE how END WHERE id=?", (chosen, row['id']))
@@ -1642,14 +1844,28 @@ def copy_open(connection, parent_id: str, new_id: str, cutoff: str, ids: dict) -
     return copied
 
 
+def save_setting(connection, companion_id: str, column: str, value: int | None, timestamp: str) -> None:
+    connection.execute(f'INSERT INTO step_settings (companion_id, {column}, updated_at) VALUES (?, ?, ?) '
+                       f'ON CONFLICT(companion_id) DO UPDATE SET {column}=excluded.{column}, '
+                       'updated_at=excluded.updated_at', (companion_id, value, timestamp))
+
+
 def set_lock(connection, companion: dict, locked: bool, timestamp: str) -> None:
-    connection.execute('INSERT INTO step_settings (companion_id, just_friends, updated_at) VALUES (?, ?, ?) '
-                       'ON CONFLICT(companion_id) DO UPDATE SET just_friends=excluded.just_friends, '
-                       'updated_at=excluded.updated_at', (companion['id'], int(locked), timestamp))
+    save_setting(connection, companion['id'], 'just_friends', int(locked), timestamp)
     if locked:
         for row in asks(connection, companion['active_timeline_id'], ('planned',)):
             if row['step'] == CONFESSION:
                 connection.execute("UPDATE step_asks SET status='dropped', settled_at=? WHERE id=?", (timestamp, row['id']))
+
+
+def reach_again(connection, row: dict, today: date, timestamp: str) -> None:
+    """An answer made a yes: the step, any in order it skips, and whatever the same yes had reached before."""
+    have = {item['step'] for item in reached(connection, row['timeline_id'], row['ladder'])}
+    before = [item['step'] for item in many(connection, 'SELECT DISTINCT step FROM relationship_steps WHERE ask_id=?',
+                                            (row['id'],))]
+    for key in dict.fromkeys([*brings(row['ladder'], row['step']), *before]):
+        if key not in have:
+            insert_step(connection, row['timeline_id'], row['ladder'], key, today, 'you', timestamp, row['id'])
 
 
 def change(connection, companion: dict, consequence_id: str, option: int, now) -> dict:
@@ -1670,12 +1886,8 @@ def change(connection, companion: dict, consequence_id: str, option: int, now) -
         connection.execute('UPDATE step_asks SET status=? WHERE id=?', (status, row['id']))
         connection.execute('UPDATE relationship_steps SET undone_at=? WHERE ask_id=? AND undone_at IS NULL',
                            (timestamp, row['id']))
-        if status == 'yes':  # With any step it skips ("I love you" while dating is being exclusive too).
-            have = {item['step'] for item in reached(connection, row['timeline_id'], row['ladder'])}
-            for step in LADDERS[row['ladder']][:index_of(row['ladder'], row['step']) + 1]:
-                if step.key not in have:
-                    insert_step(connection, row['timeline_id'], row['ladder'], step.key, today, 'you', timestamp,
-                                row['id'])
+        if status == 'yes':
+            reach_again(connection, row, today, timestamp)
     elif outcome['choice'] == 'steps:falls':
         if option == 1 and not row:
             for planned in asks(connection, companion['active_timeline_id'], ('planned',)):  # As `falls` does.

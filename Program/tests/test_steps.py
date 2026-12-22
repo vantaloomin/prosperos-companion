@@ -124,7 +124,7 @@ def test_a_new_romance_starts_dating_and_the_chat_knows_where_things_stand(clien
     says(provider)
     send(client, 'hey you', 'client-steps-1')
     assert 'Where things stand between you' in prompt(provider)
-    assert 'You are dating: it is still early.' in prompt(provider)
+    assert 'You are dating: it is still early, and you are not a couple yet.' in prompt(provider)
 
 
 def test_someone_you_have_not_met_is_not_a_friend_yet(client, provider, monkeypatch):
@@ -164,7 +164,7 @@ def test_closeness_that_goes_further_than_how_they_know_each_other_sets_the_star
     their closeness says, not at being exclusive with "I love you" still unsaid."""
     make(client, monkeypatch, history_together='We have been dating for about a year.', starting_closeness=5)
     found = view(client)
-    assert found['step'] == 'their_people' and found['text'] == 'Met their people'  # No "together 1 day".
+    assert found['step'] == 'exclusive' and found['text'] == 'A couple, in love'  # No "together 1 day".
     assert [item['how'] for item in found['steps']] == ['history'] * 4
 
 
@@ -180,7 +180,7 @@ def test_a_friend_close_from_the_start_is_a_best_friend(client, monkeypatch):
 def test_a_match_from_the_dating_app_counts_from_the_first_talk(client, monkeypatch):
     make(client, monkeypatch, starting_closeness=3, history_together='Matched on Matchlight.')
     found = view(client)
-    # A new romance at "Comfortable" is still dating, not "Together 1 day, exclusive" (E2E v0.13 N4).
+    # A new romance at "Comfortable" is still dating, not "Together 1 day" (E2E v0.13 N4).
     assert found['text'] == 'Dating for 1 day' and found['steps'][0]['how'] == 'start'
 
 
@@ -215,13 +215,13 @@ def test_they_bring_up_the_next_step_and_yes_moves_it(client, provider, clock, m
     assert planned['step'] == 'exclusive'
     clock.advance(timedelta(days=8))  # Soon is within a week.
     trigger = first_text(client, clock)
-    assert trigger and 'exclusive' in trigger.reason and trigger.template in steps.bank()['exclusive']
+    assert trigger and 'to be a couple and only see each other' in trigger.reason and trigger.template in steps.bank()['exclusive']
     says(provider)
     send(client, 'yes!! of course I want that', 'client-steps-3')
-    assert 'The user just said yes to being exclusive.' in prompt(provider)
+    assert 'The user just said yes to being a couple.' in prompt(provider)
     found = view(client)
     assert found['step'] == 'exclusive' and found['steps'][-1]['how'] == 'them'
-    assert found['text'].startswith('Together ') and found['text'].endswith(', exclusive')
+    assert found['text'].startswith('Together ') and 'exclusive' not in found['text']
 
 
 def test_not_yet_waits_and_no_answer_lapses(client, provider, clock, monkeypatch, always):
@@ -235,7 +235,7 @@ def test_not_yet_waits_and_no_answer_lapses(client, provider, clock, monkeypatch
     assert first_text(client, clock)
     says(provider)
     send(client, "I'm not ready yet, can we take it slow?", 'client-steps-4')
-    assert "The user just said they aren't ready for being exclusive yet." in prompt(provider)
+    assert "The user just said they aren't ready for being a couple yet." in prompt(provider)
     assert view(client)['step'] == 'dating'
     clock.advance(timedelta(days=10))
     reconcile(client)
@@ -252,9 +252,9 @@ def test_you_bring_it_up_and_the_engine_answers(client, provider, clock, monkeyp
     send(client, 'I love you. Can we make this official?', 'client-steps-5')
     assert 'Your answer is yes' in prompt(provider)
     found = view(client)
-    # "I love you" while only dating is being exclusive and in love at once.
-    assert found['step'] == 'love' and [item['step'] for item in found['steps']] == ['dating', 'exclusive', 'love']
-    # Making their answer go the other way and back again brings back the step it skipped too (E2E v0.13).
+    # Both were said, so both are reached.
+    assert found['step'] == 'exclusive' and [item['step'] for item in found['steps']] == ['dating', 'exclusive', 'love']
+    # Making their answer go the other way and back again brings both back (E2E v0.13).
     client.put('/api/settings', json={'show_odds': True})
     outcome = view(client)['asks'][0]['consequence_id']
     for option in (1, 0):
@@ -350,9 +350,9 @@ def test_the_lock_and_the_switch_keep_a_friend_a_friend(client, clock, monkeypat
 
 def test_setting_the_step_on_the_character_page(client, monkeypatch):
     make(client, monkeypatch)
-    found = client.put('/api/life/steps', json={'step': 'key'}).json()
-    assert found['step'] == 'key' and [item['how'] for item in found['steps']] == ['start'] + ['set'] * 4
-    assert found['text'].endswith('with a key to their place')
+    found = client.put('/api/life/steps', json={'step': 'moving_in'}).json()
+    assert found['step'] == 'moving_in' and [item['how'] for item in found['steps']] == ['start'] + ['set'] * 2
+    assert found['text'].endswith('living together')
     found = client.put('/api/life/steps', json={'step': 'exclusive'}).json()
     assert found['step'] == 'exclusive' and len(found['steps']) == 2
     assert client.put('/api/life/steps', json={'step': 'nonsense'}).status_code == 422
@@ -384,9 +384,9 @@ def test_each_step_is_an_anniversary_and_exclusive_is_known(client, clock, monke
         found = [item for item in occasions.occasions(connection, current(connection), clock.now())
                  if item['kind'] == 'step_anniversary']
     assert [item['text'] for item in found] == [
-        "- Today it has been a year since you and the user became exclusive (5 October 2026)."]
+        "- Today it has been a year since you and the user became a couple (5 October 2026)."]
     # Today says which step it was (E2E v0.13: it read "a year since you two started talking").
-    assert (found[0]['did'], found[0]['span']) == ('became exclusive', 'a year')
+    assert (found[0]['did'], found[0]['span']) == ('became a couple', 'a year')
 
 
 def test_odds_show_only_with_hidden_values(client, provider, clock, monkeypatch, always):
@@ -461,8 +461,7 @@ def test_alone_they_are_a_couple_and_say_so_plainly(client, monkeypatch):
     make(client, monkeypatch)
     client.put('/api/life/steps', json={'step': 'exclusive'})
     line = standing(client)
-    assert 'You are exclusive: you are a couple and only see each other. If the user asks what you are, say so ' \
-           'plainly.' in line
+    assert 'You are a couple, and you only see each other. If the user asks what you are, say so plainly.' in line
 
 
 def test_other_romances_they_have_not_found_out_about_yet(client, monkeypatch, minds):
@@ -470,7 +469,7 @@ def test_other_romances_they_have_not_found_out_about_yet(client, monkeypatch, m
     client.put('/api/life/steps', json={'step': 'exclusive'})
     add_romance(client, 'Theo Park')
     line = standing(client)
-    assert 'as far as you know the user sees only you' in line and 'only see each other' not in line
+    assert 'as far as you know, the user sees only you' in line and 'only see each other' not in line
     with client.app.state.database.connect(write=True) as connection:  # The daily pass: they find out, and it hurts.
         minds.seen_with_others(connection, current(connection), client.app.state.database.clock.now())
     line = standing(client)
@@ -492,10 +491,12 @@ def test_other_romances_they_knew_of_before_the_app_started_them_out_exclusive(c
 
 def test_an_open_relationship_an_easy_life_and_a_shared_home(client, monkeypatch, minds):
     make(client, monkeypatch, interests=['open relationships'])
-    client.put('/api/life/steps', json={'step': 'love'})
+    for step in ('exclusive', 'love'):
+        client.put('/api/life/steps', json={'step': step})
     other, timeline = add_romance(client, 'Theo Park')
     line = standing(client)
-    assert 'You are a couple and you have both said "I love you".' in line
+    assert 'You are a couple. If the user asks what you are, say so plainly.' in line
+    assert 'You have both said "I love you".' in line
     assert 'Your relationship with the user is open: the user is also seeing Theo, and you know.' in line
     with client.app.state.database.connect(write=True) as connection:
         version = current(connection)['active_version_id']
@@ -517,16 +518,16 @@ def test_an_ex_is_not_another_romance_and_a_group_chat_reads_the_same_line(clien
     client.put('/api/life/steps', json={'step': 'exclusive'})
     other, _timeline = add_romance(client, 'Theo Park')
     group = {'older': [], 'query': '', 'lines': [], 'previous': None}
-    assert 'as far as you know the user sees only you' in standing(client, group)
+    assert 'as far as you know, the user sees only you' in standing(client, group)
     monkeypatch.setattr(steps, 'apart', lambda _connection, companion: 'ended' if companion['id'] == other else None)
-    assert 'you are a couple and only see each other' in standing(client)
+    assert 'You are a couple, and you only see each other.' in standing(client)
 
 
 # Which message is the answer (Vanta 2026-10-17): only the user's first reply after an ask is read whatever it says; a
 # later one counts only when it plainly answers.
 
 def asked(client, provider, clock, monkeypatch, relationship='romance'):
-    """Mira brings up the next step (being exclusive; a confession for a friend) in a first text: open now."""
+    """Mira brings up the next step (being a couple; a confession for a friend) in a first text: open now."""
     make(client, monkeypatch, relationship=relationship)
     monkeypatch.setattr(steps, 'FIRST_TEXTS', True)
     view(client)
@@ -562,7 +563,7 @@ def test_an_ok_about_something_else_later_is_not_a_yes(client, provider, clock, 
     assert 'they have not answered yet' in prompt(provider)
     says(provider)
     send(client, 'oh and about being exclusive: yes, I want that', 'client-answer-4')  # Names the step.
-    assert 'The user just said yes to being exclusive.' in prompt(provider)
+    assert 'The user just said yes to being a couple.' in prompt(provider)
     assert view(client)['step'] == 'exclusive' and open_asks(client) == []
 
 
@@ -584,7 +585,7 @@ def test_a_clear_not_yet_right_after_they_bring_it_up_again(client, provider, cl
     send(client, 'haha wait, what are you having for dinner?', 'client-answer-6')
     says(provider)
     send(client, 'not yet, sorry. I need a little more time', 'client-answer-7')
-    assert "The user just said they aren't ready for being exclusive yet." in prompt(provider)
+    assert "The user just said they aren't ready for being a couple yet." in prompt(provider)
     assert view(client)['step'] == 'dating' and open_asks(client) == []
 
 
@@ -598,7 +599,7 @@ def test_a_later_no_counts_when_it_names_the_step_and_a_nah_about_lunch_does_not
     assert open_asks(client) == ['exclusive']
     says(provider)
     send(client, "I've thought about it and no, I don't want to be exclusive", 'client-answer-10')
-    assert 'The user just said no to being exclusive.' in prompt(provider)
+    assert 'The user just said no to being a couple.' in prompt(provider)
     assert view(client)['step'] == 'dating' and open_asks(client) == []
 
 
@@ -610,17 +611,17 @@ def test_bringing_up_the_step_they_asked_about_says_yes_to_it(client, provider, 
     send(client, 'can we make it official? be my girlfriend?', 'client-answer-12')
     found = view(client)
     assert found['step'] == 'exclusive' and found['steps'][-1]['how'] == 'them' and open_asks(client) == []
-    assert 'The user just said yes to being exclusive.' in prompt(provider)
+    assert 'The user just said yes to being a couple.' in prompt(provider)
 
 
-def test_bringing_up_a_further_step_settles_the_one_waiting(client, provider, clock, monkeypatch, always):
+def test_bringing_up_another_step_leaves_the_one_waiting(client, provider, clock, monkeypatch, always):
     asked(client, provider, clock, monkeypatch)
     says(provider)
     send(client, 'how was work?', 'client-answer-13')
     says(provider)
     send(client, 'I just wanted to say I love you', 'client-answer-14')
     found = view(client)
-    assert [item['step'] for item in found['steps']] == ['dating', 'exclusive', 'love'] and open_asks(client) == []
+    assert [item['step'] for item in found['steps']] == ['dating', 'love'] and open_asks(client) == ['exclusive']
 
 
 def test_a_friends_confession_is_answered_by_the_first_reply_or_a_plain_answer(client, provider, clock, monkeypatch):
@@ -664,7 +665,7 @@ def test_a_romance_set_weeks_in_starts_the_day_it_was_set(client, provider, cloc
     becomes(client, 'romance')
     found = view(client)
     today = clock.now().date().isoformat()
-    assert found['text'] == 'Together 1 day, exclusive' and found['today'] == today
+    assert found['text'] == 'Together 1 day' and found['today'] == today
     assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
         ('dating', today, 'set'), ('exclusive', today, 'set')]
     says(provider)
@@ -715,14 +716,15 @@ def test_a_late_romance_the_app_dated_to_the_first_talk_moves_to_the_day_it_was_
     found = view(client)
     assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
         ('dating', turned.isoformat(), 'set'), ('exclusive', turned.isoformat(), 'set')]
-    assert found['text'] == 'Together 1 day, exclusive'
+    assert found['text'] == 'Together 1 day'
 
 
 def test_saying_when_a_step_happened(client, clock, monkeypatch):
     make(client, monkeypatch)
     view(client)
     clock.advance(timedelta(days=30))
-    client.put('/api/life/steps', json={'step': 'love'})
+    for step in ('exclusive', 'love'):
+        client.put('/api/life/steps', json={'step': step})
     today = clock.now().date()
     day = (today - timedelta(days=1)).isoformat()
     found = client.put('/api/life/steps', json={'dated': 'exclusive', 'on': day}).json()
@@ -730,16 +732,139 @@ def test_saying_when_a_step_happened(client, clock, monkeypatch):
     assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
         ('dating', (today - timedelta(days=30)).isoformat(), 'start'), ('exclusive', day, 'set'),
         ('love', today.isoformat(), 'set')]
-    # The steps stay in order: the first one moved after the others takes them with it, and has a date of its own.
+    # The steps in order stay in order: the first one moved after the next takes it along, and has a date of its own.
     found = client.put('/api/life/steps', json={'dated': 'dating', 'on': today.isoformat()}).json()
     assert [(item['on'], item['how']) for item in found['steps']] == [(today.isoformat(), 'set')] * 3
     week = (today - timedelta(days=7)).isoformat()
     found = client.put('/api/life/steps', json={'dated': 'love', 'on': week}).json()
-    assert [item['on'] for item in found['steps']] == [week] * 3 and found['text'] == 'Together 7 days, in love'
+    # "I love you" comes in any order: said a week before they were dating, it moves nothing else and is listed first.
+    assert [(item['step'], item['on']) for item in found['steps']] == [
+        ('love', week), ('dating', today.isoformat()), ('exclusive', today.isoformat())]
+    assert found['text'] == 'Together 1 day, in love'
     with client.app.state.database.connect() as connection:
         days = [item['on'] for item in steps.anniversaries(connection, current(connection),
                                                            today + timedelta(days=358), 0)]
-    assert days == [week] * 3
+    assert days == [week]
     tomorrow = (today + timedelta(days=1)).isoformat()
     assert client.put('/api/life/steps', json={'dated': 'love', 'on': tomorrow}).status_code == 422
     assert client.put('/api/life/steps', json={'dated': 'key', 'on': week}).status_code == 422
+
+
+# Steps in any order, and a couple that is not exclusive (Vanta 2026-12-22) --------------------------------------------
+
+def put(client, **change):
+    response = client.put('/api/life/steps', json=change)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def names_of(found):
+    return [item['step'] for item in found['steps']]
+
+
+def test_love_their_people_and_a_key_come_in_any_order(client, clock, monkeypatch):
+    make(client, monkeypatch)
+    found = view(client)
+    assert [item['label'] for item in found['ladder_steps']] == [
+        'Dating', 'A couple', 'Living together', 'Engaged', 'Married']
+    assert [item['step'] for item in found['any_order']] == ['love', 'their_people', 'key']
+    clock.advance(timedelta(days=3))
+    found = put(client, step='their_people')  # Before they are a couple.
+    assert names_of(found) == ['dating', 'their_people'] and found['step'] == 'dating' and found['next'] == 'exclusive'
+    assert 'you are not a couple yet' in standing(client) and 'it is time the user met your family' in standing(client)
+    clock.advance(timedelta(days=3))
+    found = put(client, step='exclusive')
+    assert names_of(found) == ['dating', 'their_people', 'exclusive'] and found['next'] == 'love'
+    assert found['text'] == 'Together 6 days'
+    # Living together leaves "I love you" to be said, and needs no key; an engagement set by hand takes it as said.
+    found = put(client, step='moving_in')
+    assert [item['step'] for item in found['any_order']] == ['love'] and found['next'] == 'love'
+    assert 'Neither of you has said "I love you" yet.' in standing(client)
+    found = put(client, step='engaged')
+    assert found['any_order'] == [] and found['next'] == 'married' and '"I love you"' not in standing(client)
+    # Moving back along the order takes back only what goes in order.
+    assert names_of(put(client, step='dating')) == ['dating', 'their_people', 'love', 'key']
+
+
+def test_a_step_of_any_order_is_taken_back_and_put_back_on_its_day(client, clock, monkeypatch):
+    make(client, monkeypatch)
+    view(client)
+    clock.advance(timedelta(days=10))
+    put(client, step='love')
+    day = (clock.now().date() - timedelta(days=4)).isoformat()
+    put(client, dated='love', on=day)
+    found = put(client, take_back='love')
+    assert names_of(found) == ['dating'] and 'love' in [item['step'] for item in found['any_order']]
+    found = put(client, put_back='love')
+    assert [(item['step'], item['on']) for item in found['steps']][1] == ('love', day)
+    assert names_of(put(client, put_back='love')) == ['dating', 'love']  # Twice is once.
+    for change in ({'take_back': 'dating'}, {'take_back': 'exclusive'}, {'put_back': 'key'}, {'take_back': 'nonsense'}):
+        assert client.put('/api/life/steps', json=change).status_code == 422, change
+
+
+def test_a_couple_need_not_be_exclusive(client, monkeypatch, minds):
+    from companion.life import love_life
+    make(client, monkeypatch)
+    assert view(client)['only_us'] is False  # Dating.
+    found = put(client, step='exclusive')
+    assert found['only_us'] is True and 'others' not in found['text']
+    add_romance(client, 'Theo Park')
+    found = put(client, only_us=False)
+    assert found['only_us'] is False and found['step'] == 'exclusive' and found['text'].endswith(', also seeing others')
+    line = standing(client)
+    assert 'You are a couple. If the user asks what you are, say so plainly.' in line and 'only see' not in line
+    assert 'Your relationship with the user is open: the user is also seeing Theo, and you know.' in line
+    with client.app.state.database.connect(write=True) as connection:
+        companion, now = current(connection), client.app.state.database.clock.now()
+        assert steps.couple(connection, companion, now) and not steps.exclusive(connection, companion, now)
+        assert love_life.mode(connection, companion) == 'open'
+        minds.seen_with_others(connection, companion, now)  # Nobody minds what was agreed.
+        assert connection.execute('SELECT COUNT(*) FROM rough_patches').fetchone()[0] == 0
+        assert not any('only' in line for line in steps.lines_for(connection, companion, 'exclusive'))
+        assert steps.reason_for(connection, companion, 'exclusive') == steps.OPEN_COUPLE
+    assert put(client, only_us=True)['only_us'] is True
+    with client.app.state.database.connect() as connection:
+        assert steps.set_only_us(connection, current(connection)['id']) is None  # The app's own pick again.
+
+
+def test_two_people_dating_can_be_exclusive_before_they_are_a_couple(client, monkeypatch):
+    make(client, monkeypatch)
+    view(client)
+    assert put(client, only_us=True)['step'] == 'dating'
+    assert 'You have agreed to be exclusive: you only see each other.' in standing(client)
+    make_other = client.put('/api/life/steps', json={'only_us': False}).json()
+    assert make_other['only_us'] is False and put(client, step='exclusive')['only_us'] is True
+
+
+def test_yes_to_a_couple_but_not_exclusive(client, provider, clock, monkeypatch, always):
+    asked(client, provider, clock, monkeypatch)
+    says(provider)
+    send(client, "yes to being a couple! but I don't want to be exclusive", 'client-open-1')
+    assert 'The user just said yes to being a couple.' in prompt(provider)
+    found = view(client)
+    assert found['step'] == 'exclusive' and found['only_us'] is False
+
+
+def test_what_says_not_exclusive():
+    for text in ('yes, but not exclusive', "yes! I just don't want to be exclusive", 'of course, in an open relationship',
+                 'sure, if we can keep seeing other people'):
+        assert steps.not_only(text) and steps.reader_of('exclusive')(text) == 'yes', text
+    assert steps.reader_of('exclusive')("I don't want to be exclusive") == 'no'
+    assert steps.reader_of('exclusive')("I'm not ready to stop seeing other people") == 'not_yet'
+    assert not steps.not_only('yes, I want to be exclusive') and not steps.not_only('can we stop seeing other people?')
+
+
+def test_a_pair_saved_before_keeps_every_step_and_its_day(client, clock, monkeypatch):
+    make(client, monkeypatch)
+    view(client)
+    clock.advance(timedelta(days=200))
+    start = clock.now().date() - timedelta(days=150)
+    with client.app.state.database.connect(write=True) as connection:
+        for index, key in enumerate(('exclusive', 'love', 'their_people', 'key')):
+            steps.insert_step(connection, current(connection)['active_timeline_id'], 'romance', key,
+                              start + timedelta(days=30 * index), 'them', clock.now().isoformat())
+    found = view(client)
+    assert names_of(found) == ['dating', 'exclusive', 'love', 'their_people', 'key'] and found['only_us'] is True
+    assert found['step'] == 'exclusive' and found['next'] == 'moving_in' and found['text'].endswith(', in love')
+    assert [item['on'] for item in found['steps'][1:]] == [
+        (start + timedelta(days=30 * index)).isoformat() for index in range(4)]

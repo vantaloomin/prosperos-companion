@@ -26,7 +26,7 @@ test('a break and a breakup say when and who', () => {
 })
 
 test('the steps hint says what getting back together means', () => {
-  assert.equal(apartHint({ ...base, stage: 'ended' }), 'Get back together to start again from “Exclusive.”')
+  assert.equal(apartHint({ ...base, stage: 'ended' }), 'Get back together to start again from “A couple.”')
   assert.equal(apartHint({ ...base, stage: 'break' }), 'Patch things up to pick up where you left off.')
   assert.equal(apartHint({ ...base, stage: 'ended', ladder: 'friendship' }), 'Make up to pick up where you left off.')
 })

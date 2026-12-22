@@ -14,7 +14,8 @@ how far along they are, their description and their mood lately, all under Hidde
 
 A romance companion (the user's own) only has a love life of their own as decided by Vanta (2026-10-16, "Secret on
 Drama"):
-- an open relationship from their interests or description: they date like anyone else and always tell the user;
+- an open relationship from their interests or description, or because the user says so on the Character page: they
+  date like anyone else and always tell the user;
 - on Drama (the drama level at soap opera), once the two of you are exclusive, the engine may decide they start
   seeing someone on the side (choice `love:secret`, once a month, about 1 in 50 with nothing else moving it: roughly
   one year in five; Vanta 2026-10-17), more likely on Lots going on, after the Life deck's "caught their eye" card or
@@ -112,7 +113,7 @@ def mode(connection, companion: dict) -> str | None:
         return None
     if definition.get('relationship') != 'romance' or steps.apart(connection, companion) == 'ended':
         return 'free'  # A friend, or an ex (companion/life/breakups.py): free to date.
-    if is_open(definition):
+    if steps.open_between(connection, companion):
         return 'open'
     return 'secret' if steps.drama(connection) >= 3 and exclusive(connection, companion) else None
 
@@ -397,7 +398,7 @@ def for_user(connection, companion: dict) -> bool:
     together), and not in an open relationship: a partner they had is over."""
     definition = companion['version']['definition']
     return definition.get('relationship') == 'romance' and steps.apart(connection, companion) != 'ended' and \
-        not is_open(definition)
+        not steps.open_between(connection, companion)
 
 
 def make_way(connection, found: dict, day: date) -> None:
@@ -635,7 +636,7 @@ def when(day: str, today: date) -> str:
 
 
 def pair_text(connection, companion: dict, found: dict, today: date) -> str:
-    """'Together 8 months, exclusive', from the pair's steps."""
+    """'Together 8 months, living together', from the pair's steps."""
     rows = steps.reached(connection, companion['active_timeline_id'], LADDER, key_of(found))
     if not rows:
         return 'Dating'

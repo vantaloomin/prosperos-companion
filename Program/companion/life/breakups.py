@@ -20,7 +20,7 @@ a break.
 Afterwards they are exes: nothing is deleted (the steps stay in the scrapbook), they keep their own life in town and
 are free to date, the one who moved in moves out (companion/life/moving_in.py), and texting drops off by rules (only a
 birthday, or reaching out). Getting back together is possible: now and then an ex reaches out (`user:reach_out`), or
-the user asks (`user:back_together`). Back together, they start again as a couple (exclusive), or living together when
+the user asks (`user:back_together`). Back together, they start again as a couple, or living together when
 they still do: the steps further on, an engagement or a marriage are taken back (the scrapbook keeps them). A marriage
 ends with the breakup: it reads as a divorce (a separation in older cities, `separated`), and the wedding is no longer
 theirs to talk about as a marriage.
@@ -217,7 +217,7 @@ def facts(connection, companion: dict, now: datetime, row: dict | None = None) -
     found = steps.state(connection, companion, now, write=False)
     patch = open_patch(connection, companion, now)
     return {'drama': steps.drama(connection), 'level': level(connection), 'closeness': near,
-            'step': steps.index_of(found['ladder'], found['step']) if found else 0,
+            'step': max(steps.index_of(found['ladder'], item['step']) for item in found['steps']) if found else 0,
             **piled(connection, companion, now),
             'cause': patch['cause'] if patch else '', 'talked': row['talked'] if row else 0,
             'sheet': [group for group in ('forgiving', 'stubborn') if consequences.sheet_has(definition, group)]}
@@ -434,13 +434,13 @@ def call_off_plans(connection, companion: dict, now: datetime) -> None:
 
 
 def back_together(connection, companion: dict, row: dict, now: datetime) -> None:
-    """Back together after it ended: they start again as a couple (exclusive), or living together when they still live
+    """Back together after it ended: they start again as a couple, or living together when they still live
     together. The steps further on ("I love you" to married) are taken back; the scrapbook keeps them
     (`scrapbook_items`)."""
     if row['ladder'] != 'romance' or stage_before_together(connection, row) != 'ended':
         return
     from companion.life import moving_in  # Imported here: moving_in reads the steps ladder, which reads breakups.
-    cut = steps.index_of('romance', 'moving_in' if moving_in.living(connection, companion) else 'exclusive') + 1
+    cut = steps.index_of('romance', 'moving_in' if moving_in.living(connection, companion) else steps.COUPLE_STEP) + 1
     taken = [found for found in steps.reached(connection, companion['active_timeline_id'], 'romance')
              if steps.index_of('romance', found['step']) >= cut]
     for found in taken:

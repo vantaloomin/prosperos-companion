@@ -2803,10 +2803,22 @@ p.breakup-line { align-items: center; }
 .steps-list .step-date-edit { width: 24px; height: 24px; margin-left: 2px; vertical-align: -5px; }
 .steps-list .step-date-edit svg { width: 14px; height: 14px; }
 .step-date-form { margin: 6px 0 4px; align-items: center; }
+.steps-reached { list-style: none; padding-left: 0; }
+.steps-reached li { position: relative; padding-left: 24px; }
+.steps-reached .step-tick { position: absolute; left: 0; top: 0.25em; width: 16px; height: 16px; color: var(--accent); }
+.steps-not-yet, .steps-done p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; }
+.steps-not-yet .text-button { padding: 4px 0; font-size: 0.9375rem; color: var(--accent); }
+.steps-done:empty { margin-top: -12px; }
 .step-date-form input { flex: 0 1 180px; }
 @media (max-width: 720px) {
   .steps-list .step-date-edit { width: 44px; height: 44px; margin: -10px 0 -10px -6px; vertical-align: middle; }
   .step-date-form input { flex: 1 1 100%; }
+  .steps-reached li { padding-right: 36px; }
+  .steps-reached li > .subtle { display: block; }
+  .steps-reached .step-dot { display: none; }
+  .steps-reached .step-date-edit { position: absolute; top: 0; right: -8px; }
+  .steps-reached .step-date-form { margin-right: -36px; }
+  .steps-not-yet .text-button, .steps-done .text-button { min-height: 44px; }
 }
 /* Wanting children (companion/life/parenthood.py): room under the last toggle, as under the steps list. */
 .family-panel .toggle { margin-bottom: 24px; }

@@ -200,8 +200,6 @@ def advance(connection, companion: dict, now: datetime) -> None:
 
 def their_people_step(found: dict) -> dict | None:
     """The "meeting their people" step once reached, with how and when."""
-    if steps.index_of('romance', found['step']) < steps.index_of('romance', 'their_people'):
-        return None
     return next((item for item in found['steps'] if item['step'] == 'their_people'), None)
 
 

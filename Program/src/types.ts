@@ -633,7 +633,12 @@ export interface StepsView {
   text?: string
   can_fall?: boolean
   steps?: { step: string; label: string; on: string; how: 'start' | 'history' | 'them' | 'you' | 'set' | 'confession' }[]
+  /** The steps that go in order, for the picker. */
   ladder_steps?: { step: string; label: string }[]
+  /** "I love you", their people and a key: the ones not reached yet, each set on its own. */
+  any_order?: { step: string; label: string }[]
+  /** Whether a romance is exclusive: the app's pick until the user sets it. */
+  only_us?: boolean
   /** Their local day: the latest a step's date can be set to. */
   today?: string
   /** Only with Hidden values' odds on. */

@@ -47,7 +47,7 @@ test('occasions read as a friend would say them', async () => {
   assert.equal(occasionText({ ...base, kind: 'circle_birthday', days: 3, person: 'Cathy', relation: 'mom', turns: 60 }, 'Mira'), "It is Mira's mom Cathy's 60th birthday in 3 days.")
   assert.equal(occasionText({ ...base, kind: 'anniversary', days: 0, span: 'three months' }, 'Mira'), "It's been three months since you two started talking.")
   // A step's anniversary names the step, not the first talk (E2E v0.13).
-  assert.equal(occasionText({ ...base, kind: 'step_anniversary', days: 0, span: 'a year', did: 'became exclusive' }, 'Mira'), "It's been a year since you two became exclusive.")
+  assert.equal(occasionText({ ...base, kind: 'step_anniversary', days: 0, span: 'a year', did: 'became a couple' }, 'Mira'), "It's been a year since you two became a couple.")
   assert.equal(occasionText({ ...base, kind: 'step_anniversary', days: 3, span: '2 years', did: 'swapped keys' }, 'Mira'), 'In 3 days it will be 2 years since you two swapped keys.')
   // The day someone in their circle died, a year or more on (v0.15).
   assert.equal(occasionText({ ...base, kind: 'death_anniversary', days: 0, span: 'a year', person: 'Ruth', relation: 'mom' }, 'Mira'), "It's a year today since Mira's mom Ruth died.")
@@ -59,12 +59,12 @@ test('the header shows one step anniversary and counts the rest (Iris, E2E v0.13
   const items = [
     { ...base, key: 'b', kind: 'own_birthday' as const, days: 1 },
     { ...base, key: 's1', kind: 'step_anniversary' as const, days: 4, did: 'swapped keys' },
-    { ...base, key: 's2', kind: 'step_anniversary' as const, days: 2, did: 'became exclusive' },
+    { ...base, key: 's2', kind: 'step_anniversary' as const, days: 2, did: 'became a couple' },
     { ...base, key: 's3', kind: 'step_anniversary' as const, days: 6, did: 'moved in together' },
   ]
   assert.deepEqual(headerOccasions(items, 'Mira').map((item) => item.text), [
     "It is Mira's birthday tomorrow.",
-    'In 2 days it will be a year since you two became exclusive, and 2 more milestones this week.',
+    'In 2 days it will be a year since you two became a couple, and 2 more milestones this week.',
   ])
   assert.deepEqual(headerOccasions(items.slice(0, 2), 'Mira').map((item) => item.text)[1], 'In 4 days it will be a year since you two swapped keys.')
 })
