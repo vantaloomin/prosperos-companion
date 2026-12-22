@@ -525,6 +525,8 @@ ADDED_COLUMNS = (
     # list for what they avoid; '' is read from their own words.
     ('persona', 'diet', "TEXT NOT NULL DEFAULT ''"),
     ('persona', 'avoids', "TEXT NOT NULL DEFAULT ''"),
+    # Whether the user and this companion only see each other (companion/life/steps.py): NULL while the app decides.
+    ('step_settings', 'only_us', 'INTEGER CHECK (only_us IN (0, 1))'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

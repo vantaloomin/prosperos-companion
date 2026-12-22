@@ -140,7 +140,8 @@ def test_something_else_becomes_a_couple_when_the_user_asks(client, provider, cl
     assert relationship(client) == 'romance'
     assert 'you feel the same' in prompt(provider) and 'You are dating now' in prompt(provider)
     found, today = view(client), clock.now().date().isoformat()
-    assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [('dating', today, 'confession')]
+    assert [(item['step'], item['on'], item['how']) for item in found['steps']] == [
+        ('dating', today, 'confession'), ('exclusive', today, 'confession')]  # Asked to be a couple, not only to date.
     assert ('Became a couple with Mira', 'Mira and you became a couple.', 'automatic') in moments(client)
     assert 'Became a couple' in [version['note'] for version in client.get('/api/companion/versions').json()]
 
@@ -201,7 +202,7 @@ def test_a_friend_who_says_yes_is_remembered_too(client, provider, clock, monkey
     says(provider)
     send(client, "I think I'm falling for you", 'client-couple-30')
     assert relationship(client) == 'romance'
-    assert [subject for subject, _value, _origin in moments(client)] == ['Became a couple with Mira']
+    assert [subject for subject, _value, _origin in moments(client)] == ['Started dating Mira']
 
 
 def test_a_romance_set_by_hand_weeks_in_is_remembered_from_that_day(client, provider, clock, monkeypatch):
@@ -211,7 +212,7 @@ def test_a_romance_set_by_hand_weeks_in_is_remembered_from_that_day(client, prov
     clock.advance(timedelta(days=42))
     becomes(client, 'romance')
     view(client)
-    assert moments(client) == [('Became a couple with Mira', 'Mira and you became a couple.', 'automatic')]
+    assert moments(client) == [('Started dating Mira', 'Mira and you started dating.', 'automatic')]
     # Deleted by the user, it stays gone.
     [memory] = [item for item in ok(client.get('/api/memories')) if item['layer'] == 'shared_experience']
     assert client.post(f"/api/memories/{memory['id']}/delete", json={}).status_code == 200

@@ -204,7 +204,7 @@ def test_taking_the_step_back_moves_out(client, provider, clock, monkeypatch, al
     mira(client, monkeypatch, relationship='romance')
     ask_to_move_in(client, provider)
     moving_day(client, clock)
-    set_step(client, 'key')
+    set_step(client, 'exclusive')
     found = None
     with client.app.state.database.connect() as connection:
         companion = current(connection)
@@ -221,7 +221,7 @@ def test_taking_the_step_back_moves_out(client, provider, clock, monkeypatch, al
 def test_a_plan_not_yet_carried_out_is_dropped(client, provider, monkeypatch, always):
     mira(client, monkeypatch, relationship='romance')
     ask_to_move_in(client, provider)
-    set_step(client, 'key')
+    set_step(client, 'exclusive')
     with client.app.state.database.connect() as connection:
         found = moving_in.latest(connection, current(connection)['active_timeline_id'])
     assert found['status'] == 'moved_out' and found['out_who'] is None

@@ -33,7 +33,8 @@ def living_together(client, monkeypatch, wants='yes', **values):
     """A romance that has just decided to live together, close enough for the family step, wanting children."""
     make(client, monkeypatch, **values)
     monkeypatch.setattr(steps, 'FIRST_TEXTS', True)
-    assert client.put('/api/life/steps', json={'step': 'moving_in'}).status_code == 200
+    for step in ('love', 'their_people', 'moving_in'):
+        assert client.put('/api/life/steps', json={'step': step}).status_code == 200
     close(client, 4)
     if wants:
         set_family(client, wants=wants)
@@ -328,7 +329,7 @@ def test_with_the_adult_side_on_none_of_it_is_in_the_chat(client, provider, cloc
 def test_setting_the_romance_back_before_living_together_takes_the_family_step_back(client, monkeypatch):
     living_together(client, monkeypatch)
     assert set_family(client, decided=True)['decided_how'] == 'set'
-    client.put('/api/life/steps', json={'step': 'key'})
+    client.put('/api/life/steps', json={'step': 'exclusive'})
     found = family(client)
     assert found['decided_on'] is None and not found['can_decide']
 

@@ -9,7 +9,7 @@ would remember are read by rule, no model:
   of either of them in which they kiss. A kiss on the cheek or the hand, one only wished for, asked for, imagined or
   talked about, and words said out loud ("Kiss me") are not it. It is kept once for each companion: "Mira and you
   kissed for the first time at Lupa."
-- Becoming a couple (companion/life/steps.py `become_romance`): "Mira and you became a couple."
+- Starting to date and becoming a couple (companion/life/steps.py): "Mira and you became a couple."
 
 The user reads them on Memories, where they can edit or delete them like any other; the companion is told them the
 other way round (companion/memory/records.py `as_told`).
@@ -23,6 +23,8 @@ from companion.database import optional
 ACTIVE = True
 KISS_SUBJECT = 'First kiss with {name}'
 KISS_VALUE = '{name} and you kissed for the first time{where}.'
+DATING_SUBJECT = 'Started dating {name}'
+DATING_VALUE = '{name} and you started dating.'
 COUPLE_SUBJECT = 'Became a couple with {name}'
 COUPLE_VALUE = '{name} and you became a couple.'
 
@@ -125,6 +127,11 @@ def note(connection, message: dict, companion: dict, now: datetime) -> dict | No
     # "Your place" and "Mira's place" read as they are; a place in town goes by its name.
     place = place[0].lower() + place[1:] if place.startswith('Your ') else place
     return first_kiss(connection, companion, message['text'], place, now, (message['id'],))
+
+
+def dating(connection, companion: dict, timestamp: str) -> dict | None:
+    """The two of them started dating by what was said, and are not a couple yet."""
+    return keep(connection, companion, DATING_SUBJECT, DATING_VALUE, timestamp) if allowed(companion) else None
 
 
 def couple(connection, companion: dict, timestamp: str) -> dict | None:

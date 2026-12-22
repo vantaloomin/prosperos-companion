@@ -86,9 +86,9 @@ export function endedStep(view: BreakupView | undefined, name: string): string {
 }
 
 /** The "Where things stand" hint while apart: a break picks up where it left off; after a breakup a couple starts
- * again as a couple, exclusive (companion/life/breakups.py `back_together`). */
+ * again as a couple (companion/life/breakups.py `back_together`). */
 export function apartHint(view: BreakupView | undefined): string {
   if (!view || !isApart(view)) return ''
-  if (view.stage === 'ended' && view.ladder === 'romance') return 'Get back together to start again from “Exclusive.”'
+  if (view.stage === 'ended' && view.ladder === 'romance') return 'Get back together to start again from “A couple.”'
   return view.stage === 'ended' ? 'Make up to pick up where you left off.' : 'Patch things up to pick up where you left off.'
 }

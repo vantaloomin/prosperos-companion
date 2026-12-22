@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
-import { CloudRain, HeartCrack, Pencil, Undo2 } from 'lucide-react'
+import { Check, CloudRain, HeartCrack, Pencil, Undo2 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api'
 import { COMPANION_KEY } from '../../companion'
@@ -10,7 +10,7 @@ import { ErrorNotice } from '../../components/ErrorNotice'
 import { WhyItWent } from '../today/WhyItWent'
 import { firstName } from './panelText'
 import { Wedding } from './WeddingPlan'
-import { STEPS_KEY, apartStep, askText, canDate, dateLabel, howText, movingText, newcomerText, ownAnswerLabel, pendingStepText, plannedText, rollLabel, stepDate } from './stepsText'
+import { STEPS_KEY, anyOrder, apartStep, askText, canDate, dateLabel, howText, movingText, newcomerText, ownAnswerLabel, pendingStepText, plannedText, rollLabel, stepDate } from './stepsText'
 import { apartHint, apartSummary, BREAKUP_KEY, breakupLine, endedStep, isApart, mendLabel, mendedText, standsLabel, type BreakupView } from './breakupText'
 import { UNDO_MS } from '../profile/roughPatchText'
 
@@ -46,8 +46,9 @@ function StepsLead({ name, view, breakup }: { name: string; view: StepsView; bre
   return <div className="fold-extra">{line && <p className="steps-line">{line}</p>}<BreakupLine name={name} view={breakup} /></div>
 }
 
-/** What the panel saves: the step, the "just friends" lock, or the day a step happened (`dated` and `on`). */
-interface StepsChange { step?: string; just_friends?: boolean; dated?: string; on?: string }
+/** What the panel saves: the step, the "just friends" lock, whether you only see each other, the day a step happened
+ * (`dated` and `on`), or a step taken back or put back. */
+interface StepsChange { step?: string; just_friends?: boolean; only_us?: boolean; dated?: string; on?: string; take_back?: string; put_back?: string }
 interface FoldProps { name: string; view: StepsView; breakup: BreakupView | undefined; save: (change: StepsChange) => Promise<void>; error: string }
 
 /** One fold row: "You and Maya" with the step you are at as its value. */
@@ -57,7 +58,7 @@ function StepsFold({ name, view, breakup: breakupView, save, error }: FoldProps)
   // On a break or broken up (companion/life/breakups.py) the summary says so, and the steps wait.
   const apart = isApart(breakup.data)
   const hint = apartHint(breakup.data) ||
-    `Picked and moved on by the app, as ${who} brings things up and you answer. Set it yourself any time; moving it back takes the later steps back.`
+    `Picked and moved on by the app, as ${who} brings things up and you answer. Set it yourself any time; moving it back takes the ones after it back.`
   return (
     <FoldRow summary={`You and ${who}`} value={stepsValue(view, breakup.data)}>
       <StepsLead name={name} view={view} breakup={breakup.data} />
@@ -74,6 +75,13 @@ function StepsFold({ name, view, breakup: breakupView, save, error }: FoldProps)
       )}
       <div className="fold-extra" id="steps">
         <StepsSoFar view={view} name={name} ended={endedStep(breakup.data, name) || apartStep(view, name)} save={apart ? undefined : save} />
+      </div>
+      {view.ladder === 'romance' && !apart && (
+        <SwitchRow label="Only seeing each other" checked={Boolean(view.only_us)} onChange={(only_us) => void save({ only_us })}
+          tip={`Off: you and ${who} may both see other people, and ${who} knows.`} />
+      )}
+      <div className="fold-extra">
+        <CameUp view={view} name={name} />
         <Wedding name={name} />
         {error && <Notice tone="error">{error}</Notice>}
       </div>
@@ -116,7 +124,7 @@ function stepDay(item: NonNullable<StepsView['steps']>[number], view: StepsView)
 
 /** The day a step happened, in the user's words: the app only knows the day it heard ("a couple since last night"
  * read as since today, a tester on 1.6.0). The steps stay in order, so the others move with it where they must. */
-function StepDateForm({ item, today, save, close }: { item: NonNullable<StepsView['steps']>[number]; today: string | undefined; save: (change: StepsChange) => Promise<void>; close: () => void }) {
+function StepDateForm({ item, today, save, close, takeBack }: { item: Reached; today: string | undefined; save: Save; close: () => void; takeBack?: () => void }) {
   const [day, setDay] = useState(item.how === 'history' ? '' : item.on)
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -129,6 +137,7 @@ function StepDateForm({ item, today, save, close }: { item: NonNullable<StepsVie
       <input id={`step-date-${item.step}`} type="date" value={day} max={today} required autoFocus onChange={(event) => setDay(event.target.value)} />
       <button type="submit" className="button primary">Save</button>
       <button type="button" className="button quiet" onClick={close}>Cancel</button>
+      {takeBack && <button type="button" className="text-button" onClick={takeBack}>Take it back</button>}
     </form>
   )
 }
@@ -138,22 +147,29 @@ type Save = (change: StepsChange) => Promise<void>
 
 /** A step's name with its date and who moved it there; Living together that waits on a move is muted. */
 function StepName({ item, view, name }: { item: Reached; view: StepsView; name: string }) {
-  if (item.step === 'moving_in' && pending(view)) return <><strong className="step-pending">{item.label}</strong> <span className="subtle">· {pendingStepText(view.moving_in!)}</span></>
+  if (item.step === 'moving_in' && pending(view)) return <><strong className="step-pending">{item.label}</strong> <span className="subtle"><span className="step-dot">· </span>{pendingStepText(view.moving_in!)}</span></>
   const when = item.how === 'history' ? howText(item.how, name) : `${stepDate(stepDay(item, view))} · ${howText(item.how, name)}`
   return <><strong>{item.label}</strong> <span className="subtle">{when}</span></>
 }
 
+/** Taking a step of any order back; the others go back with the picker. */
+function backWith(step: string, act: Act): (() => void) | undefined {
+  return anyOrder(step) ? () => act('Taken back.', { take_back: step }, { put_back: step }) : undefined
+}
+
 /** One step so far, with a pencil for its date where the user can say when it happened (`save`). */
-function StepRow({ item, view, name, save }: { item: Reached; view: StepsView; name: string; save?: Save }) {
+function StepRow({ item, view, name, save, act }: { item: Reached; view: StepsView; name: string; save?: Save; act: Act }) {
   const [dating, setDating] = useState(false)
   const dated = save && canDate(view, item.step) && !(item.step === 'moving_in' && pending(view))
+  const takeBack = backWith(item.step, act)
   return (
     <li>
+      <Check className="step-tick" aria-hidden="true" />
       <StepName item={item} view={view} name={name} />
       {dated && !dating && (
         <button type="button" className="icon-button step-date-edit" aria-label={dateLabel(item.label)} title={dateLabel(item.label)} onClick={() => setDating(true)}><Pencil aria-hidden="true" /></button>
       )}
-      {dated && dating && <StepDateForm item={item} today={view.today} save={save} close={() => setDating(false)} />}
+      {dated && dating && <StepDateForm item={item} today={view.today} save={save} close={() => setDating(false)} takeBack={takeBack} />}
       {item.step === 'moving_in' && view.moving_in && <MovingLine moving={view.moving_in} name={name} />}
     </li>
   )
@@ -167,16 +183,41 @@ function listed(view: StepsView, ended: string, save: Save | undefined): boolean
   return Boolean(save) && view.label === view.steps[0].label
 }
 
-/** The steps so far with their dates, what came up lately and (with odds shown) what is planned. `save` (not while
- * apart) puts a pencil beside each step of the ladder, to say when it happened. */
+/** Sets or takes back one step, and offers the change that undoes it. */
+type Act = (text: string, change: StepsChange, undo: StepsChange) => void
+
+/** The steps so far in the order they happened, and the ones that can still come in any order. `save` (not while apart)
+ * puts a pencil beside each step, to say when it happened or take it back. */
 function StepsSoFar({ view, name, ended, save }: { view: StepsView; name: string; ended: string; save?: Save }) {
+  const [done, setDone] = useState<{ text: string; undo: StepsChange } | null>(null)
+  useEffect(() => {
+    if (!done) return
+    const timer = window.setTimeout(() => setDone(null), UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [done])
+  const act: Act = (text, change, undo) => { if (save) void save(change).then(() => setDone({ text, undo })) }
   return <>
     {view.steps && listed(view, ended, save) && (
-      <ol className="steps-list">
-        {view.steps.map((item) => <StepRow key={item.step} item={item} view={view} name={name} save={save} />)}
+      <ol className="steps-list steps-reached">
+        {view.steps.map((item) => <StepRow key={item.step} item={item} view={view} name={name} save={save} act={act} />)}
         {ended && <li className="step-ended subtle">{ended}</li>}
       </ol>
     )}
+    {save && view.any_order && view.any_order.length > 0 && (
+      <p className="steps-not-yet"><span className="subtle">Not yet:</span>
+        {view.any_order.map((item) => <button key={item.step} type="button" className="text-button" onClick={() => act('Set.', { step: item.step }, { take_back: item.step })}>{item.label}</button>)}
+      </p>
+    )}
+    <div className="steps-done" role="status" aria-live="polite">
+      {done && save && <p><span>{done.text}</span>
+        <button type="button" className="text-button" onClick={() => { void save(done.undo); setDone(null) }}><Undo2 aria-hidden="true" />Undo</button></p>}
+    </div>
+  </>
+}
+
+/** What came up lately and (with odds shown) what is planned. */
+function CameUp({ view, name }: { view: StepsView; name: string }) {
+  return <>
     {view.asks && view.asks.length > 0 && (
       <details className="wardrobe-group">
         <summary>What came up lately <span className="subtle">({view.asks.length})</span></summary>

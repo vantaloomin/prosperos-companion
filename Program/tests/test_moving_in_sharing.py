@@ -289,9 +289,9 @@ def test_the_newcomers_page_waits_for_moving_day_and_shows_who_holds_it_up(clien
     assert client.get(f"/api/life/consequences/{other['id']}").status_code == 404
 
 
-def test_until_moving_day_the_panel_stands_at_the_key_and_living_together_moves_them_in(client, provider, clock,
-                                                                                         monkeypatch):
-    """Iris's review: "Where things stand" shows A key to their place while the move waits; picking Living together
+def test_until_moving_day_the_panel_stands_at_a_couple_and_living_together_moves_them_in(client, provider, clock,
+                                                                                          monkeypatch):
+    """Iris's review: "Where things stand" shows A couple while the move waits; picking Living together
     there is the user's override, and they move in today."""
     rolls(monkeypatch, set())
     living_with_mira(client, provider, clock, monkeypatch)
@@ -300,7 +300,7 @@ def test_until_moving_day_the_panel_stands_at_the_key_and_living_together_moves_
     theo_moves_in(client, theo_id)
     assert client.post('/api/companion/cast/focus', json={'companion_id': theo_id}).status_code == 200
     view = client.get('/api/life/steps').json()
-    assert (view['step'], view['next']) == ('key', 'moving_in')
+    assert (view['step'], view['next']) == ('exclusive', 'moving_in')
     assert [item['step'] for item in view['steps']][-1] == 'moving_in'  # Still listed, muted on the page.
     view = client.put('/api/life/steps', json={'step': 'moving_in'}).json()
     assert view['step'] == 'moving_in' and view['moving_in']['status'] == 'moved'

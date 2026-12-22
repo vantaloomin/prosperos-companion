@@ -8,7 +8,7 @@ export const STEPS_KEY = ['steps']
 export const PACE_LEVELS = [
   { label: 'Only when you bring it up', hint: 'They never bring up the next step on their own. You can still ask, and they answer the way they feel.' },
   { label: 'Slow', hint: 'Months between steps, and they wait until they are sure. A first "I love you" takes a while.' },
-  { label: 'True to life', hint: 'About how it goes for most people: exclusive after a month or so, "I love you" a couple of months later, then meeting their people and a key to their place.' },
+  { label: 'True to life', hint: 'About how it goes for most people: a couple after a month or so, "I love you" a couple of months later, then meeting their people and a key to their place.' },
   { label: 'Fast', hint: 'Once you are close, things move quickly: weeks between steps, not months.' },
 ]
 
@@ -63,14 +63,19 @@ export function stepDate(day: string): string {
     .replace(/ /g, '\u00a0')
 }
 
+/** The steps that come in any order (companion/life/steps.py ANY_ORDER): set, dated and taken back on their own. */
+export function anyOrder(step: string): boolean {
+  return ['love', 'their_people', 'key'].includes(step)
+}
+
 /** Whether the user can say when a step happened: a step of the ladder itself (starting a family sits beside it),
  * and not Living together while the move into a shared home sets its day. */
 export function canDate(view: Pick<StepsView, 'ladder_steps' | 'moving_in'>, step: string): boolean {
-  if (!view.ladder_steps?.some((item) => item.step === step)) return false
+  if (!anyOrder(step) && !view.ladder_steps?.some((item) => item.step === step)) return false
   return !(step === 'moving_in' && view.moving_in?.joins)
 }
 
-/** The pencil beside a step: "Change when you became Exclusive" reads oddly for "Said I love you", so it names the
+/** The pencil beside a step: "Change when you became A couple" reads oddly for "Said I love you", so it names the
  * step plainly. */
 export function dateLabel(label: string): string {
   return `Change the date of ${label}`

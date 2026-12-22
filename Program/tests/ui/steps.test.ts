@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PACE_LEVELS, apartStep, askText, canDate, dateLabel, howText, movingText, newcomerText, ownAnswerLabel, pendingStepText, plannedText, rollLabel, stepDate } from '../../src/features/character/stepsText.ts'
+import { PACE_LEVELS, apartStep, askText, anyOrder, canDate, dateLabel, howText, movingText, newcomerText, ownAnswerLabel, pendingStepText, plannedText, rollLabel, stepDate } from '../../src/features/character/stepsText.ts'
 
 test('the Relationship pace slider has four steps', () => {
   assert.deepEqual(PACE_LEVELS.map((level) => level.label), ['Only when you bring it up', 'Slow', 'True to life', 'Fast'])
@@ -12,8 +12,8 @@ test('each step says who moved it there', () => {
 })
 
 test('what came up lately says the answer', () => {
-  const ask = { id: 'a', step: 'exclusive', side: 'them' as const, status: 'yes' as const, topic: 'being exclusive', on: '2026-10-05', consequence_id: null }
-  assert.equal(askText(ask, 'Mira'), 'Mira brought up being exclusive. You said yes.')
+  const ask = { id: 'a', step: 'exclusive', side: 'them' as const, status: 'yes' as const, topic: 'being a couple', on: '2026-10-05', consequence_id: null }
+  assert.equal(askText(ask, 'Mira'), 'Mira brought up being a couple. You said yes.')
   assert.equal(askText({ ...ask, step: 'love', topic: 'saying "I love you"' }, 'Mira'), 'Mira said “I love you.” You said it back.')
   assert.equal(askText({ ...ask, step: 'love', side: 'you', status: 'not_yet' }, 'Mira'), 'You said “I love you.” Mira wasn\'t ready to say it yet.')
   assert.equal(askText({ ...ask, side: 'you', status: 'not_yet', topic: 'a key to your place' }, 'Mira'), 'You brought up a key to their place. Mira said not yet.')
@@ -79,8 +79,10 @@ test('a step of the ladder can be given its date; starting a family and a move s
   const ladder_steps = [{ step: 'dating', label: 'Dating' }, { step: 'moving_in', label: 'Living together' }]
   assert.equal(canDate({ ladder_steps }, 'dating'), true)
   assert.equal(canDate({ ladder_steps }, 'family'), false)
+  assert.equal(canDate({ ladder_steps }, 'love'), true)
+  assert.equal(anyOrder('key') && !anyOrder('moving_in'), true)
   assert.equal(canDate({ ladder_steps, moving_in: null }, 'moving_in'), true)
   const moving = { status: 'moved' as const, plan: 'yours' as const, city: 'Baltimore', place: 'Canton', home: '', move_on: null, moved_on: '2026-11-01', consequence_id: null, joins: true }
   assert.equal(canDate({ ladder_steps, moving_in: moving }, 'moving_in'), false)
-  assert.equal(dateLabel('Exclusive'), 'Change the date of Exclusive')
+  assert.equal(dateLabel('A couple'), 'Change the date of A couple')
 })
