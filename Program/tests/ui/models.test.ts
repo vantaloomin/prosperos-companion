@@ -4,7 +4,7 @@ import { applyDiscovered, discoveredSettings, filterModels, profileReady, recall
 import { jobChoice } from '../../src/features/settings/models/routing.ts'
 import { configFor, recallConfigFor, type ModelsOverview } from '../../src/features/settings/models/types.ts'
 
-const sonnet: DiscoveredModel = { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', context_tokens: 200000, max_output_tokens: 500, limit_source: 'provider', supported_efforts: ['low', 'high'] }
+const sonnet: DiscoveredModel = { id: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6', context_tokens: 200000, max_output_tokens: 500, limit_source: 'provider', supported_efforts: ['low', 'high'] }
 const mystery: DiscoveredModel = { id: 'mystery', name: 'mystery', context_tokens: null, max_output_tokens: null, limit_source: 'unreported' }
 
 test('a chosen model fills reported limits and never raises the reply above them', () => {
