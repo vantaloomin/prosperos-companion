@@ -75,7 +75,7 @@ def add_profile(client, config, name):
 
 def setup_programs(client):
     add_profile(client, {'provider': 'local', 'model': 'qwen3-8b', 'context_tokens': 16384}, 'Local chat')
-    add_profile(client, {'provider': 'anthropic', 'model': 'claude-sonnet-5-5'}, 'Hosted')
+    add_profile(client, {'provider': 'anthropic', 'model': 'claude-sonnet-5-6'}, 'Hosted')
     response = client.post('/api/images/backends', json={'kind': 'comfyui', 'base_url': 'http://127.0.0.1:8188',
                                                           'accept_disclosure': True})
     assert response.status_code in (200, 201), response.text
