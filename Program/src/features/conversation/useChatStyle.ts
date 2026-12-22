@@ -3,13 +3,14 @@ import { api } from '../../api'
 import { COMPANION_KEY, SETTINGS_KEY, useWorkspaceSettings } from '../../companion'
 import type { WorkspaceSettings } from '../../types'
 import { chatStyleOf, keepsMyColours, retroDarkOn, soundsOn } from './chatStyles'
+import { weatherOn } from './weather'
 import { ERA_WORDS_KEY } from '../world/eraWords'
 
 /** The saved style, and a save that shows the change at once and puts the saved state back if it is refused. */
 export function useChatStyle() {
   const client = useQueryClient()
   const settings = useWorkspaceSettings()
-  const save = async (change: Partial<Pick<WorkspaceSettings, 'chat_style' | 'chat_sounds' | 'chat_retro_dark' | 'color_scheme' | 'custom_palette' | 'theme' | 'period_words' | 'keep_my_colours'>>) => {
+  const save = async (change: Partial<Pick<WorkspaceSettings, 'chat_style' | 'chat_sounds' | 'chat_retro_dark' | 'color_scheme' | 'custom_palette' | 'theme' | 'period_words' | 'keep_my_colours' | 'show_weather'>>) => {
     const before = client.getQueryData<WorkspaceSettings>(SETTINGS_KEY)
     if (before) client.setQueryData(SETTINGS_KEY, { ...before, ...change })
     try {
@@ -34,5 +35,5 @@ export function useChatStyle() {
   }
   return { style: chatStyleOf(settings.data), scheme: settings.data?.color_scheme ?? 'ink', theme: settings.data?.theme ?? 'system', palette: settings.data?.custom_palette ?? null, sounds: soundsOn(settings.data), soundsSetting: !!settings.data?.chat_sounds,
     retroDark: retroDarkOn(settings.data), retroDarkSetting: !!settings.data?.chat_retro_dark, periodWords: settings.data?.period_words !== false,
-    keepMyColours: keepsMyColours(settings.data), save }
+    keepMyColours: keepsMyColours(settings.data), weather: weatherOn(settings.data), save }
 }

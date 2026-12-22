@@ -3579,3 +3579,27 @@ p.breakup-line { align-items: center; }
 .setting-row.own-words-add select { width: auto; max-width: none; }
 .own-words h3 + .row-list, .own-words .row-list + h3 { margin-top: 8px; }
 .own-words-submit { margin-left: auto; }
+
+/* Weather at the edges (companion/life/sky.py; Iris, weather-and-life-cards-direction.md): while you are together in
+   person, a soft band under the header and one above the message box, tinted for the sky. The bands have their own
+   room in the page, so nothing is ever behind or over the words. Indoors it is half as strong. The tint is a
+   registered color, so it can cross from one sky to the next. */
+@property --weather-tint { syntax: '<color>'; inherits: true; initial-value: transparent; }
+:root { --sky-rain: #7f9cb8; --sky-storm: #6c7fa6; --sky-snow: #e6eef6; --sky-fog: #c3c7c9; --sky-overcast: #9aa0a6; --sky-evening: #e79a4e; --sky-strength: 40%; }
+:root[data-theme='paper'] { --sky-rain: #5f7f9e; --sky-storm: #4a5c86; --sky-snow: #a9c4dc; --sky-fog: #a3a8ab; --sky-overcast: #8a9097; --sky-evening: #dd8a35; --sky-strength: 46%; }
+.weather-rain { --sky: var(--sky-rain); }
+.weather-storm { --sky: var(--sky-storm); }
+.weather-snow { --sky: var(--sky-snow); }
+.weather-fog { --sky: var(--sky-fog); }
+.weather-overcast { --sky: var(--sky-overcast); }
+.weather-clear-evening { --sky: var(--sky-evening); }
+.weather-band, .novel-weather { --weather-tint: color-mix(in srgb, var(--sky) var(--sky-strength), transparent); transition: --weather-tint 2s ease; animation: weather-in 2s ease; pointer-events: none; }
+.weather-band.weather-indoors, .novel-weather.weather-indoors { --weather-tint: color-mix(in srgb, var(--sky) calc(var(--sky-strength) / 2), transparent); }
+.weather-band { flex: 0 0 28px; }
+.weather-top { background: linear-gradient(to bottom, var(--weather-tint), transparent); }
+.weather-bottom { background: linear-gradient(to top, var(--weather-tint), transparent); }
+.novel-stage > .novel-weather { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--weather-tint), transparent 85%); }
+@keyframes weather-in { from { opacity: 0; } }
+/* Visual novel has its stage for it, and Retro IM a word in the title bar. */
+:is(.chat-novel, .chat-retro) > .weather-band { display: none; }
+@media (max-width: 720px) { .weather-bottom { display: none; } }
