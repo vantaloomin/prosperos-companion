@@ -354,6 +354,7 @@ export interface WorkspaceSettings {
   keep_my_colours?: boolean
   /** The weather at the edges of the chat while together in person (companion/life/sky.py). On unless turned off. */
   show_weather?: boolean
+  weather_sound?: boolean
   /** Look for Claude Code and Codex accounts on this PC for profiles to pick (Settings > Models). On unless turned off. */
   find_cli_accounts?: boolean
   /** The app's colors (Prospero's Study's palettes); Retro IM keeps its own. */

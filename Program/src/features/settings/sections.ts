@@ -33,7 +33,7 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
   {
     id: 'general', label: 'General', sections: [
       { heading: 'time-heading', title: 'Your time', keywords: 'timezone time zone clock date quiet hours pc' },
-      { heading: 'appearance-heading', title: 'Appearance', keywords: 'appearance chat style look feed bubbles texting community avatars retro im messenger visual novel portrait sounds period words era letters telephone old-fashioned' },
+      { heading: 'appearance-heading', title: 'Appearance', keywords: 'appearance chat style look feed bubbles texting community avatars retro im messenger visual novel portrait sounds weather rain snow fog wind thunder period words era letters telephone old-fashioned' },
       { heading: 'activity-heading', title: 'Pause', keywords: 'pause resume stop freeze' },
       { heading: 'background-heading', title: 'Background activity', keywords: 'background running open simulation' },
       { heading: 'updates-heading', title: 'Updates', mainOnly: true, keywords: 'update updates upgrade check for updates new version latest release download github about' },

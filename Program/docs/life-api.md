@@ -141,7 +141,8 @@ and the other city's on a day away. `GET /api/life/where` carries it as `weather
 `indoors` comes from the place's own `setting`, else its kind, never from what was said; `evening` is an hour either
 side of the city's sunset (5 to 9 PM where it has none). `show_weather` (Settings >
 General > Weather in chat, on by default) turns the tint off. Outdoors, rain, snow and fog also move, on the Visual novel
-stage and in the margins beside the column on a wide screen; with less motion only the tint is left.
+stage and in the margins beside the column on a wide screen; with less motion only the tint is left. `weather_sound`
+(With sound, nested under it, off by default) adds quiet rain and wind made in the browser.
 
 ### City events
 

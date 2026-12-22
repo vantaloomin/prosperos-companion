@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { movingOf, tintOf, weatherClass, weatherOn, weatherWord, type Sky } from '../../src/features/conversation/weather.ts'
+import { heardOf, movingOf, tintOf, weatherClass, weatherOn, weatherSoundOn, weatherWord, type Sky } from '../../src/features/conversation/weather.ts'
+import { QUIET_AFTER_TYPING, typing } from '../../src/features/conversation/weatherSound.ts'
 
 const at = (sky: Sky, more = {}) => ({ sky, indoors: false, evening: false, ...more })
 
@@ -37,4 +38,25 @@ test('only rain, storms, snow and fog move, and only outdoors', () => {
   assert.equal(movingOf(at('overcast')), null)
   assert.equal(movingOf(at('clear', { evening: true })), null)
   assert.equal(movingOf(null), null)
+})
+
+test('sound is off until asked for, and off with the weather itself', () => {
+  assert.equal(weatherSoundOn(undefined), false)
+  assert.equal(weatherSoundOn({ show_weather: true }), false)
+  assert.equal(weatherSoundOn({ show_weather: true, weather_sound: true }), true)
+  assert.equal(weatherSoundOn({ show_weather: false, weather_sound: true }), false)
+})
+
+test('rain and storms are heard, snow is a little wind, and only a storm thunders', () => {
+  assert.ok(heardOf(at('rain'))!.rain > 0)
+  assert.deepEqual([heardOf(at('rain'))!.thunder, heardOf(at('storm'))!.thunder, heardOf(at('snow'))!.thunder], [false, true, false])
+  assert.equal(heardOf(at('snow'))!.rain, 0)
+  assert.equal(heardOf(at('rain', { indoors: true }))!.muffled, true)
+  for (const sky of ['clear', 'cloudy', 'overcast', 'fog'] as const) assert.equal(heardOf(at(sky)), null)
+  assert.equal(heardOf(null), null)
+})
+
+test('thunder waits while they are writing', () => {
+  assert.equal(typing(1000, 1000 + QUIET_AFTER_TYPING - 1), true)
+  assert.equal(typing(1000, 1000 + QUIET_AFTER_TYPING), false)
 })
