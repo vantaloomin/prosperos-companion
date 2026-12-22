@@ -19,10 +19,12 @@ from companion.characters import require_current
 from companion.clock import parse
 from companion.database import decode, encode, identifier, many, one
 from companion.errors import require
+from companion.memory.chunks import Chunk
+from companion.memory.retrieval import Corpus
 
 # The messages a keyword is looked for in, counting the one being answered.
 SCAN_MESSAGES = 4
-# At most this many keyword entries join one reply, first by book then by their order in it.
+# At most this many keyword entries join one reply; of more, the ones that fit the conversation best (`fit`).
 MAX_TRIGGERED = 8
 MACROS = ('{{char}}', '<BOT>', '{{user}}', '<USER>')
 # A Marinara world map's lorebook (companion/world/marinara.py) and the source title its city carries.
@@ -258,9 +260,35 @@ def active_entries(connection, companion: dict, city: dict | None) -> list[dict]
     return found
 
 
+def fired(connection, companion: dict, entries: list[dict], holidays: list[str], scanned: str,
+          now) -> tuple[list[tuple[dict, list[str]]], list[dict]]:
+    """The entries with keywords or a "when" that this reply calls for, in their books' order: those mentioned lately,
+    each with the keywords that came up, and those that only fit the moment."""
+    keys = None
+    mentioned_now, fitting = [], []
+    for entry in entries:
+        words = [word for word in decode(entry['keywords']) if mentioned(word, scanned)]
+        when = when_of(entry, holidays)[0]
+        if words:
+            mentioned_now.append((entry, words))
+        elif when and now is not None:
+            keys = moments.now_keys(connection, companion, now) if keys is None else keys
+            fitting += [entry] if moments.matches(when, keys) else []
+    return mentioned_now, fitting
+
+
+def fit(mentioned_now: list[tuple[dict, list[str]]], scanned: str) -> dict[str, float]:
+    """How well each mentioned entry fits the last few messages (entry id to score), by the word scoring memory search
+    uses. Of its keywords only those that came up count, so a long list of them neither helps nor hurts an entry."""
+    corpus = Corpus([Chunk(entry['id'], '', entry['title'], entry['text'], 0, len(entry['text']), '', 'lore',
+                           tuple(words)) for entry, words in mentioned_now])
+    return {hit.chunk.id: hit.score for hit in corpus.search(scanned, limit=len(mentioned_now), threshold=0)}
+
+
 def offer(packet, connection, companion: dict, recent: list[dict], query: str = '', now=None):
     """Always-on entries for the system prompt ('lore'); for this reply's notes ('lore_now'), entries mentioned lately,
-    then those whose "when" fits the moment, at most MAX_TRIGGERED in all. {{char}} and {{user}} become the
+    then those whose "when" fits the moment, at most MAX_TRIGGERED in all. When they don't all fit, the mentioned ones
+    that fit the conversation best stay; when they do, they keep their books' order. {{char}} and {{user}} become the
     companion's and the persona's names."""
     city = companion_city(connection, companion)
     entries = active_entries(connection, companion, city)
@@ -269,21 +297,23 @@ def offer(packet, connection, companion: dict, recent: list[dict], query: str = 
     persona = connection.execute('SELECT name FROM persona WHERE id=1').fetchone()
     user = persona['name'].strip() if persona and persona['name'].strip() else 'the user'
     name = companion['version']['name']
-    scanned = '\n'.join([*(message['text'] for message in recent[-SCAN_MESSAGES:]), query]).casefold()
-    holidays, keys = moments.holiday_names(city), None
-    mentioned_now, fitting = [], []
+
+    def line(entry):
+        return entry['id'], spelled(f"- {entry['title']}: {entry['text']}", name, user)
     for entry in entries:
-        line = (entry['id'], spelled(f"- {entry['title']}: {entry['text']}", name, user))
-        when = when_of(entry, holidays)[0]
         if entry['always']:
-            packet.offer('lore', *line)
-        elif any(mentioned(word, scanned) for word in decode(entry['keywords'])):
-            mentioned_now.append(line)
-        elif when and now is not None:
-            keys = moments.now_keys(connection, companion, now) if keys is None else keys
-            fitting += [line] if moments.matches(when, keys) else []
+            packet.offer('lore', *line(entry))
+    # The message being answered is in here twice, as one of the last few and as the query, so it counts for more.
+    scanned = '\n'.join([*(message['text'] for message in recent[-SCAN_MESSAGES:]), query]).casefold()
+    mentioned_now, fitting = fired(connection, companion, [entry for entry in entries if not entry['always']],
+                                   moments.holiday_names(city), scanned, now)
+    scores = fit(mentioned_now, scanned)
+    ranked = [((0, -scores.get(entry['id'], 0), spot), entry) for spot, (entry, _) in enumerate(mentioned_now)]
+    ranked += [((1, 0, spot), entry) for spot, entry in enumerate(fitting)]
+    if len(ranked) > MAX_TRIGGERED:
+        ranked.sort(key=lambda item: item[0])
     triggered = 0
-    for identity, text in [*mentioned_now, *fitting]:
+    for rank, entry in ranked:
         if triggered >= MAX_TRIGGERED:
             break
-        triggered += packet.offer('lore_now', identity, text)
+        triggered += packet.offer('lore_now', *line(entry), rank)
