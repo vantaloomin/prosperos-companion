@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from companion import story
+from companion import story, story_around
 from companion.models import Input
 
 # The Story is part of every world (1.5): no switch, so the API is always there.
@@ -24,6 +24,12 @@ class StoryScene(Input):
 @router.get('')
 def read(request: Request):
     return story.story(request.app.state.database)
+
+
+@router.get('/around')
+def around(request: Request):
+    """Who is where in the story's city right now, and who the user could look for (companion/story_around.py)."""
+    return story_around.around(request.app.state.database)
 
 
 @router.get('/visits')

@@ -313,7 +313,7 @@ def scene_part(view: dict, item: dict, seen) -> str:
     screen shows them. `seen` is the Story's own (companion/story.py)."""
     place, moment = view['place'], datetime.fromisoformat(view['local_time'])
     part = townsfolk.part_of_day(moment.hour * 60 + moment.minute)
-    around = story_plans.around(view['companions']) + [seen(person, view) for person in view['people']] + \
+    around = story_plans.around(view['companions']) + [seen(person, view, item['id']) for person in view['people']] + \
         [other['name'] for other in view['companions'] if other['id'] != item['id']]
     from companion import story  # Imported here: it reads this module.
     lines = [story.home_line(place, view['city']['name']) if place.get('home') else

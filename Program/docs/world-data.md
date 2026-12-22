@@ -250,7 +250,9 @@ than guess).
 `staff` (works there and keeps shifts, or only visits), `about` (who they are, one or two sentences),
 optional `temperament` and `source`. They join that place's townsfolk after the seeded ones, keyed the
 same way, and live by the same rules: days, goals, quirks and flaws are drawn from their key, while the
-name, age, role and temperament are the city's. The companion meets them like anyone else, and what it
+name, age, role and temperament are the city's. They are at their place most days (a regular who is
+nobody in particular comes one to three days a week), at hours of the place's own `day_parts` or at the notable's
+own `day_part` (`morning`, `afternoon`, `evening` or `late`) when it gives one. The companion meets them like anyone else, and what it
 knows of them always includes `about`. Notables are never on the dating app. A pack's notable placed
 somewhere the city lacks is left out with a note. Notables stay in town for good unless `can_leave` is true, when
 they can move away or retire like anyone else and a newcomer takes over their role. A notable may name their
@@ -258,7 +260,7 @@ they can move away or retire like anyone else and a newcomer takes over their ro
 5000) and counts their life stage in their kind's years; an unknown kind makes them human, with a note. With
 `love_life: false` they get no seeded partner, engagement, wedding or baby, so their love life is only what `about`
 says. A character brought in from another app never borrows a notable's life (their job, home and routine come from
-a seeded townsperson). Older versions ignore both fields and hold the age to 120.
+a seeded townsperson). Older versions ignore both fields and hold the age to 120; before 1.6.4 they ignore `day_part`.
 
 **The town changes hands** (`companion/world/turnover.py`). Each spot a townsperson fills is held by one person
 after another: from 19 October 2026 on, people move away, take other jobs, retire (staff, from their sixties) and,

@@ -10,8 +10,9 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiFooter, CrisisNote } from '../../components/Safety'
-import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, leavePlan, momentRequest, numbered, openingAction, openingPlace, openingText, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, whereText, writingText } from './storyText'
-import { StoryPeople } from './StoryPeople'
+import { againLabel, aroundText, chapterWhen, comingAlong, cutShort, goHome, goneFrom, homeChoice, latestLine, leavePlan, momentRequest, numbered, openingAction, openingPlace, openingText, placeChoice, placeGroups, planText, sceneTime, spotsText, staysText, toldAgain, tellings, usuallyText, whereText, writingText } from './storyText'
+import { PeopleToFind, StoryPeople } from './StoryPeople'
+import { useStoryAround } from './useStoryAround'
 import { useEraWords } from '../world/useEraWords'
 import { say } from '../world/eraWords'
 import { ChapterHeading, LineTime, NextChapter, StoryFooter } from './StoryChapters'
@@ -143,6 +144,7 @@ export function Story({ go }: { go: (view: View) => void }) {
         <StoryPeople people={story.data.people} companions={story.data.companions} city={story.data.scene.city.name} canSwitch={story.data.can_switch} go={go}
           onFind={(key) => void run(null, () => find(key))} onSay={(line) => void send(line)} busy={busy}
           onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
+        <PeopleToFind count={story.data.to_find} busy={busy} onFind={(key) => void run(null, () => find(key))} />
       </header>
       {!story.data.ready && <div className="story-notice"><Notice action={<button type="button" className="text-button" onClick={() => go('settings/models')}>Open Models</button>}>
         Add a text model in Settings &gt; Models to tell the story.</Notice></div>}
@@ -201,6 +203,7 @@ function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
       <p className="subtle">{sceneTime(scene.local_time)}{scene.weather ? ` · ${scene.weather}` : ''}</p>
       {!!scene.place.spots?.length && <p className="subtle">{spotsText(scene.place.spots)}</p>}
       <p>{aroundText(scene.around, scene.place.home, scene.place.host_name)}</p>
+      <UsuallyHere key={scene.place.id} usually={scene.usually} />
       {scene.plan && <p className="story-plan">{planText(scene.plan)}</p>}
       {scene.plan?.storyline && <p>Part of a storyline.</p>}
       {moving ? <GoElsewhere scene={scene} onDone={() => setMoving(false)} onMove={onMove} />
@@ -211,6 +214,20 @@ function SceneBar({ scene, onMap, onMove, busy, onHome }: SceneProps) {
         </div>}
     </div>
   )
+}
+
+const USUALLY_SHOWN = 2
+
+/** When the well-known people who come here are usually here, for the ones who are not here now: two of them, and
+ * the rest at a press (Iris, 2026-12-22). */
+function UsuallyHere({ usually }: { usually: StoryScene['usually'] }) {
+  const [all, setAll] = useState(false)
+  const lines = usuallyText(usually)
+  const more = all ? 0 : lines.length - USUALLY_SHOWN
+  return (<>
+    {(more > 0 ? lines.slice(0, USUALLY_SHOWN) : lines).map((line) => <p key={line} className="subtle">{line}</p>)}
+    {more > 0 && <p className="subtle">{more} more usually {more === 1 ? 'comes' : 'come'} here · <button type="button" className="text-button inline" onClick={() => setAll(true)}>Show</button></p>}
+  </>)
 }
 
 type MoveTo = { city_id: string; place_id?: string; coming?: string[] }
@@ -225,7 +242,6 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
   const [place, setPlace] = useState(scene.place.id)
   const [changed, setChanged] = useState<Record<string, boolean>>({})
   const home = goHome(scene)
-  const here = homeChoice(scene)
   const along = comingAlong(scene.with_you, changed)
   const stays = staysText(scene.with_you)
   const theirs = along.filter((item) => item.ticked && item.home)
@@ -247,21 +263,31 @@ function GoElsewhere({ scene, onDone, onMove }: GoProps) {
           <CityOptions cities={cities.data ?? [scene.city]} />
         </select>
       </label>
-      <label>Place
-        <select value={place} onChange={(event) => setPlace(event.target.value)}>
-          {here && <option value={here.id}>{here.name}</option>}
-          {!!scene.homes?.length && <optgroup label="Homes">
-            {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
-          </optgroup>}
-          {placeGroups(scene.places).map(([hood, places]) => (
-            <optgroup key={hood} label={hood}>
-              {places.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}
-            </optgroup>))}
-        </select>
-      </label>
+      <PlacePicker scene={scene} place={place} onPick={setPlace} />
       <button type="button" className="button primary" onClick={() => go({ city_id: scene.city.id, place_id: place })}>Go</button>
       <button type="button" className="text-button" onClick={onDone}>Stay here</button>
     </div>
+  )
+}
+
+/** Every place in the city, with who is there now (companion/story_around.py): nobody has to go everywhere to find
+ * someone. */
+function PlacePicker({ scene, place, onPick }: { scene: StoryScene; place: string; onPick: (place: string) => void }) {
+  const around = useStoryAround().data?.places
+  const here = homeChoice(scene)
+  return (
+    <label>Place
+      <select value={place} onChange={(event) => onPick(event.target.value)}>
+        {here && <option value={here.id}>{here.name}</option>}
+        {!!scene.homes?.length && <optgroup label="Homes">
+          {scene.homes.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.neighborhood})</option>)}
+        </optgroup>}
+        {placeGroups(scene.places).map(([hood, places]) => (
+          <optgroup key={hood} label={hood}>
+            {places.map((item) => <option key={item.id} value={item.id}>{placeChoice(item, around?.[item.id])}</option>)}
+          </optgroup>))}
+      </select>
+    </label>
   )
 }
 
