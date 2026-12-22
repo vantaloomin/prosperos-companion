@@ -78,7 +78,7 @@ regular").
 The narrator reads the whole story, wherever it was told, and voices everyone. So the last bracket after the
 user's line says who here is new to the user (`story_walk.after`, `ELSEWHERE`): someone first met since the story
 came to this place knows only what was said and shown here, and asks or speaks from their own life. Rules pick
-them by when they met (`story_people.first_met_at`); the note names nobody else, so a person or companion who came
+them by when they met (`story_people.first_met_at`), leaving out a companion's own people, who have heard of the user; the note names nobody else, so a person or companion who came
 along, or was there, keeps what they know. A companion reads the story themself, from when they joined the user.
 Counted by an A/B on a player's story (2026-12-22, `/mnt/project-files/companion-dove-feedback-v164-story/ab/report.md`).
 

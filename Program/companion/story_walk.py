@@ -183,10 +183,11 @@ def came_here(connection, view: dict, rows: list[dict], latest: dict) -> tuple[i
 
 
 def newly_met(view: dict, came: dict) -> list[str]:
-    """The names of the people here the user had not met before `came`, the line they came here with."""
+    """The names of the people here the user had not met before `came`, the line they came here with. A companion's
+    own people (their sheet's kind is 'circle') are left out: they have heard of the user from the companion."""
     met = {key: person['first_met_at'] for key, person in view['known'].items()}
-    return [person['sheet']['full'] for person in view['people']
-            if met.get(person['sheet']['key'], '9') >= came['created_at']]
+    return [person['sheet']['full'] for person in view['people'] if person['sheet'].get('kind') != 'circle'
+            and met.get(person['sheet']['key'], '9') >= came['created_at']]
 
 
 def after(connection, chat: list[dict], view: dict, rows: list[dict], latest: dict) -> list[dict]:

@@ -7,7 +7,7 @@ from test_story import ok, say
 from test_story_partings import go, scene  # noqa: F401
 from test_story_walk import out  # noqa: F401
 
-from companion import story, story_people
+from companion import story, story_people, story_walk
 
 NEW = 'had never met the user before this place'
 
@@ -73,3 +73,11 @@ def test_a_companion_who_comes_along_in_the_users_own_words_still_knows_the_firs
     now = ok(client.get('/api/story'))['scene']
     assert now['place']['home'] and 'Sam' in now['around']
     assert 'User: I sit down next to Sam and tell him about the letter.' in provider.respond.asked['Sam'][-1]['notes']
+
+
+def test_a_companions_own_people_have_heard_of_the_user():
+    came = {'created_at': '2026-07-17T12:00:00Z'}
+    ana, lee, mom = ({'sheet': {'key': key, 'full': key.title(), 'kind': kind}} for key, kind in
+                     (('ana', 'resident'), ('lee', 'resident'), ('mom', 'circle')))
+    known = {'lee': {'first_met_at': '2026-07-16T12:00:00Z'}, 'ana': {'first_met_at': '2026-07-17T12:05:00Z'}}
+    assert story_walk.newly_met({'people': [ana, lee, mom], 'known': known}, came) == ['Ana']
