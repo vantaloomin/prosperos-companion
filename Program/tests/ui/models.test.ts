@@ -35,7 +35,7 @@ test('a test picks the only returned model, and otherwise keeps the choice', () 
 })
 
 test('model search matches every word in the name or ID', () => {
-  assert.deepEqual(filterModels([sonnet, mystery], 'claude 5.5').map(model => model.id), [sonnet.id])
+  assert.deepEqual(filterModels([sonnet, mystery], 'claude 5.6').map(model => model.id), [sonnet.id])
 })
 
 test('readiness and saved keys follow provider and address', () => {
