@@ -136,6 +136,8 @@ def test_a_day_with_no_sky_named_says_only_wet():
 def test_the_switch_is_on_until_turned_off(client):
     assert client.get('/api/settings').json()['show_weather'] is True
     assert client.put('/api/settings', json={'show_weather': False}).json()['show_weather'] is False
+    assert client.get('/api/settings').json()['weather_sound'] is False
+    assert client.put('/api/settings', json={'weather_sound': True}).json()['weather_sound'] is True
 
 
 def test_evening_follows_the_sunset_in_the_city():

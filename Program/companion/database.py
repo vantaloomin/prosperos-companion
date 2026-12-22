@@ -403,6 +403,7 @@ ADDED_COLUMNS = (
     ('workspace_settings', 'keep_my_colours', 'INTEGER NOT NULL DEFAULT 0 CHECK (keep_my_colours IN (0, 1))'),
     # The weather at the edges of the chat while together in person (companion/life/sky.py): on unless turned off.
     ('workspace_settings', 'show_weather', 'INTEGER NOT NULL DEFAULT 1 CHECK (show_weather IN (0, 1))'),
+    ('workspace_settings', 'weather_sound', 'INTEGER NOT NULL DEFAULT 0 CHECK (weather_sound IN (0, 1))'),
     # Companions who already have kids (companion/life/kids.py): a child of theirs the user added by hand, kept when
     # the engine's kids:has is changed.
     ('circle_children', 'by_hand', 'INTEGER NOT NULL DEFAULT 0 CHECK (by_hand IN (0, 1))'),

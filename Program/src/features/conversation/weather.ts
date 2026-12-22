@@ -34,6 +34,29 @@ export function movingOf(weather: Weather | null | undefined): Moving | null {
   return !tint || weather?.indoors || tint === 'overcast' || tint === 'clear-evening' ? null : tint
 }
 
+/** "With sound", nested under it: off unless turned on, and off with it. */
+export function weatherSoundOn(settings: Pick<WorkspaceSettings, 'show_weather' | 'weather_sound'> | undefined): boolean {
+  return weatherOn(settings) && !!settings?.weather_sound
+}
+
+/** The two switches as they are set, for Settings. */
+export function weatherChoices(settings: Pick<WorkspaceSettings, 'show_weather' | 'weather_sound'> | undefined) {
+  return { weather: weatherOn(settings), weatherSound: !!settings?.weather_sound }
+}
+
+/** What the weather sounds like: how much rain and how much wind (0 to 1), whether it thunders, and whether it is
+ * heard through a wall. Fog, cloud and clear skies are quiet. */
+export interface Heard { rain: number; wind: number; thunder: boolean; muffled: boolean }
+
+export function heardOf(weather: Weather | null | undefined): Heard | null {
+  if (!weather) return null
+  const muffled = weather.indoors
+  if (weather.sky === 'rain') return { rain: 0.8, wind: 0.15, thunder: false, muffled }
+  if (weather.sky === 'storm') return { rain: 1, wind: 0.6, thunder: true, muffled }
+  if (weather.sky === 'snow') return { rain: 0, wind: 0.35, thunder: false, muffled }
+  return null
+}
+
 const WORDS: Record<Tint, string> = { rain: 'raining', storm: 'storming', snow: 'snowing', fog: 'foggy', overcast: 'overcast', 'clear-evening': 'clear evening' }
 
 /** Retro IM's word in the title bar, the way an away message would say it. */

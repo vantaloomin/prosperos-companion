@@ -36,6 +36,7 @@ import { WhereStrip } from './WhereStrip'
 import { ApartStrip } from './ApartStrip'
 import { useWhere } from './useWhere'
 import { useChatWeather } from './useChatWeather'
+import { useWeatherSound } from './useWeatherSound'
 import { WeatherBand } from './WeatherBand'
 import type { Weather } from './weather'
 import { WHERE_KEY, notTexting } from './whereText'
@@ -316,6 +317,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
   const visits = useStoryVisits()
   // The weather the two of them are in, at the edges while together in person (companion/life/sky.py).
   const weather = useChatWeather()
+  useWeatherSound(weather)
 
   return (
     <div className={`chat-shell shell-${chat.style}`}>
