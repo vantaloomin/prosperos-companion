@@ -741,6 +741,8 @@ def prompt(connection, now: datetime, config: dict, latest: dict) -> dict:
             latest['text'], view['companions'], view['people']))
         chat = story_moments.after(connection, chat, latest, view['companions'])  # What the world dropped in.
         chat = story_cast.after(chat, view['companions'])  # A companion there answers for themself.
+        # Someone met here knows nothing of the last place (companion/story_walk.py).
+        chat = story_walk.after(connection, chat, view, rows, latest)
         # Someone the user asks out answers by their own rules; the narrator plays it out (story_pursuit.py).
         ask = story_pursuit.ask(connection, view, latest['text'])
         chat = story_pursuit.after(chat, ask)

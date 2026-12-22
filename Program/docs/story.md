@@ -78,6 +78,13 @@ gives it. The screen lists them only as the user would see them ("the barista", 
 regular"); a well-known person is known by name ("Nocturne, a regular"), and so is a companion's own person
 ("Lestara, Sett's mother").
 
+The narrator reads the whole story, wherever it was told, and voices everyone. So the last bracket after the
+user's line says who here is new to the user (`story_walk.after`, `ELSEWHERE`): someone first met since the story
+came to this place knows only what was said and shown here, and asks or speaks from their own life. Rules pick
+them by when they met (`story_people.first_met_at`), leaving out a companion's own people, who have heard of the user; the note names nobody else, so a person or companion who came
+along, or was there, keeps what they know. A companion reads the story themself, from when they joined the user.
+Counted by an A/B on a player's story (2026-12-22, `/mnt/project-files/companion-dove-feedback-v164-story/ab/report.md`).
+
 The narrator stays in the story as companions do. Sentences saying it is an AI are dropped
 (`in_character.Guard`), and OOC: or ((…)) gets a plain answer. Its model is the **Story narrator**
 job in Settings > Models, which is the conversation profile unless another is chosen.
