@@ -153,6 +153,13 @@ export function goneFrom(message: Pick<StoryMessage, 'role' | 'text' | 'speaker'
   return message.role === 'cast' && message.speaker && lines.includes(message.text) ? message.speaker : null
 }
 
+/** The way back on the line that says where the story has just taken the user, when they did not mean to go
+ * (companion/story_walk.py); null on every other line. */
+export function stayLabel(message: Pick<StoryMessage, 'id'>, stay: StoryScene['stay']): string | null {
+  if (!stay || stay.line !== message.id) return null
+  return stay.home ? 'Stay at home' : `Stay at ${stay.name}`
+}
+
 /** Who comes along when the user goes somewhere else (companion/story_partings.py): everyone they are with who is
  * not at work, ticked as the app picked unless the user changed it (`changed`, by id). */
 export function comingAlong(withYou: StoryWith[] | undefined, changed: Record<string, boolean>): (StoryWith & { ticked: boolean })[] {
