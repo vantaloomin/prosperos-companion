@@ -26,6 +26,14 @@ export function weatherClass(weather: Weather | null | undefined): string {
   return tint ? `weather-${tint}${weather?.indoors ? ' weather-indoors' : ''}` : ''
 }
 
+/** What moves, outdoors only: from indoors the weather is the other side of the window, and still. */
+export type Moving = 'rain' | 'storm' | 'snow' | 'fog'
+
+export function movingOf(weather: Weather | null | undefined): Moving | null {
+  const tint = tintOf(weather)
+  return !tint || weather?.indoors || tint === 'overcast' || tint === 'clear-evening' ? null : tint
+}
+
 const WORDS: Record<Tint, string> = { rain: 'raining', storm: 'storming', snow: 'snowing', fog: 'foggy', overcast: 'overcast', 'clear-evening': 'clear evening' }
 
 /** Retro IM's word in the title bar, the way an away message would say it. */
