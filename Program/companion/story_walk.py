@@ -9,6 +9,8 @@ about it, and she could not tell where the narrator thought she was (1.6.3). The
 While that line is the story's last, it can be taken back ("Stay at Sett's place", `stay`): the lines so far no longer
 move anyone (`story_scene.read_from`), and whoever was with the user there is with them still.
 """
+from textwrap import shorten
+
 from companion import in_character, story_again, story_cast, story_homes, story_people, story_visits, story_voice
 from companion.clock import stamp
 from companion.database import many, optional
@@ -63,6 +65,12 @@ def theirs(connection, data: dict) -> dict:
     cast = many(connection, 'SELECT companion_id FROM story_cast')
     with_them = [home for home in homes.values() if len(cast) == 1 and home['host'] == cast[0]['companion_id']]
     return homes | ({'': with_them[0]} if with_them else {})
+
+
+def place_picked(connection, data: dict) -> dict:
+    """The place last picked, or stayed at, before what the lines did since."""
+    from companion import story
+    return story.place_of(connection, data, story.scene_row(connection)['place_id'])
 
 
 def walked(connection, data: dict, place: dict, before: int | None = None) -> dict:
@@ -143,3 +151,53 @@ def rejoin(connection, present: list[dict], place: dict, user: dict, stamped: st
             connection.execute('INSERT INTO story_cast (companion_id, since_seq, joined_at, place_id, along) VALUES '
                                '(?, ?, ?, ?, ?)', (item['id'], visit['first_seq'] - 1, stamped, place['id'], visit['along']))
             story_visits.reopen(connection, visit['id'])
+
+
+# Who knows what came before ---------------------------------------------------------------------------------
+
+# The narrator reads the whole story and voices everyone, so someone met at the second place spoke of what was said at
+# the first (a tester, 1.6.3). Told only that the rest happened elsewhere, a small model still let it slip; told who is
+# new and what they do instead, it did not. The first and last sentences keep the new person from answering what the
+# user asks someone who came along (A/B 2026-12-22, project files companion-dove-feedback-v164-story/ab).
+ELSEWHERE = ('[Answer as whoever the user is speaking to. If {names} {speaks}: {names} had never met the user before this '
+             'place and {knows} only what the user has said and shown here, {since}. Where the user has been, their home, '
+             'who is in their life, what they carry and what happened before, {names} {has} no idea of, and would ask, or '
+             'speak from their own life. Anyone who came here with the user knows what they were there for.]')
+VERBS = {'speaks': 'speak', 'knows': 'know', 'has': 'have'}
+
+
+def came_here(connection, view: dict, rows: list[dict], latest: dict) -> tuple[int, str] | None:
+    """(where in `rows` the story came to this place, how the narrator is told it), or None: it began here. A move in
+    the user's own words is from those words on: whoever is met there may have answered them already."""
+    picked = place_picked(connection, view['data'])
+    if walked(connection, view['data'], picked, latest['seq'])['id'] != view['place']['id']:
+        return next((index for index, row in enumerate(rows) if row['id'] == latest['id']), 0), 'in the message above'
+    for index in range(len(rows) - 1, -1, -1):
+        row = rows[index]
+        if row['role'] == 'scene':
+            return index, f'since "[{row["text"]}]"'
+        if row['speaker'] == MARK:
+            at = next((at for at, said in enumerate(rows) if said['id'] == row['reply_to']), None)
+            return None if at is None else (at, f'since the user wrote "{shorten(rows[at]["text"], 70, placeholder="…")}"')
+    return None
+
+
+def newly_met(view: dict, came: dict) -> list[str]:
+    """The names of the people here the user had not met before `came`, the line they came here with."""
+    met = {key: person['first_met_at'] for key, person in view['known'].items()}
+    return [person['sheet']['full'] for person in view['people']
+            if met.get(person['sheet']['key'], '9') >= came['created_at']]
+
+
+def after(connection, chat: list[dict], view: dict, rows: list[dict], latest: dict) -> list[dict]:
+    """The narrator's conversation with who is new to the user here, after the user's latest line. Nothing is said
+    when everyone here is known from before, or nothing was told before this place."""
+    found = came_here(connection, view, rows, latest)
+    if not found or not any(row['role'] == 'narrator' for row in rows[:found[0]]) or not chat or chat[-1]['role'] != 'user':
+        return chat
+    new = newly_met(view, rows[found[0]])
+    if not new:
+        return chat
+    verbs = {one: one if len(new) == 1 else more for one, more in VERBS.items()}
+    note = ELSEWHERE.format(names=story_cast.names_text(new), since=found[1], **verbs)
+    return [*chat[:-1], {'role': 'user', 'content': f"{chat[-1]['content']}\n\n{note}"}]
