@@ -98,6 +98,7 @@ from companion.memory import (
     closeness,
     corrected,
     earlier,
+    first_last,
     history,
     look_back,
     own_words,
@@ -812,20 +813,22 @@ def recall_text(kind, owner, hit, notes=None, timezone=None) -> str:
 
 
 def recalled(memories, older, query, ranking=(), summaries=(), surfaced=frozenset(),
-             when=None, stories=(), notes=None, timezone=None, spare=()) -> list[tuple[str, str]]:
+             when=None, stories=(), notes=None, timezone=None, spare=(), dated=()) -> list[tuple[str, str]]:
     """Pinned memories first, then keyword, semantic and time recall fused over eligible memories, older turns,
     episode summaries and settled storylines past their pinned window. An anecdote that keeps resurfacing needs the user's own words to come back.
     `when` is (span, timezone) for a time the query names (companion/memory/time_recall.py); `timezone`, the
-    companion's, puts the time of day beside each date."""
-    result = [(memory['id'], memory_text(memory, timezone=timezone)) for memory in memories if memory['pinned']]
+    companion's, puts the time of day beside each date. `dated` lines answer a question about a first or last time
+    (companion/memory/first_last.py) and go before all the rest."""
+    seen = {identity for identity, _text in dated}
+    result = [*dated, *((memory['id'], memory_text(memory, timezone=timezone)) for memory in memories
+                        if memory['pinned'] and memory['id'] not in seen)]
     chunks, owners = recall_pool([memory for memory in memories if not memory['pinned']], older, summaries, stories,
                                  spare)
     rankings = [list(ranking)] if ranking else []
     if when:
         rankings.append(time_recall.ranking(chunks, owners, *when))
     hits = hybrid_hits(chunks, [query], {'rankings': rankings}, RECALL_LIMIT * 2) if query.strip() else []
-    hits = time_recall.spread(hits, RECALL_LIMIT)
-    seen = set()
+    hits = time_recall.spread(hits, max(0, RECALL_LIMIT - len(dated)))
     for hit in hits:
         kind, owner = owners[hit.chunk.id]
         if owner['id'] in seen or (owner['id'] in surfaced and not hit.matched):
@@ -1350,6 +1353,18 @@ def window_start(count: int) -> int:
     return max(0, (count - RECENT_MESSAGES) // WINDOW_STEP * WINDOW_STEP)
 
 
+def first_or_last(connection, companion, now, query: str, pool: tuple, loose=False) -> list[tuple[str, str]]:
+    """What answers a question about a first or last time, by date (companion/memory/first_last.py). `pool` is the
+    eligible memories, the messages by id and the settled storylines."""
+    question = first_last.asked(query, loose)
+    if question is None:
+        return []
+    memories, messages, stories = pool
+    said = sorted(messages.values(), key=lambda message: message['created_at'])
+    found = first_last.Found(memories, said, stories, first_last.event_days(connection, memories))
+    return first_last.lines(question, found, now, companion['version']['timezone'])
+
+
 def offer_recalled(packet, connection, companion, now, recallable, turns, query, semantic):
     """Memories, older turns, summaries and settled storylines that fit the message being answered.
     `turns` is the timeline's transcript and the part of it (or a group's) left out of the recent turns."""
@@ -1363,8 +1378,10 @@ def offer_recalled(packet, connection, companion, now, recallable, turns, query,
     marked = corrected.notes(connection, companion, timeline_id, messages)
     notes = marked | corrected.summary_notes(summaries, marked)
     own = companion['version']['timezone']
+    dated = first_or_last(connection, companion, now, query, (recallable, {
+        message['id']: message for message in (*older, *messages)}, stories))
     found = recalled(recallable, older, query, ranking, summaries, surfaced, (span, timezone) if span else None,
-                     stories, notes, own, spare)
+                     stories, notes, own, spare, dated)
     if thin(found, recallable) and look_back.points_back(query, known):
         # They can ask to remember more (memory/look_back.py): first, with no model call, a wider search.
         wider = ' '.join([query, *widening(messages)])
@@ -1400,9 +1417,12 @@ def looked_back(connection, companion, now: datetime, query: str, until_seq: int
     summaries = usable_summaries(connection, timeline_id, excluded_sources(connection, companion['id']))
     timezone = settings(connection)['user_timezone']
     span = time_recall.query_span(query, now, timezone)
+    stories = storylines.recall_items(connection, companion, now)
+    dated = first_or_last(connection, companion, now, query, (recallable, {
+        message['id']: message for message in messages}, stories), loose=True)
     found = recalled([memory for memory in recallable if not memory['pinned']], older, query, (), summaries,
-                     frozenset(), (span, timezone) if span else None, storylines.recall_items(connection, companion, now),
-                     timezone=companion['version']['timezone'])
+                     frozenset(), (span, timezone) if span else None, stories,
+                     timezone=companion['version']['timezone'], dated=dated)
     hidden = sides.hidden(connection, timeline_id, family)
     return [text for identity, text in found if identity not in skip and not (hidden and hidden.search(text))
             ][:RECALL_LIMIT]
