@@ -140,7 +140,8 @@ and the other city's on a day away. `GET /api/life/where` carries it as `weather
 (`{sky, indoors, evening}`, else `null`: apart, on a call, aboard a ship), and the chat tints its edges with it.
 `indoors` comes from the place's own `setting`, else its kind, never from what was said; `evening` is an hour either
 side of the city's sunset (5 to 9 PM where it has none). `show_weather` (Settings >
-General > Weather in chat, on by default) turns the tint off.
+General > Weather in chat, on by default) turns the tint off. Outdoors, rain, snow and fog also move, on the Visual novel
+stage and in the margins beside the column on a wide screen; with less motion only the tint is left.
 
 ### City events
 

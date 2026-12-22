@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { tintOf, weatherClass, weatherOn, weatherWord, type Sky } from '../../src/features/conversation/weather.ts'
+import { movingOf, tintOf, weatherClass, weatherOn, weatherWord, type Sky } from '../../src/features/conversation/weather.ts'
 
 const at = (sky: Sky, more = {}) => ({ sky, indoors: false, evening: false, ...more })
 
@@ -27,4 +27,14 @@ test('Retro IM says it in a word', () => {
 test('the weather shows unless it is turned off', () => {
   assert.equal(weatherOn(undefined), true)
   assert.equal(weatherOn({ show_weather: false }), false)
+})
+
+test('only rain, storms, snow and fog move, and only outdoors', () => {
+  for (const sky of ['rain', 'storm', 'snow', 'fog'] as const) {
+    assert.equal(movingOf(at(sky)), sky)
+    assert.equal(movingOf(at(sky, { indoors: true })), null)
+  }
+  assert.equal(movingOf(at('overcast')), null)
+  assert.equal(movingOf(at('clear', { evening: true })), null)
+  assert.equal(movingOf(null), null)
 })
