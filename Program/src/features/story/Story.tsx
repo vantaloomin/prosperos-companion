@@ -27,6 +27,9 @@ import { todayIso } from '../character/money'
 import { REMEMBER_KEY } from '../memories/memoryGroups'
 import { useMessageSheet, type Action } from '../conversation/useMessageSheet'
 import { PageButton } from '../conversation/TurnView'
+import { WeatherBand } from '../conversation/WeatherBand'
+import { useShownWeather } from '../conversation/useChatWeather'
+import { useWeatherSound } from '../conversation/useWeatherSound'
 
 const STORY_KEY = ['story']
 /** While a sent line waits, the story is read again this often: the narrator's reply shows before a companion's. */
@@ -59,6 +62,13 @@ function useNameLooks(section: RefObject<HTMLElement | null>, story?: StoryData)
   return useGroupLookStyles(section, (story?.companions ?? []).map((companion) => ({ companion_id: companion.id })))
 }
 
+/** The weather where the story is, at the edges of the page and as sound: the world's, not the narrator's words. */
+function useStoryWeather(story?: StoryData) {
+  const weather = useShownWeather(story?.scene.sky)
+  useWeatherSound(weather)
+  return weather
+}
+
 /** Story: the user's own story around the cities, told by a narrator. A companion who is where the story is at
  * that hour is in the scene and answers in their own lines (companion/story_cast.py). */
 export function Story({ go }: { go: (view: View) => void }) {
@@ -71,6 +81,7 @@ export function Story({ go }: { go: (view: View) => void }) {
   const [folded, onScrolled] = useFold(section)
   const [editing, setEditing] = useState<StoryMessage | null>(null)
   const lookFor = useNameLooks(section, story.data)
+  const weather = useStoryWeather(story.data)
   if (story.isPending) return <Loading label="Opening your story" />
   if (story.isError) return <ErrorNotice error={story.error} />
   const update = (data: StoryData) => client.setQueryData(STORY_KEY, data)
@@ -146,6 +157,7 @@ export function Story({ go }: { go: (view: View) => void }) {
           onPart={(id) => void run(null, () => api<StoryData>('/story/part', { companion_id: id }).then(update))} />
         <PeopleToFind count={story.data.to_find} busy={busy} onFind={(key) => void run(null, () => find(key))} />
       </header>
+      <WeatherBand weather={weather} at="top" />
       {!story.data.ready && <div className="story-notice"><Notice action={<button type="button" className="text-button" onClick={() => go('settings/models')}>Open Models</button>}>
         Add a text model in Settings &gt; Models to tell the story.</Notice></div>}
       <Opening at="top" story={story.data} busy={busy} onStart={() => void start()} />
@@ -157,6 +169,7 @@ export function Story({ go }: { go: (view: View) => void }) {
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
       <Strangers people={story.data.forgotten} busy={busy} onUndo={() => void startOver()} />
       {error && <div className="story-notice"><Notice tone="error">{error}</Notice></div>}
+      <WeatherBand weather={weather} at="bottom" />
       <StoryComposer busy={busy} onSend={(text) => void send(text)} />
       {editing && <EditLine line={editing} onClose={() => setEditing(null)} onSave={(text) => { setEditing(null); void (editing.role === 'user' ? again(editing, text) : reword(editing, text)) }} />}
       <StoryFooter empty={!story.data.messages.length} waiting={!!story.data.next_chapter} busy={busy} onChapter={() => void chapter('POST')}

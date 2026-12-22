@@ -66,7 +66,7 @@ def test_the_chat_the_moments_and_the_scene_read_one_sky(client, mira, provider,
     assert 'clear skies' in scene and 'rain' not in scene
     assert client.get('/api/life/where').json()['weather'] == {'sky': 'clear', 'indoors': True, 'evening': False}
     story = client.get('/api/story').json()['scene']  # The Story in the same city says the same.
-    assert 'clear skies' in story['weather']
+    assert 'clear skies' in story['weather'] and story['sky']['sky'] == 'clear'
 
 
 def test_nothing_shows_apart_on_a_call_or_aboard_a_ship(client, mira, provider, clock, monkeypatch):
@@ -161,3 +161,13 @@ def test_together_in_the_story_the_chat_has_the_storys_weather(client, mira, mon
     assert (weather['sky'], weather['indoors']) == ('rain', False)
     with client.app.state.database.connect() as connection:
         assert story.weather_now(connection, client.app.state.database.clock.now()) == weather
+
+
+def test_the_story_page_draws_the_weather_by_the_kind_of_place(client, mira, monkeypatch):
+    monkeypatch.setattr(skies, 'day_weather', lambda *_args: {'sky': 'rain', 'days': 1, 'high_f': 50, 'low_f': 41,
+                                                              'rain': True})
+    places = client.get('/api/story').json()['scene']['places']
+    for kind, inside in (('park', False), ('cafe', True)):
+        place = next(item for item in places if item['kind'] == kind)
+        moved = client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': place['id']}).json()
+        assert moved['scene']['sky'] == {'sky': 'rain', 'indoors': inside, 'evening': moved['scene']['sky']['evening']}

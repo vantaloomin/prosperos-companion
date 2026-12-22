@@ -3632,6 +3632,10 @@ p.breakup-line { align-items: center; }
 .weather-sides > div + div:has(.moving-fog) { mask-image: linear-gradient(to left, #000, transparent); }
 .weather-sides .moving-fog > i { inset: -10% -120%; background: radial-gradient(60% 60% at 40% 30%, var(--sky), transparent), radial-gradient(60% 50% at 65% 80%, var(--sky), transparent); }
 @container (min-width: 1000px) { .weather-sides > div { display: block; } }
+.weather-band.weather-leaving { opacity: 0; flex-basis: 0; margin-bottom: 0; transition: opacity 1.6s ease, flex-basis .4s ease 1.6s, margin-bottom .4s ease 1.6s; }
+/* The story's column is wider, and its page has no list beside it. */
+.story .weather-sides > div { width: calc(50% - 452px); }
+@container (max-width: 1047px) { .story .weather-sides > div { display: none; } }
 .chat-community .weather-sides { display: none; } /* Its words run the full width. */
 :is(.weather-storm.weather-band, .novel-weather.weather-storm):not(.weather-indoors)::after { content: ''; position: absolute; inset: 0; background: inherit; opacity: 0; animation: weather-lift 70s ease-in-out infinite; }
 @keyframes weather-fall { to { transform: translateY(var(--tile)); } }
