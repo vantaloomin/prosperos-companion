@@ -267,6 +267,12 @@ def close(connection, visit: dict, now: datetime) -> None:
                        (ended, spoke, encode(excerpt(lines)), memory_id, visit['id']))
 
 
+def reopen(connection, visit_id: str) -> None:
+    """The user stayed after all (companion/story_walk.py `stay`): the visit that ended with their going goes on. A
+    moment it left stays, and is the same one when it ends again (`remember`: one a day)."""
+    connection.execute("UPDATE story_visits SET ended_at=NULL, excerpt='[]' WHERE id=?", (visit_id,))
+
+
 def remember(connection, visit: dict) -> str | None:
     """The shared moment a visit leaves, one a day for each companion: a second visit that day is part of it."""
     from companion.memory import records

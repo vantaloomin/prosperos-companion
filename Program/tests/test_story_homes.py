@@ -11,7 +11,7 @@ from test_together import mira
 
 from companion import story_cast, story_homes, story_partings, story_visits
 from companion.characters import current
-from companion.life import scene_now
+from companion.life import story_moves
 from companion.memory import records
 
 
@@ -142,7 +142,7 @@ def test_the_story_follows_the_two_of_them_to_their_place_by_what_is_written(cli
 
     def after(text, role='user', known=theirs):
         rows = [{'role': role, 'text': text}]
-        return scene_now.story_place({'places': [], 'neighborhoods': []}, place, rows, yours, ('Mira',), known)['id']
+        return story_moves.place_after({'places': [], 'neighborhoods': []}, place, rows, yours, ('Mira',), known)['id']
     assert after("I head over to Mira's apartment.") == home['id']
     assert after('We go back to your place.') == home['id']
     assert after('You walk back to her place together.', 'narrator') == home['id']
@@ -238,7 +238,7 @@ def test_walking_out_of_their_place_in_your_own_words_leaves_them_there(client, 
     home = at_hers(client, clock, provider)
     script(provider, 'The street is cold and quiet all the way back.')  # Only the narrator: she is not there to answer.
     sent = say(client, 'I pick up my coat and walk home.', 'leave-0002')
-    assert [row['role'] for row in sent['replies']] == ['narrator']
+    assert [row['text'] for row in sent['replies'][1:]] == ["You're home."]  # The app's own line, and none of hers.
     scene = ok(client.get('/api/story'))['scene']
     assert scene['place']['home'] and scene['around'] == []
     # Taking her along in the line's own words still does.
@@ -257,7 +257,7 @@ def test_the_narrator_walking_the_user_home_leaves_them_too(client, barkeep, pro
     script(provider, 'It is full dark by the time you walk home, and the quiet of your own rooms closes around you.',
            '*sleep well*')
     sent = say(client, 'I take my bag and leave without a word.', 'leave-0005')
-    assert [row['role'] for row in sent['replies']] == ['narrator']
+    assert [row['text'] for row in sent['replies'][1:]] == ["You're home."]
     scene = ok(client.get('/api/story'))['scene']
     assert scene['place']['home'] and scene['around'] == [] and scene['with_you'] == []
 

@@ -47,6 +47,12 @@ def move(request: Request, body: StoryScene):
     return story.move(request.app.state.database, body.city_id, body.place_id, body.coming)
 
 
+@router.post('/stay')
+def stay(request: Request):
+    """Stay where the story was before its latest lines took it somewhere else (companion/story_walk.py)."""
+    return story.stay(request.app.state.database)
+
+
 class StoryParting(Input):
     companion_id: str = Field(min_length=1, max_length=80)
 

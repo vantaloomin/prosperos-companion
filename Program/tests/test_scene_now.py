@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from conftest import send, set_life
 
-from companion.life import body, composer, onward, outings, scene_now
+from companion.life import body, composer, onward, outings, scene_now, story_moves
 from companion.providers.chat import Chunk
 from companion.world import catalog
 
@@ -114,8 +114,8 @@ def test_story_mode_follows_its_own_lines_since_the_last_place_picked():
     rows = [{'id': 's1', 'role': 'scene', 'text': 'You arrive.', 'created_at': '1'},
             {'id': 's2', 'role': 'user', 'text': 'I head down to the riverwalk.', 'created_at': '2'},
             {'id': 's3', 'role': 'narrator', 'text': 'You walk along the water.', 'created_at': '3'}]
-    assert scene_now.story_place(data, place, rows)['name'] == 'Chicago Riverwalk'
-    assert scene_now.story_place(data, place, [*rows, {'id': 's4', 'role': 'scene', 'text': 'You arrive.', 'created_at': '4'}]) is place
+    assert story_moves.place_after(data, place, rows)['name'] == 'Chicago Riverwalk'
+    assert story_moves.place_after(data, place, [*rows, {'id': 's4', 'role': 'scene', 'text': 'You arrive.', 'created_at': '4'}]) is place
 
 
 HOME = {'id': '~you', 'name': 'Your home', 'neighborhood': 'the-loop', 'home': True}
@@ -144,7 +144,7 @@ STAYS_OUT = {
 def test_story_mode_follows_the_user_home_and_nobody_else():
     data, start = chicago()
     place = next(item for item in data['places'] if item['id'] == start['id'])
-    told = lambda role, text: scene_now.story_place(  # noqa: E731
+    told = lambda role, text: story_moves.place_after(  # noqa: E731
         data, place, [{'id': 's1', 'role': role, 'text': text, 'created_at': '1'}], HOME, ('Dana',))
     for role, texts in GOES_HOME.items():
         for text in texts:
@@ -153,7 +153,7 @@ def test_story_mode_follows_the_user_home_and_nobody_else():
         for text in texts:
             assert told(role, text) is place, text
     # With no home in this city, the same lines leave the story where it is.
-    assert scene_now.story_place(data, place, [{'id': 's1', 'role': 'user', 'text': 'I go home.', 'created_at': '1'}]) is place
+    assert story_moves.place_after(data, place, [{'id': 's1', 'role': 'user', 'text': 'I go home.', 'created_at': '1'}]) is place
 
 
 def test_story_mode_walks_on_from_where_the_last_move_ended():
@@ -161,9 +161,9 @@ def test_story_mode_walks_on_from_where_the_last_move_ended():
     place = next(item for item in data['places'] if item['id'] == start['id'])
     rows = [{'id': 's1', 'role': 'user', 'text': 'I head down to the riverwalk.', 'created_at': '1'},
             {'id': 's2', 'role': 'user', 'text': 'I walk home.', 'created_at': '2'}]
-    assert scene_now.story_place(data, place, rows, HOME) is HOME
+    assert story_moves.place_after(data, place, rows, HOME) is HOME
     rows.append({'id': 's3', 'role': 'user', 'text': 'I walk back to The Berghoff.', 'created_at': '3'})
-    assert scene_now.story_place(data, place, rows, HOME) is place
+    assert story_moves.place_after(data, place, rows, HOME) is place
 
 
 # --- In the app ----------------------------------------------------------------------------------------------------

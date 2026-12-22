@@ -2083,6 +2083,9 @@ export interface StoryScene {
   plan: StoryPlan | null
   /** The companions the user is with, for "Go somewhere else…" (companion/story_partings.py). */
   with_you?: StoryWith[]
+  /** Where the user can still stay, while the latest lines have just taken the story away from there
+   * (companion/story_walk.py): `line` is the story's line that says where they arrived. */
+  stay?: { line: string; name: string; home: boolean } | null
 }
 /** Someone the user is with in the scene: `coming` is the app's pick of whether they come along when the user goes
  * somewhere else, `working` someone at work here, who stays, and `home` their own home when the story can go there. */

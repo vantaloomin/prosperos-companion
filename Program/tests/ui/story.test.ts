@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, findLine, placeChoice, usualLine, usualWhen, usuallyText, whoIsThere, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan } from '../../src/features/story/storyText.ts'
+import { againLabel, findLine, placeChoice, usualLine, usualWhen, usuallyText, whoIsThere, aroundText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan, stayLabel } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -289,4 +289,12 @@ test('someone to look for says where they are now, or when they usually are', ()
   assert.equal(usualLine({ ...away, here: true }), '')
   assert.match(usuallyText([{ name: 'Nocturne', usual }])[0], /^Nocturne is usually here Mon, Wed and Fri–Sun, /)
   assert.deepEqual(usuallyText(undefined), [])
+})
+
+test('the line that says where the story has just gone offers the way back, and no other line does', () => {
+  const stay = { line: 'm9', name: "Sett's place", home: false }
+  assert.equal(stayLabel({ id: 'm9' }, stay), "Stay at Sett's place")
+  assert.equal(stayLabel({ id: 'm9' }, { line: 'm9', name: 'Your home', home: true }), 'Stay at home')
+  assert.equal(stayLabel({ id: 'm3' }, stay), null)
+  assert.equal(stayLabel({ id: 'm9' }, null), null)
 })
