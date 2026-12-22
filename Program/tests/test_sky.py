@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from conftest import send, set_life
 
+from companion import story
 from companion.characters import current
 from companion.database import decode, encode
 from companion.life import agenda, body, composer, out_moments, outings, sky, together
@@ -146,3 +147,15 @@ def test_evening_follows_the_sunset_in_the_city():
     assert sky.evening(new_york, at(6, 21)) and not sky.evening(new_york, at(6, 18))  # Sunset about 8:31 PM.
     assert sky.evening(None, at(12, 18)) and sky.evening({**new_york, 'enclosed': True}, at(12, 18))
     assert not sky.evening({'lat': 80.0, 'lon': 0.0}, at(12, 12))  # No sunset in the polar night: the fixed hours.
+
+
+def test_together_in_the_story_the_chat_has_the_storys_weather(client, mira, monkeypatch):
+    monkeypatch.setattr(skies, 'day_weather', lambda *_args: {'sky': 'rain', 'days': 1, 'high_f': 50, 'low_f': 41,
+                                                              'rain': True})
+    monkeypatch.setattr(together, 'story_only', lambda _found: True)
+    park = next(item for item in client.get('/api/story').json()['scene']['places'] if item['kind'] == 'park')
+    client.put('/api/story/scene', json={'city_id': 'baltimore', 'place_id': park['id']})
+    weather = client.get('/api/life/where').json()['weather']
+    assert (weather['sky'], weather['indoors']) == ('rain', False)
+    with client.app.state.database.connect() as connection:
+        assert story.weather_now(connection, client.app.state.database.clock.now()) == weather

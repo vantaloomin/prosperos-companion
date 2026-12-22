@@ -253,8 +253,12 @@ def weather_now(connection, now: datetime) -> dict | None:
     """The weather where the story is, as it shows at the edges of the screen."""
     city_id, place = place_now(connection)
     data = city_data(connection, city_id)
-    moment = local_moment(data, now)
-    return sky.seen(conditions(connection, data, moment.date()), sky.indoors(place), moment, data)
+    return drawn(conditions(connection, data, local_moment(data, now).date()), data, place, now)
+
+
+def drawn(weather: dict | None, data: dict, place: dict, now: datetime) -> dict | None:
+    """This weather as the edges of a screen show it, by the kind of place and the light in the city."""
+    return sky.seen(weather, sky.indoors(place, data), now.astimezone(zone(data['timezone'])), data)
 
 
 def scene(connection, now: datetime) -> dict:
