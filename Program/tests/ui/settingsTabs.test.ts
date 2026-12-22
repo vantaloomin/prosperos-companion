@@ -25,13 +25,13 @@ test('a deep link opens its tab, and an unknown or unavailable one opens the fir
 test('search finds sections by title, tab name or keyword, needing every word', () => {
   const found = (query: string, hasCompanion = true) => searchSettings(query, hasCompanion).map((match) => match.section.heading)
   assert.deepEqual(found('timezone'), ['time-heading'])
-  assert.deepEqual(found('WEATHER'), ['pace-heading', 'context-heading'])
+  assert.deepEqual(found('WEATHER'), ['appearance-heading', 'pace-heading', 'context-heading'])
   assert.deepEqual(found('restore'), ['backup-heading'])
   assert.deepEqual(found('full logging'), ['model-calls-heading'])
   assert.deepEqual(searchSettings('logging', true, true), [])
   assert.ok(found('quiet hours').includes('notifications-heading'))
   assert.deepEqual(found('anthropic key'), ['models-heading'])
-  assert.deepEqual(found('weather', false), [])
+  assert.deepEqual(found('weather', false), ['appearance-heading'])
   assert.deepEqual(found('   '), [])
   // Rough patches sit beside Breaks and breakups, which need them (Iris).
   assert.deepEqual(found('rough patches'), ['love-heading'])
