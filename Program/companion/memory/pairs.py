@@ -325,7 +325,11 @@ def clamp(level: int) -> int:
 
 
 def circle_person(connection, key: str) -> dict | None:
-    return optional(connection, 'SELECT * FROM circle_people WHERE seed=?', (key,))
+    """The person a circle key names, on the timeline their companion is living: a branch keeps the same people under
+    the same keys, so an earlier one has a row for them too."""
+    return optional(connection, 'SELECT person.* FROM circle_people person LEFT JOIN companions living ON '
+                    'living.active_timeline_id=person.timeline_id WHERE person.seed=? ORDER BY living.id IS NULL LIMIT 1',
+                    (key,))
 
 
 def owner_of(connection, person: dict) -> dict | None:

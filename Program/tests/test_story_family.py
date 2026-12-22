@@ -34,7 +34,7 @@ def mom(client, clock):
         details = decode(row['details']) | {'pronouns': 'she/her', 'age': 58, 'local': True, 'city': 'Baltimore',
                                             'full_name': 'Lestara Lee', 'note': 'Sews for half the street.'}
         details.pop('late', None)
-        connection.execute("UPDATE circle_people SET name='Lestara', role='parent', details=? WHERE id=?",
+        connection.execute("UPDATE circle_people SET name='Lestara', role='mom', details=? WHERE id=?",
                            (encode(details), row['id']))
         connection.execute("DELETE FROM birth_dates WHERE person_key=?", (row['id'],))
     return next(sheet for sheet in people_of(client) if sheet['key'] == row['seed'])

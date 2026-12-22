@@ -8,12 +8,13 @@ the same city by the townsfolk's rules (companion/life/encounters.py), where the
 run into them. They still text first and keep their chat (companion/chats.py), so switching is like opening
 another chat: it puts them in slot 1 again, history intact.
 
-A match on the dating app (companion/dating.py) becomes a companion the same way, with or without a main
+One of a companion's own people whom the user has met in the Story can become a companion the same way
+(companion/family_companion.py). A match on the dating app (companion/dating.py) becomes a companion the same way, with or without a main
 character to step back, and starts as a romance unless the match was for friendship.
 """
 from datetime import date
 
-from companion import dating, drafting, story
+from companion import dating, drafting, family_companion, story, story_family
 from companion.characters import by_id, create_in, current, insert_version, named, require_current
 from companion.clock import zone
 from companion.database import identifier, many, optional
@@ -106,6 +107,9 @@ def candidate(connection, key: str, now) -> dict:
         return {'data': matched['data'], 'sheet': matched['sheet'], 'meetings': [], 'focus': current(connection),
                 'match': matched, 'in_story': in_story}
     focus = require_current(connection)
+    if story_family.is_theirs(key):  # A companion's own person, met in the Story.
+        require(optional(connection, 'SELECT id FROM companions WHERE townsfolk_key=?', (key,)) is None, ALREADY, 409)
+        return family_companion.candidate(connection, key, now) | {'focus': focus}
     data, sheet, meetings, in_story = townsperson(connection, focus, key, now)
     still_here(data, sheet, now)
     return {'data': data, 'sheet': sheet, 'meetings': meetings, 'focus': focus, 'match': None, 'in_story': in_story}
@@ -282,11 +286,25 @@ def draft(database, key: str) -> dict:
         today = now.astimezone(zone(data['timezone'])).date()
         town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
         changed = town_personality.edited(connection, town, key)
-        age = ages.town_age(connection, sheet, today)
-        return {'definition': profile(data, sheet, found, today, changed, age),
-                'person': person_view(data, {**sheet, 'age': age}),
+        family = found.get('family')
+        age = sheet['age'] if family else ages.town_age(connection, sheet, today)  # A circle's ages are kept current.
+        definition = profile(data, sheet, found, today, changed, age)
+        if family:
+            definition = CharacterDefinition.model_validate(family_companion.told(definition, found)).model_dump()
+        ties = pairs.defaults_for_new(connection, others(connection), key, now)
+        return {'definition': definition,
+                'person': person_view(data, {**sheet, 'age': age} | ({'role': family['role']} if family else {})),
+                'family': family['host']['version']['name'] if family else None,
                 'stepping_back': focus['version']['name'] if focus else None, 'matched': found['match'] is not None,
-                'ties': pairs.defaults_for_new(connection, others(connection), key, now)}
+                'ties': [family_tie(found, item) for item in ties] if family else ties}
+
+
+def family_tie(found: dict, item: dict) -> dict:
+    """The form's line for the companion whose person this is: how close they are, and what they are to each other."""
+    told = family_companion.with_tie(found, [])[0]
+    if item['companion_id'] != told['companion_id'] or not told['level']:
+        return item
+    return item | {'level': told['level'], 'name_of_level': pairs.NAMES[told['level'] - 1], 'how': told['how']}
 
 
 def others(connection) -> list[dict]:
@@ -318,6 +336,8 @@ async def fleshed(state, key: str) -> dict:
     written = (await drafting.draft(state, body, base['personality_sliders']))['definition']
     written |= {field: base[field] for field in ('name', 'location', 'home_city', 'timezone', 'relationship', 'looks',
                                                  'starting_closeness', 'history_together', 'personality_sliders')}
+    if found['family']:  # Their page says who they are and when they work: only what it leaves out is written.
+        written |= {field: base[field] for field in ('identity', 'schedule')}
     return {**found, 'definition': written}
 
 
@@ -345,16 +365,17 @@ def switch(database, key: str, definition, ties=()) -> dict:
         connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
                            'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
         note = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
-            if found['match'] else f"Met {focus['version']['name']} in town."
+            if found['match'] else 'Met in your story.' if found.get('family') else \
+            f"Met {focus['version']['name']} in town."
         version_id = insert_version(connection, companion_id, 1, definition, note, timestamp)
         connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
                            (timeline_id, companion_id, timestamp))
         connection.execute('UPDATE companions SET active_version_id=?, active_timeline_id=? WHERE id=?',
                            (version_id, timeline_id, companion_id))
         step_back(connection, timestamp, companion_id)
-        for tie in ties:
-            pairs.tell(connection, pairs.companion_key(companion_id), pairs.companion_key(tie.companion_id), tie.level,
-                       tie.how, timestamp)
+        for tie in family_companion.with_tie(found, [item.model_dump() for item in ties]):
+            pairs.tell(connection, pairs.companion_key(companion_id), pairs.companion_key(tie['companion_id']),
+                       tie['level'], tie['how'], timestamp)
         return current(connection)
 
 
