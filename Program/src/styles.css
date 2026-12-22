@@ -3597,8 +3597,9 @@ p.breakup-line { align-items: center; }
 .weather-band.weather-indoors, .novel-weather.weather-indoors { --weather-tint: color-mix(in srgb, var(--sky) calc(var(--sky-strength) / 2), transparent); }
 .weather-band { flex: 0 0 28px; }
 .weather-top { background: linear-gradient(to bottom, var(--weather-tint), transparent); }
-.weather-bottom { --edge: color-mix(in srgb, var(--weather-tint) 35%, transparent); /* Eased, so the middle is not a line. */
-  background: linear-gradient(to bottom, transparent, var(--edge) 20%, var(--weather-tint) 42%, var(--weather-tint) 58%, var(--edge) 80%, transparent); }
+.weather-bottom { flex-basis: 44px; margin-bottom: -16px; /* It fades on into the empty edge above the message box. */
+  --peak: color-mix(in srgb, var(--weather-tint) 80%, transparent); --edge: color-mix(in srgb, var(--weather-tint) 32%, transparent);
+  background: linear-gradient(to bottom, transparent, var(--edge) 25%, var(--peak) 50%, var(--edge) 75%, transparent); }
 .novel-stage > .novel-weather { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--weather-tint), transparent 85%); }
 @keyframes weather-in { from { opacity: 0; } }
 /* Visual novel has its stage for it, and Retro IM a word in the title bar. */
