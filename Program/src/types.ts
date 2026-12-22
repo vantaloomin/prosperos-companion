@@ -2079,6 +2079,8 @@ export interface StoryScene {
   home: StoryHome | null
   local_time: string
   weather: string
+  /** The same weather for the edges of the page, by the kind of place: outdoors it moves, indoors it is fainter. */
+  sky?: { sky: 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'storm' | 'snow'; indoors: boolean; evening: boolean } | null
   places: StoryPlace[]
   /** The homes of the companions who live in this city ("Sett's place"), places the story can go to. */
   homes?: { id: string; name: string; neighborhood: string }[]

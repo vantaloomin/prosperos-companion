@@ -9,7 +9,7 @@ export interface Weather { sky: Sky; indoors: boolean; evening: boolean }
  * cloud is plain, as it should be. */
 export type Tint = 'rain' | 'storm' | 'snow' | 'fog' | 'overcast' | 'clear-evening'
 
-/** "Weather in chat" (Settings > General): on unless turned off. */
+/** "Weather in chat and Story" (Settings > General): on unless turned off. */
 export function weatherOn(settings: Pick<WorkspaceSettings, 'show_weather'> | undefined): boolean {
   return settings?.show_weather !== false
 }

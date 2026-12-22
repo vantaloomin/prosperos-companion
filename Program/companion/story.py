@@ -285,6 +285,8 @@ def scene(connection, now: datetime) -> dict:
             # Where "Go home" goes, in whichever city that is; `here` once the story is there.
             'home': home and home | {'here': place['id'] == HOME and home['city_id'] == data['id']},
             'local_time': moment.isoformat(timespec='minutes'), 'weather': agenda.weather_text(weather, temperature.chosen(connection)) if weather else '',
+            # The same weather as the screen's edges draw it, by the kind of place (companion/life/sky.py).
+            'sky': drawn(weather, data, place, now),
             # Anyone who has said yes to the user is glad to see them (companion/story_pursuit.py).
             'people': story_pursuit.noted(connection, around(connection, data, place['id'], now)),
             'data': data, 'now': now,
@@ -380,7 +382,7 @@ def nobody(view: dict) -> str:
 def scene_view(view: dict) -> dict:
     """The scene for the screen: what the user can see, never the names of people they have not met."""
     data = view['data']
-    return {key: view[key] for key in ('city', 'place', 'local_time', 'weather', 'home')} | {
+    return {key: view[key] for key in ('city', 'place', 'local_time', 'weather', 'sky', 'home')} | {
         'places': [{'id': item['id'], 'name': item['name'], 'kind': item['kind'],
                     'neighborhood': townsfolk.neighborhood_name(data, item['neighborhood'])} for item in data['places']],
         # The homes of the companions who live in this city (companion/story_homes.py), for "Go somewhere else".
