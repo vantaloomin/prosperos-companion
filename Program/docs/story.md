@@ -338,6 +338,14 @@ and whether they know the user already. They are met and kept as anyone else is,
 user cannot ask them out here. A companion in the scene reads them as theirs ("Lestara, your mother"). The pair's own
 grown children are left out while the adult side is on, as in a group chat.
 
+**Talking to them privately.** Someone from a companion's circle whom the user has met here can become a companion
+of their own ("Start talking to Lestara…", which opens their profile and says who steps back;
+`companion/family_companion.py`), through the same draft and switch as a townsperson. They start one step closer to
+the user than the meetings alone would make them. Who they are, their age, kind, job and hours are what their page in the circle
+says, with the note on it as their personality; only what the page leaves out is drawn. The two of them start as close
+as they are in the circle, and know what they are to each other. The companion they come from keeps them in their
+circle and keeps their own chat. In the Story and among group guests they are one person from then on, the companion.
+
 **Written in by name.** When the user's own lines name one of these people, or a well-known one, who is not there,
 and the narrator then has that person do or say something, they are there: they have met the user, and they stay in
 the scene while one of the narrator's last three replies has them do something, until they leave, the story goes

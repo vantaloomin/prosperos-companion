@@ -146,7 +146,9 @@ def known_by(connection, companion: dict, now) -> list[dict]:
 
 def candidates(connection, members: list[dict], now) -> list[dict]:
     """People the companions in the group know who aren't in it, each once (the first member who knows them hosts)."""
-    inside = {stay['member'] for stay in members}
+    # Someone who became a companion (companion/family_companion.py) is asked in as one.
+    inside = {stay['member'] for stay in members} | {row['townsfolk_key'] for row in many(
+        connection, "SELECT townsfolk_key FROM companions WHERE townsfolk_key LIKE 'circle:%'")}
     result, seen = [], set()
     for stay in members:
         companion = by_id(connection, stay['member'][len(COMPANION):]) if not is_guest(stay['member']) else None

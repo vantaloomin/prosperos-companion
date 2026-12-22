@@ -87,14 +87,15 @@ function first(person: StoryPerson): string {
 interface BecomeProps { person: StoryPerson; canSwitch: boolean; go: (view: View) => void; starting: ReturnType<typeof useStartWith> }
 
 /** How someone met becomes a companion: one who said yes starts as a romance, as a match does (one tap, or their
- * profile first); anyone else can be made the main character, as a friend. A companion already is one. */
+ * profile first); anyone else can be made the main character, as a friend, from their profile, which says who steps
+ * back (Iris: never a one-tap swap). A companion already is one. */
 function Become({ person, canSwitch, go, starting }: BecomeProps) {
-  if (person.companion_id || person.family) return null
+  if (person.companion_id) return null
   if (person.matched) return (<>
     <button type="button" className="button primary" disabled={starting.busy !== null} onClick={() => void starting.startWith(person.key)}>
       {starting.busy === person.key ? 'Starting…' : `Start talking to ${first(person)}`}</button>
     <button type="button" className="text-button" onClick={() => go(`match/${encodeURIComponent(person.key)}`)}>Read their profile first</button>
   </>)
   if (!canSwitch) return null
-  return <button type="button" className="text-button" onClick={() => go(`cast/${encodeURIComponent(person.key)}`)}>Make {first(person)} the main character…</button>
+  return <button type="button" className="text-button" onClick={() => go(`cast/${encodeURIComponent(person.key)}`)}>{person.family ? `Start talking to ${first(person)}…` : `Make ${first(person)} the main character…`}</button>
 }

@@ -2024,7 +2024,7 @@ export interface UntoldPair { a: string; b: string; a_name: string; b_name: stri
 /** What the user tells about two companions: a starting stage and a line, both optional. */
 export interface Backstory { a: string; b: string; level: number | null; how: string }
 /** A companion already here, as a new one would start with them (by their meetings around town). */
-export interface NewTie { companion_id: string; name: string; meetings: number; level: number; name_of_level: string }
+export interface NewTie { companion_id: string; name: string; meetings: number; level: number; name_of_level: string; /** What they are to each other, when the app knows. */ how?: string }
 /** A companion in the workspace: the main character, or one who stepped back. */
 export interface CastMember { id: string; name: string; main: boolean; from_town: boolean; stepped_back_at: string | null; created_at: string }
 /** A townsperson's drafted profile, before they become the main character. */
@@ -2034,6 +2034,8 @@ export interface CastDraft {
   /** Who steps back; null when there is no main character yet (a dating match as the first companion). */
   stepping_back: string | null
   matched?: boolean
+  /** Whose own person they are ("Sett"), for someone from a companion's circle met in Story. */
+  family?: string | null
   /** The companions already here, at the stage the new one would start with each. */
   ties?: NewTie[]
 }
