@@ -11,6 +11,11 @@ like "wake up", or a call (companion/life/calls.py). Then:
 - they are a little annoyed with the user (companion/moods.py), more on later nights;
 - after their sleep they may bring it up, once: the line stays until they have answered once after waking.
 
+Nobody drops off in the middle of a chat: when bedtime comes within AWAKE_FOR of their last text to the user they are
+still up (`still_up`), answer as they were and count no night, until they say goodnight, the chat goes quiet or
+UP_LATE has passed. The clock said "asleep" at 1:30, a minute after they had answered, and the user's next text at 1:31
+was told as waking them (Dove, 2026-12-21).
+
 It wears thinner night after night: the nights they were woken in the last WINDOW decide how they take it (first,
 again, thin), and Settings > Realism > Waking them (`life_settings.waking_realism`) sets how fast, from 0 (they never
 mind) to 3 (it wears thin fast). Closeness softens it: someone Close takes it more kindly.
@@ -22,6 +27,12 @@ from companion.clock import parse, stamp, zone
 from companion.database import identifier, many, optional
 
 AWAKE_FOR = timedelta(minutes=20)
+# How far past bedtime a chat with the user keeps them up.
+UP_LATE = timedelta(minutes=45)
+# Either of them has said goodnight, so the chat is over and they are asleep on time.
+GOODNIGHT = re.compile(r"\b(?:good ?night|g'?night|nighty? night|sweet dreams|sleep (?:well|tight)|(?:off|going|heading|"
+                       r"headed|go) to (?:bed|sleep)|turning in|(?:see|talk to) you (?:in the morning|tomorrow))\b|"
+                       r"(?:^|[.!?\n])\s*night\b(?! (?:shift|out|market|bus|train|owl))", re.IGNORECASE)
 WINDOW = timedelta(days=14)
 MORNING_FOR = timedelta(hours=14)
 # Nights woken in WINDOW (this one included) for 'again' and 'thin', by waking_realism; 0 never wears thin.
@@ -120,6 +131,23 @@ def by_text(connection, companion: dict, now: datetime, text: str, sleep_ends_at
                            f"WHERE id IN ({', '.join('?' * len(held))})", (stamp(now), *held))
     wake(connection, companion, now, sleep_ends_at, how)
     return held
+
+
+def still_up(connection, companion: dict, now: datetime) -> bool:
+    """Past their bedtime but still texting the user: their last text to them showed within AWAKE_FOR, nobody has said
+    goodnight, and it isn't UP_LATE past bedtime. Someone who was woken tonight is up by that rule instead."""
+    from companion.life import pacing
+    since = pacing.asleep_since(connection, companion, now)
+    if since is None or now - since >= UP_LATE or this_night(connection, companion, asleep(connection, companion, now)):
+        return False
+    last = optional(connection, "SELECT sent.text, asked.text AS answered, COALESCE(sent.held_until, sent.created_at) "
+                    "AS shown_at FROM messages sent LEFT JOIN messages asked ON asked.id=sent.reply_to WHERE "
+                    "sent.timeline_id=? AND sent.role='companion' AND sent.status='complete' AND sent.active=1 AND "
+                    'sent.superseded_at IS NULL AND COALESCE(sent.held_until, sent.created_at)<=? '
+                    'ORDER BY sent.seq DESC LIMIT 1', (companion['active_timeline_id'], stamp(now)))
+    if not last or now - parse(last['shown_at']) >= AWAKE_FOR:
+        return False
+    return not any(GOODNIGHT.search(text or '') for text in (last['text'], last['answered']))
 
 
 def asleep(connection, companion: dict, now: datetime) -> str | None:

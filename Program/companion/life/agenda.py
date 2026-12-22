@@ -249,7 +249,7 @@ def extend_subject(connection, timeline_id, timezone, subject, definition, basis
     plans, away, arrivals = {}, {}, {}
     if subject == COMPANION:
         plans, away, arrivals, repinned = companion_days(connection, timeline_id, companion, now)
-        stale += repinned + named_again(connection, timeline_id, now)
+        stale += repinned + named_again(connection, timeline_id, now, companion)
     cursor = optional(connection, 'SELECT through FROM agenda_cursors WHERE timeline_id=? AND subject=?',
                       (timeline_id, subject))
     # A timeline's days begin when it last became active: nothing is filled in for time it spent
@@ -352,7 +352,8 @@ def write_slot(connection, scope: dict, slot, facts: dict, recent: list) -> int:
     # Someone else's outing with them (companion/life/joint.py) takes this slot, as it is, or leaves it quiet.
     together = None if resting or slot.block.key in pinned else \
         joint.shared(connection, scope, slot, block, slot.starts_at, slot.ends_at)
-    if scope['shifting'] and not resting and slot.block.key not in pinned and not together:
+    if scope['shifting'] and not resting and slot.block.key not in pinned and not together and \
+            not (subject == COMPANION and composer.side_task(definition, block)):
         shift = roll_shift(connection, scope, slot, block, company, seed)
     starts_at, ends_at, shift = disruptions.place(connection, timeline_id, subject, slot.starts_at, slot.ends_at, shift)
     block = disruptions.shifted(block, shift)
@@ -413,8 +414,8 @@ def slot_entry(connection, scope: dict, slot, view: dict, pinned: dict, company:
         entry = None if plan and plan.get('continues') else plan and plan_entry(plan, block, definition)
         # Planned: a pastime or a salon visit never takes its place (hobbies.swappable, grooming.swappable).
         return entry and {**rest_of(entry, plan, block), 'planned': True}, block
-    if scope['subject'] == COMPANION and composer.named(block):
-        # A block named for what it holds ("Bathhouse and cards") is that, as the chat already says.
+    if scope['subject'] == COMPANION and (composer.named(block) or composer.side_task(definition, block)):
+        # A block named for what it holds ("Bathhouse and cards", "Counting the take") is that, as the chat already says.
         return disruptions.entry_with(composer.own_block(view, definition), shift, definition['name']), block
     entry = compose_entry(connection, scope, slot, view, company, recent, seed)
     if scope['subject'] == COMPANION:
@@ -513,15 +514,20 @@ def compose_entry(connection, scope: dict, slot, view: dict, company: list, rece
     return encounters.meet(connection, scope['companion'], entry, view, block, seed)
 
 
-def named_again(connection, timeline_id, now) -> int:
+def named_again(connection, timeline_id, now, companion: dict | None = None) -> int:
     """Remove the companion's upcoming entries the composer or a pastime filled in a block named for what it holds,
-    drawn before such a block kept to its name (1.3.4), so they are composed again."""
-    removed = 0
-    for row in many(connection, "SELECT id, block, entry FROM life_agenda WHERE timeline_id=? AND subject=? AND "
+    drawn before such a block kept to its name (1.3.4; a side task at work, 1.6.4), and those written around a work
+    project they are no longer on, so they are composed again."""
+    definition, removed = companion['version']['definition'] if companion else {}, 0
+    for row in many(connection, "SELECT id, local_date, block, entry FROM life_agenda WHERE timeline_id=? AND subject=? AND "
                     "status='upcoming' AND starts_at>? AND entry IS NOT NULL AND json_extract(entry, '$.activity')!='own-block' "
                     "AND json_extract(entry, '$.composer_version') IN (?, 'hobby-1')",
                     (timeline_id, COMPANION, stamp(now), composer.COMPOSER_VERSION)):
-        if composer.named(decode(row['block'])) and not decode(row['entry']).get('joint'):
+        block, entry = decode(row['block']), decode(row['entry'])
+        if not entry.get('joint') and (
+                composer.named(block) or composer.side_task(definition, block)
+                or (companion and block['kind'] == 'work' and work.names_replaced(
+                    connection, companion, entry.get('summary') or '', date.fromisoformat(row['local_date'])))):
             connection.execute('DELETE FROM life_agenda WHERE id=?', (row['id'],))
             removed += 1
     return removed

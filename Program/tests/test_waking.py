@@ -10,7 +10,8 @@ from test_together import notes
 from companion import moods
 from companion.characters import current
 from companion.clock import parse
-from companion.life import pacing, waking
+from companion.life import pacing, status, waking
+from companion.memory import context
 
 
 @pytest.fixture
@@ -125,5 +126,64 @@ def test_without_paced_replies_they_answer_at_once_and_nothing_is_counted(client
     says(provider, 'hey')
     assert send(client, 'hey', 'client-wake-11')['reply']['held_until'] is None
     assert 'just woke you up' not in notes(provider)
+    with client.app.state.database.connect() as connection:
+        assert connection.execute('SELECT COUNT(*) FROM wakes').fetchone()[0] == 0
+
+
+def before_bed(client, provider, clock, text='tell me all of it tomorrow, i want details'):
+    """A chat under way a minute before their 23:00 bedtime."""
+    clock.instant = clock.now().replace(hour=22, minute=59)
+    says(provider, text)
+    assert send(client, 'i made a new friend!', 'client-bed-1')['reply']['held_until'] is None
+    clock.advance(timedelta(minutes=2))
+
+
+def right_now(client, clock):
+    with client.app.state.database.connect() as connection:
+        companion = current(connection)
+        return context.day_text(connection, companion, clock.now()), status.away(connection, companion, clock.now())
+
+
+def test_bedtime_in_the_middle_of_a_chat_does_not_put_them_to_sleep(client, mira, provider, clock):
+    before_bed(client, provider, clock, 'a new friend? where did you find it')
+    day, away = right_now(client, clock)
+    assert 'Right now you are: free.' in day and away is None
+    says(provider, 'sounds like quite the night')
+    reply = send(client, 'at the old wall. is your shift over?', 'client-bed-2')['reply']
+    assert reply['held_until'] is None and 'just woke you up' not in notes(provider)
+    clock.advance(timedelta(minutes=1))
+    says(provider, 'yeah, all done')
+    send(client, 'sorry, i saw how late it is', 'client-bed-3')
+    assert 'just woke you up' not in notes(provider) and 'half-awake' not in notes(provider)
+    assert mood(client, clock) is None
+    with client.app.state.database.connect() as connection:
+        assert connection.execute('SELECT COUNT(*) FROM wakes').fetchone()[0] == 0
+
+
+def test_a_goodnight_sends_them_to_sleep_on_time(client, mira, provider, clock):
+    before_bed(client, provider, clock, 'good night, sleep well')
+    assert 'Right now you are: Asleep' in right_now(client, clock)[0]
+    says(provider, 'for the morning')
+    assert send(client, 'one more thing', 'client-bed-4')['reply']['held_until'] is not None
+
+
+def test_a_chat_that_went_quiet_or_ran_past_bedtime_is_over(client, mira, provider, clock):
+    before_bed(client, provider, clock, 'huh, really')
+    clock.advance(waking.AWAKE_FOR)
+    assert 'Right now you are: Asleep' in right_now(client, clock)[0]
+    clock.advance(-waking.AWAKE_FOR)
+    held = None
+    for index in range(5):  # 23:01, then every twelve minutes: they give up at 23:45.
+        says(provider, 'go on')
+        held = send(client, 'and then', f'client-late-{index}')['reply']['held_until']
+        if held:
+            break
+        clock.advance(timedelta(minutes=12))
+    assert held and (clock.now().hour, clock.now().minute) == (23, 49)
+
+
+def test_a_call_in_the_middle_of_a_late_chat_does_not_wake_them(client, mira, provider, clock):
+    before_bed(client, provider, clock, 'huh, really')
+    assert client.post('/api/life/calls').json()['call']['status'] == 'on'
     with client.app.state.database.connect() as connection:
         assert connection.execute('SELECT COUNT(*) FROM wakes').fetchone()[0] == 0

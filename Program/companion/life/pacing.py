@@ -9,7 +9,8 @@ full reply later as a message of its own, or a quick short note now instead of a
 The holding text stays in the conversation. If the user writes again before a held reply shows (the
 full reply after a holding text, or one written now and shown later), that reply is dropped unseen and
 the answer to the new message takes its place, at the same time (or at once if they are free by now),
-so it takes in everything they said meanwhile: one reply to a text and its quick correction. Asleep,
+so it takes in everything they said meanwhile: one reply to a text and its quick correction.
+Bedtime in the middle of a chat does not cut it off: they are still up for a while (`waking.still_up`). Asleep,
 the reply shows when they wake, unless a second text or "wake up" wakes them (companion/life/waking.py).
 A reply that shows at once also shows any earlier one still held, and a reply held while an earlier
 one is waiting shows no sooner than it. What counts is the companion's precomputed
@@ -54,6 +55,18 @@ def block_now(connection, companion, now) -> tuple[dict, str] | None:
     return (slot.block.view(), stamp(slot.ends_at)) if slot else None
 
 
+def asleep_since(connection, companion, now):
+    """When the sleep they are in now began, None when they aren't asleep."""
+    row = optional(connection, "SELECT block, starts_at FROM life_agenda WHERE timeline_id=? AND subject='companion' "
+                   'AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1',
+                   (companion['active_timeline_id'], stamp(now), stamp(now)))
+    if row:
+        return parse(row['starts_at']) if busy_kind(decode(row['block'])) == 'sleep' else None
+    version = companion['version']
+    slot, _next = routine.current_and_next(routine.blocks(version['definition'])[0], version['timezone'], now)
+    return slot.starts_at if slot and busy_kind(slot.block.view()) == 'sleep' else None
+
+
 def day_blocks(connection, companion, start, end) -> list[tuple[dict, object, object]]:
     """(block, starts_at, ends_at) the companion's day holds between start and end: the precomputed agenda
     (so a holiday or a sick day is not work) where it has entries, else the routine."""
@@ -95,11 +108,7 @@ def hold(connection, companion, now, seed: str, text: str = '') -> dict:
         return dict(NOT_HELD)
     block, ends_at = found
     if kind == 'sleep':
-        from companion.life import waking
-        dropped = waking.by_text(connection, companion, now, text, ends_at)
-        if dropped is not None:  # Woken: a groggy reply now (the line is in their chat context).
-            return {**NOT_HELD, 'dropped': dropped}
-        return {**NOT_HELD, 'held_until': stamp(min(parse(ends_at), now + SLEEP_CAP))}
+        return hold_asleep(connection, companion, now, text, ends_at)
     rng = random.Random(f'pace:{seed}')
     way = rng.choices([name for name, _weight in WAYS], [weight for _name, weight in WAYS])[0]
     if way == 'quick':
@@ -113,6 +122,17 @@ def hold(connection, companion, now, seed: str, text: str = '') -> dict:
         line = rng.choice(lines)
         return {'held_until': until, 'held_line': line, 'instruction': FOLLOW_UP.format(line=line)}
     return {**NOT_HELD, 'held_until': until}
+
+
+def hold_asleep(connection, companion, now, text: str, ends_at: str) -> dict:
+    """`hold` in their sleep: until they wake, unless they are still up or this wakes them (companion/life/waking.py)."""
+    from companion.life import waking
+    if waking.still_up(connection, companion, now):
+        return dict(NOT_HELD)  # Bedtime came in the middle of their chat with the user: they answer, awake.
+    dropped = waking.by_text(connection, companion, now, text, ends_at)
+    if dropped is not None:  # Woken: a groggy reply now (the line is in their chat context).
+        return {**NOT_HELD, 'dropped': dropped}
+    return {**NOT_HELD, 'held_until': stamp(min(parse(ends_at), now + SLEEP_CAP))}
 
 
 def free(held: dict) -> bool:

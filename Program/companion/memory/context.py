@@ -654,7 +654,7 @@ def day_text(connection, companion, now: datetime) -> str:
     if working and not any(start <= starts_at < end for _block, starts_at, _ends_at in working):
         lines.append('You have no work or classes today.')
     now_block = next(((block, ends_at) for block, starts_at, ends_at in ahead if starts_at <= now < ends_at), None)
-    if now_block:
+    if now_block and not (now_block[0]['kind'] == 'sleep' and waking.still_up(connection, companion, now)):
         # Out together, where the chat has taken them since (companion/life/scene_now.py).
         moved = scene_now.right_now(connection, companion, now)
         lines.append(f'Right now you are: {moved or block_name(now_block[0])}, until {clock_time(now_block[1], tz)}.')
