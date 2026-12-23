@@ -153,7 +153,7 @@ def test_evening_follows_the_sunset_in_the_city():
 
 
 def test_a_made_up_city_on_the_users_clock_has_its_evening_in_the_evening():
-    """Its map can be on the far side of the world (a sunset at 9:38 in the morning in Paris), and its clock is theirs."""
+    """Its map can be on the far side of the world (a sunset at 9:25 in the morning in Paris), and its clock is theirs."""
     ionia = {'lat': 10.0, 'lon': 140.0}
     at = lambda hour: datetime(2026, 12, 24, hour, tzinfo=ZoneInfo('Europe/Paris'))  # noqa: E731
     assert not sky.evening(ionia, at(9)) and sky.evening(ionia, at(18))
