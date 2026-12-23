@@ -67,6 +67,8 @@ ACTIVITIES = {
     'big-day': (r'(?!x)x', ('venue', 'landmark', 'garden', 'restaurant'), '15:00', 6.0, 'big-day', 'a big day'),
 }
 HOME = '~home'
+AT_HOMES = ('visit-in', 'visit-yours', 'dinner-yours', 'dinner-in')  # At one of their homes: these may pass midnight.
+LAST_MINUTE = '23:59'  # Where every other outing's day ends.
 FOOD = re.compile(r"\b(?:dinner|supper|eat|a meal|cook\w*|something to eat)\b", re.IGNORECASE)
 # The user asking to come to theirs ("can I come over for dinner?", "dinner at your place Friday?", "cook for me?"),
 # never the user having them over ("come to mine, I'll cook").
@@ -450,7 +452,7 @@ def bill(definition: dict, activity: str, day: date, left: float | None = None) 
 def until(at: str, activity: str) -> str:
     end = datetime.combine(date(2000, 1, 1), datetime.strptime(at, '%H:%M').time()) + \
         timedelta(hours=ACTIVITIES[activity][3])
-    return '23:59' if end.date() > date(2000, 1, 1) else end.strftime('%H:%M')
+    return LAST_MINUTE if end.date() > date(2000, 1, 1) else end.strftime('%H:%M')
 
 
 def note(connection, message: dict, companion: dict, timestamp: str) -> dict | None:
@@ -464,7 +466,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> dict | N
     definition = version['definition']
     local_now = parse(message['created_at']).astimezone(zone(version['timezone']))
     data = city_data(connection, definition)
-    from companion.life import hobbies
+    from companion.life import coming_over, hobbies
+    if firm and coming_over.note(connection, message, companion, timestamp):
+        return None  # "I'm on my way to you", "I'll come over after my shift": a visit to the user's place.
     wanted = proposal(message['text'], local_now.date(), own_plans.holiday_dates(
         connection, definition, local_now.date()), data, firm, hobbies.patterns(connection, companion['active_timeline_id']))
     if not firm and onward.asked(connection, companion, message, wanted, parse(message['created_at'])):
@@ -603,12 +607,21 @@ def in_force(connection, timeline_id: str, since: str = '', include_cancelled: b
     return [view(row) for row in shown(connection, timeline_id, rows)]
 
 
+def past_midnight(outing: dict) -> bool:
+    """A visit whose end time is on the next day (from 23:00 until 01:30)."""
+    return outing['activity'] in AT_HOMES and bool(outing['until_time']) and outing['until_time'] < outing['at_time']
+
+
+def end_day(outing: dict) -> date:
+    return date.fromisoformat(outing['local_date']) + timedelta(days=past_midnight(outing))
+
+
 def window(outing: dict, timezone: str) -> tuple[datetime, datetime]:
     """When it starts and ends, in UTC; heading home early ends it then."""
     tz = zone(timezone)
     day = date.fromisoformat(outing['local_date'])
     start = datetime.combine(day, datetime.strptime(outing['at_time'], '%H:%M').time(), tz)
-    end = datetime.combine(day, datetime.strptime(outing['until_time'], '%H:%M').time(), tz)
+    end = datetime.combine(end_day(outing), datetime.strptime(outing['until_time'], '%H:%M').time(), tz)
     if outing['ended_at']:
         end = min(end, parse(outing['ended_at']))
     return start, end
@@ -652,9 +665,10 @@ def later_hours(outing: dict) -> list[str]:
     """The whole hours after a wedding's start, or an outing they stayed on at, up to its end ('16:00' ... '22:00'):
     blocks it also takes."""
     if (outing['activity'] not in LONG_DAYS and not outing.get('longer') and not onward.stop_of(outing)) or \
-            outing['until_time'] <= outing['at_time']:
+            outing['until_time'] <= outing['at_time'] and not past_midnight(outing):
         return []
-    return [f'{hour:02d}:00' for hour in range(int(outing['at_time'][:2]) + 1, int(outing['until_time'][:2]))]
+    last = 24 if past_midnight(outing) else int(outing['until_time'][:2])
+    return [f'{hour:02d}:00' for hour in range(int(outing['at_time'][:2]) + 1, last)]
 
 
 def doing(outing: dict) -> str:
@@ -1348,9 +1362,9 @@ def early_ok(connection, companion: dict, outing: dict, now: datetime) -> bool:
 
 
 def longer_end(outing: dict) -> str | None:
-    """The end an hour later, if that is still the same day."""
+    """The end an hour later: past midnight only for a visit at one of their homes."""
     end = datetime.combine(date(2000, 1, 1), datetime.strptime(outing['until_time'], '%H:%M').time()) + LONGER
-    return None if end.date() > date(2000, 1, 1) else hhmm(end)
+    return None if end.date() > date(2000, 1, 1) and outing['activity'] not in AT_HOMES else hhmm(end)
 
 
 def longer_ok(connection, companion: dict, outing: dict, now: datetime) -> bool:
@@ -1365,16 +1379,24 @@ def longer_ok(connection, companion: dict, outing: dict, now: datetime) -> bool:
 
 def room_after(connection, companion: dict, outing: dict) -> bool:
     """Another hour fits after this outing: their work, study, sleep or an appointment does not start in it, it stays
-    the same day, and it has not run on MOST_LONGER times already. Not for times other people set."""
+    the same day (longer_end), and it has not run on MOST_LONGER times already. Not for times other people set."""
     if outing['activity'] in FIXED or outing['longer'] >= MOST_LONGER or outing['ended_at']:
         return False
     end = longer_end(outing)
     if end is None:
         return False
-    schedule = routine.blocks(companion['version']['definition'])[0]
-    day = date.fromisoformat(outing['local_date'])
-    return not busy_at(schedule, day, outing['until_time']) and not cut_short(schedule, day, outing['until_time'], end) \
+    day = end_day(outing)
+    return not busy_at(routine.blocks(companion['version']['definition'])[0], day, outing['until_time']) \
+        and not starts_in(companion, day, outing['until_time'], end) \
         and not booked(connection, companion, day, outing['until_time'])
+
+
+def starts_in(companion: dict, day: date, at: str, end: str) -> dict | None:
+    """The work, study or sleep that starts from `at` that day and before `end`, which may be past midnight."""
+    schedule = routine.blocks(companion['version']['definition'])[0]
+    spans = [(day, at, end)] if at <= end else [(day, at, '24:00'), (day + timedelta(days=1), '00:00', end)]
+    return next((block.view() for on, since, before in spans for block in schedule if block.on(on) and
+                 block.view()['kind'] in NOT_BUSY and since <= block.view()['start'] < before), None)
 
 
 def go_now(connection, companion: dict, outing_id: str, now: datetime) -> dict:
@@ -1402,11 +1424,7 @@ ENDING = timedelta(minutes=20)  # How close to the end they bring up staying on,
 
 def next_thing(companion: dict, outing: dict) -> str:
     """What takes them after the outing's end, in a few words ('work', 'sleep'), or ''."""
-    schedule = routine.blocks(companion['version']['definition'])[0]
-    day = date.fromisoformat(outing['local_date'])
-    end = longer_end(outing) or '23:59'
-    found = next((block.view() for block in schedule if block.on(day) and block.view()['kind'] in NOT_BUSY and
-                  outing['until_time'] <= block.view()['start'] < end), None)
+    found = starts_in(companion, end_day(outing), outing['until_time'], longer_end(outing) or LAST_MINUTE)
     return found['label'].lower() if found else ''
 
 

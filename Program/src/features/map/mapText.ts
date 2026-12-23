@@ -20,6 +20,8 @@ export interface MapPlace {
   /** Surprise visits (companion/life/drop_by.py), on their home and their work: whether Drop by is on offer now, and
    * the line beside it ("Sett works here. On shift now until 02:00."). */
   drop_by?: DropByOffer
+  /** The user's own home: whether the companion can be asked over (not when they live there, or are there now). */
+  invite?: boolean
 }
 export interface MapHood { id: string; name: string; lat: number; lon: number; next: string[] }
 /** Sea, a river or a lake from the city data, for the drawn map: a sea by the side the city faces, a river or lake by points. */
@@ -48,6 +50,7 @@ export function historyLine(item: { summary: string; at: string }, timeZone?: st
 export function suggestion(place: Pick<MapPlace, 'name' | 'kind'> & { id?: string }): string {
   // Their own home: dinner at their place, cooked by them (companion/life/kitchen.py).
   if (place.id === '~home') return 'Can I come over for dinner at your place this week?'
+  if (place.id === '~you') return 'Want to come over to my place?'
   const when = ['bar', 'nightlife', 'venue', 'restaurant', 'tavern'].includes(place.kind) ? 'one night this week' : 'this weekend'
   return `Want to go to ${place.name} ${when}?`
 }
@@ -55,6 +58,11 @@ export function suggestion(place: Pick<MapPlace, 'name' | 'kind'> & { id?: strin
 /** Under the invite button: what happens after it, so nobody looks for a way to walk there themselves. */
 export function suggestHint(name: string): string {
   return `This puts an invite to ${name} in your chat. If they say yes, it goes on Today. When it's time, you'll be there together. No need to go anywhere.`
+}
+
+/** Under Invite over: the message is a draft, and what their answer does. */
+export function inviteHint(name: string): string {
+  return `Puts an invite in your chat. If ${name} is free, they come over now. If not, you can settle on a time, like “after your shift”.`
 }
 
 /** Whether Drop by is on offer, why not when nothing of theirs can be visited now, and at their work the end of the

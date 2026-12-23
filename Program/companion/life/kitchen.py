@@ -952,12 +952,14 @@ AT_HOME = ('cook', 'leftovers', 'takeout', 'simple')
 
 
 def out_now(connection, timeline_id: str, timezone: str, now) -> dict | None:
-    """Today's outing with the user under way right now anywhere but their own home."""
+    """The outing with the user under way right now anywhere but their own home. One that began last night has been
+    going since before today's dinner."""
     from companion.life import outings
-    today = now.astimezone(zone(timezone)).date().isoformat()
-    return next((outing for outing in outings.in_force(connection, timeline_id, today)
-                 if outing['local_date'] == today and outings.state(outing, timezone, now) == 'now'
-                 and (outing['place'] or {}).get('id') != outings.HOME), None)
+    today = now.astimezone(zone(timezone)).date()
+    found = next((outing for outing in outings.in_force(connection, timeline_id, (today - timedelta(days=1)).isoformat())
+                  if outings.state(outing, timezone, now) == 'now'
+                  and (outing['place'] or {}).get('id') != outings.HOME), None)
+    return {**found, 'at_time': '00:00'} if found and found['local_date'] != today.isoformat() else found
 
 
 def tonight_text(meal: dict, out: dict | None, era_modern: bool = True) -> str:
