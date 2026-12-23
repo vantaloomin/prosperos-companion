@@ -6,10 +6,10 @@ import { api } from '../../api'
 import type { View } from '../../companion'
 import type { Companion } from '../../types'
 import { HISTORY_KEY } from '../../companion'
-import { DRAFT_KEY, newDraft, readDraft, writeDraft } from '../conversation/draft'
+import { draftLine, joinLine } from '../conversation/draft'
 import { WHERE_KEY } from '../conversation/whereText'
 import { TOGETHER_KEY } from '../today/outingText'
-import { ADDED_KINDS, dropByFound, dropByHint, dropByLabel, dropByLines, historyLine, inviteHint, isHome, spotList, suggestHint, suggestion, type DropByResult, type MapHood, type MapPlace } from './mapText'
+import { ADDED_KINDS, dropByFound, dropByHint, dropByLabel, dropByLines, historyLine, inviteHint, isHome, joinHint, spotList, suggestHint, suggestion, type DropByResult, type MapHood, type MapPlace } from './mapText'
 
 interface Props { inline?: boolean; place: MapPlace; city: string; hoods: MapHood[]; enclosed: boolean; companion: Companion; onClose: () => void; go: (view: View) => void
   /** A place added when the user named it was taken off the map: the map closes the card and offers Undo. */
@@ -33,10 +33,8 @@ export function PlaceCard({ inline, place, city, hoods, enclosed, companion, onC
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'The story could not move there.') }
   }
   // Puts a draft in their composer and opens the chat; it never sends anything on its own.
-  const suggest = () => {
-    const draft = readDraft(storage(), DRAFT_KEY)
-    const line = suggestion(place)
-    writeDraft(storage(), draft.text.trim() ? { ...draft, text: `${draft.text.trimEnd()} ${line}` } : newDraft(line, undefined, draft.pictures), DRAFT_KEY)
+  const suggest = (line = suggestion(place)) => {
+    draftLine(storage(), line)
     go('conversation')
     window.setTimeout(() => document.getElementById('composer-text')?.focus(), 0)  // once the chat has drawn
   }
@@ -59,7 +57,7 @@ export function PlaceCard({ inline, place, city, hoods, enclosed, companion, onC
       <CardHeader place={place} name={name} editable={!editing && (place.id === '~home' || !isHome(place))} onEdit={() => setEditing(true)} onClose={onClose} />
       {editing ? <EditPlace place={place} hoods={hoods} enclosed={enclosed} name={name} onDone={() => setEditing(false)} onRemoved={onRemoved} />
         : <PlaceFacts place={place} />}
-      {!editing && <PlaceDetails place={place} name={name} timezone={companion.version.definition.timezone} goThere={() => void goThere()} suggest={suggest} go={go} visit={visit} />}
+      {!editing && <PlaceDetails place={place} name={name} timezone={companion.version.definition.timezone} goThere={() => void goThere()} suggest={() => suggest()} join={() => suggest(joinLine(place.name, false, place.working ?? false))} go={go} visit={visit} />}
       {error && <p className="field-error" role="alert">{error}</p>}
     </aside>
   )
@@ -83,10 +81,10 @@ function CardHeader({ place, name, editable, onEdit, onClose }: { place: MapPlac
 }
 
 interface Visit { found: string; going: boolean; dropBy: () => void }
-interface DetailsProps { place: MapPlace; name: string; timezone?: string; goThere: () => void; suggest: () => void; go: (view: View) => void; visit: Visit }
+interface DetailsProps { place: MapPlace; name: string; timezone?: string; goThere: () => void; suggest: () => void; join: () => void; go: (view: View) => void; visit: Visit }
 
 /** What happened there with them, who is usually there, and what to do next: nothing for someone else's home. */
-function PlaceDetails({ place, name, timezone, goThere, suggest, go, visit }: DetailsProps) {
+function PlaceDetails({ place, name, timezone, goThere, suggest, join, go, visit }: DetailsProps) {
   return <>
     {place.history.length > 0 && <section>
       <h3>With {name}</h3>
@@ -95,14 +93,14 @@ function PlaceDetails({ place, name, timezone, goThere, suggest, go, visit }: De
       </li>)}</ul>
     </section>}
     {place.regulars.length > 0 && <p className="subtle">Regulars: {place.regulars.join(', ')}</p>}
-    <NextSteps place={place} name={name} goThere={goThere} suggest={suggest} visit={visit} />
+    <NextSteps place={place} name={name} goThere={goThere} suggest={suggest} join={join} visit={visit} />
   </>
 }
 
 /** What to do next: drop by (theirs or their work), an invitation, and going there in the user's own story; for the
  * user's own home, where to change it and going home in their story; for another companion's home, going there in
  * the story; nothing for anyone else's home. */
-function NextSteps({ place, name, goThere, suggest, visit }: Omit<DetailsProps, 'timezone' | 'go'>) {
+function NextSteps({ place, name, goThere, suggest, join, visit }: Omit<DetailsProps, 'timezone' | 'go'>) {
   const home = place.id === '~home'
   if (place.id === '~you') return <YourHome name={name} invite={place.invite ?? false} here={place.pins.includes('scene')} goThere={goThere} suggest={suggest} />
   // Another companion's home is somewhere the story can go (companion/story_homes.py); anyone else's is not.
@@ -110,8 +108,23 @@ function NextSteps({ place, name, goThere, suggest, visit }: Omit<DetailsProps, 
   if (!home && isHome(place)) return null
   return <>
     {place.drop_by && <DropBy place={place} name={name} visit={visit} />}
-    <PlaceAction name={name} home={home ? name : null} here={place.pins.includes('scene')} goThere={goThere} suggest={suggest} quiet={Boolean(place.drop_by)} />
+    <JoinHere place={place} name={name} join={join} />
+    <PlaceAction name={name} home={home ? name : null} here={place.pins.includes('scene')} goThere={goThere} suggest={suggest} quiet={hasFirst(place)} />
   </>
+}
+
+/** Whether another button already leads the card, so the suggestion to go together is a quiet one. */
+const hasFirst = (place: MapPlace) => Boolean(place.drop_by || place.invite)
+
+/** Asking the companion to where the user's story is (companion/life/joining.py), a draft like every invitation here. The
+ * user's own home has its own ("Invite Sett over"). */
+function JoinHere({ place, name, join }: { place: MapPlace; name: string; join: () => void }) {
+  if (!place.invite) return null
+  const first = name.split(' ')[0]
+  return <div className="map-action">
+    <button type="button" className={place.drop_by ? 'button' : 'button primary'} onClick={join}>Invite {first} here</button>
+    <InfoTip id="map-join-tip" label="the invitation" text={joinHint(first, place.working ?? false)} />
+  </div>
 }
 
 /** What the card says about a place or a home: where it is approximate, its description and what is inside. */

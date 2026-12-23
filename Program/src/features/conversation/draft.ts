@@ -37,3 +37,17 @@ export function writeDraft(storage: Pick<Storage, 'setItem' | 'removeItem'> | un
     else storage?.removeItem(key)
   } catch { /* Storage can be unavailable; the composer still holds the text. */ }
 }
+
+/** Puts a line in the companion's composer, after anything already typed there; it is never sent on its own. Open their
+ * chat next, then `focusComposer`. */
+export function draftLine(storage: Storage | undefined, line: string) {
+  const draft = readDraft(storage, DRAFT_KEY)
+  writeDraft(storage, draft.text.trim() ? { ...draft, text: `${draft.text.trimEnd()} ${line}` } : newDraft(line, undefined, draft.pictures), DRAFT_KEY)
+}
+
+/** Asking them to come to where the user is: home, or out where their story is; for after work while they are on a shift.
+ * The app reads it by its own rules (companion/life/joining.py, coming_over.py), so the user can reword it. */
+export function joinLine(place: string, home: boolean, working: boolean): string {
+  const after = working ? " when you're done with work" : ''
+  return home ? `Want to come over to my place${after}?` : `I'm at ${place}. Want to come join me${after}?`
+}

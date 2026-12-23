@@ -22,6 +22,8 @@ export interface MapPlace {
   drop_by?: DropByOffer
   /** The user's own home: whether the companion can be asked over (not when they live there, or are there now). */
   invite?: boolean
+  /** Whether they are at work right now, so the invitation asks for after their shift. */
+  working?: boolean
 }
 export interface MapHood { id: string; name: string; lat: number; lon: number; next: string[] }
 /** Sea, a river or a lake from the city data, for the drawn map: a sea by the side the city faces, a river or lake by points. */
@@ -63,6 +65,12 @@ export function suggestHint(name: string): string {
 /** Under Invite over: the message is a draft, and what their answer does. */
 export function inviteHint(name: string): string {
   return `Puts an invite in your chat. If ${name} is free, they come over now. If not, you can settle on a time, like “after your shift”.`
+}
+
+/** Under Invite here: the same, where the user's story is. */
+export function joinHint(name: string, working: boolean): string {
+  return working ? `Puts an invite in your chat. ${name} is at work, so it asks them to join you after work.`
+    : `Puts an invite in your chat. If ${name} is free, they join you here now.`
 }
 
 /** Whether Drop by is on offer, why not when nothing of theirs can be visited now, and at their work the end of the

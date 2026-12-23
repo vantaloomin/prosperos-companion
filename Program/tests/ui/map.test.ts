@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { byHood, dropByFound, dropByHint, dropByLines, dropByNote, historyLine, mainPin, suggestHint, suggestion, type CityMapData, type MapPlace } from '../../src/features/map/mapText.ts'
+import { joinLine } from '../../src/features/conversation/draft.ts'
+import { joinHint, byHood, dropByFound, dropByHint, dropByLines, dropByNote, historyLine, mainPin, suggestHint, suggestion, type CityMapData, type MapPlace } from '../../src/features/map/mapText.ts'
 import { drawn, inside, labels, pathOf } from '../../src/features/map/drawn.ts'
 
 const place = (id: string, hood: string, pins: MapPlace['pins'] = []): MapPlace => ({
@@ -130,4 +131,11 @@ test("the same city lays out the same whoever's map it is and whoever lives wher
 
 test('the invite button says what happens next', () => {
   assert.equal(suggestHint('Sett'), "This puts an invite to Sett in your chat. If they say yes, it goes on Today. When it's time, you'll be there together. No need to go anywhere.")
+})
+
+test('an invitation to where the story is says where, and asks for after work while they are on shift', () => {
+  assert.equal(joinLine('Lupa', false, false), "I'm at Lupa. Want to come join me?")
+  assert.equal(joinLine('Lupa', false, true), "I'm at Lupa. Want to come join me when you're done with work?")
+  assert.equal(joinLine('Your home', true, true), "Want to come over to my place when you're done with work?")
+  assert.match(joinHint('Sett', true), /at work/)
 })

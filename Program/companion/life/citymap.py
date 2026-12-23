@@ -17,7 +17,7 @@ from datetime import timedelta
 
 from companion.clock import stamp, zone
 from companion.database import decode, many, optional
-from companion.life import circle, coming_over, encounters, home, network
+from companion.life import circle, coming_over, encounters, home, joining, network
 from companion.world import catalog, generators, inside
 
 USUAL_DAYS = 60
@@ -206,6 +206,8 @@ def build(connection, companion: dict, now) -> dict:
             if job and job['id'] == place['id']:
                 view = {**view, 'pins': sorted({*view['pins'], 'work'}), 'drop_by': drop_by.offer(connection, companion, now, 'work')}
             places.append(view)
+    if invite := joining.invite(connection, companion, now):  # Asking them to where the story is.
+        places = [{**pin, 'invite': True, 'working': invite['working']} if pin['id'] == scene else pin for pin in places]
     theirs = home_pin(connection, companion, data, hoods, now)
     if theirs:
         theirs = {**theirs, 'drop_by': drop_by.offer(connection, companion, now, 'home')}

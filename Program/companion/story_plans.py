@@ -22,7 +22,7 @@ from datetime import datetime
 from companion.characters import by_id
 from companion.database import many
 from companion.errors import require
-from companion.life import outings, their_people, together
+from companion.life import joining, outings, their_people, together
 from companion.world import catalog
 
 ACTIVE = True
@@ -40,6 +40,12 @@ PLAN = ('The plan: the user and {name} came here together for {what}, until abou
 # The same at the companion's own home (companion/story_homes.py): the user came over.
 PLAN_HOME = ("The plan: the user has come over to {name}'s home for {what}, until about {until}. They planned it, "
              'and neither is surprised to see the other.')
+# The user was out somewhere and asked them to come (companion/life/joining.py).
+PLAN_JOINED = ('The plan: the user was here first and asked {name} to come; {name} has come to join them, until about '
+               '{until}. They did not meet by chance, and neither is surprised to see the other.')
+CAME_JOINED = ('The user was here first and asked you to come, and you have come to join them. Neither of you is '
+               'surprised to see the other.')
+ARRIVED_JOINED = '{name} joins you.'
 ALONG = ('- {full}, {name}\'s {role}, here with them for the evening. {met} {manner} You voice {first}, as you do '
          'everyone but {name}.')
 MET = {True: 'It is the first time {first} is meeting the user.', False: '{first} has met the user before.'}
@@ -109,6 +115,11 @@ def what(plan: dict, words: dict) -> str:
     return outings.ACTIVITIES[activity][5]
 
 
+def joined(plan: dict) -> bool:
+    """Whether the companion came to where the user already was (companion/life/joining.py)."""
+    return plan['activity'] == joining.ACTIVITY
+
+
 def people(plan: dict) -> list[dict]:
     """Who the plan is with besides the two of them: the companion's people at a meet-up
     (companion/life/their_people.py), or the person a storyline brought (companion/life/shared_storylines.py)."""
@@ -149,7 +160,7 @@ def find(connection, outing_id: str, now: datetime) -> tuple[dict, dict]:
 
 def arrived(item: dict) -> str:
     """The story's line when the companion of a plan is in the scene: "Mira is here with you, for dinner." """
-    return ARRIVED.format(name=item['name'], what=what(item['plan'], SHOWN))
+    return (ARRIVED_JOINED if joined(item['plan']) else ARRIVED).format(name=item['name'], what=what(item['plan'], SHOWN))
 
 
 def view(item: dict) -> dict:
@@ -199,7 +210,7 @@ def narrator_people(connection, present: list[dict]) -> list[str]:
 
 
 def narrator_plan(present: list[dict]) -> list[str]:
-    return [(PLAN_HOME if hosted(item, item.get('place')) else PLAN).format(
+    return [(PLAN_HOME if hosted(item, item.get('place')) else PLAN_JOINED if joined(item['plan']) else PLAN).format(
         name=item['name'], what=what(item['plan'], TOLD), until=item['plan']['until_time'])
         for item in present if item.get('plan')]
 
@@ -213,7 +224,7 @@ def own_lines(connection, item: dict, place: dict, now: datetime) -> list[tuple[
     timezone = companion['version']['timezone']
     lines = [(f"story:{place['id']}", TOGETHER.format(name=item['name'], place=place['name'], what=outings.what(plan),
                                                      until=plan['until_time'])),
-             ('story:came', CAME)]
+             ('story:came', CAME_JOINED if joined(plan) else CAME)]
     if hosted(item, place):
         lines = [(f"story:{place['id']}", TOGETHER_HOME.format(name=item['name'], what=outings.what(plan),
                                                               until=plan['until_time'])), ('story:came', CAME_HOME)]

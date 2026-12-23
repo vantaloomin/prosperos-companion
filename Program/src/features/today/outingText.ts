@@ -51,6 +51,8 @@ const WHAT: Record<string, string> = {
   walk: 'A walk', market: 'A look around', 'dinner-in': 'Dinner', hobby: 'A pastime',
   // Visits (companion/life/together.py).
   'visit-in': 'Time together', 'visit-yours': 'A visit', 'dinner-yours': 'Dinner',
+  // Joining you where you are (companion/life/joining.py).
+  'meet-up': 'Time together',
   // Meeting their people (companion/life/their_people.py).
   'meet-family': 'Family dinner', 'meet-friends': 'Drinks with friends',
   // Engagement and wedding (companion/life/wedding.py).

@@ -45,7 +45,7 @@ from companion.characters import current
 from companion.clock import zone
 from companion.database import identifier, many, one, optional
 from companion.errors import DomainError, require
-from companion.life import agenda, ages, encounters, network, sky, where
+from companion.life import agenda, ages, encounters, joining, network, sky, where
 from companion.memory.budget import counting, token_estimate
 from companion.memory.context import NOTE_CLOSE, NOTE_OPEN
 from companion.providers.chat import INCOMPLETE
@@ -470,6 +470,8 @@ def companions(connection, view: dict) -> list[dict]:
     here = {item['id'] for item in view['companions']}
     return [{'key': f"companion:{item['id']}", 'id': item['id'], 'name': item['name'], 'main': item['main'],
              'here': item['id'] in here, 'doing': item['doing'], 'city': item['city'] and item['city']['name'],
+             # Asking them to where the story is (companion/life/joining.py).
+             'invite': None if item['id'] in here else joining.invite(connection, item['companion'], view['now']),
              # Their plan with the user under way, when the story can go to it (companion/story_plans.py).
              'plan': story_plans.view(item) if item.get('plan') else None,
              'place': item['place'] and {'id': item['place']['id'], 'name': item['place']['name'],
@@ -934,6 +936,9 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
     with database.connect(write=True) as connection:
         user = optional(connection, 'SELECT * FROM story_messages WHERE client_id=?', (client_id,))
         if user is None:
+            # Someone on their way to the user here walks in now (companion/life/joining.py).
+            city_id, place = place_now(connection)
+            joining.arrive(connection, city_id, place['id'], database.clock.now())
             where, view = scene_row(connection), scene(connection, database.clock.now())
             story_cast.sync(connection, add, view['companions'], database.now(), where, view['place']['id'])
             story_again.let_go(connection)  # The story goes on from the reply showing: the other tellings go.

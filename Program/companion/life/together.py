@@ -166,6 +166,18 @@ def invites_over(sentence: str) -> bool:
     before = before_coming(sentence) if COME_OVER.search(sentence) else None
     if before is None or not ASKS.search(sentence) or spoken_of(sentence):
         return False
+    return put_to_them(before)
+
+
+def asks_them(sentence: str, at: int) -> bool:
+    """Whether "come here", found at `at`, is asked of them (companion/life/joining.py), as `invites_over` reads "come
+    over": never talked about ("when you come here"), nor someone else's ("people come here to pray")."""
+    before = CLAUSE_END.split(sentence[:at])[-1]
+    return not SPOKEN_OF.search(before) and put_to_them(before)
+
+
+def put_to_them(before: str) -> bool:
+    """Whether the words that lead up to "come over" put it to the companion."""
     who = list(WHO.finditer(before))
     if who and who[-1]['them']:
         rest = before[who[-1].end():]
@@ -476,6 +488,8 @@ ASKED = {'visit-yours': 'you to come over to their place now', 'dinner-yours': '
          'visit-in': 'to come over to your place now', 'door': 'to be let in: they say they are at your door',
          'call': 'to talk on the phone now',  # On a call (companion/life/calls.py).
          # Long distance (companion/life/long_distance.py) and going out (outings.py) from another city.
+         # Joining the user out in town (companion/life/joining.py).
+         'join': 'you to come and join them at {place}',
          'weekend-to-you': 'you to come and stay with them for a weekend',
          'weekend-host': 'to come and stay with you for a weekend', 'out': 'to meet up and go out together',
          'trip': 'to go away together on a trip'}  # Away together (companion/life/away_together.py).
@@ -529,7 +543,7 @@ def context_lines(connection, companion: dict, now: datetime, fresh_ids: set[str
                 result.append((f"together-ask:{row['id']}", child_line(connection, row['kind'], reason)))
                 continue
             result.append((f"together-ask:{row['id']}",
-                           f"- The user asked {ASKED[row['kind']]}. You can't: {reason_text(reason)}. Say so kindly in "
+                           f"- The user asked {ASKED[row['kind']].format(place=reason.get('place') or 'where they are')}. You can't: {reason_text(reason)}. Say so kindly in "
                            f"your own words, and suggest {'a weekend visit instead' if reason['why'] == 'far' else 'another time'}"
                            ' if you like. You are apart, texting.'))
     timezone = companion['version']['timezone']
