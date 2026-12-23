@@ -146,7 +146,7 @@ brings them there straight away, with nothing to pick (`POST /api/export/compani
 - **The same companion twice** is turned away ("already live in this world").
 
 This is also how a companion survives a fresh world, for example one built from an updated city pack. To keep the
-same world instead, open the updated city file under Settings > Life & cities: when its id matches one of your
+same world instead, open the updated city file under Settings > World > Cities: when its id matches one of your
 cities, it updates that city in place ([making-a-city.md](making-a-city.md)).
 
 ## API

@@ -178,6 +178,7 @@ def test_everyone_who_lives_in_the_city_is_on_the_map_the_user_too(client):
     found = read(client)
     yours = home_on(found, '~you')
     assert yours and yours['name'] == 'Your home' and yours['pins'] == ['yours'] and yours['hood'] == hood['name']
+    assert yours['invite'] is True  # They can be asked over from here.
     known = [place for place in found['places'] if 'known' in place['pins']]
     locals_ = [person for person in client.get('/api/life/circle').json() if person.get('city') == 'Baltimore']
     assert known and len(known) == len({place['name'] for place in known})

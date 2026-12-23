@@ -76,6 +76,18 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.6.5 (2026-12-23)
+
+- **A visit agreed in the chat happens (#739):** `companion/life/coming_over.py` (rules only) books a visit to the
+  user's place from the companion's own words, or from the user's yes to their offer; "after your shift", and "tonight"
+  on a working evening, start when the shift ends. Leaving mid-shift is kept as `left_work` on the visit's place, read by
+  `pacing.block_now` and `day_blocks`. The map's Your home card has "Invite … over", and a tip in a card that scrolls is
+  no longer cut off.
+- **Visits run past midnight (#740):** an `until_time` earlier than its `at_time` is the next day, for visits at either
+  home only (`outings.past_midnight`). No migration.
+- **Tests (#738):** a diet test no longer trips on a favourite in the user's own words.
+- **Docs:** Bring your characters names Settings > World > Cities.
+
 ## v1.6.4 (2026-12-22)
 
 - **No upper age is no limit (#721):** `life_details.fits` read a missing `max_age` as 200, so an ageless person had no

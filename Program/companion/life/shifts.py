@@ -357,7 +357,8 @@ def plans_in_the_way(connection, found: dict, monday: date) -> list[tuple[int, i
         if outing['local_date'] <= last:
             start = (date.fromisoformat(outing['local_date']) - monday).days * 1440 + minutes_of(outing['at_time'] or
                                                                                                   '12:00')
-            end = start + max(minutes_of(outing['until_time'] or '00:00') - (start % 1440), 60)
+            until = minutes_of(outing['until_time'] or '00:00') + (1440 if outings.past_midnight(outing) else 0)
+            end = start + max(until - (start % 1440), 60)
             spans.append((start, end))
     for trip in trips.planned(connection, found['timeline_id'], monday.isoformat()):
         first, final = date.fromisoformat(trip['start_date']), date.fromisoformat(trip['end_date'])
