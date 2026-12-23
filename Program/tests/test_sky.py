@@ -64,7 +64,8 @@ def test_the_chat_the_moments_and_the_scene_read_one_sky(client, mira, provider,
         scene = outings.scene(connection, companion, together.together_now(connection, companion, now), now)
     assert told['sky'] == found['sky'] == 'clear' and found['earth'] and not found['turned']
     assert 'clear skies' in scene and 'rain' not in scene
-    assert client.get('/api/life/where').json()['weather'] == {'sky': 'clear', 'indoors': True, 'evening': False}
+    shown = client.get('/api/life/where').json()['weather']  # Evening or not goes by the hour this runs at.
+    assert (shown['sky'], shown['indoors']) == ('clear', True)
     story = client.get('/api/story').json()['scene']  # The Story in the same city says the same.
     assert 'clear skies' in story['weather'] and story['sky']['sky'] == 'clear'
 
@@ -149,6 +150,16 @@ def test_evening_follows_the_sunset_in_the_city():
     assert sky.evening(new_york, at(6, 21)) and not sky.evening(new_york, at(6, 18))  # Sunset about 8:31 PM.
     assert sky.evening(None, at(12, 18)) and sky.evening({**new_york, 'enclosed': True}, at(12, 18))
     assert not sky.evening({'lat': 80.0, 'lon': 0.0}, at(12, 12))  # No sunset in the polar night: the fixed hours.
+
+
+def test_a_made_up_city_on_the_users_clock_has_its_evening_in_the_evening():
+    """Its map can be on the far side of the world (a sunset at 9:38 in the morning in Paris), and its clock is theirs."""
+    ionia = {'lat': 10.0, 'lon': 140.0}
+    at = lambda hour: datetime(2026, 12, 24, hour, tzinfo=ZoneInfo('Europe/Paris'))  # noqa: E731
+    assert not sky.evening(ionia, at(9)) and sky.evening(ionia, at(18))
+    drafted = {'lat': 0.0, 'lon': 0.0}
+    noon = datetime(2026, 12, 24, 13, tzinfo=ZoneInfo('America/New_York'))
+    assert not sky.evening(drafted, noon) and sky.evening(drafted, noon.replace(hour=18))
 
 
 def test_together_in_the_story_the_chat_has_the_storys_weather(client, mira, monkeypatch):

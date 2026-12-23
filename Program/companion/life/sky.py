@@ -24,6 +24,7 @@ OUTDOOR_KINDS = {'park', 'garden', 'trail', 'beach', 'square', 'docks', 'market'
 ON_FOOT = {'way', 'outside'}  # Where the chat has them between places (companion/life/scene_now.py); a bus has a roof.
 EVENING = range(17, 21)  # Where the sun's times are not known, or it does not set that day.
 DUSK = timedelta(hours=1)  # Else an hour either side of sunset.
+ZONE_SLACK = 3.5  # Hours a city's clock may stray from its own sun (all of China is on one zone; summer time adds one).
 
 
 def worked_out(connection, data: dict | None, day: date) -> dict | None:
@@ -75,12 +76,19 @@ def indoors(place: dict | None, data: dict | None = None) -> bool:
 
 def evening(data: dict | None, local: datetime) -> bool:
     """Whether the light is an evening's in this city: around its sunset, or from 5 to 9 PM where it has none (an
-    enclosed city, or one without coordinates)."""
+    enclosed city, one without coordinates, or one whose map is a world away from the clock it runs on, as when a
+    companion in a made-up city keeps the user's time)."""
     data = data or {}
-    if data.get('enclosed') or 'lat' not in data or 'lon' not in data:
+    if data.get('enclosed') or 'lat' not in data or 'lon' not in data or not own_clock(data['lon'], local):
         return local.hour in EVENING
     sunset = almanac.sun(local.date(), data['lat'], data['lon'])[1]
     return abs(local - sunset) <= DUSK if sunset else local.hour in EVENING
+
+
+def own_clock(lon: float, local: datetime) -> bool:
+    """Whether noon on this clock is somewhere near noon by the sun at this longitude."""
+    apart = (local.utcoffset() or timedelta()).total_seconds() / 3600 - lon / 15
+    return abs((apart + 12) % 24 - 12) <= ZONE_SLACK
 
 
 def seen(conditions: dict | None, inside: bool, local: datetime, data: dict | None) -> dict | None:
