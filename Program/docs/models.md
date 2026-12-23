@@ -34,9 +34,10 @@ same provider at its usual address (an "other" image API: a compatible text prof
 | Codex / ChatGPT | none | the Codex CLI's own login | `codex exec` in an empty read-only folder |
 | Claude Code / Claude plan | none | the Claude Code CLI's own login (your Claude plan) | `claude -p` in an empty folder, every tool off |
 
-**Test connection** lists the service's models (`GET /models`) without generating text, and fills
-the context size and longest reply from what the service reports; unreported limits stay manual,
-and nothing is guessed. Generation settings offer only the controls each adapter supports:
+**Test connection** lists the service's models (`GET /models`) without generating text. A newly
+chosen model starts at a 32K context, or at the limit the service reports when that is smaller; larger
+sizes stay in the list, and testing again keeps the size the profile has. The longest reply never rises
+above a reported limit. Generation settings offer only the controls each adapter supports:
 sampling, reasoning effort, thinking mode and budget, chat-template thinking and the output-limit
 parameter, as in the Study. Reasoning effort lists only the levels the model takes when the app can tell: the
 levels the service reports, or the ones a model named when it turned a level down. Most services (OpenAI among

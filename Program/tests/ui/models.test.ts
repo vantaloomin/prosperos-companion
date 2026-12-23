@@ -7,9 +7,9 @@ import { configFor, recallConfigFor, type ModelsOverview } from '../../src/featu
 const sonnet: DiscoveredModel = { id: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6', context_tokens: 200000, max_output_tokens: 500, limit_source: 'provider', supported_efforts: ['low', 'high'] }
 const mystery: DiscoveredModel = { id: 'mystery', name: 'mystery', context_tokens: null, max_output_tokens: null, limit_source: 'unreported' }
 
-test('a chosen model fills reported limits and never raises the reply above them', () => {
+test('a chosen model starts at 32K and never raises the reply above its reported limit', () => {
   const settings = discoveredSettings(sonnet, configFor('openrouter'))
-  assert.equal(settings.context_tokens, 200000)
+  assert.equal(settings.context_tokens, 32000)
   assert.equal(settings.max_output_tokens, 500)
   assert.deepEqual(settings.reported_capabilities?.supported_efforts, ['low', 'high'])
 })
@@ -24,7 +24,20 @@ test('testing again keeps the effort levels the app learned from the model, unle
 test('a typed ID forgets reported limits unless it matches a listed model', () => {
   const current = { ...configFor('openrouter'), ...discoveredSettings(sonnet, configFor('openrouter')) }
   assert.equal(typedModelSettings('other', current, [sonnet]).reported_capabilities, null)
-  assert.equal(typedModelSettings(sonnet.id, current, [sonnet]).context_tokens, 200000)
+  assert.equal(typedModelSettings(sonnet.id, current, [sonnet]).context_tokens, 32000)
+})
+
+test('a chosen model starts at its own limit when that is smaller than 32K', () => {
+  assert.equal(discoveredSettings({ ...sonnet, context_tokens: 8192 }, configFor('local')).context_tokens, 8192)
+  assert.equal(discoveredSettings(mystery, { ...configFor('local'), model: 'other', context_tokens: 200000 }).context_tokens, 32000)
+})
+
+test('testing again keeps the chosen context size, unless the service now reports less', () => {
+  const again = (context_tokens: number, reported = 200000) => applyDiscovered({ available: true, models: [], model_details: [{ ...sonnet, context_tokens: reported }], generated: false }, { ...configFor('openrouter'), model: sonnet.id, context_tokens }).context_tokens
+  assert.equal(again(128000), 128000)
+  assert.equal(again(16000), 16000)
+  assert.equal(again(200000), 200000)
+  assert.equal(again(128000, 64000), 64000)
 })
 
 test('a test picks the only returned model, and otherwise keeps the choice', () => {
