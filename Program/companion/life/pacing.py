@@ -49,10 +49,17 @@ def block_now(connection, companion, now) -> tuple[dict, str] | None:
                    'AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1',
                    (companion['active_timeline_id'], stamp(now), stamp(now)))
     if row:
-        return decode(row['block']), row['ends_at']
-    version = companion['version']
-    slot, _next = routine.current_and_next(routine.blocks(version['definition'])[0], version['timezone'], now)
-    return (slot.block.view(), stamp(slot.ends_at)) if slot else None
+        found = decode(row['block']), parse(row['ends_at'])
+    else:
+        version = companion['version']
+        slot, _next = routine.current_and_next(routine.blocks(version['definition'])[0], version['timezone'], now)
+        if not slot:
+            return None
+        found = slot.block.view(), slot.ends_at
+    from companion.life import coming_over  # A shift they left to go over to the user's.
+    away = coming_over.spans(connection, companion, now, now + timedelta(seconds=1))
+    block, _since, ends_at = coming_over.split([(found[0], now, found[1])], away)[0]
+    return block, stamp(ends_at)
 
 
 def asleep_since(connection, companion, now):
@@ -74,10 +81,13 @@ def day_blocks(connection, companion, start, end) -> list[tuple[dict, object, ob
                 "subject='companion' AND ends_at>? AND starts_at<? ORDER BY starts_at",
                 (companion['active_timeline_id'], stamp(start), stamp(end)))
     if rows:
-        return [(decode(row['block']), parse(row['starts_at']), parse(row['ends_at'])) for row in rows]
-    version = companion['version']
-    return [(slot.block.view(), slot.starts_at, slot.ends_at) for slot in
-            routine.slots(routine.blocks(version['definition'])[0], version['timezone'], start, end)]
+        blocks = [(decode(row['block']), parse(row['starts_at']), parse(row['ends_at'])) for row in rows]
+    else:
+        version = companion['version']
+        blocks = [(slot.block.view(), slot.starts_at, slot.ends_at) for slot in
+                  routine.slots(routine.blocks(version['definition'])[0], version['timezone'], start, end)]
+    from companion.life import coming_over  # Part of a shift they left to go over to the user's.
+    return coming_over.split(blocks, coming_over.spans(connection, companion, start, end))
 
 
 def busy_kind(block: dict) -> str | None:

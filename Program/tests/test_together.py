@@ -43,11 +43,12 @@ def test_a_visit_talked_about_is_not_asked_for():
                  "I'm so glad you could come over", "next time I come over to your place I'll bring the soup",
                  'My parents come over in the morning and I am tired', 'Lestara will come over tomorrow',
                  'is your mom going to come over?', 'my friends want to come over', "I'm going to come over",
-                 'Mom and dad come over on Sunday'):
+                 'Mom and dad come over on Sunday',
+                 "why can't you come over?", "why don't you come over more often?", "I know you can't come over"):
         assert together.asked(text) is None, text
     for text in ('Come over, I made soup', "I'm bored come over", 'if you want to come over, I made soup',
                  'You should come over', 'my sister wants you to come over', "she's out, wanna come over?",
-                 'sett come over', 'could you come by?', 'get dressed and come over', 'when can you come over?'):
+                 'sett come over', 'could you come by?', "can't you come over?", "why don't you come over", 'get dressed and come over', 'when can you come over?'):
         assert together.asked(text) == 'visit-yours', text
     assert together.asked("If you come over tonight I'll cook") == 'dinner-yours'
 

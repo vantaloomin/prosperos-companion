@@ -31,6 +31,7 @@ test('dropping by says what going unannounced means', () => {
 test('history, suggestions and the list read plainly', () => {
   assert.equal(historyLine({ summary: 'Coffee after work.', at: '2026-10-06T22:00:00Z' }, 'UTC'), 'Coffee after work. · Tue')
   assert.equal(suggestion({ name: 'Blue Moon', kind: 'cafe' }), 'Want to go to Blue Moon this weekend?')
+  assert.equal(suggestion({ id: '~you', name: 'Your home', kind: 'home' }), 'Want to come over to my place?')
   assert.equal(suggestion({ name: 'The Owl', kind: 'bar' }), 'Want to go to The Owl one night this week?')
   assert.deepEqual(byHood([place('z', 'a'), place('y', 'b'), place('x', 'a', ['usual'])]).map(([hood, items]) => [hood, items.map((item) => item.id)]),
     [['Alder', ['x', 'z']], ['Birch', ['y']]])
