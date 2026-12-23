@@ -17,7 +17,7 @@ from datetime import timedelta
 
 from companion.clock import stamp, zone
 from companion.database import decode, many, optional
-from companion.life import circle, encounters, home, network
+from companion.life import circle, coming_over, encounters, home, network
 from companion.world import catalog, generators, inside
 
 USUAL_DAYS = 60
@@ -210,6 +210,8 @@ def build(connection, companion: dict, now) -> dict:
     if theirs:
         theirs = {**theirs, 'drop_by': drop_by.offer(connection, companion, now, 'home')}
     yours = your_pin(connection, data, hoods)
+    if yours:
+        yours = {**yours, 'invite': coming_over.can_visit(connection, companion, now)}
     homes = [pin for pin in (theirs, yours) if pin] + known_pins(connection, companion, data, hoods, now)
     # The story is at a home: the user's own, or a companion's (companion/story_homes.py; theirs is '~home' here).
     at = '~home' if scene == f"~companion:{companion['id']}" else scene

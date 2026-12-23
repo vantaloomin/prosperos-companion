@@ -464,7 +464,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> dict | N
     definition = version['definition']
     local_now = parse(message['created_at']).astimezone(zone(version['timezone']))
     data = city_data(connection, definition)
-    from companion.life import hobbies
+    from companion.life import coming_over, hobbies
+    if firm and coming_over.note(connection, message, companion, timestamp):
+        return None  # "I'm on my way to you", "I'll come over after my shift": a visit to the user's place.
     wanted = proposal(message['text'], local_now.date(), own_plans.holiday_dates(
         connection, definition, local_now.date()), data, firm, hobbies.patterns(connection, companion['active_timeline_id']))
     if not firm and onward.asked(connection, companion, message, wanted, parse(message['created_at'])):

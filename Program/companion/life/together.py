@@ -21,7 +21,7 @@ from datetime import date, datetime, timedelta
 
 from companion.clock import parse, stamp, zone
 from companion.database import encode, identifier, many, optional, settings
-from companion.life import onward, outings, own_plans, pacing, routine, trips, waking, where
+from companion.life import coming_over, onward, outings, own_plans, pacing, routine, trips, waking, where
 
 ACTIVE = True
 # Knocks and suggestions to meet up (first texts); off in most tests (tests/conftest.py).
@@ -66,6 +66,9 @@ COME_TO_YOURS = re.compile(r"\b(?:(?:can|could|may|should) i (?:come|pop|swing|h
 # The user already at the companion's door.
 AT_DOOR = re.compile(r"\b(?:i'?m|i am|im) (?:at|outside|downstairs at|in front of) your (?:door|place|building|"
                      r"apartment|flat|house)|\blet me in\b|\bopen (?:the|your) door\b", re.IGNORECASE)
+# "Can't you come over?" and "why don't you come over" ask, for all their "not"; "why can't you come over?" does not.
+PLEADING = re.compile(r"(?<!why )\b(?:can'?t|couldn'?t|won'?t|wouldn'?t) (?:you|u)\b|"
+                      r"\bwhy don'?t (?:you|u)\b(?!.*\b(?:any ?more|ever|more often|often)\b)", re.IGNORECASE)
 # A question or an ask, not a story: "they came over yesterday" is no invitation.
 ASKS = re.compile(r"\?|\b(?:wanna|want to|do you want|can you|could you|come over|let'?s|you should|feel like|mind if)\b",
                   re.IGNORECASE)
@@ -175,6 +178,7 @@ def asked(text: str) -> str | None:
     """The visit a user message asks for: 'visit-yours' (they come to the user), 'dinner-yours' (the user cooks),
     'visit-in' (the user comes to theirs), 'door' (the user is at their door), else None."""
     text = own_plans.QUOTED.sub(' ', own_plans.ACTIONS.sub(' ', text)).replace('’', "'")
+    text = PLEADING.sub('can you', text)
     for sentence in re.split(r'(?<=[.!?])\s+|\n+', text):
         if own_plans.PAST.search(sentence) or own_plans.NEGATED.search(sentence):
             continue
@@ -203,17 +207,20 @@ def busy_kind(block: dict | None) -> str | None:
     return 'out' if block['kind'] in ('social', 'errand') else None
 
 
-def end_of_visit(definition: dict, local_now: datetime, hours: float) -> str:
+def end_of_visit(definition: dict, local_now: datetime, hours: float, left_work: bool = False) -> str:
     """When a visit starting now ends on its own: after `hours`, or earlier at their next work, class or bedtime, and
-    by SCHOOL_NIGHT when they start early the next morning. Never past midnight."""
+    by SCHOOL_NIGHT when they start early the next morning. Never past midnight. `left_work`: the shift going on when
+    it starts is one they left for it (companion/life/coming_over.py), so it does not end it."""
     schedule = routine.blocks(definition)[0]
     end = local_now + timedelta(hours=hours)
     step = local_now
     while step < end:
         step += timedelta(minutes=15)
-        if outings.busy_at(schedule, step.date(), step.strftime('%H:%M')):
+        busy = outings.busy_at(schedule, step.date(), step.strftime('%H:%M'))
+        if busy and not left_work:
             end = step
             break
+        left_work = left_work and busy
     midnight = datetime.combine(local_now.date(), datetime.max.time(), local_now.tzinfo).replace(second=0,
                                                                                                 microsecond=0)
     end = min(end, midnight)
@@ -248,9 +255,12 @@ def why_not(connection, companion: dict, now: datetime, hours: float = VISIT_HOU
     if together_now(connection, companion, now) or outing_today(connection, companion, local.date(), now):
         return {'why': 'plans'}
     end = end_of_visit(definition, local, hours)
-    if datetime.combine(local.date(), datetime.strptime(end, '%H:%M').time(), local.tzinfo) - local < SHORTEST:
-        return {'why': 'late'}
-    return None
+    return {'why': 'late'} if too_short(local, end) else None
+
+
+def too_short(local: datetime, end: str) -> bool:
+    """Whether a visit from `local` to `end` that day is not worth coming over for."""
+    return datetime.combine(local.date(), datetime.strptime(end, '%H:%M').time(), local.tzinfo) - local < SHORTEST
 
 
 def together_now(connection, companion: dict, now: datetime) -> dict | None:
@@ -334,6 +344,8 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
     if long_distance.note(connection, message, companion, timestamp):
         return True  # A weekend visit across the distance, or anything about visiting while one is under way.
     kind = asked(message['text'])
+    if kind is None and (offer := coming_over.accepted(connection, message)):
+        kind, message = 'visit-yours', {**message, 'text': f"{offer} {message['text']}"}  # Yes to "want me to come over?".
     from companion.life import moving_in
     if kind is not None and moving_in.living(connection, companion):
         return True  # Living together, nobody comes over: the 'where' section says they share a home.
@@ -372,6 +384,9 @@ def settle_ask(connection, companion: dict, message: dict, kind: str, now: datet
     from companion.life import rough_patches
     if kind != 'door' and rough_patches.turned_down(connection, companion, message, kind, now):
         return True  # Things are tense: they would rather not, for now.
+    if activity in AT_YOURS and not far and day in (None, local.date()) and (
+            start := coming_over.after_work_asked(connection, companion, message['text'], now)):
+        return after_work(connection, companion, message, kind, start, now, timestamp)
     if when == 'later' and far and (day or at):
         # "Come over Saturday?" from another city: a weekend visit, when one works.
         return long_distance.request(connection, companion, message, long_distance.HOST if activity == 'visit-in'
@@ -383,6 +398,21 @@ def settle_ask(connection, companion: dict, message: dict, kind: str, now: datet
     if reason:
         return record(connection, companion, message, kind, reason, timestamp)
     visit_now(connection, companion, message['id'], activity, now, timestamp)
+    return True
+
+
+def after_work(connection, companion: dict, message: dict, kind: str, start: datetime, now: datetime,
+               timestamp: str) -> bool:
+    """Asked over for after their shift: from its end, unless that is too close to their bedtime."""
+    local = start.astimezone(zone(companion['version']['timezone']))
+    end = end_of_visit(companion['version']['definition'], local, VISIT_HOURS)
+    reason = {'why': 'away'} if trips.away_on(connection, companion['id'], local.date()) else \
+        {'why': 'plans'} if outing_today(connection, companion, local.date(), now) else \
+        {'why': 'late'} if too_short(local, end) else None
+    if reason:
+        return record(connection, companion, message, kind, reason, timestamp)
+    insert(connection, companion, message['id'], kind, place_for(connection, companion, kind), local.date(),
+           local.strftime('%H:%M'), end, None, timestamp)
     return True
 
 

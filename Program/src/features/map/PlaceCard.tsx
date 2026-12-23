@@ -9,7 +9,7 @@ import { HISTORY_KEY } from '../../companion'
 import { DRAFT_KEY, newDraft, readDraft, writeDraft } from '../conversation/draft'
 import { WHERE_KEY } from '../conversation/whereText'
 import { TOGETHER_KEY } from '../today/outingText'
-import { ADDED_KINDS, dropByFound, dropByHint, dropByLabel, dropByLines, historyLine, isHome, spotList, suggestHint, suggestion, type DropByResult, type MapHood, type MapPlace } from './mapText'
+import { ADDED_KINDS, dropByFound, dropByHint, dropByLabel, dropByLines, historyLine, inviteHint, isHome, spotList, suggestHint, suggestion, type DropByResult, type MapHood, type MapPlace } from './mapText'
 
 interface Props { inline?: boolean; place: MapPlace; city: string; hoods: MapHood[]; enclosed: boolean; companion: Companion; onClose: () => void; go: (view: View) => void
   /** A place added when the user named it was taken off the map: the map closes the card and offers Undo. */
@@ -104,7 +104,7 @@ function PlaceDetails({ place, name, timezone, goThere, suggest, go, visit }: De
  * the story; nothing for anyone else's home. */
 function NextSteps({ place, name, goThere, suggest, visit }: Omit<DetailsProps, 'timezone' | 'go'>) {
   const home = place.id === '~home'
-  if (place.id === '~you') return <YourHome here={place.pins.includes('scene')} goThere={goThere} />
+  if (place.id === '~you') return <YourHome name={name} invite={place.invite ?? false} here={place.pins.includes('scene')} goThere={goThere} suggest={suggest} />
   // Another companion's home is somewhere the story can go (companion/story_homes.py); anyone else's is not.
   if (!home && place.id.startsWith('~companion:')) return place.pins.includes('scene') ? null : <button type="button" className="button" onClick={goThere}>Go there in Story</button>
   if (!home && isHome(place)) return null
@@ -258,8 +258,9 @@ function grow(box: HTMLTextAreaElement) {
   box.style.height = `${box.scrollHeight + 2}px`
 }
 
-/** The user's own home: the app picked it, and it is changed with the rest of where they live in this world. */
-function YourHome({ here, goThere }: { here: boolean; goThere: () => void }) {
+/** The user's own home: asking the companion over (a draft, like every invitation here), and changing it with the rest of
+ * where they live in this world; the app picked it. */
+function YourHome({ name, invite, here, goThere, suggest }: { name: string; invite: boolean; here: boolean; goThere: () => void; suggest: () => void }) {
   const change = (event: MouseEvent) => {
     event.preventDefault()
     window.history.pushState({ focus: 'persona-home' }, '', '#worlds')
@@ -267,8 +268,13 @@ function YourHome({ here, goThere }: { here: boolean; goThere: () => void }) {
   }
   return <>
     <p className="subtle">Where you live in this world. The app picked it; you can change it.</p>
-    <a className="button" href="#worlds" onClick={change}>Change where you live</a>
-    {!here && <button type="button" className="button" onClick={goThere}>Go home in Story</button>}
+    {invite && <div className="map-action">
+      <button type="button" className="button primary" onClick={suggest}>Invite {name.split(' ')[0]} over</button>
+      <InfoTip id="map-invite-tip" label="the invitation" text={inviteHint(name)} />
+    </div>}
+    {/* Beside the invitation's "?" the others leave that column empty, so all of them line up. */}
+    <div className={invite ? 'map-action no-tip' : 'map-action'}><a className="button" href="#worlds" onClick={change}>Change where you live</a></div>
+    {!here && <div className={invite ? 'map-action no-tip' : 'map-action'}><button type="button" className="button" onClick={goThere}>Go home in Story</button></div>}
   </>
 }
 

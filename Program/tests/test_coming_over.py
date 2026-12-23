@@ -1,0 +1,150 @@
+"""The companion coming to the user's place as agreed in the chat (companion/life/coming_over.py): what they say, a yes
+to their offer, and after their shift."""
+from datetime import timedelta
+
+import pytest
+from conftest import send
+from test_another_way import again
+from test_together import mira, notes, says, where
+
+from companion.characters import current
+from companion.life import coming_over, pacing
+
+LATE_SHIFT = [{'key': 'work', 'label': 'Handling the pits', 'kind': 'work', 'start': '15:00', 'end': '22:00',
+               'days': [0, 1, 2, 3, 4]},
+              {'key': 'night', 'label': 'Asleep', 'kind': 'sleep', 'start': '01:30', 'end': '09:30'}]
+
+
+@pytest.fixture
+def nearby(client, monkeypatch, clock):
+    mira(client, monkeypatch, schedule=LATE_SHIFT)
+    clock.advance(timedelta(hours=6))  # Monday 18:00, at the pits until 22:00.
+
+
+def visits(client):
+    return client.get('/api/life/outings').json()['outings']
+
+
+def test_what_says_they_are_coming_over():
+    for text in ("i'm on my way to you", "i'll come over after the last bout", "give me twenty and i'm coming over",
+                 'heading over now', "can't wait. i'll be right over", "i'll be at your door by 11",
+                 "I'm coming over, want anything?", "after that i'm on my way to you"):
+        assert coming_over.coming(text, False), text
+    for text in ('on my way', "omw, don't lock the door", "I'll be there in twenty.", 'coming!', 'no, i am coming.',
+                 'leaving now. keep the couch warm'):
+        assert coming_over.coming(text, True) and not coming_over.coming(text, False), text
+
+
+def test_talk_of_visits_moves_nobody():
+    for text in ('I like coming over', "maybe i'll come over", "when i'm coming over i bring pears",
+                 "i'll be over here, flexing", "i'm on my way home", "one of these days i'll come over",
+                 "if you want i'll come over", "i'm not coming over tonight", 'should i come over?',
+                 "i'm coming over there to fight you", "i'll be there for you", "boring errand but it's on my way.",
+                 "you're lucky i like this shift, or i'd be on my way over to defend my title",
+                 'he said "i\'m on my way to you" and never came'):
+        assert coming_over.coming(text, True) is None, text
+
+
+def test_on_my_way_from_work_moves_them(client, nearby, provider, clock):
+    """Agreed in the chat, and still "in the pits" (Dove, 2026-12-23)."""
+    says(provider, "the boys can close without me. i'm on my way to you.")
+    send(client, "I miss you, can't you come here?", 'client-coming-1')
+    [visit] = visits(client)
+    assert (visit['activity'], visit['at_time'], visit['until_time'], visit['state']) == (
+        'visit-yours', '18:00', '21:00', 'now')
+    assert where(client)['text'] == 'At your place'
+    assert (client.get('/api/chats').json()['chats'][0]['status'].get('away') or {}).get('glyph') != 'briefcase'
+    says(provider)
+    send(client, 'you came!', 'client-coming-2')
+    assert "Right now you are over at the user's place" in notes(provider)
+    assert 'Right now you are: Handling the pits' not in notes(provider)
+    with client.app.state.database.connect() as connection:
+        companion = current(connection)
+        assert pacing.block_now(connection, companion, clock.now())[0].get('with_user')
+        later = pacing.block_now(connection, companion, clock.now() + timedelta(hours=3, minutes=30))
+        assert later[0]['kind'] == 'work' and not later[0].get('with_user')
+
+
+def test_talk_of_coming_over_leaves_them_at_work(client, nearby, provider):
+    says(provider, 'i like it too. your couch beats the office.')
+    send(client, 'I like when you come over', 'client-coming-3')
+    says(provider, "i'm coming over with venison energy and zero shame")
+    send(client, 'how will you eat all those noodles', 'client-coming-4')
+    assert visits(client) == [] and where(client)['state'] == 'apart'
+
+
+def test_asked_over_after_the_shift_is_a_visit_when_it_ends(client, nearby, provider, clock):
+    says(provider, "deal. i'll come over right after.")
+    send(client, "Come over when you're done?", 'client-coming-5')
+    [visit] = visits(client)
+    assert (visit['local_date'], visit['at_time'], visit['until_time'], visit['state']) == (
+        '2026-10-05', '22:00', '23:59', 'planned')
+    assert "You can't" not in notes(provider)
+    clock.advance(timedelta(hours=4, minutes=5))
+    assert where(client)['text'] == 'At your place'
+
+
+def test_tonight_with_a_shift_on_is_after_it_and_not_another_day(client, nearby, provider):
+    says(provider)
+    send(client, 'wanna come over tonight?', 'client-coming-6')
+    [visit] = visits(client)
+    assert (visit['local_date'], visit['at_time']) == ('2026-10-05', '22:00')
+
+
+def test_a_no_for_now_and_their_own_yes_for_later(client, nearby, provider):
+    says(provider, "can't leave the floor yet, but i'll come by after close.")
+    send(client, 'can you come over?', 'client-coming-7')
+    assert "You can't: you are at handling the pits until 22:00" in notes(provider)
+    [visit] = visits(client)
+    assert (visit['at_time'], visit['state']) == ('22:00', 'planned')
+    says(provider, "i'll come over after close, like i said.")
+    send(client, 'good', 'client-coming-8')
+    assert len(visits(client)) == 1
+
+
+def test_a_yes_to_their_offer_books_it(client, nearby, provider):
+    says(provider, 'long night. want me to come over after close?')
+    send(client, 'I am so tired', 'client-coming-9')
+    assert visits(client) == []
+    says(provider, 'good.')
+    send(client, 'Yes please', 'client-coming-10')
+    assert [visit['at_time'] for visit in visits(client)] == ['22:00']
+
+
+def test_a_no_to_their_offer_books_nothing(client, nearby, provider):
+    says(provider, 'want me to come over after close?')
+    send(client, 'I am so tired', 'client-coming-11')
+    says(provider, 'sleep then.')
+    send(client, 'Ok but not tonight, another time', 'client-coming-12')
+    assert visits(client) == []
+
+
+def test_tomorrow_after_close_is_tomorrow(client, nearby, provider):
+    says(provider, "so: tomorrow, after close. i'll be on your street closer to midnight than eleven.")
+    send(client, 'when are you coming over again?', 'client-coming-13')
+    [visit] = visits(client)
+    assert (visit['local_date'], visit['at_time']) == ('2026-10-07', '00:00')  # Midnight, as they said.
+
+
+def test_a_day_named_earlier_in_the_message_counts(client, nearby, provider):
+    says(provider, "light day tomorrow, that's the deal.\n\nan errand, then the pits at three. after that i'm on my "
+                   'way to you')
+    send(client, 'there is cheese here anyway', 'client-coming-14')
+    assert [visit['local_date'] for visit in visits(client)] == ['2026-10-06']
+
+
+def test_in_twenty_minutes_they_are_on_the_way_first(client, nearby, provider, clock):
+    says(provider, 'closing the book. be there in twenty.')
+    send(client, "I'm waiting for you", 'client-coming-15')
+    assert where(client)['state'] == 'apart' and visits(client)[0]['at_time'] == '18:20'
+    clock.advance(timedelta(minutes=21))
+    assert where(client)['text'] == 'At your place'
+
+
+def test_another_reply_takes_the_visit_back(client, nearby, provider):
+    says(provider, "i'm on my way to you.")
+    sent = send(client, 'miss you', 'client-coming-16')
+    assert len(visits(client)) == 1
+    says(provider, 'miss you too. working till ten.')
+    again(client, sent['message']['id'])
+    assert visits(client) == [] and where(client)['state'] == 'apart'
