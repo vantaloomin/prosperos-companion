@@ -3,7 +3,7 @@
 [Back to the README](../../README.md)
 
 The backend is Python 3.12, FastAPI and SQLite; the interface is React 19, TypeScript and Vite.
-Development and CI run on Linux, Windows and macOS, while Windows x64 is the launch target.
+Development and CI run on Linux and Windows, while Windows x64 is the launch target.
 
 The checkout has three folders: `Windows/` and `Mac/` hold only the double-click scripts, and
 `Program/` holds everything else (the `companion` Python package, `src/`, `public/`, `tests/`,
@@ -62,12 +62,11 @@ holds the port checks (`curl` and `lsof`). They behave as their Windows twins, w
 `--no-browser`, `--check-only` and `--destination` in place of the PowerShell switches.
 `install.sh` uses Homebrew where WinGet is used on Windows, and otherwise opens the python.org or
 nodejs.org download page. `create-shortcut.command` writes a small `.app` bundle that opens
-`launch.command` in Terminal. The `macos-install` CI job runs `install.command` without
-setup-python or setup-node on Apple Silicon and Intel runners, then
-`scripts/macos/helpers-test.sh`; the backend tests also run on macOS. On a pull request the
-`macos-install` and `windows-install` jobs run only when the PR touches `Windows/`, `Mac/`, the
-platform scripts, the manifests, `companion/launch.py` or `companion/main.py`; on main they always
-run. No one has run these on a real Mac. User-facing instructions, Gatekeeper and what is missing on
+`launch.command` in Terminal. CI does not run on macOS, because GitHub often had no
+Mac to lend and the jobs failed without running. After changing `Mac/` or `scripts/macos/`, run
+`install.command` and then `scripts/macos/helpers-test.sh` on a Mac if you can. On a pull request the
+`windows-install` job runs only when the PR touches `Windows/`, `scripts/windows/`, the manifests,
+`companion/launch.py` or `companion/main.py`; on main and release branches it always runs. No one has run these on a real Mac. User-facing instructions, Gatekeeper and what is missing on
 a Mac are in
 [Installing on a Mac](macos.md).
 
@@ -134,7 +133,7 @@ Work is planned in releases, and each upcoming release has its own branch made a
   requests into any branch.
 - **A pull request into a release branch runs a lighter CI**, so it goes green sooner: the backend tests on
   Linux only (as three jobs side by side) and without the tests listed in `tests/slow_tests.txt`, and no backend tests at all when it only
-  touches the front end (`src/`, `tests/ui/`, `public/`) or the written docs. Windows, macOS and the slow tests
+  touches the front end (`src/`, `tests/ui/`, `public/`) or the written docs. Windows and the slow tests
   run when it merges, on the push to the release branch, and on every pull request into `main`. Look at that
   run after merging: a failure there belongs to the pull request that was just merged. A pull request that
   changes `ci.yml`, `requirements.lock.txt` or `pyproject.toml` runs everything.
