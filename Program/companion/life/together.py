@@ -207,10 +207,10 @@ def busy_kind(block: dict | None) -> str | None:
     return 'out' if block['kind'] in ('social', 'errand') else None
 
 
-def end_of_visit(definition: dict, local_now: datetime, hours: float, left_work: bool = False) -> str:
+def visit_end(definition: dict, local_now: datetime, hours: float, left_work: bool = False) -> datetime:
     """When a visit starting now ends on its own: after `hours`, or earlier at their next work, class or bedtime, and
-    by SCHOOL_NIGHT when they start early the next morning. Never past midnight. `left_work`: the shift going on when
-    it starts is one they left for it (companion/life/coming_over.py), so it does not end it."""
+    by SCHOOL_NIGHT when they start early the next morning. It may run past midnight. `left_work`: the shift going on
+    when it starts is one they left for it (companion/life/coming_over.py), so it does not end it."""
     schedule = routine.blocks(definition)[0]
     end = local_now + timedelta(hours=hours)
     step = local_now
@@ -221,16 +221,18 @@ def end_of_visit(definition: dict, local_now: datetime, hours: float, left_work:
             end = step
             break
         left_work = left_work and busy
-    midnight = datetime.combine(local_now.date(), datetime.max.time(), local_now.tzinfo).replace(second=0,
-                                                                                                microsecond=0)
-    end = min(end, midnight)
     tomorrow = local_now.date() + timedelta(days=1)
     early = any(block.on(tomorrow) and block.view()['kind'] in ('work', 'study')
                 and '04:00' <= block.view()['start'] < EARLY_START for block in schedule)
     if early:
         end = min(end, datetime.combine(local_now.date(), datetime.strptime(SCHOOL_NIGHT, '%H:%M').time(),
                                         local_now.tzinfo))
-    return end.strftime('%H:%M')
+    return end
+
+
+def end_of_visit(definition: dict, local_now: datetime, hours: float, left_work: bool = False) -> str:
+    """`visit_end` as the clock time an outing keeps (outings.window reads one past midnight as the next day)."""
+    return outings.hhmm(visit_end(definition, local_now, hours, left_work))
 
 
 def why_not(connection, companion: dict, now: datetime, hours: float = VISIT_HOURS) -> dict | None:
@@ -254,13 +256,13 @@ def why_not(connection, companion: dict, now: datetime, hours: float = VISIT_HOU
         return {'why': kind, 'label': (block.get('label') or block['kind']).lower(), 'until': until}
     if together_now(connection, companion, now) or outing_today(connection, companion, local.date(), now):
         return {'why': 'plans'}
-    end = end_of_visit(definition, local, hours)
+    end = visit_end(definition, local, hours)
     return {'why': 'late'} if too_short(local, end) else None
 
 
-def too_short(local: datetime, end: str) -> bool:
-    """Whether a visit from `local` to `end` that day is not worth coming over for."""
-    return datetime.combine(local.date(), datetime.strptime(end, '%H:%M').time(), local.tzinfo) - local < SHORTEST
+def too_short(local: datetime, end: datetime) -> bool:
+    """Whether a visit from `local` to `end` is not worth coming over for."""
+    return end - local < SHORTEST
 
 
 def together_now(connection, companion: dict, now: datetime) -> dict | None:
@@ -327,7 +329,17 @@ def visit_later(connection, companion: dict, message: dict, activity: str, day: 
         return None
     on, start = found
     return insert(connection, companion, message['id'], activity, place_for(connection, companion, activity), on,
-                  start, outings.until(start, activity), day, timestamp)
+                  start, planned_until(companion, on, start, activity), day, timestamp)
+
+
+def planned_until(companion: dict, day: date, at: str, activity: str) -> str:
+    """When a visit planned for a day ends: a late one runs past midnight, up to their bedtime."""
+    until = outings.until(at, activity)
+    if until != outings.LAST_MINUTE:
+        return until
+    start = datetime.combine(day, datetime.strptime(at, '%H:%M').time(), zone(companion['version']['timezone']))
+    end = visit_end(companion['version']['definition'], start, outings.ACTIVITIES[activity][3])
+    return outings.hhmm(end) if end.date() > day else until
 
 
 def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
@@ -405,14 +417,14 @@ def after_work(connection, companion: dict, message: dict, kind: str, start: dat
                timestamp: str) -> bool:
     """Asked over for after their shift: from its end, unless that is too close to their bedtime."""
     local = start.astimezone(zone(companion['version']['timezone']))
-    end = end_of_visit(companion['version']['definition'], local, VISIT_HOURS)
+    end = visit_end(companion['version']['definition'], local, VISIT_HOURS)
     reason = {'why': 'away'} if trips.away_on(connection, companion['id'], local.date()) else \
         {'why': 'plans'} if outing_today(connection, companion, local.date(), now) else \
         {'why': 'late'} if too_short(local, end) else None
     if reason:
         return record(connection, companion, message, kind, reason, timestamp)
     insert(connection, companion, message['id'], kind, place_for(connection, companion, kind), local.date(),
-           local.strftime('%H:%M'), end, None, timestamp)
+           local.strftime('%H:%M'), outings.hhmm(end), None, timestamp)
     return True
 
 
