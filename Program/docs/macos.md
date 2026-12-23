@@ -6,8 +6,8 @@ There is no Mac app or disk image yet. On a Mac you run Prospero Companion from 
 project with the `.command` files in its `Mac` folder, which you double-click in Finder. They work on
 Apple Silicon and Intel Macs running macOS 11 or later.
 
-**Nobody on the project has tested these on a real Mac.** The only check is CI, which runs every
-script on GitHub's macOS machines (Apple Silicon and Intel) on each change. Please report anything
+**Nobody on the project has tested these on a real Mac.** The automatic
+tests run on Windows and Linux only, so changes are not checked on macOS either. Please report anything
 that behaves differently on your Mac.
 
 ## Getting it running
@@ -84,7 +84,7 @@ by Homebrew), macOS may ask once whether `python` may use that keychain item; ch
 
 | Feature | On a Mac |
 | --- | --- |
-| Chat, life simulation, memories, feed, cities, backups | Same as on Windows. Covered by the full test suite on macOS in CI. |
+| Chat, life simulation, memories, feed, cities, backups | Same as on Windows. The automatic tests no longer run on macOS. |
 | Packaged app, installer, automatic restore of a failed upgrade | Windows only for now. A signed and notarized Mac app needs an Apple Developer account and is not planned yet. |
 | Character LoRA maker (training) | **Not available.** Training is set up for an NVIDIA GPU (CUDA), which Macs do not have; the app says so when you configure it. Train on a Windows or Linux PC and add the finished adapter. |
 | Pictures with ComfyUI and Krea 2 | The app only talks to a ComfyUI address, so a ComfyUI on another computer works. ComfyUI does run on Apple Silicon, but whether Krea 2 (16 to 24 GB) runs well there is untested. |
