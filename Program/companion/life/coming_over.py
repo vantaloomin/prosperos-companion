@@ -289,15 +289,11 @@ def book(connection, companion: dict, message: dict, start: datetime, timestamp:
     """A visit to the user's place from `start`. A shift still going then is one they left for it."""
     from companion.life import together
     local = start.astimezone(zone(companion['version']['timezone'])).replace(second=0, microsecond=0)
-    midnight = (local + timedelta(days=1)).replace(hour=0, minute=0)
-    if midnight - local < together.SHORTEST:
-        local = midnight  # A visit ends with its day: minutes before midnight, they get there just after it.
     left = at_work(connection, companion, local)
-    until = together.end_of_visit(companion['version']['definition'], local, together.VISIT_HOURS, left)
-    least = min(local + LEAST, local.replace(hour=23, minute=59)).strftime('%H:%M')
+    end = max(together.visit_end(companion['version']['definition'], local, together.VISIT_HOURS, left), local + LEAST)
     place = {**together.your_place(connection), **({'left_work': True} if left else {})}
     return together.insert(connection, companion, message['id'], 'visit-yours', place, local.date(),
-                           local.strftime('%H:%M'), max(until, least), None, timestamp)
+                           local.strftime('%H:%M'), end.strftime('%H:%M'), None, timestamp)
 
 
 def can_visit(connection, companion: dict, now: datetime) -> bool:

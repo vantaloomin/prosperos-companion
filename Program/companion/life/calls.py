@@ -212,11 +212,10 @@ def why_not(connection, companion: dict, now: datetime) -> dict | None:
 
 
 def until_at(companion: dict, now: datetime, hours: float) -> datetime:
-    """When a call picked up now ends on its own (together.end_of_visit: their next work, class or bedtime)."""
+    """When a call picked up now ends on its own (together.visit_end: their next work, class or bedtime), by midnight."""
     local = now.astimezone(zone(companion['version']['timezone']))
-    end = together.end_of_visit(companion['version']['definition'], local, hours)
-    found = datetime.combine(local.date(), datetime.strptime(end, '%H:%M').time(), local.tzinfo)
-    return max(found, local)
+    end = together.visit_end(companion['version']['definition'], local, hours)
+    return max(min(end, local.replace(hour=23, minute=59, second=0, microsecond=0)), local)
 
 
 def length(call_id: str) -> float:

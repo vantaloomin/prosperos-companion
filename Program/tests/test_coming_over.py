@@ -1,6 +1,6 @@
 """The companion coming to the user's place as agreed in the chat (companion/life/coming_over.py): what they say, a yes
 to their offer, and after their shift."""
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from conftest import send
@@ -8,7 +8,7 @@ from test_another_way import again
 from test_together import mira, notes, says, where
 
 from companion.characters import current
-from companion.life import coming_over, pacing
+from companion.life import calls, coming_over, outings, pacing, together
 
 LATE_SHIFT = [{'key': 'work', 'label': 'Handling the pits', 'kind': 'work', 'start': '15:00', 'end': '22:00',
                'days': [0, 1, 2, 3, 4]},
@@ -78,7 +78,7 @@ def test_asked_over_after_the_shift_is_a_visit_when_it_ends(client, nearby, prov
     send(client, "Come over when you're done?", 'client-coming-5')
     [visit] = visits(client)
     assert (visit['local_date'], visit['at_time'], visit['until_time'], visit['state']) == (
-        '2026-10-05', '22:00', '23:59', 'planned')
+        '2026-10-05', '22:00', '01:00', 'planned')
     assert "You can't" not in notes(provider)
     clock.advance(timedelta(hours=4, minutes=5))
     assert where(client)['text'] == 'At your place'
@@ -148,3 +148,59 @@ def test_another_reply_takes_the_visit_back(client, nearby, provider):
     says(provider, 'miss you too. working till ten.')
     again(client, sent['message']['id'])
     assert visits(client) == [] and where(client)['state'] == 'apart'
+
+
+def test_a_late_visit_runs_past_midnight_to_bedtime(client, nearby, provider, clock):
+    """Off at 23:00 used to leave them one hour together (Vanta, 2026-12-23)."""
+    clock.advance(timedelta(hours=5))  # Monday 23:00, off since 22:00.
+    says(provider, 'on my way.')
+    send(client, 'come over?', 'client-coming-20')
+    [visit] = visits(client)
+    assert (visit['local_date'], visit['at_time'], visit['until_time'], visit['state']) == (
+        '2026-10-05', '23:00', '01:30', 'now')
+    clock.advance(timedelta(hours=1, minutes=30))  # Tuesday 00:30.
+    assert where(client)['text'] == 'At your place'
+    says(provider)
+    send(client, 'still here?', 'client-coming-21')
+    assert "at the user's place" in notes(provider) and 'until about 01:30' in notes(provider)
+    clock.advance(timedelta(hours=1, minutes=1))
+    assert where(client)['state'] == 'apart' and visits(client)[0]['state'] == 'done'
+
+
+def test_staying_longer_goes_past_midnight_until_bedtime(client, nearby, clock, provider):
+    clock.advance(timedelta(hours=4))  # 22:00, until 01:00.
+    says(provider)
+    send(client, 'come over?', 'client-coming-22')
+    [visit] = visits(client)
+    assert visit['until_time'] == '01:00' and not visit['longer_ok']  # Bed at 01:30.
+    with client.app.state.database.connect(write=True) as connection:
+        connection.execute("UPDATE outings SET until_time='23:30' WHERE id=?", (visit['id'],))
+    assert visits(client)[0]['longer_ok']
+    client.post(f"/api/life/outings/{visit['id']}/longer").raise_for_status()
+    [visit] = visits(client)
+    assert (visit['until_time'], visit['state'], visit['longer_ok']) == ('00:30', 'now', True)
+    client.post(f"/api/life/outings/{visit['id']}/longer").raise_for_status()
+    [visit] = visits(client)
+    assert (visit['until_time'], visit['longer_ok']) == ('01:30', False)  # Bedtime.
+    clock.advance(timedelta(hours=2, minutes=10))  # 00:10
+    assert where(client)['text'] == 'At your place'
+
+
+def test_only_visits_at_home_pass_midnight():
+    late = {'local_date': '2026-10-05', 'at_time': '23:00', 'until_time': '01:30', 'ended_at': None}
+    start, end = outings.window({**late, 'activity': 'visit-yours'}, 'UTC')
+    assert end - start == timedelta(hours=2, minutes=30)
+    assert outings.longer_end({**late, 'activity': 'drinks', 'until_time': '23:30'}) is None
+
+
+def test_a_visit_planned_late_ends_at_bedtime(client, nearby):
+    with client.app.state.database.connect() as connection:
+        companion = current(connection)
+    assert together.planned_until(companion, date(2026, 10, 10), '19:00', 'visit-yours') == '22:00'
+    assert together.planned_until(companion, date(2026, 10, 10), '23:15', 'visit-yours') == '01:30'
+
+
+def test_a_call_still_ends_by_midnight(client, nearby, clock):
+    clock.advance(timedelta(hours=5, minutes=30))  # 23:30.
+    with client.app.state.database.connect() as connection:
+        assert calls.until_at(current(connection), clock.now(), 1.0).strftime('%H:%M') == '23:59'
