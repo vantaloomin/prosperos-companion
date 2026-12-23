@@ -52,7 +52,7 @@ export const providers: Record<Provider, { name: string; url: string; descriptio
   claude_code: { name: 'Claude Code / Claude plan', url: '', description: 'Your installed Claude Code and the Claude plan it is signed in to. Sign in by running claude once in a terminal.' },
 }
 export const providerOrder = Object.keys(providers) as Provider[]
-export const initialConfig: ProfileConfig = { provider: 'local', model: '', base_url: providers.local.url, max_output_tokens: 800, context_tokens: 16000, timeout_seconds: 180 }
+export const initialConfig: ProfileConfig = { provider: 'local', model: '', base_url: providers.local.url, max_output_tokens: 800, context_tokens: 32000, timeout_seconds: 180 }
 export const configFor = (provider: Provider): ProfileConfig => ({ ...initialConfig, provider, base_url: providers[provider].url })
 export const recallConfigFor = (provider: Provider): ProfileConfig => ({ ...configFor(provider), purpose: 'recall', embedding_model: '' })
 export const isRecall = (config: ProfileConfig) => config.purpose === 'recall'

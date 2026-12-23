@@ -4,16 +4,19 @@ import { cliProviders, embeddingProviders, initialConfig, providers, type ModelP
 export interface DiscoveredModel { id: string; name: string; context_tokens: number | null; max_output_tokens: number | null; limit_source: 'provider' | 'unreported'; supported_parameters?: string[]; supported_efforts?: string[] }
 export interface Discovery { available: boolean; models: string[]; model_details?: DiscoveredModel[]; generated: false; note?: string; location?: string }
 
-/** Reported limits fill the profile; the longest reply never rises above what the model reports. Effort levels the
+/** A newly chosen model starts at the usual context size and the same model keeps the size it has, never above the
+ * limit the service reports: a model's full limit costs more and reserves memory on local servers. The longest reply never rises above what the model reports. Effort levels the
  * service does not list stay as the app learned them from the model (companion/providers/efforts.py). */
 export function discoveredSettings(model: DiscoveredModel, current: ProfileConfig): Partial<ProfileConfig> {
   return {
     model: model.id,
     reported_capabilities: { model_id: model.id, context_tokens: model.context_tokens, max_output_tokens: model.max_output_tokens, supported_parameters: model.supported_parameters ?? null, supported_efforts: model.supported_efforts ?? learnedEfforts(model.id, current) },
-    context_tokens: model.context_tokens ? Math.max(1024, Math.min(model.context_tokens, 2000000)) : (model.id === current.model ? current.context_tokens : initialConfig.context_tokens),
+    context_tokens: model.context_tokens ? Math.max(1024, Math.min(model.context_tokens, contextStart(model.id, current))) : contextStart(model.id, current),
     max_output_tokens: model.max_output_tokens ? Math.max(64, Math.min(current.max_output_tokens, model.max_output_tokens)) : current.max_output_tokens,
   }
 }
+
+const contextStart = (id: string, current: ProfileConfig) => id === current.model ? current.context_tokens : initialConfig.context_tokens
 
 function learnedEfforts(id: string, current: ProfileConfig): string[] | null {
   const reported = current.reported_capabilities
@@ -24,7 +27,7 @@ function learnedEfforts(id: string, current: ProfileConfig): string[] | null {
 export function typedModelSettings(id: string, current: ProfileConfig, models: DiscoveredModel[] = []): Partial<ProfileConfig> {
   const known = models.find(model => model.id === id)
   return known ? discoveredSettings(known, current) : {
-    model: id, context_tokens: id === current.model ? current.context_tokens : initialConfig.context_tokens,
+    model: id, context_tokens: contextStart(id, current),
     ...(id === current.model ? {} : { reported_capabilities: null }),
   }
 }
