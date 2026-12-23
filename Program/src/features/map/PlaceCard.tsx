@@ -270,7 +270,7 @@ function YourHome({ name, invite, here, goThere, suggest }: { name: string; invi
     <p className="subtle">Where you live in this world. The app picked it; you can change it.</p>
     {invite && <div className="map-action">
       <button type="button" className="button primary" onClick={suggest}>Invite {name.split(' ')[0]} over</button>
-      <InfoTip id="map-invite-tip" label="the invitation" text={inviteHint(name)} />
+      <InfoTip id="map-invite-tip" label="the invitation" text={inviteHint(name.split(' ')[0])} />
     </div>}
     {/* Beside the invitation's "?" the others leave that column empty, so all of them line up. */}
     <div className={invite ? 'map-action no-tip' : 'map-action'}><a className="button" href="#worlds" onClick={change}>Change where you live</a></div>

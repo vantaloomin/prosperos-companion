@@ -62,7 +62,7 @@ export function suggestHint(name: string): string {
 
 /** Under Invite over: the message is a draft, and what their answer does. */
 export function inviteHint(name: string): string {
-  return `This puts an invite to ${name} in your chat. If they're free, they come over now. If they're busy, you can agree on later, like "after your shift".`
+  return `Puts an invite in your chat. If ${name} is free, they come over now. If not, you can settle on a time, like “after your shift”.`
 }
 
 /** Whether Drop by is on offer, why not when nothing of theirs can be visited now, and at their work the end of the
