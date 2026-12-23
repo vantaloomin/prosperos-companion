@@ -89,6 +89,9 @@
 - **Best-fitting lore first (#732):** with more than eight entries mentioned, `lore.fit` ranks them against the last
   four messages with memory search's word scoring, and packing drops in the same order. With eight or fewer the prompt
   is unchanged.
+- **Context size starts at 32K (#745):** choosing a model sets 32K or the model's own limit if smaller, not the full
+  maximum (16K before for models that report no limit). Testing again keeps the chosen size; saved profiles are
+  unchanged.
 
 ## v1.6.5 (2026-12-23)
 
