@@ -56,7 +56,7 @@ const Watch = lazy(() => import('./features/watch/Watch').then((m) => ({ default
 
 // Views outside the side rail: the phone's Chats list, worlds, the map and Who knows who opened from Today, and
 // another companion made from the Character page.
-const OTHER_VIEWS = new Set(['chats', 'secrets', 'worlds', 'people', 'map', 'watch', 'another'])
+const OTHER_VIEWS = new Set(['chats', 'secrets', 'secrets/today', 'worlds', 'people', 'map', 'watch', 'another'])
 const LINKED = ['settings/', 'match/', 'chat/', 'group/', 'map/']
 
 function viewFromHash(): View {
@@ -165,14 +165,17 @@ function CurrentView({ view, companion, go, openTab }: CurrentViewProps) {
   return profileTab(shown) ? <Profile companion={companion} view={shown} go={go}>{page}</Profile> : page
 }
 
+const WORKSPACE = new Set(['chats', 'worlds', 'watch', 'settings', 'story', 'dating', 'secrets', 'secrets/today'])
+
 function inWorkspace(view: View) {
-  return view === 'chats' || view === 'worlds' || view === 'watch' || view === 'settings' || view.startsWith('settings/') || view === 'story' || view === 'dating' || view.startsWith('match/')
-    || view === 'secrets' || view.startsWith('group/')
+  return WORKSPACE.has(view) || ['settings/', 'match/', 'group/'].some((prefix) => view.startsWith(prefix))
 }
 
 function WorkspaceView({ view, companion, go, openTab }: CurrentViewProps) {
+  // Back to where the user came from, or, opened from a link, to the page it belongs under.
+  const back = (home: View) => () => { if (window.history.length > 1) window.history.back(); else go(home) }
   const page = { story: <Story go={go} />, chats: <ChatsHome go={go} />, worlds: <Worlds />, watch: <Watch go={go} />, dating: <Dating go={go} />,
-    secrets: <SecretsPage /> }[view as string]
+    secrets: <SecretsPage onBack={back('chats')} />, 'secrets/today': <SecretsPage onBack={back('today')} /> }[view as string]
   if (page) return page
   if (view.startsWith('group/')) return <GroupChat key={view} id={decodeURIComponent(view.slice(6))} go={go} />
   if (view.startsWith('match/')) return <SwitchTo townKey={decodeURIComponent(view.slice(6))} go={go} />

@@ -38,7 +38,7 @@ export function mainPin(place: Pick<MapPlace, 'pins'>): Pin | 'place' {
 
 export const PIN_LABELS: Record<Pin | 'place', string> = {
   scene: 'Where your story is now', home: 'Their home', yours: 'Your home', known: 'Homes of people they know', work: 'Their work',
-  usual: 'Their usual places', recent: 'Places from Feed and Today', place: 'Everywhere else',
+  usual: 'Their usual places', recent: 'Places from Posts and Today', place: 'Everywhere else',
 }
 
 /** "Coffee after work · Tue" */
@@ -125,6 +125,18 @@ export function isHome(place: Pick<MapPlace, 'id'>): boolean {
 /** "the hearth, the bedroom" from what the user typed, for a home's rooms or a place's spots. */
 export function spotList(text: string): string[] {
   return [...new Set(text.split(/[,;\n]/).map((part) => part.trim()).filter(Boolean))].slice(0, 8)
+}
+
+/** "park", or nothing where the name already says it ("Middle Branch Park"). */
+export function kindWord(place: Pick<MapPlace, 'name' | 'kind'>): string {
+  return place.name.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(place.kind.toLowerCase()) ? '' : place.kind
+}
+
+/** What the List says after a place's name: "cafe · Their usual places"; for someone else's home, who they are ("Sett's
+ * friend"). */
+export function listTag(place: MapPlace): string {
+  if (place.relation) return place.relation
+  return [isHome(place) ? '' : kindWord(place), place.pins.length ? PIN_LABELS[mainPin(place)] : ''].filter(Boolean).join(' · ')
 }
 
 /** Places by neighbourhood, for the List view; marked places first in each. */

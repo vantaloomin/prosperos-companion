@@ -623,7 +623,8 @@ a.button { color: inherit; text-decoration: none; }
 /* Today (v1.3 design): a header with the tools, then the Now card: what they're doing, their day as a strip. */
 .today-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 760px; margin-bottom: 16px; }
 .today-head h1 { margin: 0; margin-right: auto; }
-.today-tools { display: flex; gap: 4px; }
+.today-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+@media (max-width: 720px) { .today-tools { width: 100%; } .today-tools .text-button { min-height: 44px; padding-left: 0; } }
 .now-card { max-width: 760px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 8px; }
 .now-card > p { margin: 0; }
 .now-card .feeling-lines > span { display: block; }
@@ -753,10 +754,10 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .post-event + .post-event { padding-top: 10px; border-top: 1px solid var(--border); }
 .post-event > .post-image { margin-top: 8px; }
 .post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.reactions { display: inline-flex; gap: 2px; }
+.react-menu .menu-pop { min-width: 0; grid-auto-flow: column; gap: 4px; }
 .reaction { width: 36px; height: 36px; border-radius: 8px; font-size: 1.05rem; filter: grayscale(.7); opacity: .75; }
 .reaction:hover { background: var(--raised); filter: none; opacity: 1; }
-.reaction[aria-pressed='true'] { background: var(--accent-tint); filter: none; opacity: 1; outline: 1px solid var(--accent); }
+.reaction[aria-checked='true'] { background: var(--accent-tint); filter: none; opacity: 1; outline: 1px solid var(--accent); }
 .discuss-form { display: flex; flex-direction: column; gap: 8px; }
 .discuss-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 /* The user's own post, at the top of the feed. */
@@ -838,6 +839,18 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 /* People in the companion's life */
 .person-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .person-card { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+/* Today's people: one line each, the card folded under it. */
+.person-rows { list-style: none; margin: 4px 0 0; padding: 0; }
+.person-rows > li:first-child .fold-summary { border-radius: 11px 11px 0 0; }
+.person-rows > li:last-child .fold-row:not(.open) .fold-summary { border-radius: 0 0 11px 11px; }
+.person-rows > li:only-child .fold-row:not(.open) .fold-summary { border-radius: 11px; }
+.person-rows .person-card { border: 0; border-radius: 0; background: none; }
+.person-role { color: var(--muted); }
+@media (min-width: 721px) {
+  .person-rows .fold-text { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .person-rows .fold-text > :first-child { flex: none; max-width: 60%; }
+  .person-rows .row-sub { min-width: 0; text-align: right; }
+}
 .person-card.removed { opacity: .75; }
 .person-card.late { background: var(--canvas); border-style: dashed; }
 .person-card h3 { font-size: 1.05rem; margin: 0; color: var(--text); }
@@ -3303,7 +3316,7 @@ p.breakup-line { align-items: center; }
   .conversation-title :is(h1, p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 .secrets-title { display: flex; align-items: center; gap: 4px; }
-.secrets-title :is(h1, h2) { margin: 0; }
+.secrets-title h1 { margin: 0; }
 /* v1.3 chat header and composer (ConversationHeader.tsx, ChatMenu.tsx, Composer.tsx). */
 .conversation-meta { color: var(--muted); }
 .conversation-status { display: flex; min-width: 0; font-size: 0.8125rem; color: var(--muted); }
