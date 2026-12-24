@@ -41,22 +41,24 @@ function Check({ checked, disabled, onChange, label, hint }: { checked: boolean;
 
 function CharacterPart({ found, picks, change }: PartProps<CharacterFile>) {
   if (!found.character) return null
+  const known = picks.main && identities(found).length > 1
   const { name, hint, about } = characterLines(found, found.character, picks)
   return (
     <li>
-      <Check checked={picks.main} onChange={(main) => change({ main, loreFor: '' })} label={name} hint={hint} />
+      <Check checked={picks.main} onChange={(main) => change({ main, loreFor: '' })} label={name} hint={known ? undefined : hint} />
+      {known && <Who found={found} picks={picks} change={change} />}
+      {known && <p className="import-hint subtle">{hint}</p>}
       {about && <p className="import-about subtle">{about}</p>}
-      {picks.main && <Who found={found} picks={picks} change={change} />}
       {found.picture && <PicturePart picture={found.picture} picks={picks} change={change} />}
     </li>
   )
 }
 
-/** Who the character is, when the user already knows someone by that name; the likeliest is picked. */
+/** Who the character is, when the user already knows someone by that name; the likeliest is picked. It sits right
+ * under the name, since the choice decides what the line below it says (Iris). */
 function Who({ found, picks, change }: PartProps<CharacterFile>) {
   const id = useId()
   const options = identities(found)
-  if (options.length < 2) return null
   return (
     <div className="import-nested">
       <div className="field import-owner">

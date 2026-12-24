@@ -1,5 +1,6 @@
 /** Words for Bring your characters and the lore it brings (companion/imports/characters.py, companion/lore.py). */
 
+import { givenName } from './castText.ts'
 import type { Member } from './importPicksText'
 
 /** `owner` names the companion whose lore it became, when it is not the world's. */
@@ -80,19 +81,21 @@ function pictureLine(result: Brought): string[] {
   return result.picture_note ? [result.picture_note] : []
 }
 
-function updatedText(result: Brought, name: string): string {
-  return [`${name} is now as the card describes them. Your chats and memories are as they were.`,
-    ...(result.book ? [theirBook(result.book, name)] : []), ...pictureLine(result)].join(' ')
+/** A card for someone the user already knew: what happened to them (`said`), then what came with it. */
+function knownText(result: Brought, name: string, said: string): string {
+  const { book } = result
+  const lore = !book ? [] : book.world || book.owner !== name ? [theirBook(book, name)] : [`${bookLine(book)} came too.`]
+  return [said, ...lore, ...pictureLine(result)].join(' ')
 }
 
 /** What an import made, in one or two sentences. */
 export function broughtText(result: Brought): string {
-  if (result.updated) return updatedText(result, result.updated.name)
+  if (result.updated) return knownText(result, result.updated.name, `${givenName(result.updated.name)} now matches the card. Your chats and memories stay.`)
   if (!result.companion) return result.book ? bookOnly(result.book) : 'Nothing was imported.'
   const name = result.companion.version.name
+  if (result.met) return knownText(result, name, `${result.met.name} is now one of your companions.`)
   const life = result.companion.version.definition.identity.trim()
-  const parts = [result.met ? `${name} is now one of your companions, as the card describes them.`
-    : `${name} is here (from a ${result.format}).${life ? ` ${life}` : ''}`]
+  const parts = [`${name} is here (from a ${result.format}).${life ? ` ${life}` : ''}`]
   if (result.book) parts.push(theirBook(result.book, name))
   parts.push(...pictureLine(result))
   if (result.stepped_back) parts.push(`${result.stepped_back} is still here, with everything you two shared.`)

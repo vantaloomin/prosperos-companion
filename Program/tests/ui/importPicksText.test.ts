@@ -63,12 +63,12 @@ test('a card for someone already met is them unless the user says otherwise', ()
   const picks = startingPicks(met)
   assert.equal(picks.main, true)
   assert.equal(pickBody(met, picks).who, 'town:x:bar:1')
-  assert.deepEqual(identities(met).map((option) => option.label), ['Spock, met in your story', 'Someone new'])
-  assert.match(characterLines(met, met.character!, picks).hint, /the times you have met/)
+  assert.deepEqual(identities(met).map((option) => option.label), ['Spock, met in Story', 'Someone new'])
+  assert.match(characterLines(met, met.character!, picks).hint, /your times together stay/)
   assert.match(characterLines(met, met.character!, { ...picks, who: 'new' }).hint, /^Moves into town/)
   const made = broughtText({ format: 'Card', picture: false, book: null, met: { id: 'c', name: 'Spock' }, stepped_back: 'Mira',
     companion: { version: { name: 'Spock', definition: { identity: '' } } } })
-  assert.equal(made, 'Spock is now one of your companions, as the card describes them. Mira is still here, with everything you two shared.')
+  assert.equal(made, 'Spock is now one of your companions.')
 })
 
 test('ticking a companion who is already here rewrites them, and their lore is offered once', () => {
@@ -77,5 +77,5 @@ test('ticking a companion who is already here rewrites them, and their lore is o
   assert.equal(pickBody(already, picks).who, 'm')
   assert.deepEqual(owners(already, picks).options.map((option) => option.value), ['new', 'world'])
   assert.match(characterLines(already, already.character!, picks).hint, /^Rewrites who Mira is/)
-  assert.match(broughtText({ format: 'Card', picture: false, book: null, companion: null, updated: { id: 'm', name: 'Mira' } }), /Your chats and memories are as they were/)
+  assert.match(broughtText({ format: 'Card', picture: false, book: null, companion: null, updated: { id: 'm', name: 'Mira' } }), /^Mira now matches the card/)
 })

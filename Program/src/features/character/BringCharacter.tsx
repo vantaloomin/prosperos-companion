@@ -109,7 +109,8 @@ export function BringCharacter({ bare = false }: { bare?: boolean }) {
         </button>
       </div>}
       {opened && <ImportPicks key={opened.filename} filename={opened.filename} found={opened.found} busy={busy} onImport={bring} onCancel={() => setOpened(null)} />}
-      {result && <Notice tone={result.tone}>{result.text}</Notice>}
+      {result?.tone === 'error' && <Notice tone="error">{result.text}</Notice>}
+      {result?.tone === 'info' && <p className="subtle" role="status">{result.text}</p>}
     </BringFrame>
   )
 }

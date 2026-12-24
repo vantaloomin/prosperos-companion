@@ -1,6 +1,8 @@
 /** Choosing what to import from a file (companion/imports/characters.py `inspect`, companion/world/marinara.py):
  * what the file holds, and which parts are ticked. Everything starts ticked, so one click imports it all. */
 
+import { givenName } from './castText.ts'
+
 export interface PreviewEntry { title: string; keywords: string[]; always: boolean; enabled: boolean; pattern: boolean; text: string }
 export interface PreviewBook { name: string; format: string; entries: PreviewEntry[] }
 export interface Member { id: string; name: string }
@@ -51,13 +53,13 @@ export function startingPicks(found: FileContents): Picks {
 
 /** Who the character can be, in the order offered; one choice alone is not shown. */
 export function identities(found: CharacterFile): { value: string; label: string }[] {
-  const known = found.already ? [{ value: found.already.id, label: `${found.already.name}, your companion` }]
+  const known = found.already ? [{ value: found.already.id, label: `${givenName(found.already.name)}, your companion` }]
     : found.met.map((person) => ({ value: person.key, label: `${found.met.length > 1 ? person.name : person.given}, ${metHow(person)}` }))
   return [...known, { value: 'new', label: 'Someone new' }]
 }
 
 function metHow({ how, by }: Met): string {
-  if (how === 'story') return 'met in your story'
+  if (how === 'story') return 'met in Story'
   return how === 'match' ? 'your match' : `met by ${by ?? 'a companion'}`
 }
 
@@ -116,10 +118,10 @@ export function characterLines(found: CharacterFile, character: NonNullable<Char
 
 function whoHint(found: CharacterFile, { main, who }: Pick<Picks, 'main' | 'who'>): string {
   if (found.already && !main) return `${found.already.name} is already one of your companions, so they start unticked.`
-  if (found.already && who === found.already.id) return `Rewrites who ${found.already.name} is from this card. Your chats and memories stay.`
+  if (found.already && who === found.already.id) return `Rewrites who ${givenName(found.already.name)} is from this card. Your chats and memories stay.`
   const person = found.met.find((item) => item.key === who)
   if (!person) return 'Moves into town with a job, a home and a routine of their own.'
-  return `Becomes one of your companions, as this card describes them. They keep their life in town and ${person.how === 'town' ? 'everyone they have met' : 'the times you have met'}.`
+  return `Becomes one of your companions, as this card describes them. Their life in town${person.how === 'town' ? ' stays' : ' and your times together stay'}.`
 }
 
 export function pictureHint(picture: NonNullable<CharacterFile['picture']>): string {
