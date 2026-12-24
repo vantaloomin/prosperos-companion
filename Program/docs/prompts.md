@@ -71,7 +71,11 @@ The notes are never saved with the message. A new section belongs in the system 
 from one reply to the next; anything that changes with the time of day or with the message goes in `NOW`.
 
 Claude (Anthropic, or `anthropic/` models on OpenRouter) caches only what a request marks, so those requests mark
-the system prompt and the message before the latest one. Other providers cache on their own.
+the system prompt and the message before the latest one. A companion's own system prompt is marked in up to three
+pieces (`companion/prompt_pieces.py`): who they are, their daily life, and what a chat adds to, so a new memory makes
+only the last piece new. Those pieces are kept for an hour, everything else for five minutes. OpenAI's models from
+GPT-5.6 on get the same pieces as a developer message with marks of their own, and marks on the user's last two turns
+before the latest one. Other providers cache on their own.
 
 Story follows the same rule (`companion/story.py`, `companion/story_cast.py`). The narrator's system prompt is its
 rules alone; the scene (the place, the clock, who is here) is a note with the user's latest line, so the story so far
