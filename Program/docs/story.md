@@ -23,7 +23,7 @@ feature.
 
 Above the page stands one slim bar (`src/features/story/StoryBar.tsx`, v1.7.1): the place, and a line with the time,
 the weather and who is here (`barText`; on a phone, and while a plan is played, who comes first). Its buttons open one
-thing at a time under it: going somewhere else, the people, or with the arrow everything about the scene. Only the
+thing at a time under it (the ⋯ menu closes them): going somewhere else, the people, or with the arrow everything about the scene. Only the
 arrow's state is kept, on that device. While a plan is played, Head home (Call it a night) is in the bar too, as a
 picture on a phone, where going somewhere else is in the ⋯ menu. The ⋯ menu also has the map, the exports, Start a new
 chapter, Clear the pages and the Story style. That the characters are AI is the page's first line, as in chats.

@@ -305,5 +305,5 @@ test('the bar says now in one line, with who is here first on a phone', () => {
   assert.equal(barText(scene, false), 'Thu 11:15 AM · Overcast, high 42°F · Jennifer is here')
   assert.equal(barText(scene, true), 'Jennifer is here · Thu 11:15 AM · Overcast, high 42°F')
   const plan = { outing_id: 'o', companion_id: 'c', name: 'Mira', what: 'dinner', until: '21:00', place: 'Lupa', storyline: false, people: [] }
-  assert.equal(barText({ ...scene, weather_brief: '', plan }, false).replace(/\u00a0|\u202f/g, ' '), 'Here with Mira for dinner, until 9:00 PM · Thu 11:15 AM')
+  assert.equal(barText({ ...scene, weather_brief: '', plan }, false).replace(/\u00a0|\u202f/g, ' '), 'Dinner with Mira until 9 PM · Thu 11:15 AM')
 })

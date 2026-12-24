@@ -26,7 +26,7 @@ interface Props {
 
 /** The Story's bar (the primary tester, 1.7.1): where the story is in two short lines, so the page keeps the room.
  * One thing opens under it at a time: going somewhere else, the people, or with the arrow everything about the
- * scene. Only the arrow's state is remembered; the others close once they are used. */
+ * scene. Only the arrow's state is remembered; the others close once they are used, and the menu closes them all. */
 export function StoryBar(props: Props) {
   const { story, busy, go, onMove, onFind, onSay, onPart } = props
   const { scene } = story
@@ -46,7 +46,7 @@ export function StoryBar(props: Props) {
       <div className="story-bar">
         <Where scene={scene} full={showing === 'all'} />
         <BarButtons {...props} showing={showing} onMap={onMap} onPanel={(which) => setPanel(panel === which ? null : which)}
-          onFull={() => { setPanel(null); setFull(showing !== 'all') }} />
+          onFull={() => { setPanel(null); setFull(showing !== 'all') }} onMenu={() => { setPanel(null); setFull(false) }} />
       </div>
       {showing === 'move' && <GoElsewhere scene={scene} onDone={() => setPanel(null)} onMove={onMove} />}
       {showing === 'people' && <div key="people" className="story-panel">{people}</div>}
@@ -68,11 +68,11 @@ function Where({ scene, full }: { scene: StoryScene; full: boolean }) {
   )
 }
 
-interface ButtonProps extends Props { showing: Panel | 'all' | null; onMap: () => void; onPanel: (which: Panel) => void; onFull: () => void }
+interface ButtonProps extends Props { showing: Panel | 'all' | null; onMap: () => void; onPanel: (which: Panel) => void; onFull: () => void; onMenu: () => void }
 
 /** Four at most. On a phone going somewhere else is in the menu, and its place is kept for the way out of a plan being
  * played (Iris: it is always in sight). */
-function BarButtons({ story, busy, showing, onMap, onPanel, onFull, onHome, onChapter, onClear }: ButtonProps) {
+function BarButtons({ story, busy, showing, onMap, onPanel, onFull, onMenu, onHome, onChapter, onClear }: ButtonProps) {
   const { plan } = story.scene
   const phone = usePhone()
   const count = story.people.length + story.companions.length + story.to_find
@@ -82,16 +82,16 @@ function BarButtons({ story, busy, showing, onMap, onPanel, onFull, onHome, onCh
       {plan && <LeavePlan plan={plan} busy={busy} onHome={onHome} small={phone} />}
       {!phone && <button type="button" className="icon-button" aria-label="Go somewhere else" title="Go somewhere else" aria-expanded={showing === 'move'} onClick={() => onPanel('move')}><Footprints aria-hidden="true" /></button>}
       {count > 0 && <button type="button" className="icon-button story-count" aria-label={`People here and nearby (${count})`} title="People here and nearby" aria-expanded={showing === 'people'} onClick={() => onPanel('people')}><Users aria-hidden="true" /><span aria-hidden="true">{count}</span></button>}
-      <StoryMenu story={story} busy={busy} onMap={onMap} onMoving={phone ? () => onPanel('move') : undefined} onChapter={onChapter} onClear={onClear} />
+      <StoryMenu story={story} busy={busy} onOpen={onMenu} onMap={onMap} onMoving={phone ? () => onPanel('move') : undefined} onChapter={onChapter} onClear={onClear} />
       <button type="button" className="icon-button" aria-label={arrow} title={arrow} aria-expanded={showing === 'all'} onClick={onFull}><Arrow aria-hidden="true" /></button>
     </div>
   )
 }
 
-interface MenuProps extends Pick<Props, 'story' | 'busy' | 'onChapter' | 'onClear'> { onMap: () => void; onMoving?: () => void }
+interface MenuProps extends Pick<Props, 'story' | 'busy' | 'onChapter' | 'onClear'> { onOpen: () => void; onMap: () => void; onMoving?: () => void }
 
 /** The Story's ⋯: the map, what to do with the written pages, and how the page looks. */
-function StoryMenu({ story, busy, onMap, onMoving, onChapter, onClear }: MenuProps) {
+function StoryMenu({ story, busy, onOpen, onMap, onMoving, onChapter, onClear }: MenuProps) {
   const [clearing, setClearing] = useState(false)
   const items: MenuEntry[] = [
     ...(onMoving ? [{ label: 'Go somewhere else…', icon: Footprints, onSelect: onMoving }] : []),
@@ -99,7 +99,7 @@ function StoryMenu({ story, busy, onMap, onMoving, onChapter, onClear }: MenuPro
     ...(story.messages.length ? pageItems(story, busy, onChapter, () => setClearing(true)) : []),
   ]
   return <>
-    <Menu label="More" icon={Ellipsis} items={items} footer={<StyleChoice />} className="chat-menu" />
+    <Menu label="More" icon={Ellipsis} items={items} footer={<StyleChoice />} className="chat-menu" onOpen={onOpen} />
     {clearing && <ClearPages people={story.people} chapter={endedChapter(story.next_chapter)} onClose={() => setClearing(false)} onClear={onClear} />}
   </>
 }

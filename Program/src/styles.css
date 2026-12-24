@@ -325,7 +325,7 @@ a.button { color: inherit; text-decoration: none; }
   .story-script .story-mine::before { grid-column: 1; grid-row: 1; padding-top: .45em; line-height: 1.4; }
 }
 /* Text adventure: one typewriter font down the page, and the user's lines after a prompt. */
-.story-adventure .story-log { --read-font: 'Courier Prime', 'Courier New', monospace; --ui-font: var(--read-font); font-family: var(--read-font); }
+.story-adventure .story-log { --read-font: 'Courier Prime', 'Courier New', monospace; font-family: var(--read-font); }
 .story-adventure :is(.story-narration, .story-said, .story-mine) { max-width: 70ch; }
 .story-adventure :is(.story-narration, .story-said, .story-user) { font-size: 1.0625rem; line-height: 1.6; }
 .story-adventure .story-said { padding-left: 0; border-left: 0; }
@@ -334,6 +334,8 @@ a.button { color: inherit; text-decoration: none; }
 .story-adventure .story-mine { align-items: flex-start; }
 .story-adventure .story-user { max-width: none; padding: 0 0 0 2ch; text-indent: -2ch; background: none; border-radius: 0; color: var(--accent); }
 .story-adventure .story-user::before { content: '> '; }
+.story-adventure :is(.story-speaker, .story-time) { font-family: var(--read-font); }
+.story-adventure :is(.story-actions, .story-tools) { font-family: var(--ui-font); }
 .story-adventure .story-move { text-align: left; }
 /* A reading font picked for legibility wins over both. */
 :root:is([data-font='atkinson'], [data-font='opendyslexic']) .story-adventure .story-log { --read-font: var(--chosen-font); }
