@@ -11,6 +11,7 @@ import { ImportPicks } from './ImportPicks'
 import { pickBody, type CharacterFile, type FileContents, type MapFile, type Picks } from './importPicksText'
 import { isWorldMap, readWorldMap } from '../world/worldMap'
 import { refocus } from './refocus'
+import { started } from './started'
 import { SectionFold } from './SectionFold'
 
 type Result = { tone: 'info' | 'error'; text: string }
@@ -90,7 +91,13 @@ export function BringCharacter({ bare = false }: { bare?: boolean }) {
     const made = await api<Brought & { companion: Companion | null }>('/import/character', { ...opened.body, pick })
     setOpened(null)
     setResult({ tone: 'info', text: broughtText(made) })  // Before the page remounts for the new companion.
+    if (made.met && made.companion) {
+      if (made.stepped_back) started(made.met)  // Their chat opens with a line that takes it back.
+      await refocus(client, made.companion)
+      return
+    }
     if (made.companion) client.setQueryData(COMPANION_KEY, made.companion)
+    if (made.updated) await client.invalidateQueries({ queryKey: COMPANION_KEY })
     await Promise.all(['cast', 'lore', 'versions'].map((key) => client.invalidateQueries({ queryKey: [key] })))
   }, 'That file could not be imported.')
   return (
@@ -102,7 +109,8 @@ export function BringCharacter({ bare = false }: { bare?: boolean }) {
         </button>
       </div>}
       {opened && <ImportPicks key={opened.filename} filename={opened.filename} found={opened.found} busy={busy} onImport={bring} onCancel={() => setOpened(null)} />}
-      {result && <Notice tone={result.tone}>{result.text}</Notice>}
+      {result?.tone === 'error' && <Notice tone="error">{result.text}</Notice>}
+      {result?.tone === 'info' && <p className="subtle" role="status">{result.text}</p>}
     </BringFrame>
   )
 }

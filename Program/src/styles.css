@@ -3025,6 +3025,7 @@ p.breakup-line { align-items: center; }
 .import-picks .checkbox-row small { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .import-part-name { font-weight: 500; overflow-wrap: anywhere; }
 .import-about { margin: 6px 0 0 35px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.import-hint { margin: 10px 0 0 35px; font-size: 0.8125rem; }
 .import-nested { margin: 10px 0 0 35px; display: flex; flex-direction: column; gap: 10px; }
 .import-owner { max-width: 320px; }
 .import-entries > summary { cursor: pointer; font-size: 0.875rem; color: var(--muted); padding: 6px 0; }

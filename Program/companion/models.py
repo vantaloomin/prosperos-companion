@@ -279,8 +279,10 @@ class ImportPick(Input):
     """Which parts of a character or lorebook file to import (companion/imports/characters.py); everything by default.
     `entries` are positions in the file's lorebook as the preview listed them, all of them when None. `lore_for` is
     whose the lorebook becomes: '' for the app's choice, 'new' (the character being imported), 'world' or a
-    companion's id."""
+    companion's id. `who` is who the character is: '' for the app's choice (someone the user already knows by that
+    name, else someone new), 'new', the key of someone they have met, or a companion's id."""
     character: bool = True
+    who: str = Field(default='', max_length=200)
     picture: bool = True
     book: bool = True
     entries: list[int] | None = Field(default=None, max_length=5000)
