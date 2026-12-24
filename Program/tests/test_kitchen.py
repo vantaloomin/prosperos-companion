@@ -150,6 +150,21 @@ def test_no_dish_comes_round_twice_within_six_nights_and_leftovers_follow_a_cook
             assert not kitchen.eaten(meal) & earlier, (meal, index)
 
 
+def test_someone_who_can_order_little_cooks_instead_of_ordering_the_same_again(client, kim):
+    client.patch('/api/life/kitchen', json={'diet': 'vegetarian', 'avoids': ['gluten'], 'skill': 0})
+    with day_for(client) as found:
+        assert len([item for item in kitchen.bank('modern-us')['takeout']
+                    if kitchen.allowed(item['tags'], 'vegetarian', ['gluten'])]) < 7
+        start = kitchen.run_start(TODAY)
+        for run in range(6):
+            nights = [found.meal(start + timedelta(days=n + run * kitchen.RUN_DAYS)) for n in range(kitchen.RUN_DAYS)]
+            ordered = [(meal['takeout'] or {}).get('dish') for meal in nights]
+            assert any(ordered)
+            for index, dish in enumerate(ordered):
+                assert not dish or dish not in ordered[max(0, index - 6):index]
+            assert all(meal['dish'] or meal['takeout'] for meal in nights)
+
+
 def test_staples_run_out_between_grocery_runs_except_on_the_easy_setting(client, kim):
     reconcile(client)
     set_life(client, kitchen_realism=3)

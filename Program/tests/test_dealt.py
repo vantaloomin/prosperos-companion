@@ -99,8 +99,10 @@ def test_a_child_is_in_the_draft_and_the_same_one_after_saving(client, provider,
     client.post('/api/companion', json=draft).raise_for_status()
     client.get('/api/life/circle').raise_for_status()
     view = client.get('/api/life/steps/kids').json()
-    assert [(kid['name'].split()[0], kid['age'], kid['pronouns']) for kid in view['kids']] == [
-        (found['kids'][0]['name'], found['kids'][0]['age'], found['kids'][0]['pronouns'])]
+    drafted, [saved] = found['kids'][0], view['kids']
+    # A given name can be two words (Huu Thang), so the family name after it is what is left aside.
+    assert f"{saved['name']} ".startswith(f"{drafted['name']} ")
+    assert (saved['age'], saved['pronouns']) == (drafted['age'], drafted['pronouns'])
 
 
 def test_nobody_is_added_after_a_draft_without_children(client, parent):

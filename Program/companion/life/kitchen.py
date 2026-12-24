@@ -485,18 +485,21 @@ class Day:
                            ('quick' in dish['tags'] or self.sick(day) and 'warm' in dish['tags'])])
         if fresh:
             recent = self.recent_dishes(day)
-            options = [dish for dish in options if dish['name'] not in recent] or options
+            options = [dish for dish in options if dish['name'] not in recent] or \
+                [dish for dish in evening(dishes_for(self.found)) if 'bake' not in dish['tags']
+                 and dish['name'] not in recent] or options
         return generators.pick(self.seed, f'simple:{day.isoformat()}', options or dishes_for(self.found, skill=1))
 
     def takeout(self, day: date, label: str = 'takeout', fresh: bool = True, guest: dict | None = None) -> dict | None:
-        """What they order and where from: a real restaurant in their city with that cuisine when there is one. With
-        a `guest` (`hosted`), something the guest can eat."""
+        """What they order and where from: a real restaurant in their city with that cuisine when there is one; None
+        when they had all they can order this week (`fresh`). With a `guest` (`hosted`), something the guest can
+        eat."""
         guest = guest or ANYTHING
         options = [item for item in offered(self.found['bank'], 'takeout', self.found['diet'], guest['diet'])
                    if allowed(item['tags'], self.found['diet'], self.found['avoids']) and fits(item, guest)]
         if label == 'takeout' and fresh:
             recent = self.recent_dishes(day)
-            options = [item for item in options if item['dish'] not in recent] or options
+            options = [item for item in options if item['dish'] not in recent]
         item = generators.pick(self.seed, f'{label}:{day.isoformat()}', options)
         if not item:
             return None
@@ -562,13 +565,13 @@ class Day:
                 return {**result, 'kind': 'leftovers', 'dish': yesterday}
         if kind == 'cook':
             kind = self.cooking(day, result, cooked)
-        if kind == 'simple':
+        # Someone who can order only a few things cooks instead of ordering one of them again within the week.
+        takeout = self.takeout(day) if kind == 'takeout' else None
+        if takeout:
+            result.update(kind='takeout', takeout=takeout, cost=self.cost(), bake=None)
+        elif kind != 'cook':
             dish = self.simple(day)
             result.update(kind='simple', dish=dish['name'] if dish else None)
-        if kind == 'takeout':
-            result.update(kind='takeout', takeout=self.takeout(day), cost=self.cost(), bake=None)
-            if not result['takeout']:
-                result['kind'] = 'simple'
         return result
 
     def held(self, day: date) -> dict | None:
@@ -593,7 +596,7 @@ class Day:
         result.update(kind='cook', dish=dish['name'] if dish else None, bake=(self.bake(day) or {}).get('name'))
         if (mishap := self.mishap(day)) and not cooked:
             result['mishap'] = mishap
-            if generators.unit(self.seed, 'rescue', day.isoformat()) < 0.5:
+            if generators.unit(self.seed, 'rescue', day.isoformat()) < 0.5 and self.takeout(day):
                 return 'takeout'
         return 'cook'
 

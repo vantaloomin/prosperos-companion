@@ -127,6 +127,13 @@ def test_damage_words_in_any_look_are_pictured_as_shapes():
     assert 'cleft' not in prompt and 'ripped' not in prompt
 
 
+def test_something_on_their_nose_leaves_its_shape():
+    sheet = {'nose': 'a straight nose'}
+    assert 'a straight nose' in looks.picture({**sheet, 'feature': 'a nose ring'}, 'she')
+    assert 'a straight nose' in looks.picture({**sheet, 'feature': 'a spray of freckles across the nose'}, 'she')
+    assert 'a straight nose' not in looks.picture({**sheet, 'feature': 'a hooked nose'}, 'she')
+
+
 def test_an_age_spelled_out_is_read_like_digits():
     def age(text):
         return looks.age_of({'identity': text}, 'seed')

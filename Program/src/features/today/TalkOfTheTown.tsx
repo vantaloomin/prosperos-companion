@@ -10,6 +10,7 @@ import { ErrorNotice } from '../../components/ErrorNotice'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Reasons } from './WhyItWent'
 import { storyDate } from './storyText'
+import { firstName } from '../character/panelText'
 import {
   STAGE_CHOICES, STANCES, alliesText, backingText, neitherText, outcomeChoices, outcomeText, pullText, relationsOf,
   sortedPeople, splitShares, splitText, stageLabel, stageSetBy, viewOptions,
@@ -81,7 +82,7 @@ function IssueItem({ issue, data, save }: { issue: PoliticsIssue; data: TownPoli
       <p className="politics-title"><strong>{issue.title}</strong> <span className="badge">{stageLabel(issue)}</span></p>
       {issue.question && <p className="subtle">{issue.question}</p>}
       <SplitBar issue={issue} />
-      <div className="politics-people"><ViewRow issue={issue} person={me.key} who={me.name} view={me.views[issue.id]} save={save} /></div>
+      <div className="politics-people"><ViewRow issue={issue} person={me.key} who={firstName(me.name)} view={me.views[issue.id]} save={save} /></div>
       {outcome ? <p>{outcome}</p> : latest && <p className="subtle">Latest (<time dateTime={latest.on}>{storyDate(latest.on)}</time>): {latest.text}</p>}
       <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Landmark aria-hidden="true" />{open ? 'Less' : 'More'}</button>
       {open && <IssueDetail issue={issue} data={data} save={save} />}
@@ -295,7 +296,7 @@ function Factions({ data, save }: { data: TownPolitics; save: Save }) {
 
 function FactionItem({ faction, data, save }: { faction: PoliticsFaction; data: TownPolitics; save: Save }) {
   const [open, setOpen] = useState(false)
-  const names = new Map([[data.companion!.key, data.companion!.name], ...data.people.map((person) => [person.key, person.name] as [string, string])])
+  const names = new Map([[data.companion!.key, firstName(data.companion!.name)], ...data.people.map((person) => [person.key, person.name] as [string, string])])
   const members = faction.members.map((key) => names.get(key)).filter(Boolean)
   return (
     <li className="politics-faction">
@@ -323,7 +324,7 @@ function Membership({ faction, data, save }: { faction: PoliticsFaction; data: T
   const me = data.companion!
   const member = faction.members.includes(me.key)
   const change = { [member ? 'remove_member' : 'add_member']: me.key }
-  return <p><button type="button" className="button quiet" onClick={() => void save(`/factions/${faction.id}`, change, 'PATCH')}>{`${me.name} ${member ? 'leaves' : 'joins'} ${faction.name}`}</button></p>
+  return <p><button type="button" className="button quiet" onClick={() => void save(`/factions/${faction.id}`, change, 'PATCH')}>{`${firstName(me.name)} ${member ? 'leaves' : 'joins'} ${faction.name}`}</button></p>
 }
 
 function FactionEdit({ faction, data, save }: { faction: PoliticsFaction; data: TownPolitics; save: Save }) {

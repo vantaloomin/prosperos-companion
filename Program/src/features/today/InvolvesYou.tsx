@@ -7,10 +7,12 @@ import { outingAnchor } from './outingText'
 import { useTogether } from './useTogether'
 import { WhyItWent } from './WhyItWent'
 import { showOnToday } from './showOnToday'
+import { useFirstNames } from './theirName'
 
 /** The storylines the user is part of (companion/life/shared_storylines.py): each beat so far with the user's part
  * in it, never what comes next. One stays a week after it is over; the scrapbook keeps it after that. */
 export function InvolvesYou({ name }: { name: string }) {
+  const named = useFirstNames()
   const client = useQueryClient()
   const list = useQuery({ queryKey: STORYLINES_KEY, queryFn: () => api<Storyline[]>('/life/storylines') })
   const plans = useTogether().data?.outings ?? []
@@ -30,7 +32,7 @@ export function InvolvesYou({ name }: { name: string }) {
               const part = yourPart(beat.you, name, beat.via)
               return (
                 <div key={beat.on + beat.text}>
-                  <p><time dateTime={beat.on}>{storyDate(beat.on)}</time> {beat.text}</p>
+                  <p><time dateTime={beat.on}>{storyDate(beat.on)}</time> {named(beat.text)}</p>
                   {part && <p className="subtle your-part">{part}{plan && (beat.you?.did === 'set' || beat.you?.did === 'now') && <> <button type="button" className="text-button inline" onClick={() => showOnToday(outingAnchor(plan.id))}>See the plan</button></>}</p>}
                   {beat.consequence && <WhyItWent id={beat.consequence} />}
                 </div>

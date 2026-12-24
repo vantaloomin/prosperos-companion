@@ -38,13 +38,14 @@ TAILS = {
     'mixed': ('{first} keeps turning it over.', "{first} isn't sure what to make of it yet.",
               "It's on {first}'s mind more than expected."),
 }
-CHAPTER_TAILS = ('{first} is still getting used to it.', 'It still feels new to {first}.')
+# Their label already names them ("On Maya's mind"), so a line that is only about them says they (Iris, 1.7.1).
+CHAPTER_TAILS = ("They're still getting used to it.", 'It still feels new to them.')
 # Closeness with the user reaching a stage that day; kept light, whatever the relationship.
-STAGES = {2: '{first} is enjoying getting to know you.', 3: 'Talking with you has started to feel easy, and {first} likes that.',
-          4: '{first} was thinking about how close you two have gotten.', 5: '{first} was thinking about how far back you two go now.'}
-TALKED = ('{first} is glad you two talked today.', 'Talking with you was a nice part of the day for {first}.')
-QUIET = ('{first} is winding down after the day.', 'Nothing big today. {first} is enjoying the quiet.',
-         "{first} is looking forward to a good night's sleep.")
+STAGES = {2: "They're enjoying getting to know you.", 3: 'Talking with you has started to feel easy, and they like that.',
+          4: 'They were thinking about how close you two have gotten.', 5: 'They were thinking about how far back you two go now.'}
+TALKED = ("They're glad you two talked today.", 'Talking with you was a nice part of the day for them.')
+QUIET = ("They're winding down after the day.", "Nothing big today. They're enjoying the quiet.",
+         "They're looking forward to a good night's sleep.")
 PHRASING = (
     "Reword this one line about what is on {name}'s mind tonight so it reads naturally, as a quiet glimpse written "
     'by a narrator. Keep it in the third person, keep every name and fact exactly, add nothing, and keep it to one '
@@ -83,9 +84,8 @@ def chapters(connection, companion, day: date, now) -> list[tuple]:
     rows = many(connection, 'SELECT * FROM life_chapters WHERE timeline_id=? AND undone_at IS NULL AND started_on>=? '
                 'AND started_on<=?', (companion['active_timeline_id'], (day - timedelta(days=FRESH_DAYS)).isoformat(),
                                       day.isoformat()))
-    first = first_name(companion)
     return [(6 if row['started_on'] == day.isoformat() else 3, f"chapter:{row['id']}",
-             f"{row['title']}. {pick(row['id'], CHAPTER_TAILS).format(first=first)}") for row in rows]
+             f"{row['title']}. {pick(row['id'], CHAPTER_TAILS)}") for row in rows]
 
 
 def feelings(connection, companion, day: date, now) -> list[tuple]:
@@ -106,7 +106,7 @@ def feelings(connection, companion, day: date, now) -> list[tuple]:
 
 
 def budget(connection, companion, day: date, now) -> list[tuple]:
-    definition, first = companion['version']['definition'], first_name(companion)
+    definition = companion['version']['definition']
     home = money.household(connection, companion['active_timeline_id'], definition, day)
     view = money.snapshot(definition, day.isoformat(), home)
     if not view['available']:
@@ -114,16 +114,16 @@ def budget(connection, companion, day: date, now) -> list[tuple]:
     found = []
     if view['surprise'] and view['surprise']['on'] == day.isoformat():
         found.append((3, 'money:surprise', f"{view['surprise']['label'][0].upper()}{view['surprise']['label'][1:]}. "
-                                           f"{first} didn't see that one coming."))
+                                           "They didn't see that one coming."))
     if view['splurge'] and view['splurge']['on'] == day.isoformat():
-        found.append((2, 'money:splurge', f"{first} splurged on {view['splurge']['label']} and feels half thrilled, "
+        found.append((2, 'money:splurge', f"They splurged on {view['splurge']['label']} and feel half thrilled, "
                                           'half guilty.'))
     if view['payday']['today']:
-        found.append((2, 'money:payday', f'Payday today. {first} is feeling a little richer.'))
+        found.append((2, 'money:payday', "Payday today. They're feeling a little richer."))
     elif view['tight']:
         payday = date.fromisoformat(view['payday']['next'])
-        found.append((3, 'money:tight', f"Money is tight until payday on {payday:%A}, and {first} is counting every "
-                                        'penny.'))
+        found.append((3, 'money:tight', f"Money is tight until payday on {payday:%A}, and they're counting "
+                                        'every penny.'))
     return found
 
 
@@ -135,8 +135,7 @@ def looking_forward(connection, companion, day: date, now) -> list[tuple]:
     rows = many(connection, "SELECT * FROM life_events WHERE timeline_id=? AND status='committed' AND kind='plan' "
                 'AND starts_at>=? AND starts_at<? ORDER BY starts_at LIMIT 1',
                 (companion['active_timeline_id'], stamp(start), stamp(end)))
-    first = first_name(companion)
-    return [(3, f"plan:{row['id']}", f"{re.sub(r'\s*\([^)]*\)', '', row['summary']).rstrip('.')}. {first} is already "
+    return [(3, f"plan:{row['id']}", f"{re.sub(r'\s*\([^)]*\)', '', row['summary']).rstrip('.')}. They're already "
                                      'looking forward to it.') for row in rows]
 
 
@@ -156,16 +155,16 @@ def off_plan(connection, companion, day: date, now) -> list[tuple]:
 
 def with_you(connection, companion, day: date, now) -> list[tuple]:
     """Light thoughts about the user: closeness reaching a stage that day, or that the two of you talked."""
-    first, found = first_name(companion), []
+    found = []
     reached = [item for item in closeness.state(connection, companion, now)['history']
                if item.get('on') == day.isoformat() and item.get('kind') != 'set' and item['level'] in STAGES]
     if reached:
         level = reached[-1]['level']
-        found.append((2, f'closeness:{level}', STAGES[level].format(first=first)))
+        found.append((2, f'closeness:{level}', STAGES[level]))
     start, end = local_bounds(day, zone(companion['version']['timezone']))
     if optional(connection, "SELECT id FROM messages WHERE timeline_id=? AND role='user' AND created_at>=? "
                 'AND created_at<? AND import_id IS NULL LIMIT 1', (companion['active_timeline_id'], stamp(start), stamp(end))):
-        found.append((1, 'talked', pick(f"talked:{companion['id']}:{day}", TALKED).format(first=first)))
+        found.append((1, 'talked', pick(f"talked:{companion['id']}:{day}", TALKED)))
     return found
 
 
@@ -195,7 +194,7 @@ def choose(connection, companion, day: date, now, recent: set[str]) -> tuple[str
              if not kept_quiet(connection, companion, item[2])]
     fresh = [item for item in found if item[1] not in recent] or found
     if not fresh:
-        return 'quiet', pick(f"quiet:{companion['id']}:{day}", QUIET).format(first=first_name(companion))
+        return 'quiet', pick(f"quiet:{companion['id']}:{day}", QUIET)
     top = max(item[0] for item in fresh)
     best = sorted(item for item in fresh if item[0] == top)
     _weight, topic, text = random.Random(f"thought:{companion['id']}:{day}").choice(best)
@@ -287,9 +286,10 @@ def unpolished(connection) -> dict | None:
                     'ORDER BY t.day DESC LIMIT 1')
 
 
-def usable(text: str, first: str) -> str | None:
+def usable(text: str, first: str | None) -> str | None:
+    """The model's wording, unless it runs long, names a time or drops the name the line had (`first`)."""
     text = ' '.join(texting.unquoted(text).split())
-    if not text or len(text) > LIMIT or CLOCK.search(text) or first.casefold() not in text.casefold():
+    if not text or len(text) > LIMIT or CLOCK.search(text) or (first and first.casefold() not in text.casefold()):
         return None
     return text
 
@@ -305,7 +305,8 @@ async def polish(provider, scheduler, config, key, row: dict, name: str) -> str 
             pieces.append(chunk.text)
             if chunk.finish_reason in INCOMPLETE:
                 return None
-    return usable(''.join(pieces), name.split()[0] if name.split() else name)
+    first = name.split()[0] if name.split() else name
+    return usable(''.join(pieces), first if first in row['text'] else None)
 
 
 def save_polish(connection, row: dict, text: str | None):

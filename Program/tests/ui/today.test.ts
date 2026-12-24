@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bodyText, changesEmpty, eventWhen, moodText, pauseToFill, recommendationText } from '../../src/features/today/todayText.ts'
+import { byFirstName, bodyText, changesEmpty, eventWhen, moodText, pauseToFill, recommendationText } from '../../src/features/today/todayText.ts'
 import { shortDate } from '../../src/features/today/moneyText.ts'
 
 test('the mood names its cause and the traits behind it', () => {
@@ -131,4 +131,13 @@ test('a storyline you are part of says your part only where you had one', async 
   assert.deepEqual(withYou(items, true).map((item) => item.id), ['a'])
   assert.deepEqual(withYou(items, false).map((item) => item.id), ['b'])
   assert.equal(storylineAnchor('a'), 'storyline-a')
+})
+
+test("the app's own lines on Today use the companion's first name", () => {
+  const said = (text: string) => byFirstName(text, 'Maya Brooks')
+  assert.equal(said("Dinner at Maya Brooks's place"), "Dinner at Maya's place")
+  assert.equal(said('Maya Brooks is planning to see Ruth Brooks. Maya Brooks said so.'), 'Maya is planning to see Ruth Brooks. Maya said so.')
+  assert.equal(said('Amaya Brooks and Maya Brooks-Hale met Maya Brooksby.'), 'Amaya Brooks and Maya Brooks-Hale met Maya Brooksby.')
+  assert.equal(byFirstName('Sett went out.', 'Sett'), 'Sett went out.')
+  assert.equal(byFirstName('Quiet day.', ''), 'Quiet day.')
 })

@@ -101,3 +101,12 @@ export function saidText(companion: string): string {
   const name = companion.trim().split(/\s+/)[0]
   return name ? `From what ${name} said` : 'From what they said'
 }
+
+/** A line of the app's with the companion's first name where it has their full one: "Dinner at Maya's place" for
+ * "Dinner at Maya Brooks's place". Someone else who only shares the start of the name keeps theirs. */
+export function byFirstName(text: string, fullName: string): string {
+  const full = fullName.trim()
+  const first = full.split(/\s+/)[0]
+  if (!first || first === full) return text
+  return text.split(full).reduce((said, rest) => said + (/[\p{L}\p{N}]$/u.test(said) || /^[-\p{L}\p{N}]/u.test(rest) ? full : first) + rest)
+}

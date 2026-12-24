@@ -11,7 +11,7 @@ from test_social_circle import make
 from companion import backup
 from companion import dating as app
 from companion.images import storage
-from companion.world import changes, dating, townsfolk
+from companion.world import changes, dating, looks, townsfolk
 
 PROFILE = {'name': 'Sam', 'age': 30, 'gender': 'man', 'interested_in': ['woman'], 'looking_for': 'serious',
            'age_min': 22, 'age_max': 40, 'bio': ''}
@@ -149,6 +149,49 @@ def test_a_search_shows_those_who_want_the_same_first_and_no_detail_twice_in_a_r
         assert {found['looking'] for _sheet, found in shown} == {aim}
         assert left == sum(found['looking'] == aim for found in suited) < len(suited)
         assert len({found['looks']['detail'] for _sheet, found in shown}) == app.DECK_SIZE
+
+
+def test_standout_details_are_many_and_nobody_you_know_changes(client, clock, tmp_path):
+    assert len(set(dating.DETAILS)) == len(dating.DETAILS) >= 100
+    assert not set(dating.DETAILS) & set(dating.MODERN_DETAILS)
+    data, people = everyone('baltimore')
+    drawn = Counter(dating.looks(sheet, data)['detail'] for sheet in people)
+    assert len(drawn) >= 100 and max(drawn.values()) < len(people) / 25
+    # A companion's face is drawn each time it is read, so it keeps to the bank it always had.
+    first = {*dating.FIRST_DETAILS['any'], *dating.FIRST_DETAILS['modern']}
+    assert {looks.for_companion(f'c{n}', {'identity': 'She is a nurse.'})['feature'] for n in range(200)} <= first
+    assert looks.for_companion('c1', {'identity': 'She is a nurse.'})['nose']
+    # So does a match made before the bank grew.
+    key = match_someone(client)['key']
+
+    def detail():
+        with client.app.state.database.connect() as connection:
+            found = app.match(connection, key)
+            return found['details']['looks']['detail'], looks.for_sheet(found['sheet'], found['data'])['feature']
+    before = detail()
+    with client.app.state.database.connect(write=True) as connection:
+        sheet = app.match(connection, key)['sheet']
+        assert 'first_details' not in sheet
+        connection.execute('UPDATE dating_swipes SET first_details=1')
+        old = dating.looks({**sheet, 'first_details': True}, app.match(connection, key)['data'])['detail']
+    assert before[0] == before[1] and detail() == (old, old) and old in first
+
+
+def test_answers_from_before_the_details_grew_are_marked_once(tmp_path):
+    import sqlite3
+
+    from companion.database import add_columns, initialize
+    connection = sqlite3.connect(tmp_path / 'old.sqlite3')
+    initialize(connection, '2026-10-01T00:00:00Z')
+    connection.execute('ALTER TABLE dating_swipes DROP COLUMN first_details')
+    add = 'INSERT INTO dating_swipes (person_key, city_id, liked, matched, created_at) VALUES (?, ?, 1, 1, ?)'
+    connection.execute(add, ('old', 'baltimore', '2026-10-01T00:00:00Z'))
+    add_columns(connection)
+    connection.execute(add, ('new', 'baltimore', '2026-10-02T00:00:00Z'))
+    add_columns(connection)
+    assert connection.execute('SELECT person_key, first_details FROM dating_swipes ORDER BY person_key').fetchall() == \
+        [('new', 0), ('old', 1)]
+    connection.close()
 
 
 def test_when_nobody_wants_the_same_the_others_still_show(client, clock, monkeypatch):
