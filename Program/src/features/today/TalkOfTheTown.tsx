@@ -296,7 +296,7 @@ function Factions({ data, save }: { data: TownPolitics; save: Save }) {
 
 function FactionItem({ faction, data, save }: { faction: PoliticsFaction; data: TownPolitics; save: Save }) {
   const [open, setOpen] = useState(false)
-  const names = new Map([[data.companion!.key, data.companion!.name], ...data.people.map((person) => [person.key, person.name] as [string, string])])
+  const names = new Map([[data.companion!.key, firstName(data.companion!.name)], ...data.people.map((person) => [person.key, person.name] as [string, string])])
   const members = faction.members.map((key) => names.get(key)).filter(Boolean)
   return (
     <li className="politics-faction">
