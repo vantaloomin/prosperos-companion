@@ -127,7 +127,7 @@ function WebList({ data, selected, onPick, go }: ListProps) {
           <section key={kind}>
             <h2>{KIND_LABELS[kind]}</h2>
             <ul>{people.map((node) => <li key={node.id} className={node.id === selected ? 'picked' : undefined}>
-              <button type="button" className="text-button web-row-name" aria-expanded={node.id === selected} onClick={() => onPick(node.id)}>{node.name}</button>
+              <button type="button" className="text-button web-row-name" aria-expanded={node.id === selected} onClick={() => onPick(node.id)}>{node.name}</button>{showsMain(data, node) && node.id !== selected && <MainTag short />}
               {node.detail && <span className="subtle"> · {node.detail}</span>}
               {node.id === selected ? <WebCard inline data={data} id={node.id} onClose={() => onPick(node.id)} onPick={onPick} go={go} />
                 : <ul className="web-row-ties">{tiesOf(data, node.id).map((tie) => <li key={tie.id}>{tie.name} · {tie.label}</li>)}</ul>}

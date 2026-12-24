@@ -40,7 +40,7 @@ export function SwitchTo({ townKey, go }: Props) {
     const told = Object.entries(ties).filter(([, item]) => item.level || item.how.trim())
       .map(([companionId, item]) => ({ companion_id: companionId, level: item.level, how: item.how.trim() }))
     const saved = await api<Companion>('/companion/cast/switch', { key: townKey, definition, ties: told })
-    if (main) started({ id: saved.id, name: saved.version.name })
+    if (main) started({ id: saved.id, name: person.name })
     await refocus(client)
     return saved
   }

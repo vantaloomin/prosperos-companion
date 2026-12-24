@@ -2,6 +2,7 @@
  * they write (companion/cast.py `undo_start`). Kept in this tab, since every view reloads for the new chat. */
 const KEY = 'companion:started'
 
+/** `name`: their first name. */
 export interface Started { id: string; name: string }
 
 export function started(who: Started) {

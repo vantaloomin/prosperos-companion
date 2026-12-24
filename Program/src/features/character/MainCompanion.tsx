@@ -17,9 +17,9 @@ export function MainRow({ id }: { id: string }) {
   if (!mine || members.length < 2) return null
   return (<>
     {isMain(members, id)
-      ? <ActionRow label="Main companion" tip={MAIN_TIP}><MainTag /></ActionRow>
+      ? <ActionRow label="Main companion" tip={MAIN_TIP}><span className="subtle">Yes</span></ActionRow>
       : <ActionRow label="Main companion" sub={mainOf(members)?.name} tip={MAIN_TIP}>
-        <button type="button" className="button" disabled={busy} onClick={() => void make(mine)}>Make main companion</button>
+        <button type="button" className="text-button" disabled={busy} onClick={() => void make(mine)}>Make main companion</button>
       </ActionRow>}
     <div className="main-said">{said}</div>
   </>)

@@ -3786,10 +3786,10 @@ p.breakup-line { align-items: center; }
 
 /* Who the main companion is (src/features/character/MainCompanion.tsx): one quiet tag, with no color of its own. */
 .main-tag { flex: none; display: inline-block; vertical-align: middle; margin-inline-start: 6px; padding: 0 7px; border: 1px solid currentColor; border-radius: 999px; font-family: var(--ui-font); font-size: 0.6875rem; font-style: normal; font-weight: 500; line-height: 1.35; white-space: nowrap; color: var(--muted); }
-.web-card .main-tag, .action-row > .main-tag { margin-inline-start: 0; } .web-card header .main-tag { margin-top: 6px; }
+.web-card .main-tag { margin-inline-start: 0; } .web-card header .main-tag { margin-top: 6px; }
 .chat-row-top strong:has(+ .main-tag) { flex: 0 1 auto; } .chat-row-top .main-tag { margin-inline: -2px auto; }
 .buddy.current .main-tag { color: inherit; } .tray-item .main-tag { margin: 0; }
-.main-said:not(:has(.notice)) { display: none; } .main-said { padding: 10px 14px; }
+.main-said:not(:has(p, .notice)) { display: none; } .main-said { padding: 10px 14px; } .main-said p { margin: 0; }
 .save-under { margin-top: 8px; }
 .web-card .form-actions .text-button { white-space: nowrap; }
 .cast-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .cast-row strong { margin-inline-end: auto; }

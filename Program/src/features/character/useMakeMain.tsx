@@ -4,6 +4,7 @@ import { api } from '../../api'
 import type { CastMember } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { CAST_KEY } from '../groups/groupState'
+import { givenName } from './castText'
 import { mainOf } from './mainText'
 
 /** Makes someone the main companion, at once and with an Undo. Only this ever changes who it is. */
@@ -27,12 +28,12 @@ export function useMakeMain(members: CastMember[]) {
   }
   const make = async (member: CastMember) => {
     const before = mainOf(members)?.id ?? null
-    if (await put(member.id)) setDone({ name: member.name, before })
+    if (await put(member.id)) setDone({ name: givenName(member.name), before })
   }
   const undo = async () => { if (done?.before && await put(done.before)) setDone(null) }
   const said = <div aria-live="polite">
     {error ? <Notice tone="error">{error}</Notice>
-      : done && <Notice action={done.before ? <button type="button" className="text-button" disabled={busy} onClick={() => void undo()}>Undo</button> : undefined}>{done.name} is now your main companion.</Notice>}
+      : done && <p className="subtle">{done.name} is now your main companion.{done.before && <> <button type="button" className="text-button inline" disabled={busy} onClick={() => void undo()}>Undo</button></>}</p>}
   </div>
   return { make, busy, said }
 }

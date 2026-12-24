@@ -37,7 +37,7 @@ export function useStartWith(go: (view: View) => void) {
     try {
       const draft = await api<CastDraft>(`/companion/cast/draft?key=${encodeURIComponent(key)}`)
       const companion = await api<Companion>('/companion/cast/switch', { key, definition: draft.definition, ties: [] })
-      if (draft.main) started({ id: companion.id, name: companion.version.name })
+      if (draft.main) started({ id: companion.id, name: draft.person.name })
       await refocus(client, companion)
       go('conversation')
     } catch (failure) {

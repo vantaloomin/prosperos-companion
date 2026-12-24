@@ -76,7 +76,7 @@ export function search(data: WebData, text: string): WebNode[] {
     .slice(0, 8)
 }
 
-/** The main companion's card says so, once there is another companion to tell them from. */
+/** The main companion's card and row say so, once there is another companion to tell them from. */
 export function showsMain(data: WebData, node: WebNode): boolean {
   return !!node.main && data.nodes.filter((other) => other.kind === 'companion').length > 1
 }
