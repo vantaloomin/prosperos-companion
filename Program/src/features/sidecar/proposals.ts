@@ -69,6 +69,13 @@ export function effect(proposal: Proposal, formOpen: boolean): string {
   return ''
 }
 
+/** Over changes still waiting: the reply reads as if they were made, so say plainly that they are not. */
+export function pendingLine(turn: Pick<Turn, 'proposals'>): string {
+  const waiting = turn.proposals.filter((proposal) => proposal.status === 'pending').length
+  const some = turn.proposals.some((proposal) => proposal.status === 'applied')
+  return some ? `${waiting === 1 ? 'One change is' : `${waiting} changes are`} still waiting for you to apply.` : `Nothing has changed yet. Apply ${waiting === 1 ? 'the change' : 'the changes'} you want.`
+}
+
 function when(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : `, ${date.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`

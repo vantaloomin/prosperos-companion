@@ -5,10 +5,10 @@ import { api } from '../../api'
 import type { View } from '../../companion'
 import type { CharacterDefinition, Companion } from '../../types'
 import { Notice } from '../../components/Feedback'
-import { sidecar } from '../sidecar/store'
 import { CharacterForm, StartNotice, type Start } from './Character'
+import { splitStart } from './helper'
 import { QuickStart } from './QuickStart'
-import { emptyDefinition } from './definition'
+import { ImportCharacter } from './ImportCharacter'
 import { refocus } from './refocus'
 
 /** The Character page's way to someone new: made from scratch, with the same quick start and form as the first. */
@@ -33,10 +33,8 @@ export function AnotherCompanion({ companion, go }: { companion: Companion; go: 
   const [start, setStart] = useState<Start | null>(null)
   const old = companion.version.name
   const { home_city: city = '', location = '', timezone } = companion.version.definition
-  const begin = (definition: CharacterDefinition, drafted: boolean, split?: Start['split']) => {
-    setStart((current) => ({ definition, drafted, split, attempt: (current?.attempt ?? 0) + 1 }))
-    if (drafted && window.matchMedia?.('(min-width: 721px)').matches) sidecar.show()
-  }
+  const begin = (definition: CharacterDefinition, how: Omit<Start, 'definition' | 'attempt'>) =>
+    setStart((current) => ({ definition, ...how, attempt: (current?.attempt ?? 0) + 1 }))
   const heading = (<>
     <button type="button" className="text-button inline back-link" onClick={() => go('character')}><ChevronLeft aria-hidden="true" />Back to {old}</button>
     <header className="page-header">
@@ -49,10 +47,11 @@ export function AnotherCompanion({ companion, go }: { companion: Companion; go: 
   </>)
   if (!start) {
     return (
-      <section className="page">
+      <section className="page create-page">
         {heading}
-        <QuickStart another={{ name: old, city, timezone }} onDraft={(definition) => begin(definition, true)} onSplit={(result) => begin(result.definition, true, { filledIn: result.filled_in, homeCity: result.home_city })}
-          onManual={() => begin({ ...emptyDefinition(timezone), home_city: city, location }, false)} go={go} />
+        <QuickStart another={{ name: old, city, timezone }} onDraft={(definition, dealt) => begin(definition, { drafted: true, dealt })}
+          onManual={(definition) => begin({ ...definition, location: definition.home_city === city && location ? location : definition.location }, { drafted: false, byHand: true })} go={go} />
+        <ImportCharacter onSplit={(result) => begin(result.definition, splitStart(result))} />
       </section>
     )
   }

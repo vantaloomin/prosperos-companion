@@ -142,7 +142,9 @@ def stated_ages(definition: dict) -> list[int]:
 
 
 def who(definition: dict) -> str:
-    """She, he or they as their appearance and identity speak of them, as a dating gender."""
+    """She, he or they as the user chose or their appearance and identity speak of them, as a dating gender."""
+    if definition.get('pronouns'):
+        return WHO[definition['pronouns'].split('/')[0]]
     words = re.findall(r'[a-z]+', f"{definition.get('appearance', '')} {definition.get('identity', '')}".lower())
     counts = {'she': sum(word in ('she', 'her', 'hers', 'woman') for word in words),
               'he': sum(word in ('he', 'him', 'his', 'man') for word in words)}

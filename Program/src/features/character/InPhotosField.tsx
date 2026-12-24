@@ -29,7 +29,7 @@ export function InPhotosField({ definition, value, set }: Props) {
   }
   return (
     <div className="form-stack in-photos">
-      <TextArea label="In photos" value={draft ?? (own ? mine : automatic)} onChange={change} onBlur={() => setDraft(null)} rows={2} maxLength={2000}
+      <TextArea fits label="In photos" value={draft ?? (own ? mine : automatic)} onChange={change} onBlur={() => setDraft(null)} rows={2} maxLength={2000}
         placeholder="Leave empty to use Appearance"
         hint={hintFor(draft, own)}
         tip="Keep it to what a camera can see. Everyday clothes are best left out, since what they wear changes with the moment." />

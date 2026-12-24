@@ -64,6 +64,7 @@ class Split(drafting.Draft):
                               'Change their age in the text, or start from the quick start.', 422, 'under_18')
         result = super().__call__(raw, final)
         filled = raw.get('filled_in') if isinstance(raw.get('filled_in'), list) else []
+        result['definition']['family_told'] = True  # Their text says who their family is.
         result['filled_in'] = [key for key in dict.fromkeys(filled) if key in SPLIT_FIELDS]
         return result
 

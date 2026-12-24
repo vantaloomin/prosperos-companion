@@ -7,7 +7,7 @@ import type { Connection } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { TextComparison } from '../../components/TextComparison'
 import { CardButton } from '../character/CardButton'
-import { after, effect, title, type Proposal } from './proposals'
+import { after, effect, pendingLine, title, type Proposal } from './proposals'
 import { lookingAt } from './context'
 import { sidecar, useSidecar } from './store'
 import { useSidecarChat, type SidecarChat } from './useSidecarChat'
@@ -61,6 +61,7 @@ function Transcript({ chat, children }: { chat: SidecarChat; children: ReactNode
         <article key={turn.id} className="sidecar-turn">
           <div className="sidecar-message">{turn.message.length > 600 ? `${turn.message.slice(0, 600)}…` : turn.message}</div>
           <p className="sidecar-reply">{turn.reply}</p>
+          {turn.proposals.some((proposal) => proposal.status === 'pending') && <p className="subtle sidecar-pending">{pendingLine(turn)}</p>}
           {turn.proposals.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} name={chat.name} formOpen={chat.formOpen} onApply={() => chat.apply(proposal)} onUndo={() => chat.undo(proposal)} onDismiss={() => chat.dismiss(proposal)} />)}
           {turn.proposals.filter((proposal) => proposal.status === 'pending').length > 1 && <button type="button" className="button" onClick={() => void chat.applyAll(turn)}>Apply all</button>}
         </article>
@@ -81,7 +82,8 @@ function Composer({ chat, connected }: { chat: SidecarChat; connected: boolean }
     if (text && !chat.busy && await chat.send(text)) setMessage('')
   }
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void send() }
+    // Enter sends and Shift+Enter is a new line, like the chat's own box.
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
   }
   const { focus } = chat
   return (
@@ -91,7 +93,7 @@ function Composer({ chat, connected }: { chat: SidecarChat; connected: boolean }
       <textarea ref={box} aria-label="Message to the sidecar" placeholder={chat.formOpen ? 'Paste a character or ask for a change' : 'Ask about a reply, a memory or the character'} rows={3} maxLength={40000}
         value={message} disabled={chat.busy} onChange={(event) => setMessage(event.target.value)} onKeyDown={keyDown} />
       <div className="sidecar-send">
-        {chat.formOpen ? <CardButton onText={setMessage} onError={chat.setError} disabled={chat.busy} /> : <span className="subtle keyboard-hint">Ctrl+Enter sends</span>}
+        {chat.formOpen ? <CardButton onText={setMessage} onError={chat.setError} disabled={chat.busy} /> : <span className="subtle keyboard-hint">Shift+Enter for a new line</span>}
         <button type="submit" className="send-button" aria-label="Send to the sidecar" disabled={chat.busy || !message.trim() || !connected}><ArrowUp aria-hidden="true" /></button>
       </div>
     </form>

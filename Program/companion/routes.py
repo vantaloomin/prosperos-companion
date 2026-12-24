@@ -1,4 +1,5 @@
 """Local HTTP API for the Companion backbone."""
+import asyncio
 import json
 
 from fastapi import APIRouter, BackgroundTasks, Request
@@ -13,6 +14,7 @@ from companion import (
     chats,
     conversation,
     data_folder,
+    dealt,
     drafting,
     events,
     logs,
@@ -168,10 +170,43 @@ def another_companion(request: Request, body: CharacterDefinition):
     return made
 
 
+async def gone(request: Request):
+    """Returns once the page has dropped the request. (`is_disconnected` never notices behind our middleware.)"""
+    while (await request.receive())['type'] != 'http.disconnect':
+        pass
+
+
+async def while_here(request: Request, work):
+    """The work's result, or the work stopped when the user cancels (their page drops the request), so a model is not
+    left writing, and billing, for nobody."""
+    task, left = asyncio.ensure_future(work), asyncio.ensure_future(gone(request))
+    try:
+        await asyncio.wait({task, left}, return_when=asyncio.FIRST_COMPLETED)
+        if not task.done():
+            raise DomainError('Cancelled.', 409, 'cancelled')
+        return task.result()
+    finally:
+        for running in (task, left):
+            running.cancel()
+        await asyncio.gather(task, left, return_exceptions=True)
+
+
 @router.post('/companion/draft')
 async def draft_companion(request: Request, body: CharacterDraftRequest):
     """A drafted definition for the form to review; nothing is saved."""
-    return await drafting.draft(request.app.state, body)
+    return await while_here(request, drafting.draft(request.app.state, body, family=True))
+
+
+@router.post('/companion/draft/deal')
+def deal_companion(request: Request, body: CharacterDraftRequest):
+    """The quick start with no text model: a whole character dealt by rules, for the form to review."""
+    return {'definition': dealt.person(db(request), body)}
+
+
+@router.post('/companion/draft/rest')
+def deal_rest(request: Request, body: CharacterDefinition):
+    """A form the user filled in themselves, with what they left empty dealt by rules; nothing is saved."""
+    return {'definition': dealt.rest(db(request), body)}
 
 
 @router.post('/companion/draft/field')
@@ -182,7 +217,7 @@ async def draft_field(request: Request, body: FieldDraftRequest):
 @router.post('/companion/draft/split')
 async def split_character(request: Request, body: CharacterSplitRequest):
     """A whole pasted character split into the form's fields for review; nothing is saved."""
-    return await character_helper.split(request.app.state, body)
+    return await while_here(request, character_helper.split(request.app.state, body))
 
 
 @router.post('/companion/perception')

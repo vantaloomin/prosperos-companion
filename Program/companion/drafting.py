@@ -138,12 +138,13 @@ def age_value(text: str) -> int | None:
     return next((age for stem, age in DECADES.items() if stem in text), None)
 
 
-def names_text(data: dict | None, seed: str, age: str = '', words: str = '') -> str:
+def names_text(data: dict | None, seed: str, age: str = '', words: str = '', pronouns: str = '') -> str:
     """Names drawn from what people of their age and city were actually called, for the model to choose from: no two
     alike or a letter apart, and none a name the user's `words` already give someone (naming.Taken)."""
     data, wanted, taken = data or NO_CITY, age_value(age), naming.Taken(seen=words)
     ages = [wanted + offset for offset in (-3, 0, 2, -1, 3, 1, -2, 0)] if wanted else [26, 31, 36, 41, 46, 51, 56, 29]
-    names = {generators.name(data, seed=f'{seed}-{index}', age=max(18, value), taken=taken)['full']: value
+    names = {generators.name(data, seed=f'{seed}-{index}', age=max(18, value), taken=taken,
+                             pronouns=pronouns.split('/')[0] or None)['full']: value
              for index, value in enumerate(ages)}
     listed = ', '.join(names) if wanted else ', '.join(f'{full} (about {value})' for full, value in names.items())
     others = ', '.join(dict.fromkeys(
@@ -194,7 +195,7 @@ def edges_allowed(body) -> bool:
 
 def picks_text(body) -> str:
     picks = [('Idea', body.idea or 'None given. Surprise them with someone ordinary and specific.'),
-             ('Name', body.name), ('Relationship to the user', body.relationship), ('Age', body.age),
+             ('Name', body.name), ('Pronouns', getattr(body, 'pronouns', '')), ('Relationship to the user', body.relationship), ('Age', body.age),
              ('Vibe', body.vibe)]
     return '\n'.join(f'- {label}: {value}' for label, value in picks if value)
 
@@ -499,15 +500,17 @@ class Draft:
     def placed(self) -> dict:
         """Where they live, their clock and the relationship are the user's picks, never the model's."""
         picked = {'relationship': self.body.relationship, 'home_city': self.data['id'] if self.data else '',
-                  'timezone': self.data['timezone'] if self.data else self.body.timezone}
+                  'timezone': self.data['timezone'] if self.data else self.body.timezone,
+                  'pronouns': getattr(self.body, 'pronouns', '')}
         if self.data:
             picked['location'] = f"{self.data['name']}, {self.data['region']}"
         return picked
 
 
-async def draft(state, body, sliders: dict | None = None) -> dict:
+async def draft(state, body, sliders: dict | None = None, family: bool = False) -> dict:
     """The quick start: a whole character drafted from a short idea and the user's picks, around a personality the
-    app rolled first (`sliders`: one already decided, such as a townsperson's)."""
+    app rolled first (`sliders`: one already decided, such as a townsperson's). `family` settles whether they already have a child, in a
+    draft the user is about to read (companion/dealt.py)."""
     adults_only({}, body.age)
     config = connection_config(state.database)
     data, seed = home(state.database, body.home_city), identifier()
@@ -515,9 +518,15 @@ async def draft(state, body, sliders: dict | None = None) -> dict:
     shaped = Draft(body, data, offered, seed, sliders)
     system = fill(template('character-draft.md', state.database), rules=template('character-rules.md', state.database),
                   picks=picks_text(body),
-                  city=city_text(data), careers=careers_text(offered), names=names_text(data, seed, body.age, f'{body.name} {body.idea}'),
+                  city=city_text(data), careers=careers_text(offered), names=names_text(data, seed, body.age, f'{body.name} {body.idea}', body.pronouns),
                   emotional=EDGES if edges_allowed(body) else NO_EDGES, perception=personality_brief(shaped.sliders))
-    return await ask(state, config, system, DRAFT_TOKENS, shaped)
+    result = await ask(state, config, system, DRAFT_TOKENS, shaped)
+    if not family:
+        return result
+    from companion import dealt  # A child of theirs is in the draft the user reads, never added after it.
+    with state.database.connect() as connection:
+        told = dealt.with_family(connection, result['definition'], data, seed, f'{body.idea} {body.vibe}')
+    return result | {'definition': told}
 
 
 # --- One field --------------------------------------------------------------------------------
