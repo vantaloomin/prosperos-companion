@@ -1,16 +1,16 @@
 """Group chats: the user and several companions in one chat (docs/group-chat.md).
 
 Each reply in a group is one ordinary model call for one companion, built from what that companion knows.
-Every speaker's prompt starts with the same shared part, so the second and third speaker reuse the first
-one's cached work:
+It holds what the group shares, the same words for every speaker:
 
 1. the group rules (an editable prompt),
 2. the cast: each member's name and public line, in join order,
 3. the transcript as "Name: message" lines, written the same way for everyone and trimmed in chunks,
 
-and only then the speaker's private part: their own 1:1 sections (memory/context.py, in its usual order) with
-one `group` section, and the turn. Nothing personal goes above the transcript, or the prefix would differ for
-every speaker.
+and the speaker's private part: their own 1:1 sections (memory/context.py, in its usual order) with one `group`
+section, and the turn. Which comes first depends on what the model can reuse (`laid_out`): the speaker, as in
+their own chat, for a hosted model; the shared part for one on this computer. Nothing personal goes in the shared
+part.
 
 The app decides everything here by rules: who is in a group, who sees which messages (`sees_from` and
 `left_seq` on each stay), who answers and in what order. The model only writes the chosen speaker's line.
@@ -80,6 +80,8 @@ DEFAULT_CAP, MAX_CAP = 2, 3
 CHUNK = 20
 # The share of the reply's context the shared transcript may take; the rest is the cast and the speaker's own part.
 TRANSCRIPT_SHARE = 0.4
+# A model on this computer keeps its work on one prompt at a time, so there the part every speaker shares goes first.
+LOCAL = {'local', 'kobold'}
 NAME_LIMIT = 60
 HISTORY_LIMIT = 300
 
@@ -514,8 +516,8 @@ def cast_text(connection, group_id: str, now=None) -> str:
 
 
 def shared_part(connection, group: dict, member: str, budget: int, until_seq: int | None,
-                now=None, own: int = 0) -> tuple[str, list[dict]]:
-    """The group rules, the cast and the transcript; returns the text and the messages trimmed from it. `own` is the
+                now=None, own: int = 0) -> tuple[str, str, list[dict]]:
+    """The group rules with the cast, the transcript, and the messages trimmed from it. `own` is the
     room the speaker needs for themself (memory/context.py `own_room`): the transcript takes its share of the budget,
     and less in a context too small for both."""
     rows = visible(connection, group['id'], member, until_seq)
@@ -523,7 +525,21 @@ def shared_part(connection, group: dict, member: str, budget: int, until_seq: in
     start = window(rows, min(int(budget * TRANSCRIPT_SHARE), budget - token_estimate(opening) - own))
     kept = rows[start:]
     transcript = '## The group chat so far\n' + ('\n'.join(line(row) for row in kept) or '(No messages yet.)')
-    return f'{opening}\n\n{transcript}', rows[:start]
+    return opening, transcript, rows[:start]
+
+
+def laid_out(config: dict, shared: tuple[str, str], own: str, note: str, turn: str) -> dict:
+    """One speaker's request, in the order their model reuses best. A hosted model keeps every speaker's prompt apart,
+    so who the speaker is comes first, as in their own chat, and what everyone said goes with the turn: with the
+    transcript in front, each new line made the whole prompt new. A model on this computer holds one prompt at a
+    time, and there the speakers take turns: what they all share stays in front."""
+    opening, transcript = shared
+    if config.get('provider') in LOCAL:
+        system, said = f'{opening}\n\n{transcript}\n\n{own}', ''
+    else:
+        system, said = f'{own}\n\n{opening}', f'{transcript}\n\n'
+    return {'system': system, 'shared': f'{opening}\n\n{transcript}', 'note': note, 'turn': turn,
+            'messages': [{'role': 'user', 'content': f'{said}{context.NOTE_OPEN}\n{note}\n\n{turn}'}]}
 
 
 def group_lines(connection, group: dict, stay: dict, now) -> list[tuple[str, str]]:
@@ -573,8 +589,8 @@ def recall_rows(rows: list[dict], group: dict, title_text: str) -> list[dict]:
 
 def prompt(connection, group: dict, companion: dict, stay: dict, now, config: dict, until_seq: int,
            query: str, turn: str | None = None) -> dict:
-    """One speaker's request: the shared part, then their private sections, then the turn (by default, their
-    next message; a group starting a conversation passes its own)."""
+    """One speaker's request (`laid_out`): what the group shares, their private sections and the turn (by default,
+    their next message; a group starting a conversation passes its own)."""
     with counting(connection, config):  # By the model's own token count (companion/memory/budget.py).
         return counted_prompt(connection, group, companion, stay, now, config, until_seq, query, turn)
 
@@ -585,15 +601,14 @@ def counted_prompt(connection, group: dict, companion: dict, stay: dict, now, co
     earlier = visible(connection, group['id'], stay['member'], until_seq)
     previous = earlier[-2]['created_at'] if len(earlier) > 1 else None
     own = context.own_room(connection, companion, now, budget, {'previous': previous})
-    shared, trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now, own)
+    *parts, trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now, own)
+    shared = '\n\n'.join(parts)
     private = context.build(connection, companion, now, max(budget - token_estimate(shared), 1000), group={
         'older': recall_rows(trimmed, group, title(connection, group)), 'query': query,
         'lines': group_lines(connection, group, stay, now), 'shared': shared, 'previous': previous})
     turn = turn or TURN.format(name=stay['name'], group=title(connection, group))
     # What changes with every message goes with the turn, so the system prompt stays cacheable.
-    return {'system': f"{shared}\n\n{private['system']}", 'shared': shared, 'note': private['note'], 'turn': turn,
-            'messages': [{'role': 'user', 'content': f"{context.NOTE_OPEN}\n{private['note']}\n\n{turn}"}],
-            'receipt': private['receipt']}
+    return {**laid_out(config, parts, private['system'], private['note'], turn), 'receipt': private['receipt']}
 
 
 GUEST_RELATIONSHIP = 'a guest in a group chat with the user, whom you know only through {host}'
@@ -609,7 +624,7 @@ def guest_prompt(connection, group: dict, stay: dict, now, config: dict, until_s
     companion's 1:1 sections, and the same group section with how they feel about each member and what they know."""
     budget = config['context_tokens'] - config['max_output_tokens']
     with counting(connection, config):
-        shared, _trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now)
+        *parts, _trimmed = shared_part(connection, group, stay['member'], budget, until_seq, now)
     found = group_guests.sheet(connection, stay, now)
     require(found is not None, f"{stay['name']} isn't around any more.", 404)
     own = '\n'.join((prompt_library.text(connection, 'chat-character', name=stay['name'],
@@ -628,9 +643,7 @@ def guest_prompt(connection, group: dict, stay: dict, now, config: dict, until_s
     section = '\n'.join([*found_lines[:at], group_guests.history_line(connection, found), *found_lines[at:]])
     note = f"## {context.NOW['time']}\n{right_now}\n\n## {context.NOW['group']}\n{section}"
     turn = turn or TURN.format(name=stay['name'], group=title(connection, group))
-    return {'system': f'{shared}\n\n{own}', 'shared': shared, 'note': note, 'turn': turn,
-            'messages': [{'role': 'user', 'content': f'{context.NOTE_OPEN}\n{note}\n\n{turn}'}],
-            'receipt': {'guest': True}}
+    return {**laid_out(config, parts, own, note, turn), 'receipt': {'guest': True}}
 
 
 # A guest named in the user's message who has said all they will this conversation (group_guests.GUEST_REPLIES):
