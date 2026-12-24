@@ -82,6 +82,13 @@ function planBrief(plan: StoryPlan): string {
   return `${plan.what[0].toUpperCase()}${plan.what.slice(1)} with ${plan.name} until ${timeText(plan.until).replace(':00', '')}`
 }
 
+/** That line on a phone, in two parts, so a long name is cut short and the time never is. */
+export function planParts(plan: StoryPlan): [string, string] {
+  const line = planBrief(plan)
+  const cut = line.lastIndexOf(' until ')
+  return [line.slice(0, cut), line.slice(cut + 1)]
+}
+
 /** The bar's second line: "Thu 11:15 AM · Overcast, high 42°F · Jennifer is here". A plan being played says who and
  * until when. It comes first, as who is here does on a phone, since a full line is cut short at its end. */
 export function barText(scene: Pick<StoryScene, 'local_time' | 'weather_brief' | 'plan' | 'around' | 'place'>, phone: boolean): string {

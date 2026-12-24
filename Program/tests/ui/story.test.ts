@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { visitText } from '../../src/features/conversation/storyVisits.ts'
 import { clockTime } from '../../src/when.ts'
-import { againLabel, findLine, placeChoice, usualLine, usualWhen, usuallyText, whoIsThere, aroundText, barText, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan, stayLabel } from '../../src/features/story/storyText.ts'
+import { againLabel, findLine, placeChoice, usualLine, usualWhen, usuallyText, whoIsThere, aroundText, barText, planParts, chapterWhen, comingAlong, companionLine, cutShort, goHome, goneFrom, homeChoice, latestLine, lineTime, numbered, openingAction, openingText, personLine, placeGroups, sceneTime, staysText, tellings, toldAgain, whereText, writingText, openingPlace, planText, leavePlan, stayLabel } from '../../src/features/story/storyText.ts'
 
 test('the scene time is the city clock as written', () => {
   assert.equal(sceneTime('2026-10-06T09:05'), 'Tuesday, 9:05 AM')
@@ -306,4 +306,5 @@ test('the bar says now in one line, with who is here first on a phone', () => {
   assert.equal(barText(scene, true), 'Jennifer is here · Thu 11:15 AM · Overcast, high 42°F')
   const plan = { outing_id: 'o', companion_id: 'c', name: 'Mira', what: 'dinner', until: '21:00', place: 'Lupa', storyline: false, people: [] }
   assert.equal(barText({ ...scene, weather_brief: '', plan }, false).replace(/\u00a0|\u202f/g, ' '), 'Dinner with Mira until 9 PM · Thu 11:15 AM')
+  assert.deepEqual(planParts(plan).map((part) => part.replace(/\u00a0|\u202f/g, ' ')), ['Dinner with Mira', 'until 9 PM'])
 })

@@ -12,7 +12,7 @@ import { isActive, navLabel, percent, type ReadyView } from '../ready/readyText'
 import { useReady, useReadyActions } from '../ready/useReady'
 
 /**
- * The views. The desktop side rail shows all of them; the phone's tab bar (`rail-only` hidden) keeps Today, Story,
+ * The views, in one order everywhere. The desktop side rail shows all of them; the phone's tab bar (`rail-only` hidden) keeps Today, Story,
  * Matchlight and Settings, with its own Chats tab (navText.ts). Group chats are in the Chats list on both. The rail's
  * Chats opens the companion's chat; their profile (Posts, Memories, Character) opens from their name and keeps Chats
  * lit, so Memories left the rail in 1.3. Posts is on the rail too (1.3.3, a tester's ask): the posts are the whole town's,
@@ -25,9 +25,9 @@ const WATCHING: NavView = { id: 'watch', label: 'Watching', icon: Eye }
 const VIEWS: NavView[] = [
   { id: 'conversation', label: 'Chats', icon: MessageCircle, railOnly: true },
   { id: 'posts', label: 'Posts', icon: Newspaper, railOnly: true },
-  { id: 'dating', label: 'Matchlight', icon: Heart },
-  { id: 'story', label: 'Story', icon: BookOpen },
   { id: 'today', label: 'Today', icon: CalendarDays },
+  { id: 'story', label: 'Story', icon: BookOpen },
+  { id: 'dating', label: 'Matchlight', icon: Heart },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ]
 

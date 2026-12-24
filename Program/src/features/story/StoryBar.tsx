@@ -8,7 +8,7 @@ import { EXPORT_FORMATS, download } from '../chats/exportText'
 import { Thumb } from '../conversation/ChatMenu'
 import { useChatStyle } from '../conversation/useChatStyle'
 import { STORY_STYLES } from './storyStyles'
-import { aroundText, barText, leavePlan, planText, sceneTime, spotsText, usuallyText, whereText } from './storyText'
+import { aroundText, barText, leavePlan, planParts, planText, sceneTime, spotsText, usuallyText, whereText } from './storyText'
 import { ClearPages } from './StoryChapters'
 import { endedChapter } from './startOverText'
 import { GoElsewhere, type MoveTo } from './StoryMove'
@@ -63,9 +63,15 @@ function Where({ scene, full }: { scene: StoryScene; full: boolean }) {
   return (
     <div className={full ? 'story-where story-where-full' : 'story-where'}>
       <p className="story-place"><MapPin aria-hidden="true" /><strong>{full ? whereText(scene) : scene.place.name}</strong></p>
-      {!full && <p className="story-now subtle" title={barText(scene, false)}>{barText(scene, phone)}</p>}
+      {!full && (phone && scene.plan ? <PlanNow plan={scene.plan} /> : <p className="story-now subtle" title={barText(scene, false)}>{barText(scene, phone)}</p>)}
     </div>
   )
+}
+
+/** A plan being played, on a phone: "Dinner with Mira until 9 PM", whole or with its first part cut short. */
+function PlanNow({ plan }: { plan: StoryPlan }) {
+  const [what, until] = planParts(plan)
+  return <p className="story-now story-plan-now subtle"><span>{what}</span> <span>{until}</span></p>
 }
 
 interface ButtonProps extends Props { showing: Panel | 'all' | null; onMap: () => void; onPanel: (which: Panel) => void; onFull: () => void; onMenu: () => void }
