@@ -6,6 +6,11 @@ const LABELS: Partial<Record<FeedPost['kind'], string>> = {
   birthday: 'Birthday', holiday: 'Holiday', city: 'Around town', question: 'Asking you',
 }
 
+/** Where it was, under the words. */
+export function PostPlace({ place }: { place?: string }) {
+  return place ? <p className="post-place subtle"><MapPin aria-hidden="true" />{place}</p> : null
+}
+
 /** The text of a post that is not a life event: a friend's update, a passing thought, a shout-out, city news or a question. */
 export function SocialBody({ post, told, answer }: { post: FeedPost; told: boolean; answer: (post: FeedPost, option: string) => Promise<boolean> }) {
   const label = LABELS[post.kind]
@@ -14,7 +19,7 @@ export function SocialBody({ post, told, answer }: { post: FeedPost; told: boole
       {label && <p className="post-label">{label}</p>}
       <p className="post-caption">{post.text}</p>
       {told && post.context && post.context !== post.text && <p className="subtle">{post.context}</p>}
-      {post.place && <p className="post-place subtle"><MapPin aria-hidden="true" />{post.place}</p>}
+      <PostPlace place={post.place} />
       {post.kind === 'question' && <Choices post={post} answer={answer} />}
     </div>
   )

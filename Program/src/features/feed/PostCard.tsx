@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { REACTIONS, SEEN_STEPS, seenEnough, whatHappened } from './feedState'
 import { PostImage } from './PostImage'
-import { Audience, SocialBody } from './SocialPost'
+import { Audience, PostPlace, SocialBody } from './SocialPost'
 import { usePortrait } from '../conversation/portrait'
 import { Stamp } from '../../components/Stamp'
 import { useEraWords } from '../world/useEraWords'
@@ -123,6 +123,7 @@ function PostEvents({ post, told, imageFirst, refresh }: { post: FeedPost; told:
     return <div key={event.id} className="post-event">
       <p className="post-caption">{caption}</p>
       {told && caption !== summary && <p className="subtle">{summary}</p>}
+      {caption !== summary && <PostPlace place={event.place} />}
       {index === 0 && imageFirst && post.image && <PostImage post={post} image={post.image} onChange={refresh} />}
     </div>
   })
