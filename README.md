@@ -25,7 +25,7 @@ It comes from the maker of [Prospero's Study](https://github.com/vantaloomin/pro
 
 ## Where it's at
 
-**Version 1.6, "Sounds and Sweet Airs", came out on December 7, 2026.** Each companion works toward something of their own for months or years, time out together has little moments of the world in it, moods linger with a reason and a quieter mood underneath, two worlds can be open at once in their own tabs, and a try in Story can fail. The [release notes](Program/docs/releases/v1.6.0.md) have the details, the latest update is [1.6.5](Program/docs/releases/v1.6.5.md), and the [changelog](CHANGELOG.md) has every release before it.
+**Version 1.7, "Calm Seas, Auspicious Gales", came out on December 24, 2026.** When you're together, the edges of the chat take on the weather you're both in, and Story takes on the weather of its scene. Your companion can tell you when something first or last happened, and a big lorebook sends the entries that fit the talk best. The [release notes](Program/docs/releases/v1.7.0.md) have the details, and the [changelog](CHANGELOG.md) has every release before it.
 
 Releases come often, usually a few a week, and each one is a full release with a Windows installer. Windows is the main platform. On a Mac it runs from the source scripts; there's no Mac app yet. See [Known issues](#known-issues) for what hasn't been tried on real setups.
 
@@ -90,7 +90,7 @@ The screenshots come from a demo world in Baltimore, in the dark theme. Hana's p
   <img src="Program/docs/images/roadmap.svg" alt="Prospero's Companion roadmap: what each release brought and what is planned next" width="880">
 </p>
 
-What's planned next: 1.7 hasn't been scoped yet.
+What's planned next: 1.8 hasn't been scoped yet.
 
 Plans change as we go. See the [releases](https://github.com/vantaloomin/prosperos-companion/releases) for what has actually shipped.
 

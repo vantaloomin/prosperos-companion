@@ -28,7 +28,7 @@ from companion.errors import require
 from companion.life import composer, money, onward, own_plans, routine
 from companion.memory.dates import WEEKDAYS
 from companion.memory.extraction import SENTENCE
-from companion.world import added_places, catalog, custom, generators, inside, skies, temperature
+from companion.world import added_places, catalog, custom, generators, inside, temperature
 
 # key: (words that name it, city place kinds, usual start, hours, money.COSTS key, how it reads)
 ACTIVITIES = {
@@ -873,15 +873,14 @@ def menu(data: dict | None, outing: dict) -> str:
 
 def scene(connection, companion: dict, outing: dict, now: datetime | None = None) -> str:
     """What being there together looks like, from the city data."""
-    from companion.life import agenda
+    from companion.life import agenda, sky
     definition = companion['version']['definition']
     data = city_data(connection, definition)
     place = outing['place']
     seed = f"outing:{outing['id']}:{outing['rolls']}"
     # Where they sat at the start, until a while in: then they may have moved about (the bench, not "the front steps").
     spot = generators.pick(seed, SPOT, place.get('spots') or []) if not settled(outing, companion, now) else None
-    conditions = generators.conditions(data, date.fromisoformat(outing['local_date']), skies.level_of(connection)) \
-        if data else None
+    conditions = sky.over(connection, companion, date.fromisoformat(outing['local_date']))
     if outing['activity'] in VISIT_DOING:
         return visit_scene(outing, spot, conditions, here_too(connection, companion, outing, now) if now else (),
                            temperature.chosen(connection))

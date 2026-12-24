@@ -2,6 +2,7 @@
 import { dayText, timeText, type Outing } from '../today/outingText.ts'
 import { MODERN_WORDS, say, type EraWords } from '../world/eraWords.ts'
 import { firstName } from '../watch/watchText.ts'
+import type { Weather } from './weather.ts'
 
 export const WHERE_KEY = ['where']
 
@@ -18,7 +19,7 @@ export interface WhereHome { status: 'home' | 'out'; until?: string; they_home?:
 export interface WhereHeading { outing_id: string; place: string; by: string; words: string; back: string }
 /** The Story as their chat shows it (companion/story.py for_chat): `with` while time together in the Story is going on, `meet` when their day has them somewhere the Story can go, `plan` the outing under way that the Story can play. */
 export interface WhereStory { with: { place: string } | null; meet: { place: string; /** The story is at that place already. */ here?: boolean } | null; plan: string | null }
-export interface WhereState { state: 'together' | 'apart' | 'call'; kind: WhereKind; text: string; outing: WhereOuting | null; call?: WhereCall | null; visit?: WhereVisit | null; home?: WhereHome | null; heading?: WhereHeading | null; story?: WhereStory | null }
+export interface WhereState { state: 'together' | 'apart' | 'call'; kind: WhereKind; text: string; outing: WhereOuting | null; call?: WhereCall | null; visit?: WhereVisit | null; home?: WhereHome | null; heading?: WhereHeading | null; story?: WhereStory | null; /** While together in person (companion/life/sky.py). */ weather?: Weather | null }
 export interface CompanionWhere { state: 'together' | 'apart' | 'call'; kind: WhereKind; text: string }
 
 /** What the strip says: a lead, the place (linked to the map when it is out in town) and how long. */

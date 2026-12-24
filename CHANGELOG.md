@@ -76,6 +76,23 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.7.0 "Calm Seas, Auspicious Gales" (2026-12-24)
+
+- **Weather in chat and Story (#733, #735, #736, #737):** `companion/life/sky.py` is the one sky for the chat notes,
+  outings, moments when you're out and Story (the recorded day, else the simulated one), with `{sky, indoors, evening}`
+  as `weather` in `GET /api/life/where` and `scene.sky` in `GET /api/story`. The page draws bands at the chat's and
+  Story's edges, movement outdoors on the Visual novel stage and in wide margins (none with reduced motion), and sound
+  made with Web Audio. `workspace_settings.show_weather` (on) and `weather_sound` (off).
+- **First and last times (#734):** `memory/first_last.py` reads by rule whether a question is about a first or last time
+  and what it is about, then puts at most three dated lines ahead of ranked recall: events first, then a memory that
+  calls itself the first, then talk. No model call. A/B-tested.
+- **Best-fitting lore first (#732):** with more than eight entries mentioned, `lore.fit` ranks them against the last
+  four messages with memory search's word scoring, and packing drops in the same order. With eight or fewer the prompt
+  is unchanged.
+- **Context size starts at 32K (#745):** choosing a model sets 32K or the model's own limit if smaller, not the full
+  maximum (16K before for models that report no limit). Testing again keeps the chosen size; saved profiles are
+  unchanged.
+
 ## v1.6.5 (2026-12-23)
 
 - **A visit agreed in the chat happens (#739):** `companion/life/coming_over.py` (rules only) books a visit to the

@@ -145,6 +145,8 @@ your message best. Several rankings are combined:
   optional; the app runs a small built-in one on request, or uses an embeddings endpoint you already have. If it
   is slow or missing, keyword recall carries on alone and the reply goes ahead.
 - **Named times**: "last weekend", "on Friday" or "in March" bring in what happened then.
+- **First and last times**: "when did we first go there?" or "when was the last time you came over?" bring in the
+  earliest or latest time by date: what you two did first, then what came up in chat. The talk you're in doesn't count.
 
 Then some rules tidy the result:
 
@@ -193,6 +195,7 @@ People in the user's life, What the companion said about themselves, Timelines).
 | Token count | `companion/memory/budget.py`, `token_rates` | Three bytes a token until the model's service reports its count; then the lowest of the last 20 figures, less 5%, steady within 2%. |
 | Semantic recall | `providers/embeddings.py`, `providers/builtin_recall.py`, `memory_vectors` | Vectors keyed by owner, model and text digest. Two-second limit on the query; batches at maintenance priority. |
 | Time recall | `companion/memory/time_recall.py` | Same date rules as formation. Idea from Kitzkatz/memoria (MIT), no code copied. |
+| First and last times | `companion/memory/first_last.py` | Reads the question by rule and answers by date: events, then a memory that calls it the first, then talk. Labelled lines go before the ranked ones, three at most. |
 | Looking back | `companion/memory/look_back.py` | `[[recall: words]]` held back by `Lookout`; at most two model calls; a model that asks too often stops being offered it. |
 | Wording nudge | `companion/memory/phrases.py` | Study's phrase detection; up to three phrases named. |
 | Formation | `companion/memory/extraction.py`, `dates.py`, `formation.py` | Rules first; queue, worker, permission revision; suggestions; per-message actions. |

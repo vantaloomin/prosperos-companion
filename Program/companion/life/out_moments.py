@@ -34,7 +34,7 @@ from functools import cache
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, identifier, many, optional
 from companion.life import chance, world_drama
-from companion.world import catalog, skies
+from companion.world import catalog
 
 # Off in tests unless a test turns it on (tests/conftest.py): a seeded moment would land in unrelated chats.
 ACTIVE = True
@@ -208,12 +208,11 @@ def in_era(eras: list[str], era: str) -> bool:
 def facts(connection, companion: dict, scene: dict, now: datetime) -> dict:
     """What the rules need to know about right now, read once per draw."""
     from companion import moods
-    from companion.life import outings
-    from companion.world import generators
+    from companion.life import outings, sky
     definition = companion['version']['definition']
     data = outings.city_data(connection, definition)
     local = now.astimezone(zone(companion['version']['timezone']))
-    conditions = generators.conditions(data, local.date(), skies.level_of(connection)) if data else None
+    conditions = sky.over(connection, companion, local.date())  # As the chat tells it, on days away too.
     mood = moods.current(connection, f"companion:{companion['id']}", now)
     place = scene['place'] or {}
     return {'family': scene['family'], 'kind': place.get('kind'), 'era': era_of(data), 'hour': local.hour,

@@ -352,6 +352,9 @@ export interface WorkspaceSettings {
   period_words?: boolean
   /** Keep my colours everywhere: no companion's own colours or name font (companion/their_look.py). */
   keep_my_colours?: boolean
+  /** The weather at the edges of the chat while together in person (companion/life/sky.py). On unless turned off. */
+  show_weather?: boolean
+  weather_sound?: boolean
   /** Look for Claude Code and Codex accounts on this PC for profiles to pick (Settings > Models). On unless turned off. */
   find_cli_accounts?: boolean
   /** The app's colors (Prospero's Study's palettes); Retro IM keeps its own. */
@@ -2076,6 +2079,8 @@ export interface StoryScene {
   home: StoryHome | null
   local_time: string
   weather: string
+  /** The same weather for the edges of the page, by the kind of place: outdoors it moves, indoors it is fainter. */
+  sky?: { sky: 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'storm' | 'snow'; indoors: boolean; evening: boolean } | null
   places: StoryPlace[]
   /** The homes of the companions who live in this city ("Sett's place"), places the story can go to. */
   homes?: { id: string; name: string; neighborhood: string }[]

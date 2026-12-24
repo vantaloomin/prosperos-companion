@@ -81,7 +81,9 @@ An entry joins a reply (`companion/lore.py`):
   `alwaysActive`). These sit in the system prompt (`lore` in `HEADINGS`), so they stay cacheable;
 - **when one of its keywords comes up** in the last four messages, as a whole word in any letter case, or
   **when the moment fits its "when"** (below). These go in the notes for that reply (`lore_now` in `NOW`,
-  [prompts.md](prompts.md)), keyword entries first, at most eight per reply.
+  [prompts.md](prompts.md)), keyword entries first, at most eight per reply. When more
+  than eight apply, or a small context has no room for them all, the keyword entries that fit the last few messages
+  best stay, by the word scoring memory search uses (`fit`); when all of them fit, they keep the book's order.
 
 ### Lore that fits the moment
 

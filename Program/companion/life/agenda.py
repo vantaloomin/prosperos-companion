@@ -733,10 +733,11 @@ def between_stays(connection, timeline_id, subject, now) -> dict | None:
 
 def day_on(connection, timeline_id, local_date) -> dict:
     """The weather (observed where looked up, else typical) and annual events recorded for the companion's
-    city on a local date, and how the companion feels that day (companion/life/body.py)."""
+    city on a local date (the other city's on a day away, whichever of its slots holds them), and how the companion feels that day (companion/life/body.py)."""
     row = optional(connection, "SELECT json_extract(block, '$.weather') AS weather, json_extract(block, "
                    "'$.happenings') AS happenings FROM life_agenda WHERE timeline_id=? AND subject=? AND "
-                   "local_date=? ORDER BY json_extract(block, '$.weather.observed') IS NULL, starts_at LIMIT 1",
+                   "local_date=? ORDER BY json_extract(block, '$.trip') IS NULL, "
+                   "json_extract(block, '$.weather.observed') IS NULL, starts_at LIMIT 1",
                    (timeline_id, COMPANION, local_date))
     state = optional(connection, "SELECT json_extract(block, '$.body') AS body FROM life_agenda WHERE timeline_id=? "
                      "AND subject=? AND local_date=? AND json_extract(block, '$.body') IS NOT NULL LIMIT 1",
