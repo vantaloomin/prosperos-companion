@@ -1,7 +1,7 @@
 """How the companion texts: short bursts, all lowercase, the odd typo fixed with a *correction.
 
 A per-character style (the definition's `texting`), all off by default. The model is told the style
-in the character section of the context; once a reply is complete it is restyled by fixed rules, so
+in the notes for each reply (memory/context.py NOW); once a reply is complete it is restyled by fixed rules, so
 the style holds even when a model drifts: lowercase is applied, and with typos on a seeded few
 replies get one swapped pair of letters and a "*word" line after it. Bursts are blank-line separated
 parts, which the chat shows as separate bubbles. Nothing here calls a model.
