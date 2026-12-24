@@ -4,16 +4,18 @@ import { MapPin } from 'lucide-react'
 import { api } from '../../api'
 import type { View } from '../../companion'
 import type { CitySummary, Dating as DatingData, DatingCard, DatingMatch, DatingProfile } from '../../types'
+import { InfoTip } from '../../components/InfoTip'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { useWatchActions } from '../watch/useObserver'
 import { useStartWith, useSwitchBack } from '../character/useSwitchBack'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { DATING_STATUS_KEY, cardHeading, humanTerms, interestText } from './datingText'
+import { DATING_STATUS_KEY, aboutMatches, cardHeading, finished, humanTerms, type Draft, interestText } from './datingText'
 import { Deck } from './Deck'
 import { formerly, townLeft } from '../today/townText'
 import { CityOptions } from '../world/CityOptions'
-import { AboutYou, IntoWho, Setup, WhatYouWant } from './Setup'
+import { AboutYou, Bio, LookingFor, Setup } from './Setup'
+import { Match } from './Match'
 
 const DATING_KEY = ['dating']
 
@@ -56,25 +58,23 @@ export function Dating({ go }: { go: (view: View) => void }) {
   return (
     <section className="page dating" aria-labelledby="dating-heading">
       <header className="page-header"><div>
-        <h1 id="dating-heading">{data.words.title}</h1>
-        <p className="subtle">Meet people around town. Someone you match with can become a companion. {data.words.unseen}</p>
+        <span className="label-row"><h1 id="dating-heading">{data.words.title}</h1><InfoTip id="dating-about" label={data.words.title} text={aboutMatches(data.words)} /></span>
         {data.all_matches && <p className="subtle dating-debug">Debug: everyone you like matches back. Turn off in <a className="text-button inline" href="#settings/data" onClick={(event) => { event.preventDefault(); go('settings/data') }}>Settings &gt; Data</a>.</p>}
       </div></header>
       {error && <Notice tone="error">{error}</Notice>}
       <WhileWatching data={data} run={run} />
-      {!data.profile ? <Setup words={data.words} surface={data.surface} persona={data.persona} onSave={async (profile) => { await save(profile) }} />
+      {!data.profile ? <Setup words={data.words} surface={data.surface} city={data.city.name} persona={data.persona} onSave={async (profile) => { await save(profile) }} />
         : editing ? <ProfileForm profile={data.profile} onCancel={() => setEditing(false)} onSave={async (profile) => { if (await save(profile)) setEditing(false) }}
           onDelete={() => void run(() => api<DatingData>('/dating/profile', undefined, 'DELETE')).then(() => { setEditing(false); void client.invalidateQueries({ queryKey: DATING_STATUS_KEY }) })} />
         : <>
           <LookingIn data={data} onEdit={() => setEditing(true)} onMove={(cityId) => void run(() => api<DatingData>('/dating/city', { city_id: cityId }, 'PUT'))} />
           {data.date && <Notice action={<button type="button" className="text-button" onClick={() => void api('/dating/dates/current', undefined, 'DELETE').then(() => client.invalidateQueries())}>End the date</button>}>
             You are on a date with {data.date.name} in your story.</Notice>}
-          {matched && <Notice action={<StartTalking name={matched.name} matchKey={matched.key} go={go} />}>
-            {data.words.matched}: {matched.name} likes you too.</Notice>}
           <DeckOrWaiting data={data}>
-            <Deck data={data} onSwipe={swipe} onUndo={undo} onPassedAgain={() => void run(() => api<DatingData>('/dating/swipes/passed', undefined, 'DELETE'))} />
+            <Deck data={data} onSwipe={swipe} onUndo={undo} moment={matched && <Match key={matched.key} data={data} card={matched} onKeepLooking={() => setMatched(null)}><StartTalking name={matched.name} matchKey={matched.key} go={go} primary /></Match>}
+              onPassedAgain={() => void run(() => api<DatingData>('/dating/swipes/passed', undefined, 'DELETE'))} />
           </DeckOrWaiting>
-          <Matches data={data} go={go} onUnmatch={(key) => void run(() => api<DatingData>(`/dating/matches/${encodeURIComponent(key)}`, undefined, 'DELETE')).then(() => setMatched((shown) => shown?.key === key ? null : shown))}
+          <Matches matches={data.matches.filter((match) => match.key !== matched?.key)} go={go} onUnmatch={(key) => void run(() => api<DatingData>(`/dating/matches/${encodeURIComponent(key)}`, undefined, 'DELETE')).then(() => setMatched((shown) => shown?.key === key ? null : shown))}
             onDate={async (key, placeId) => { await run(async () => { await api('/dating/dates', { key, place_id: placeId }); return api<DatingData>('/dating') }); go('story') }} />
         </>}
     </section>
@@ -85,18 +85,17 @@ interface ProfileFormProps { profile: DatingProfile; onSave: (profile: DatingPro
 
 /** Changing the profile later: every setup screen on one page, and a way to delete it. */
 function ProfileForm({ profile, onSave, onCancel, onDelete }: ProfileFormProps) {
-  const [draft, setDraft] = useState<DatingProfile>(profile)
+  const [draft, setDraft] = useState<Draft>(profile)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const set = (change: Partial<DatingProfile>) => setDraft((old) => ({ ...old, ...change }))
-  const ready = draft.age >= 18 && draft.age_min >= 18 && draft.age_min <= draft.age_max && draft.interested_in.length > 0
+  const set = (change: Partial<Draft>) => setDraft((old) => ({ ...old, ...change }))
+  const ready = finished(draft)
   return (
-    <form className="form-stack dating-setup" onSubmit={(event) => { event.preventDefault(); setBusy(true); void onSave(draft).finally(() => setBusy(false)) }}>
+    <form className="form-stack dating-setup" onSubmit={(event) => { event.preventDefault(); if (!ready) return; setBusy(true); void onSave(ready).finally(() => setBusy(false)) }}>
       <h2>Your profile</h2>
       <AboutYou draft={draft} set={set} />
-      <IntoWho draft={draft} set={set} />
-      <WhatYouWant draft={draft} set={set} />
-      <label>About you <textarea rows={3} maxLength={1000} value={draft.bio} onChange={(event) => set({ bio: event.target.value })} /></label>
+      <Bio draft={draft} set={set} />
+      <LookingFor draft={draft} set={set} />
       <div className="form-actions">
         <button type="submit" className="button primary" disabled={busy || !ready}>Save</button>
         <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
@@ -135,17 +134,17 @@ function StartTalking({ name, matchKey, go, primary = false }: { name: string; m
   </>)
 }
 
-interface MatchesProps { data: DatingData; go: (view: View) => void; onUnmatch: (key: string) => void; onDate: (key: string, placeId: string) => Promise<void> }
+interface MatchesProps { matches: DatingMatch[]; go: (view: View) => void; onUnmatch: (key: string) => void; onDate: (key: string, placeId: string) => Promise<void> }
 
-function Matches({ data, go, onUnmatch, onDate }: MatchesProps) {
+function Matches({ matches, go, onUnmatch, onDate }: MatchesProps) {
   const { switchTo, busy, error } = useSwitchBack(go)
-  if (!data.matches.length) return null
+  if (!matches.length) return null
   return (
     <section className="dating-matches" aria-labelledby="matches-heading">
       <h2 id="matches-heading">Your matches</h2>
       {error && <Notice tone="error">{error}</Notice>}
       <ul>
-        {data.matches.map((match) => <li key={match.key}>
+        {matches.map((match) => <li key={match.key}>
           <p><strong>{cardHeading(match)}</strong>{humanTerms(match) && <span className="subtle"> ({humanTerms(match)})</span>}{matchJob(match)} · {match.city.name}{match.in_story ? ' · Met in your story' : ''}</p>
           {match.left ? <div className="form-actions">
             <p className="subtle">{townLeft(match.left)}</p>

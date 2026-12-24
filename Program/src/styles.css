@@ -350,6 +350,7 @@ a.button { color: inherit; text-decoration: none; }
 .dating-setup { max-width: 520px; }
 .dating-setup label { display: flex; flex-direction: column; gap: 4px; }
 .dating-setup fieldset { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.dating-setup .dating-ages { align-items: center; gap: 8px; }
 .dating-setup label.checkbox { flex-direction: row; align-items: center; gap: 6px; }
 .dating-store { max-width: 420px; margin: 24px auto; padding: 32px 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .dating-logo { width: 72px; height: 72px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(135deg, #ff7a59, #e2457a); color: #fff; }
@@ -359,6 +360,13 @@ a.button { color: inherit; text-decoration: none; }
 .dating-store .small { font-size: 0.75rem; }
 .dating-progress { width: 100%; height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
 .dating-progress span { display: block; height: 100%; width: 100%; background: var(--accent); animation: dating-install 1.6s ease-out; }
+/* Looking around town: how long is unknown, so the bar runs rather than fills. */
+.dating-progress.searching span { width: 40%; border-radius: 3px; animation: dating-search 1.4s ease-in-out infinite; }
+@keyframes dating-search { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.dating-match { align-items: center; padding: 32px 24px; text-align: center; animation: dating-fade-in 200ms ease-out; }
+.dating-match h2:focus { outline: none; }
+.dating-match-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
+.dating-match-actions .text-button { min-height: 44px; }
 @keyframes dating-install { from { width: 0; } to { width: 100%; } }
 @media (min-width: 721px) { .phone-only { display: none !important; } }
 @media (max-width: 720px) { .desktop-only { display: none !important; } }

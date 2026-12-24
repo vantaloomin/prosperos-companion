@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { companionsLine, copyLabel, pausedNote, pausedWhen, copyNote, initial, personaName, personaRef, personaRefTagged, personaSuffix, personaTitle, whereLine, worldTag } from '../../src/features/worlds/worldsText.ts'
-import { fromPersona } from '../../src/features/dating/datingText.ts'
+import { finished, fromPersona, knowsYou } from '../../src/features/dating/datingText.ts'
 
 test('a persona without a name is never called You', () => {
   assert.equal(personaName({ name: '  ' }), '')
@@ -26,6 +26,19 @@ test('Matchlight starts from the persona', () => {
   assert.equal(profile.age, 31)
   assert.equal(profile.gender, 'man')
   assert.equal(profile.bio, 'Paramedic.')
+  assert.deepEqual(profile.interested_in, ['woman'])
+  assert.deepEqual([profile.age_min, profile.age_max], [23, 41])
+  assert.equal(knowsYou(profile), true)
+  assert.equal(finished(profile)?.gender, 'man')
+})
+
+test('Matchlight never guesses who the user is', () => {
+  const blank = fromPersona({ name: 'Sam', gender: '', age: null, about: '' })
+  assert.equal(blank.age, 0)
+  assert.equal(blank.gender, '')
+  assert.equal(blank.interested_in.length, 3)
+  assert.equal(knowsYou(blank), false)
+  assert.equal(finished(blank), null)
   assert.equal(fromPersona(null).name, '')
 })
 
