@@ -10,7 +10,7 @@ import { PHONE_STATUS_KEY, UNPAIRED_EVENT, usePhoneStatus } from './phoneAccess'
 
 /**
  * On this PC the app opens as always. A phone reaching it through Tailscale pairs first, with the code
- * shown in Settings > Phone access, and returns here if its pairing is removed.
+ * shown in Settings > Devices, and returns here if its pairing is removed.
  */
 export function PhoneGate({ children }: { children: ReactNode }) {
   const status = usePhoneStatus()
@@ -50,7 +50,7 @@ function PairScreen() {
       <form className="gate-card form-stack" onSubmit={(event) => void submit(event)}>
         <Smartphone aria-hidden="true" className="gate-icon" />
         <h1>Pair this phone</h1>
-        <p className="subtle">On your PC, open Settings &gt; Phone access and choose Pair a phone. Scan the code with this phone, or type the code shown under it.</p>
+        <p className="subtle">On your PC, open Settings &gt; Devices and choose Show a code next to Pair a phone. Scan it with this phone, or type the code shown under it.</p>
         {error && <Notice tone="error">{error}</Notice>}
         <Field label="Pairing code" hint="Letters and numbers, shown under the QR code on your PC. It works once and expires after 10 minutes.">
           {(id, hint) => <input id={id} aria-describedby={hint} value={code} onChange={(event) => setCode(event.target.value)} autoCapitalize="characters" autoComplete="one-time-code" spellCheck={false} placeholder="ABCD-EFGH" required />}

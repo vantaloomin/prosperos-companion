@@ -1,6 +1,6 @@
 """Phone access on the home network, without Tailscale: an opt-in second listener (off by default).
 
-The app itself keeps listening only on this PC. Turning on "Use on home Wi-Fi" in Settings > Phone access opens a
+The app itself keeps listening only on this PC. Turning on "On your home Wi-Fi" in Settings > Devices opens a
 second port (8776 unless COMPANION_LAN_PORT says otherwise) on every network the PC is on. Every request through
 it counts as a phone's, whatever headers it carries, so it needs a paired device like a request through
 Tailscale, and only addresses on a private home network are answered (companion/phone/access.py). It is plain
