@@ -763,6 +763,12 @@ def weather_text(conditions: dict, unit: str = 'F') -> str:
         else f"{text} {conditions['note']}"
 
 
+def weather_brief(conditions: dict, unit: str = 'F') -> str:
+    """'Overcast, high 48°F' for the Story's one-line bar."""
+    sky = skies.WORDS.get(conditions.get('sky')) or ('rain' if conditions['rain'] else 'dry')
+    return f"{sky.capitalize()}, high {temperature.text(conditions['high_f'], unit)}"
+
+
 def forget_person(connection, timeline_id, person_id, now):
     """After a rename, removal or restore, rebuild this person's upcoming entries and the companion's
     upcoming entries that name them."""

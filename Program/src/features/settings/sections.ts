@@ -34,6 +34,7 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
     id: 'general', label: 'General', sections: [
       { heading: 'time-heading', title: 'Your time', keywords: 'timezone time zone clock date quiet hours pc temperature celsius fahrenheit degrees units' },
       { heading: 'appearance-heading', title: 'Chat style', keywords: 'appearance layout chat style look feed bubbles texting community avatars retro im messenger visual novel portrait sounds sound volume mute weather rain snow fog wind thunder period words era letters telephone old-fashioned' },
+      { heading: 'story-style-heading', title: 'Story style', keywords: 'story style look page book script play screenplay text adventure typewriter narrator' },
       { heading: 'colors-heading', title: 'Colors', keywords: 'color colors colour colours dark mode light mode night black white theme themes appearance scheme palette contrast background ink slate umber moss wine ash paper custom accent' },
       { heading: 'device-look-heading', title: 'On this device', keywords: 'font fonts text size letters bigger larger smaller zoom scale reading readable typeface dyslexia dyslexic opendyslexic atkinson accessibility appearance motion animation animations' },
       { heading: 'activity-heading', title: 'Pause', keywords: 'pause paused resume stop freeze turn off break' },
