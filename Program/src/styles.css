@@ -3762,3 +3762,24 @@ p.breakup-line { align-items: center; }
 @keyframes weather-lift { 0%, 90%, 100% { opacity: 0; } 94% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion='full']) .weather-motion { display: none; } }
 :root[data-motion='reduce'] .weather-motion { display: none; }
+
+/* Touch areas on a phone: anything to press is at least 44px each way (style guide). What is drawn stays as it is, so
+ * small icons, chips and links reach past their edges with an area nobody sees; boxes and buttons with an outline of
+ * their own are simply that tall. */
+@media (max-width: 720px), (pointer: coarse) {
+  :where(.icon-button, .text-button, .info-tip-button, .step-tip-button, .vibe-pick, .status-button, .composer-send, .composer-note, .toggle label, summary) { position: relative; }
+  :is(.icon-button, .text-button:not(.inline, .row-link), .info-tip-button, .step-tip-button, .vibe-pick, .status-button, .composer-send, .composer-note)::after,
+  .toggle label::after, summary::after { content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+  /* A tick box is pressed through its label, which reaches back over it. */
+  .toggle label::after { left: -36px; right: 0; }
+  .button, .profile-tabs button, .stepper-button, select, .setting-row select, .setting-row input[type='time'],
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], .visually-hidden) { min-height: 44px; }
+  .composer .composer-attach, .composer .composer-send { min-height: 0; }
+  .segmented label > span:not(.visually-hidden) { display: grid; place-items: center; min-height: 44px; }
+  .setting-row > .row-link { min-height: 44px; margin-bottom: -6px; }
+  input[type='range'], .slider-row .step-slider { height: 44px; margin-block: -14px; }
+  .conversation-title h1, .conversation-title h1 .name-button { padding-block: 9px; margin-block: -9px; }
+  .palette-option > span { min-height: 44px; }
+  .today-tools { gap: 12px; }
+  .persona-avoids { row-gap: 20px; }
+}
