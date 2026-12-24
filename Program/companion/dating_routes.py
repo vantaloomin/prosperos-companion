@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import Field
 
-from companion import dating
+from companion import dating, worlds
 from companion.images import storage
 from companion.models import Input
 
@@ -59,7 +59,9 @@ def uninstall(request: Request):
 
 @router.put('/profile')
 def save_profile(request: Request, body: DatingProfile):
-    return dating.save_profile(request.app.state.database, body.model_dump())
+    result = dating.save_profile(request.app.state.database, body.model_dump())
+    worlds.fill_persona(request.app.state.database, body.model_dump())
+    return result
 
 
 @router.put('/city')

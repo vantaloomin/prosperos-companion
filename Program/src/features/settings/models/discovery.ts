@@ -1,7 +1,8 @@
 // Applying a connection test's model list, adapted from prosperos-study src/features/models/discovery.ts at bbcbde4.
+import { recommendedModel } from './recommended.ts'
 import { cliProviders, embeddingProviders, initialConfig, providers, type ModelProfile, type ProfileConfig, type Provider } from './types.ts'
 
-export interface DiscoveredModel { id: string; name: string; context_tokens: number | null; max_output_tokens: number | null; limit_source: 'provider' | 'unreported'; supported_parameters?: string[]; supported_efforts?: string[] }
+export interface DiscoveredModel { id: string; name: string; context_tokens: number | null; max_output_tokens: number | null; limit_source: 'provider' | 'unreported'; supported_parameters?: string[]; supported_efforts?: string[]; price?: [number, number] }
 export interface Discovery { available: boolean; models: string[]; model_details?: DiscoveredModel[]; generated: false; note?: string; location?: string }
 
 /** A newly chosen model starts at the usual context size and the same model keeps the size it has, never above the
@@ -32,18 +33,26 @@ export function typedModelSettings(id: string, current: ProfileConfig, models: D
   }
 }
 
-/** After a test, keep the chosen model, or choose the only one returned. */
+/** After a test, keep the chosen model; with none chosen the app picks one: the only one returned, or the one it
+ * recommends. */
 export function applyDiscovered(result: Discovery, config: ProfileConfig): ProfileConfig {
   const models = result.model_details ?? []
-  const selected = models.find(model => model.id === config.model) ?? (!config.model && models.length === 1 ? models[0] : undefined)
-    // The app decides: a Claude plan profile starts on Sonnet, which every plan includes.
-    ?? (!config.model && config.provider === 'claude_code' ? models.find(model => model.id === 'sonnet') : undefined)
+  const start = models.length === 1 ? models[0] : recommendedModel(config.provider, models)
+  const selected = models.find(model => model.id === config.model) ?? (config.model ? undefined : start)
   return selected ? { ...config, ...discoveredSettings(selected, config) } : config
 }
 
 export function filterModels(models: DiscoveredModel[], query: string) {
   const words = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
   return models.filter(model => words.every(word => `${model.name} ${model.id}`.toLocaleLowerCase().includes(word)))
+}
+
+/** The model box's list: what matches the search, the recommended one first, and last the typed ID itself when the
+ * service did not list it. */
+export function pickerOptions(models: DiscoveredModel[], query: string, recommended?: string): { id: string; name: string; typed?: boolean }[] {
+  if (!models.length) return []
+  const found: { id: string; name: string; typed?: boolean }[] = filterModels(models, query).sort((a, b) => Number(b.id === recommended) - Number(a.id === recommended))
+  return query && !models.some(model => model.id === query) ? [...found, { id: query, name: query, typed: true }] : found
 }
 
 export const profileReady = (config: ProfileConfig) => config.purpose !== 'recall' && !!config.model.trim() && (cliProviders.includes(config.provider) || !!config.base_url.trim())

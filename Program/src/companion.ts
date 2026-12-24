@@ -13,6 +13,8 @@ export type View = 'conversation' | 'chats' | 'dating' | 'story' | 'today' | 'fe
   | `cast/${string}`
   /** Making another companion from scratch beside the main character. */
   | 'another'
+  /** The first run's "Choose who writes for them" (src/features/setup). */
+  | 'setup'
   /** A companion's chat, opened from a notification: #chat/<their id>. */
   | `chat/${string}`
   /** Group chats (src/features/groups): the list, and one group as #group/<its id>. */

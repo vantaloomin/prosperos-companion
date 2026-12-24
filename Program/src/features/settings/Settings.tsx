@@ -72,17 +72,17 @@ export function Settings({ companion, tab, onTab, onHome, onCreate }: Props) {
     )
   }
   const current = pickTab(tab, !!companion, onPhone, otherTab)
-  return <SettingsPanel {...{ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onHome }} onTab={openTab}
+  return <SettingsPanel {...{ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onHome, onCreate }} onTab={openTab}
     onReviewed={() => { onTab('memory'); landing('memory-heading') }} />
 }
 
 interface PanelProps {
   companion: Companion | null; current: SettingsTab; small: boolean; onPhone: boolean; otherTab: boolean; next: ReactNode; search: ReactNode
-  sub: string | null; setSub: (sub: string | null) => void; onTab: (tab: SettingsTab) => void; onHome?: () => void; onReviewed: () => void
+  sub: string | null; setSub: (sub: string | null) => void; onTab: (tab: SettingsTab) => void; onHome?: () => void; onCreate?: () => void; onReviewed: () => void
 }
 
 /** An open group: its title and way back, the groups beside it on a wide window, and its settings. */
-function SettingsPanel({ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onTab, onHome, onReviewed }: PanelProps) {
+function SettingsPanel({ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onTab, onHome, onCreate, onReviewed }: PanelProps) {
   const page = openPage(current, sub)
   const head = <PanelHead small={small} label={tabLabel(current)} page={page} onBack={page ? () => setSub(null) : onHome} />
   const labelledBy = small ? (page?.heading ?? 'settings-tab-phone') : `settings-tab-${current}`
@@ -98,7 +98,7 @@ function SettingsPanel({ companion, current, small, onPhone, otherTab, next, sea
         </nav>}
         <div className="settings-panel" role="tabpanel" id={`settings-panel-${current}`} aria-labelledby={labelledBy}>
           {!small && head}
-          <TabContent tab={current} companion={companion} otherTab={otherTab} pages={{ sub, open: setSub }} />
+          <TabContent tab={current} companion={companion} otherTab={otherTab} pages={{ sub, open: setSub }} onCreate={onCreate} />
         </div>
       </div>
     </section>
@@ -167,13 +167,18 @@ function useLanding() {
   }
 }
 
-function TabContent({ tab, companion, otherTab, pages }: { tab: SettingsTab; companion: Companion | null; otherTab: boolean; pages: { sub: string | null; open: (sub: string) => void } }) {
+/** What runs on the PC shows on the PC only (companion/phone/access.py). */
+function ModelsPage({ remote, onCreate }: { remote: boolean; onCreate?: () => void }) {
+  return <>{!remote && <HardwareCheck />}<ModelSettings onCreate={onCreate} />{!remote && <><LocalPrograms /><BuiltinRecall /></>}<VoiceSettings /></>
+}
+
+function TabContent({ tab, companion, otherTab, pages, onCreate }: { onCreate?: () => void; tab: SettingsTab; companion: Companion | null; otherTab: boolean; pages: { sub: string | null; open: (sub: string) => void } }) {
   const name = companion?.version.name ?? ''
   // Built-in recall reads and runs files on the PC, so a phone does not show it (companion/phone/access.py).
   const remote = !!usePhoneStatus().data?.remote
   const content: Record<SettingsTab, ReactNode> = {
     general: <GeneralSettings otherTab={otherTab} />,
-    models: <>{!remote && <HardwareCheck />}<ModelSettings />{!remote && <LocalPrograms />}{!remote && <BuiltinRecall />}<VoiceSettings /></>,
+    models: <ModelsPage remote={remote} onCreate={companion ? undefined : onCreate} />,
     world: <WorldPage name={name} sub={pages.sub as WorldSub | null} open={pages.open} />,
     realism: <RealismPage name={name} sub={pages.sub as RealismSub | null} open={pages.open} />,
     memory: <><MemorySettings /><OwnWords name={name} /></>,

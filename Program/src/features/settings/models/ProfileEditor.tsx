@@ -1,6 +1,6 @@
 // The profile form adapted from prosperos-study src/features/models/ProfileEditor.tsx, ModelDiscovery.tsx and
 // useModelDiscovery.ts at bbcbde4. It opens in place in Settings rather than in a dialog.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Check, PlugZap } from 'lucide-react'
 import { api } from '../../../api'
 import { Notice } from '../../../components/Feedback'
@@ -11,32 +11,14 @@ import { GenerationSettings } from './GenerationSettings'
 import { generationShort, generationSummary } from './budgets'
 import { FoldRow, SettingRow } from '../../../components/Rows'
 import { ModelCombobox } from './ModelCombobox'
-import { applyDiscovered, discoveredSettings, profileReady, recallReady, reusableKey, savedKeyApplies, typedModelSettings, type Discovery } from './discovery'
+import { applyDiscovered, profileReady, recallReady, reusableKey, savedKeyApplies, typedModelSettings } from './discovery'
+import { KeyInput } from './KeyInput'
+import { costLine, modelTitle, recommendedModel } from './recommended'
+import { useDiscovery } from './useDiscovery'
 import { shownPath } from '../../../paths'
 import { cliProviders, configFor, embeddingProviders, isRecall, providerOrder, providers, recallConfigFor, type ModelProfile, type ProfileConfig, type Provider } from './types'
 
 const failure = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
-
-function useDiscovery(profile?: ModelProfile) {
-  const [result, setResult] = useState<Discovery | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const sequence = useRef(0)
-  useEffect(() => () => { sequence.current++ }, [])
-  const reset = () => { sequence.current++; setResult(null); setError(''); setBusy(false) }
-  const connect = async (config: ProfileConfig, key: string, onResult: (value: Discovery) => void) => {
-    const request = ++sequence.current
-    setBusy(true); setError(''); setResult(null)
-    try {
-      const value = await api<Discovery>('/models/discover', { config, api_key: key || null, profile_id: profile?.id ?? null })
-      if (request !== sequence.current) return
-      setResult(value); onResult(value)
-    } catch (problem) {
-      if (request === sequence.current) setError(failure(problem, 'The connection test failed.'))
-    } finally { if (request === sequence.current) setBusy(false) }
-  }
-  return { result, busy, error, reset, connect }
-}
 
 type Patch = (change: Partial<ProfileConfig>) => void
 type Discovered = ReturnType<typeof useDiscovery>
@@ -56,19 +38,27 @@ function useSave(profile: ModelProfile | undefined, onDone: (saved?: ModelProfil
   return { saving, error, save }
 }
 
-function useProfileForm(profile: ModelProfile | undefined, recall: boolean, others: ModelProfile[]) {
+function useProfileForm(profile: ModelProfile | undefined, recall: boolean, others: ModelProfile[], start: Provider) {
   const fresh = recall ? recallConfigFor : configFor
-  const [name, setName] = useState(profile?.name ?? '')
-  const [config, setConfig] = useState<ProfileConfig>(profile?.config ?? fresh('local'))
+  const [name, setName] = useState<string | null>(profile?.name ?? null)
+  const [config, setConfig] = useState<ProfileConfig>(profile?.config ?? fresh(start))
   const [key, setKey] = useState('')
   const [shareKey, setShareKey] = useState(true)
   const discovery = useDiscovery(profile)
   const patch: Patch = (change) => { if (change.base_url !== undefined || change.cli_account_dir !== undefined || change.cli_path !== undefined) discovery.reset(); setConfig(current => ({ ...current, ...change })) }
   const changeProvider = (provider: Provider) => { discovery.reset(); setConfig(fresh(provider)); setKey('') }
   const changeKey = (value: string) => { discovery.reset(); setKey(value) }
-  const test = () => { void discovery.connect(config, key, result => setConfig(current => isRecall(current) ? current : applyDiscovered(result, current))) }
-  return { name, setName, config, key, discovery, found: discovery.result?.location, patch, changeProvider, changeKey, test, ...readiness(profile, config, key, others),
-    shareKey, setShareKey, body: { name: name.trim(), config, api_key: key || null, share_key: shareKey } }
+  const test = async () => { const result = await discovery.connect(config, key); if (result) setConfig(current => isRecall(current) ? current : applyDiscovered(result, current)) }
+  const shownName = name ?? nameFor(config, discovery)
+  return { name: shownName, setName, config, key, discovery, found: discovery.result?.location, patch, changeProvider, changeKey, test, ...readiness(profile, config, key, others),
+    shareKey, setShareKey, body: { name: shownName.trim(), config, api_key: key.trim() || null, share_key: shareKey } }
+}
+
+/** A new profile is named after its model until the user names it. */
+function nameFor(config: ProfileConfig, discovery: Discovered) {
+  const id = isRecall(config) ? config.embedding_model ?? '' : config.model
+  const listed = discovery.result?.model_details?.find(model => model.id === id)
+  return (listed ? modelTitle(listed) : id).slice(0, 120)
 }
 
 function keyState(profile: ModelProfile | undefined, config: ProfileConfig, others: ModelProfile[]) {
@@ -83,27 +73,37 @@ function readiness(profile: ModelProfile | undefined, config: ProfileConfig, key
 }
 
 /** A text profile writes; a recall profile (`recall`) only makes embeddings, so recall can use a different service. */
-export function ProfileEditor({ profile, recall = false, others, onDone }: { profile?: ModelProfile; recall?: boolean; others: ModelProfile[]; onDone: (saved?: ModelProfile) => void }) {
-  const form = useProfileForm(profile, recall || (!!profile && isRecall(profile.config)), others)
+export function ProfileEditor({ profile, recall = false, others, start = 'local', onDone }: { profile?: ModelProfile; recall?: boolean; others: ModelProfile[]; /** The provider a new profile opens on. */ start?: Provider; onDone: (saved?: ModelProfile) => void }) {
+  const form = useProfileForm(profile, recall || (!!profile && isRecall(profile.config)), others, start)
   const saving = useSave(profile, onDone)
   const { config, patch, discovery } = form
   const recalls = isRecall(config)
   const submit = (event: FormEvent) => { event.preventDefault(); if (form.canSave) void saving.save(form.body) }
-  return <form className="model-profile-editor form-stack" onSubmit={submit} aria-label={profile ? `Edit ${profile.name}` : recalls ? 'New recall profile' : 'New model profile'}>
+  return <form className="model-profile-editor form-stack" onSubmit={submit} aria-label={formLabel(profile, recalls)}>
     <ProviderPicker selected={config.provider} choices={recalls ? embeddingProviders : providerOrder} onChange={form.changeProvider} />
-    <TextInput label="Profile name" value={form.name} onChange={form.setName} maxLength={120} placeholder={recalls ? 'Ollama embeddings…' : 'Everyday chat, careful drafting…'} tip={`Leave empty to name it after the provider and ${recalls ? 'embedding ' : ''}model.`} />
-    <ConnectionFields config={config} patch={patch} fresh={!profile} keyEntry={{ saved: form.savedKey, reused: form.reused, sharedWith: form.sharedWith, value: form.key, onChange: form.changeKey, share: form.shareKey, onShare: form.setShareKey }} found={form.found} />
-    <ModelDiscovery config={config} discovery={discovery} onTest={form.test} patch={patch} />
-    {recalls ? <EmbeddingFields config={config} patch={patch} discovery={discovery} /> : <ModelFields config={config} patch={patch} discovery={discovery} />}
+    <ConnectionFields config={config} patch={patch} fresh={!profile} keyEntry={{ saved: form.savedKey, reused: form.reused, sharedWith: form.sharedWith, value: form.key, onChange: form.changeKey, share: form.shareKey, onShare: form.setShareKey }} found={form.found} keyError={discovery.keyError} />
+    <ModelDiscovery config={config} discovery={discovery} onTest={() => void form.test()} />
+    <ModelFields config={config} patch={patch} discovery={discovery} name={<TextInput label="Profile name" value={form.name} onChange={form.setName} maxLength={120} placeholder={recalls ? 'Ollama embeddings…' : 'Everyday chat, careful drafting…'} />} />
     <SaveActions ready={form.ready} recall={recalls} keyless={form.keyless} typed={!!form.key.trim()} canSave={form.canSave} saving={saving.saving} error={saving.error} onCancel={() => onDone()} />
   </form>
 }
 
+const formLabel = (profile: ModelProfile | undefined, recall: boolean) => profile ? `Edit ${profile.name}` : recall ? 'New recall profile' : 'New model profile'
+
+function ModelFields({ name, ...fields }: { config: ProfileConfig; patch: Patch; discovery: Discovered; name: ReactNode }) {
+  if (isRecall(fields.config)) return <><EmbeddingFields {...fields} />{name}</>
+  return <><ModelField {...fields} />{name}<MoreSettings {...fields} /></>
+}
+
 /** "the key" only once one is typed: a borrowed or already saved key is not what Save stores (Iris). */
+function missingLine(model: string, canSave: boolean, typed: boolean, keyless: boolean) {
+  if (canSave) return `You can save ${typed ? 'the key' : 'it'} now and choose ${model} later. A profile does nothing until it has one.`
+  return `${keyless ? 'Choose' : 'Add a key or choose'} ${model} to save.`
+}
+
 function SaveActions({ ready, recall, keyless, typed, canSave, saving, error, onCancel }: { ready: boolean; recall: boolean; keyless: boolean; typed: boolean; canSave: boolean; saving: boolean; error: string; onCancel: () => void }) {
-  const what = typed ? 'the key' : 'it'
   return <>
-    {!ready && <p className="subtle">{recall ? `You can save ${what} now and choose an embedding model later. A recall profile needs one before it can do recall.` : `You can save ${what} now and choose a model later. A profile needs a model before it can do a job.`}</p>}
+    {!ready && <p className="subtle">{missingLine(recall ? 'an embedding model' : 'a model', canSave, typed, keyless)}</p>}
     {error && <Notice tone="error">{error}</Notice>}
     <div className="form-actions"><button type="submit" className="button primary" disabled={!canSave} aria-disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button><button type="button" className="button" onClick={onCancel}>Cancel</button>{!keyless && <span className="subtle keychain-note">Keys are kept in your system keychain, never in the workspace or its backups.</span>}</div>
   </>
@@ -123,13 +123,13 @@ function ProviderPicker({ selected, choices, onChange }: { selected: Provider; c
 
 type KeyEntry = { saved: boolean; reused?: string; sharedWith: string[]; value: string; onChange: (value: string) => void; share: boolean; onShare: (value: boolean) => void }
 
-function ConnectionFields({ config, patch, fresh, keyEntry, found }: { config: ProfileConfig; patch: Patch; fresh: boolean; keyEntry: KeyEntry; found?: string }) {
+function ConnectionFields({ config, patch, fresh, keyEntry, found, keyError }: { config: ProfileConfig; patch: Patch; fresh: boolean; keyEntry: KeyEntry; found?: string; keyError: string }) {
   const local = config.provider === 'local' || config.provider === 'kobold'
   if (config.provider === 'codex') return <CodexFields config={config} patch={patch} fresh={fresh} found={found} />
   if (config.provider === 'claude_code') return <ClaudeCodeFields config={config} patch={patch} fresh={fresh} found={found} />
   return <>
     {(local || config.provider === 'compatible') && <TextInput label="Server address" value={config.base_url} onChange={value => patch({ base_url: value })} maxLength={500} tip={local ? 'An address on this computer. LM Studio and Ollama usually end in /v1.' : 'The API base URL, without /models or /chat/completions.'} />}
-    <TokenEntry key={config.provider} {...keyEntry} local={local || config.provider === 'compatible'} />
+    <TokenEntry key={config.provider} {...keyEntry} provider={config.provider} error={keyError} local={local || config.provider === 'compatible'} />
   </>
 }
 
@@ -166,61 +166,75 @@ function CodexFields(props: CliFieldsProps) {
   </>
 }
 
-function ModelDiscovery({ config, discovery, onTest, patch }: { config: ProfileConfig; discovery: Discovered; onTest: () => void; patch: Patch }) {
-  const models = discovery.result?.model_details ?? []
-  const choose = (id: string) => { const model = models.find(item => item.id === id); if (model) patch(discoveredSettings(model, config)) }
-  return <section className="model-discovery form-stack" aria-label="Connection and models">
-    <TestButton blocked={config.provider === 'compatible' && !config.base_url.trim()} busy={discovery.busy} connected={!!discovery.result} onTest={onTest} />
+function ModelDiscovery({ config, discovery, onTest }: { config: ProfileConfig; discovery: Discovered; onTest: () => void }) {
+  return <section className="model-discovery form-stack" aria-label="Connection">
+    <TestButton blocked={config.provider === 'compatible' && !config.base_url.trim()} busy={discovery.busy} connected={connectedLine(discovery)} onTest={onTest} />
     {discovery.error && <Notice tone="error">{discovery.error}</Notice>}
-    {discovery.result?.note && <p className="subtle">{discovery.result.note}</p>}
-    {models.length > 0 && !isRecall(config) && <ModelCombobox models={models} value={models.some(model => model.id === config.model) ? config.model : ''} onChange={choose} />}
+    {discovery.result?.note && !discovery.result.models.length && <p className="subtle">{discovery.result.note}</p>}
   </section>
 }
 
-function TestButton({ blocked, busy, connected, onTest }: { blocked: boolean; busy: boolean; connected: boolean; onTest: () => void }) {
-  return <div className="form-actions"><button type="button" className="button" disabled={busy || blocked} onClick={onTest}><PlugZap size={16} aria-hidden="true" />{busy ? 'Testing…' : 'Test connection'}</button>{connected && <span className="connection-success" role="status"><Check size={15} aria-hidden="true" />Connected</span>}</div>
+function connectedLine({ result }: Discovered) {
+  if (!result) return ''
+  return result.models.length ? `Connected, ${result.models.length} ${result.models.length === 1 ? 'model' : 'models'}` : 'Connected'
 }
 
-function ModelFields({ config, patch, discovery }: { config: ProfileConfig; patch: Patch; discovery: Discovered }) {
+function TestButton({ blocked, busy, connected, onTest }: { blocked: boolean; busy: boolean; connected: string; onTest: () => void }) {
+  return <div className="form-actions"><button type="button" className="button" disabled={busy || blocked} onClick={onTest}><PlugZap size={16} aria-hidden="true" />{busy ? 'Testing…' : 'Test connection'}</button>{connected && <span className="connection-success" role="status"><Check size={15} aria-hidden="true" />{connected}</span>}</div>
+}
+
+/** One box for the model: search what the service listed, or type the ID it uses. */
+function ModelField({ config, patch, discovery }: { config: ProfileConfig; patch: Patch; discovery: Discovered }) {
   const models = discovery.result?.model_details ?? []
-  return <>
-    <TextInput label="Model ID" value={config.model} onChange={value => patch(typedModelSettings(value.trim(), config, models))} maxLength={200} placeholder="Pick from the list or type an ID"
+  const cost = costLine(config, models)
+  return <div>
+    <ModelCombobox label="Model" models={models} value={config.model} recommended={recommendedModel(config.provider, models)?.id} onChange={id => patch(typedModelSettings(id, config, models))}
+      placeholder={models.length ? 'Search, or type an ID' : 'Test the connection, or type an ID'}
       tip="The exact name the service uses for the model, such as gpt-4o-mini or llama3.1:8b. Test connection lists the models this service offers, and picking one fills in its settings." />
-    <div className="row-list"><FoldRow summary="Generation settings" value={<GenerationValue config={config} />}>
-      <div className="fold-pad"><GenerationSettings config={config} patch={patch} model={models.find(model => model.id === config.model)} /></div>
-    </FoldRow></div>
-  </>
+    {config.model && cost && <p className="subtle model-cost">{cost}</p>}
+  </div>
+}
+
+function MoreSettings({ config, patch, discovery }: { config: ProfileConfig; patch: Patch; discovery: Discovered }) {
+  const model = discovery.result?.model_details?.find(item => item.id === config.model)
+  return <div className="row-list"><FoldRow summary="More settings" value={<GenerationValue config={config} />}>
+    <div className="fold-pad"><GenerationSettings config={config} patch={patch} model={model} /></div>
+  </FoldRow></div>
 }
 
 function EmbeddingFields({ config, patch, discovery }: { config: ProfileConfig; patch: Patch; discovery: Discovered }) {
-  const models = discovery.result?.model_details ?? []
-  const value = config.embedding_model ?? ''
-  return <>
-    {models.length > 0 && <ModelCombobox models={models} value={models.some(model => model.id === value) ? value : ''} onChange={id => patch({ embedding_model: id })} />}
-    <TextInput label="Embedding model" value={value} onChange={text => patch({ embedding_model: text.trim() })} maxLength={200} placeholder="Choose from the list, or type the model's ID"
-      tip="Turns memories into embeddings so recall finds related ones even when the words differ. EmbeddingGemma 2, Qwen3 Embedding 0.6B or nomic-embed-text work well." />
-  </>
+  return <ModelCombobox label="Embedding model" models={discovery.result?.model_details ?? []} value={config.embedding_model ?? ''} onChange={id => patch({ embedding_model: id })}
+    placeholder="Search, or type an ID"
+    tip="Turns memories into embeddings so recall finds related ones even when the words differ. EmbeddingGemma 2, Qwen3 Embedding 0.6B or nomic-embed-text work well." />
 }
 
-function TokenEntry(entry: KeyEntry & { local: boolean }) {
-  const [editing, setEditing] = useState(false)
-  if (editing) return <KeyField {...entry} onDone={() => setEditing(false)} />
+type KeyFieldProps = KeyEntry & { local: boolean; provider: Provider; error: string }
+
+/** Where a profile's key comes from, and what the button beside it does. */
+function keyRow({ saved, reused, sharedWith }: KeyEntry): [value: string, action: string] {
+  if (saved) return [sharedWith.length ? `Shared with ${sharedWith.join(', ')}` : 'Saved', 'Replace key']
   // A key another profile saved for this service is used as it is; typing one is only for a different key.
-  const borrowed = !!entry.reused && !entry.saved
-  const others = entry.sharedWith.join(', ')
-  const value = borrowed ? `From ${entry.reused}` : entry.saved ? (others ? `Shared with ${others}` : 'Saved') : 'None saved'
-  const action = borrowed ? 'Use a different key' : entry.saved ? 'Replace key' : 'Add API key'
+  return reused ? [`From ${reused}`, 'Use a different key'] : ['None saved', 'Add API key']
+}
+
+function TokenEntry(entry: KeyFieldProps) {
+  const [editing, setEditing] = useState(false)
+  const missing = !entry.local && !entry.saved && !entry.reused
+  // A hosted service without a key needs one first, so its box is open; a refused key opens it to be typed again.
+  if (editing || missing || entry.error || entry.value) return <KeyField {...entry} onDone={() => setEditing(false)} />
+  const [value, action] = keyRow(entry)
   return <div className="row-list key-row"><SettingRow label="API key" tip={entry.local ? 'Local servers can leave this empty, and an environment variable such as OPENAI_API_KEY also works.' : undefined}>
     {id => <><span className="row-value">{value}</span><button id={id} type="button" className="button" onClick={() => setEditing(true)}>{action}</button></>}
   </SettingRow></div>
 }
 
-function KeyField({ saved, reused, sharedWith, value, onChange, share, onShare, onDone }: KeyEntry & { onDone: () => void }) {
+function KeyField({ provider, error, local, saved, reused, sharedWith, value, onChange, share, onShare, onDone }: KeyFieldProps & { onDone: () => void }) {
   const others = sharedWith.join(', ')
-  return <div className="token-entry"><TextInput label="API key" type="password" value={value} onChange={onChange} maxLength={4000} tip="Saved in your system keychain. It is never shown again." />
+  const back = reused && !saved ? `Use the ${reused} key` : saved ? 'Keep the saved key' : local ? 'Cancel key entry' : ''
+  return <div className="token-entry"><KeyInput provider={provider} value={value} onChange={onChange} error={error} tip="Saved in your system keychain. It is never shown again." />
     {/* A replaced key does every job that shared it, so a rotated key keeps recall working; unticked, only this profile changes. */}
     {saved && others && <label className="checkbox-row"><input type="checkbox" checked={share} onChange={(event) => onShare(event.target.checked)} />Also use it for {others}</label>}
-    <button type="button" className="text-button" onClick={() => { onChange(''); onShare(true); onDone() }}>{reused && !saved ? `Use the ${reused} key` : 'Cancel key entry'}</button></div>
+    {back && <button type="button" className="text-button" onClick={() => { onChange(''); onShare(true); onDone() }}>{back}</button>}</div>
 }
 
 /** "16K context · 800 reply", or "16K · 800" on a phone (Iris), with the full line as its title. */

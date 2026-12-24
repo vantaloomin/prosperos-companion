@@ -34,6 +34,15 @@ same provider at its usual address (an "other" image API: a compatible text prof
 | Codex / ChatGPT | none | the Codex CLI's own login | `codex exec` in an empty read-only folder |
 | Claude Code / Claude plan | none | the Claude Code CLI's own login (your Claude plan) | `claude -p` in an empty folder, every tool off |
 
+The first run asks for this in one step, "Choose who writes for them" (`src/features/setup/`): Claude, another
+service, or this computer, with one already picked. It checks the key, starts on the service's newest everyday model
+(`recommended.ts`: the newest Claude Sonnet, GPT Sol or Gemini Flash the service lists, or the first text model a local
+server has loaded), saves the profile and goes on to creating the companion. The model form starts on the same pick,
+and shows about what a reply costs: from the price the service lists, or one looked up on the date in that file.
+
+A key the service turns down says so under the key box (error code `key`). OpenRouter and NanoGPT list their models to
+anyone, so their key is checked on its own (`check_open_list_key`).
+
 **Test connection** lists the service's models (`GET /models`) without generating text. A newly
 chosen model starts at a 32K context, or at the limit the service reports when that is smaller; larger
 sizes stay in the list, and testing again keeps the size the profile has. The longest reply never rises

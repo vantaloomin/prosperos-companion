@@ -2,7 +2,7 @@
 
 [Back to the README](../../README.md)
 
-A long empty form is a poor first screen, so the welcome screen asks for a text model first, then
+A long empty form is a poor first screen, so the first run asks who writes for them first, then
 creating a companion starts with three picks and the user's own text model writes the first draft. The full form then opens with the
 draft filled in for review. Nothing is saved until the user creates the companion.
 

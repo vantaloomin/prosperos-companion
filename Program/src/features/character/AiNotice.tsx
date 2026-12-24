@@ -5,7 +5,7 @@ import { SETTINGS_KEY, useWorkspaceSettings } from '../../companion'
 import type { WorkspaceSettings } from '../../types'
 
 /** Shown once, before anything else: the characters are AI, and the app is for adults (docs/safety.md). It can't be
- * closed without confirming; afterwards the line under every message box keeps saying it. */
+ * closed without confirming; afterwards the line at the top of every chat, and under Story's box, keeps saying it. */
 export function AiNotice() {
   const settings = useWorkspaceSettings()
   if (!settings.data || settings.data.ai_notice_confirmed !== false) return null
@@ -33,7 +33,7 @@ function AiNoticeDialog() {
     <dialog ref={dialog} className="dialog ai-notice" aria-labelledby="ai-notice-title" onCancel={(event) => event.preventDefault()}>
       <h2 id="ai-notice-title">Before you start</h2>
       <div className="dialog-body">
-        <p>The characters in Prospero&apos;s Companion are AI. Everything they say is written by an AI model, not a person, and it can be wrong. They stay in character, so a line under every message box reminds you.</p>
+        <p>The characters in Prospero&apos;s Companion are AI. Everything they say is written by an AI model, not a person, and it can be wrong. They stay in character, so a line at the top of each chat reminds you.</p>
         <p>If you ever mention hurting yourself, the app shows a note with places to get help. It never stops the chat and nothing is sent anywhere. <a href="https://github.com/vantaloomin/prosperos-companion/blob/main/Program/docs/safety.md" target="_blank" rel="noreferrer">How the app handles safety</a></p>
         <label className="ai-notice-adult"><input ref={checkbox} type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} /> I&apos;m 18 or older</label>
         {error && <p className="error-text" role="alert">{error}</p>}

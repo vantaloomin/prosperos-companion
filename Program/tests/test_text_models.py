@@ -13,6 +13,7 @@ from companion.database import initialize
 from companion.errors import DomainError
 from companion.main import create_app
 from companion.providers.chat import ChatProvider, Chunk
+from companion.providers.discovery import model_detail
 from companion.providers.requests import CACHED, REQUESTS, headers_for, transcript
 from companion.providers.vault import MemoryVault
 
@@ -422,3 +423,34 @@ def test_the_conversation_mix_takes_turns_or_picks_at_random_and_each_keeps_its_
     assert client.get('/api/models').json()['mix']['chat']['profile_ids'] == [first['id']]
     with app.state.database.connect(write=True) as connection:
         assert text_models.reply_config(connection)['profile_id'] == first['id']
+
+
+@pytest.mark.parametrize('provider, address, answer', [
+    ('anthropic', '/v1/models', httpx.Response(401)),
+    ('google', '/v1beta/models', httpx.Response(400, json={'error': {'details': [{'reason': 'API_KEY_INVALID'}]}})),
+    # These two list their models to anyone, so the key is asked about by itself.
+    ('openrouter', '/api/v1/key', httpx.Response(401)),
+    ('nanogpt', '/api/check-balance', httpx.Response(401))])
+def test_a_wrong_key_is_said_plainly_beside_the_key_box(tmp_path, clock, monkeypatch, provider, address, answer):
+    for name in ('ANTHROPIC', 'GEMINI', 'OPENROUTER', 'NANOGPT'):
+        monkeypatch.delenv(f'{name}_API_KEY', raising=False)
+
+    def handler(request):
+        return answer if request.url.path == address else httpx.Response(200, json={'data': [{'id': 'a/model'}]})
+    app = create_app(tmp_path / 'w' / 'companion.sqlite3', clock=clock, vault=MemoryVault(),
+                     provider=ChatProvider(httpx.MockTransport(handler)), life_tasks=False)
+    from fastapi.testclient import TestClient
+
+    from companion.identity import CLIENT_HEADER
+    with TestClient(app, headers={CLIENT_HEADER: 'workspace'}) as client:
+        refused = client.post('/api/models/discover', json={'config': {'provider': provider}, 'api_key': 'wrong'})
+        assert refused.json() == {'detail': "That key wasn't accepted.", 'code': 'key'}
+        missing = client.post('/api/models/discover', json={'config': {'provider': provider}})
+        assert missing.json() == {'detail': 'Add your API key first.', 'code': 'key'}
+
+
+def test_a_listed_price_comes_with_the_model():
+    listed = model_detail('openrouter', {'id': 'a/b', 'pricing': {'prompt': '0.000002', 'completion': '0.00001'}})
+    assert listed['price'] == [2, 10]
+    assert 'price' not in model_detail('openrouter', {'id': 'auto', 'pricing': {'prompt': '-1', 'completion': '-1'}})
+    assert 'price' not in model_detail('anthropic', {'id': 'claude'})
