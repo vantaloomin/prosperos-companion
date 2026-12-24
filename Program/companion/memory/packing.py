@@ -33,7 +33,7 @@ NOTES_SHARE = 0.2
 NEWEST_SHARE = 2 / 3
 # True right now: a reply that lacks one of these gets the moment wrong (whose place they are at, what they are in
 # the middle of, the picture that goes with it).
-RIGHT_NOW = ('time', 'booked', 'where', 'together', 'group', 'story', 'feeling', 'patch', 'breakup', 'day_shifts',
+RIGHT_NOW = ('time', 'style', 'booked', 'where', 'together', 'group', 'story', 'feeling', 'patch', 'breakup', 'day_shifts',
              'wearing', 'photo', 'no_photo', 'feed_reference', 'outside')
 # This reply's notes that carry facts: what was saved in this conversation, what was recalled, what comes next.
 NOTE_FACTS = ('commitments+', 'temporary+', 'profile+', 'people+', 'self_facts+', 'recalled', 'circle_now',

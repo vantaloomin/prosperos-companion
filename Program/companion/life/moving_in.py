@@ -1202,13 +1202,14 @@ def just_out(connection, companion: dict, now: datetime) -> bool:
 
 def at_home_now(connection, companion: dict, now: datetime) -> bool:
     """Whether they are home this evening: free (not at work, out, away or asleep), from EVENING on."""
-    from companion.life import pacing, together, trips
+    from companion.life import out_by_day, pacing, together, trips
     local = now.astimezone(zone(companion['version']['timezone']))
     if local.strftime('%H:%M') < EVENING or trips.away_on(connection, companion['id'], local.date()):
         return False
     found = pacing.block_now(connection, companion, now)
     block = found[0] if found else None
-    return not (block and (together.busy_kind(block) or block['kind'] == 'sleep'))
+    return not (block and (together.busy_kind(block) or block['kind'] == 'sleep')
+                or out_by_day.visit_now(connection, companion, now))
 
 
 def home_state(connection, companion: dict, now: datetime) -> dict | None:

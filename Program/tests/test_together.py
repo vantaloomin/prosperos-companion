@@ -287,14 +287,14 @@ def test_their_texting_style_stays_out_of_the_prompt_while_together(client, monk
     mira(client, monkeypatch, texting={'bursts': True, 'lowercase': True, 'typos': True})
     says(provider)
     send(client, 'hi', 'client-together-24')
-    assert 'How you text:' in provider.requests[-1]['system']
+    assert 'How you text:' in provider.requests[-1]['prompt']
     clock.advance(timedelta(hours=7))
     says(provider)
     send(client, 'come over?', 'client-together-25')
     assert where(client)['state'] == 'together'
     says(provider)
     send(client, 'nice to see you', 'client-together-26')
-    assert 'How you text:' not in provider.requests[-1]['system']
+    assert 'How you text:' not in provider.requests[-1]['prompt']
 
 
 def test_nobody_knocks_while_the_user_is_with_someone(client, nearby, provider, clock, monkeypatch):

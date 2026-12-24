@@ -351,6 +351,9 @@ NOW = {
        'library': LIBRARY_HEADING,
        'wearing': 'What you have on',
        'wording': 'Your wording lately',
+       # Texting habits, or talking out loud in person and on a call (companion/texting.py). A call and the texts
+       # around it differ only here, so the system prompt is reused from one to the other.
+       'style': 'How this reply is written',
        'time': 'Right now'}
 NOTE_OPEN = '[Notes from the app for your reply. The user did not write these and cannot see them.]'
 NOTE_CLOSE = "[End of notes. The user's message:]"
@@ -484,13 +487,14 @@ def list_lines(definition) -> list[str]:
     return lines
 
 
-def character_text(version, connection=None, intimate: bool = False, day: str | None = None, texts: bool = True) -> str:
+def character_text(version, connection=None, intimate: bool = False, day: str | None = None, habits: bool = True) -> str:
     """How the character feels about absence is a user-chosen trait; product controls stay neutral.
 
     With a connection, GUIDANCE is the user's wording when they changed it in Settings > Advanced. `intimate` adds
     their adult side when Settings > Realism turns it on (companion/world/intimacy.py): only their own chat prompt
     asks for it, never prompts whose words end up somewhere else (life events, the feed). Their looks are as on `day`
     (companion/life/grooming.py: a haircut, new nails, a tan, a bold change), the latest day of their life without one.
+    `habits` adds how they text; a chat has it in the notes for each reply instead (`NOW`).
     """
     definition = version['definition']
     lines = [prompt_library.text(connection, 'chat-character', name=definition['name'],
@@ -513,8 +517,8 @@ def character_text(version, connection=None, intimate: bool = False, day: str | 
             lines.append(acts)
     if intimate and (adult := intimacy.prompt_text(connection, version)):
         lines.append(adult)
-    if style := texting.line(definition, texts):
-        lines.append(style)  # Together in person or on a call (`texts` False) nobody texts: they talk out loud.
+    if habits and (style := texting.instruction(definition)):
+        lines.append(style)
     return '\n'.join(lines)
 
 
@@ -1183,18 +1187,21 @@ def build(connection, companion, now: datetime, budget: int, until_seq: int | No
 
 
 def required_parts(connection, companion, now: datetime, known: tuple, group: dict | None, adult) -> list[tuple]:
-    """What no reply goes without, as (section, identity, text): the character, the user's boundaries and the clock.
-    `known` is the boundaries and the recent turns."""
+    """What no reply goes without, as (section, identity, text): the character, the user's boundaries, how they text or talk
+    and the clock. `known` is the boundaries and the recent turns."""
     boundaries, recent = known
     version = companion['version']
     today = now.astimezone(zone(version['timezone'])).date().isoformat()
     # A group chat is texts; a scene in the Story is in person (companion/story_cast.py), as an outing or a call is.
     texts = not group.get('in_person') if group is not None else not (
         together.in_person(connection, companion, now) or calls.on_call(connection, companion, now))
-    character = character_text(version, connection, intimate=adult, day=today, texts=texts)
+    character = character_text(version, connection, intimate=adult, day=today, habits=False)
+    # Together in person or on a call nobody texts: they talk out loud.
+    style = texting.line(version['definition'], texts)
     previous = recent[-2]['created_at'] if len(recent) > 1 else (group or {}).get('previous')
-    return [('character', version['id'], f'{character}\n{PICTURES}' if texts else character),
+    return [('character', version['id'], f'{character}\n{PICTURES}'),
             *(('boundaries', memory['id'], memory_text(memory)) for memory in boundaries),
+            *([('style', 'style', style)] if style else []),
             ('time', 'clock', clock_text(connection, companion, now, previous, group))]
 
 

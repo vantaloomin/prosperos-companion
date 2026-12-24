@@ -155,6 +155,8 @@ export interface Looks {
 
 export interface CharacterDefinition {
   name: string
+  /** Chosen by the user; empty reads them from the description (companion/world/looks.py). */
+  pronouns?: '' | 'she/her' | 'he/him' | 'they/them'
   /** "MM-DD"; empty picks a date for them. */
   birthday?: string
   /** On: they stay the age written instead of turning a year older on each birthday (companion/life/ages.py). */

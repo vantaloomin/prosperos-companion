@@ -10,7 +10,8 @@ The app decides, the user overrides ("the world exists outside of User", Vanta 2
   companion whose description says nothing either way may have kids anyway, at a low rate by age (the engine's
   kids:has, odds under Hidden values); never one whose description says they have none or never wanted any, never
   with Growing families at None (Vanta 2026-10-19), and never a companion who was already in the user's life before
-  this came in (`settle`, `fresh`).
+  this came in (`settle`, `fresh`). A drafted companion's was settled, and said in the draft, before the user saw it
+  (companion/dealt.py `with_family`; `family_told`), so nobody is added to them afterwards.
 - Each child is a `circle_children` row with the companion as `parent_id` (so nothing that lists the circle's
   children under a circle person counts them as a niece or a friend's baby), `MARK` and the timeline as its storyline,
   aging with companion/life/ages.py. Words only, like every child in the circle (companion/life/families.py).
@@ -266,7 +267,7 @@ def decide(connection, companion: dict, world, now, fresh: bool) -> dict:
     found = described(definition) if may_have(definition) else {'kids': [], 'none': True}
     town = [] if found['kids'] or found['none'] else town_kids(connection, companion, today)
     how, outcome = ('description' if found['kids'] else 'town' if town else 'none'), None
-    if how == 'none' and fresh and not found['none'] and may_have(definition) and not still_to_come(definition):
+    if how == 'none' and fresh and not definition.get('family_told') and not found['none'] and may_have(definition) and not still_to_come(definition):
         outcome = has_outcome(connection, companion, now)
         how = 'seeded' if outcome['picked'] == 1 else 'none'
     kids = found['kids'] or [{'name': None, 'pronouns': item['pronouns'], 'born_on': item['day'], 'modifier': ''}
