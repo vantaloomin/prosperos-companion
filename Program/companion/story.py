@@ -24,6 +24,7 @@ from companion import (
     safety,
     secrets,
     story_again,
+    story_arrivals,
     story_attempts,
     story_cast,
     story_chapters,
@@ -941,6 +942,9 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
             joining.arrive(connection, city_id, place['id'], database.clock.now())
             where, view = scene_row(connection), scene(connection, database.clock.now())
             story_cast.sync(connection, add, view['companions'], database.now(), where, view['place']['id'])
+            # Whoever the narrator's last reply or this line has come here is here (companion/story_arrivals.py).
+            if not hidden:
+                view = arrived(connection, view, text, where, database.clock.now())
             story_again.let_go(connection)  # The story goes on from the reply showing: the other tellings go.
             user = add(connection, database.now(), 'user', text, where, client_id=client_id, hidden=hidden)
             story_private.mark(connection, user, view)  # Who a whisper was for stays on the line.
@@ -953,6 +957,13 @@ def record(database, text: str, client_id: str, hidden: bool = False) -> dict:
             story_secrets.heard(connection, user, view)
             left_behind(connection, view, user, database.clock.now())
         return user
+
+
+def arrived(connection, view: dict, text: str, where: dict, now: datetime) -> dict:
+    """The scene with every companion the story's own lines have brought into it (companion/story_arrivals.py)."""
+    if story_arrivals.by_narrator(connection, add, view, where, now):
+        view = scene(connection, now)
+    return scene(connection, now) if story_arrivals.by_user(connection, add, view, text, where, now) else view
 
 
 def left_behind(connection, view: dict, user: dict, now: datetime) -> None:
@@ -1049,6 +1060,10 @@ async def edit_line(state, message_id: str, text: str) -> dict:
                 story_again.at_the_end(connection, user), story_again.LATEST_ONLY, 409)
         view = scene(connection, database.clock.now())
         story_again.take_back(connection, user, database.now())
+        # The new words can bring someone in, or have nobody come after all.
+        user = story_arrivals.said_anew(connection, add, user, text, lambda: scene(connection, database.clock.now()),
+                                        database.clock.now())
+        view = scene(connection, database.clock.now())
         user = story_again.reword(connection, user, text, view, database.clock.now(), database.now())
         story_walk.said_anew(connection, user)
     return exchange(user, await answer(state, user))
