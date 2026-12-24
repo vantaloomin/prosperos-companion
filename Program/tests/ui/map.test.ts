@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { joinLine } from '../../src/features/conversation/draft.ts'
-import { joinHint, byHood, dropByFound, dropByHint, dropByLines, dropByNote, historyLine, mainPin, suggestHint, suggestion, type CityMapData, type MapPlace } from '../../src/features/map/mapText.ts'
+import { joinHint, byHood, dropByFound, dropByHint, dropByLines, dropByNote, historyLine, listTag, mainPin, suggestHint, suggestion, type CityMapData, type MapPlace } from '../../src/features/map/mapText.ts'
+import { PIN_SHAPES } from '../../src/features/map/pins.ts'
 import { drawn, inside, labels, pathOf } from '../../src/features/map/drawn.ts'
 
 const place = (id: string, hood: string, pins: MapPlace['pins'] = []): MapPlace => ({
@@ -138,4 +139,16 @@ test('an invitation to where the story is says where, and asks for after work wh
   assert.equal(joinLine('Lupa', false, true), "I'm at Lupa. Want to come join me when you're done with work?")
   assert.equal(joinLine('Your home', true, true), "Want to come over to my place when you're done with work?")
   assert.match(joinHint('Sett', true), /at work/)
+})
+
+test('the List names a kind only where the name does not', () => {
+  assert.equal(listTag({ ...place('p', 'a', ['usual']), name: 'Middle Branch Park', kind: 'park' }), 'Their usual places')
+  assert.equal(listTag({ ...place('p', 'a', ['usual']), name: 'Blue Moon', kind: 'cafe' }), 'cafe · Their usual places')
+  assert.equal(listTag({ ...place('p', 'a'), name: 'Spark', kind: 'park' }), 'park')
+  assert.equal(listTag({ ...place('~circle:1', 'a', ['known']), name: 'Rui', relation: "Sett's friend" }), "Sett's friend")
+})
+
+test('no two pins that mean different things share a shape, but for your home and theirs, and the plain dots', () => {
+  const shapes = (['home', 'known', 'work', 'usual', 'scene', 'recent'] as const).map((pin) => PIN_SHAPES[pin])
+  assert.equal(new Set(shapes).size, shapes.length)
 })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { ArrowLeft, Plus } from 'lucide-react'
 import { api } from '../../api'
 import type { Secret, SecretsData } from '../../types'
 import { Loading } from '../../components/Feedback'
@@ -16,7 +16,7 @@ type Change = (request: () => Promise<unknown>) => Promise<void>
 
 /** Secrets: what only some of them know. Group replies come only from what each speaker knows, and a knower's
  * reply is checked while someone it's kept from is there (companion/secrets.py). */
-export function Secrets({ heading = 2 }: { heading?: 1 | 2 }) {
+export function Secrets({ onBack }: { onBack: () => void }) {
   const client = useQueryClient()
   const data = useQuery({ queryKey: SECRETS_KEY, queryFn: () => api<SecretsData>('/secrets') })
   const [creating, setCreating] = useState(false)
@@ -28,7 +28,7 @@ export function Secrets({ heading = 2 }: { heading?: 1 | 2 }) {
   const companions = data.data?.companions ?? []
   return (
     <section className="secrets" aria-labelledby="secrets-heading">
-      <SecretsTitle heading={heading} slips={data.data?.slips} />
+      <SecretsTitle onBack={onBack} slips={data.data?.slips} />
       {data.isPending && <Loading label="Loading secrets" />}
       {data.isError && <ErrorNotice error={data.error} />}
       {data.isSuccess && <SecretList data={data.data} onChange={change} />}
@@ -42,9 +42,9 @@ export function Secrets({ heading = 2 }: { heading?: 1 | 2 }) {
 }
 
 /** The title, with the rule for who knows what behind its "?". */
-function SecretsTitle({ heading, slips }: { heading: 1 | 2; slips?: boolean }) {
-  const Heading = heading === 1 ? 'h1' : 'h2'
-  return <span className="secrets-title"><Heading id="secrets-heading">Secrets</Heading>
+function SecretsTitle({ onBack, slips }: { onBack: () => void; slips?: boolean }) {
+  return <span className="secrets-title"><button type="button" className="icon-button" aria-label="Back" title="Back" onClick={onBack}><ArrowLeft aria-hidden="true" /></button>
+    <h1 id="secrets-heading">Secrets</h1>
     {slips !== undefined && <InfoTip id="secrets-rule" label="Secrets" text={`Someone only knows a secret if they were told, were there when it came out, or you let them find out. ${slipText(slips)}`} />}</span>
 }
 

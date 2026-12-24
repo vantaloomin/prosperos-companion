@@ -31,3 +31,10 @@ test('the rail lights Posts on its own page, and Chats on the profile\'s Posts t
   assert.equal(railCurrent('conversation', 'posts'), false)
   assert.equal(railCurrent('posts', 'feed'), false)
 })
+
+test('Secrets opened from Today keeps Today lit, and from the Chats list keeps Chats lit', () => {
+  assert.equal(railCurrent('today', 'secrets/today'), true)
+  assert.equal(railCurrent('conversation', 'secrets/today'), false)
+  assert.equal(inChats('secrets/today'), false)
+  assert.equal(railCurrent('conversation', 'secrets'), true)
+})

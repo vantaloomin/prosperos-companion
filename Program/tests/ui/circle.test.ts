@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aboutChange, ageClamp, noteCount, aboutForm, displayName, knowingChoices, knowingHint, knowingText, personFacts, personNow, personTies, personWork, placeWords, tieChoices } from '../../src/features/today/circleText.ts'
+import { aboutChange, ageClamp, noteCount, aboutForm, displayName, knowingChoices, knowingHint, knowingText, personFacts, personNow, personTies, personWork, placeWords, rowNow, tieChoices } from '../../src/features/today/circleText.ts'
 import type { CirclePerson } from '../../src/types.ts'
 
 const person = (extra: Partial<CirclePerson> = {}): CirclePerson => ({
@@ -101,4 +101,13 @@ test('where they live reads aboard and off a ship or station', () => {
   assert.deepEqual(placeWords('station'), { here: 'On the station', away: 'Off the station' })
   assert.equal(personNow(person({ local: false }), 'ship'), 'Lives off the ship')
   assert.equal(personNow(person({ local: false }), 'station'), 'Lives off the station')
+})
+
+test('a one-line row ends with what they are up to, and with nothing where its heading says it', () => {
+  const block = { key: 'w', label: 'at work', kind: 'work', days: [0], start: '09:00', end: '17:00', themes: [] }
+  assert.equal(rowNow(person({ now: block as CirclePerson['now'] })), 'At work')
+  assert.equal(rowNow(person({ local: false })), 'Lives out of town')
+  assert.equal(rowNow(person({ status: 'removed' })), 'Removed')
+  assert.equal(rowNow(person({ late: '2026-01-01' })), '')
+  assert.equal(rowNow(person({ estranged: true } as Partial<CirclePerson>)), '')
 })

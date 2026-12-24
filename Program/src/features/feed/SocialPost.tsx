@@ -7,13 +7,13 @@ const LABELS: Partial<Record<FeedPost['kind'], string>> = {
 }
 
 /** The text of a post that is not a life event: a friend's update, a passing thought, a shout-out, city news or a question. */
-export function SocialBody({ post, answer }: { post: FeedPost; answer: (post: FeedPost, option: string) => Promise<boolean> }) {
+export function SocialBody({ post, told, answer }: { post: FeedPost; told: boolean; answer: (post: FeedPost, option: string) => Promise<boolean> }) {
   const label = LABELS[post.kind]
   return (
     <div className="post-event">
       {label && <p className="post-label">{label}</p>}
       <p className="post-caption">{post.text}</p>
-      {post.context && post.context !== post.text && <p className="subtle">{post.context}</p>}
+      {told && post.context && post.context !== post.text && <p className="subtle">{post.context}</p>}
       {post.place && <p className="post-place subtle"><MapPin aria-hidden="true" />{post.place}</p>}
       {post.kind === 'question' && <Choices post={post} answer={answer} />}
     </div>
