@@ -173,7 +173,10 @@ def revise(database, body) -> dict:
             database.clock.now()))
         version_id = insert_version(connection, companion['id'], number, definition, body.note, database.now())
         connection.execute('UPDATE companions SET active_version_id=? WHERE id=?', (version_id, companion['id']))
-        from companion.life import long_distance
+        from companion.life import first_day, long_distance
+        revised = current(connection)
+        first_day.follow_clock(connection, companion['id'], companion['version']['timezone'],
+                               revised['version']['timezone'], database.clock.now())
         long_distance.settle_all(connection, database.clock.now())  # A move: visits planned for their old city.
         return current(connection)
 
