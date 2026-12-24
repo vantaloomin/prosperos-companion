@@ -19,6 +19,13 @@ export function nextReaction(current: Reaction | null, chosen: Reaction): Reacti
   return current === chosen ? null : chosen
 }
 
+/** What a post is about, in plain words, where its own words leave that out or say it their way: under the post's ⋯. */
+export function whatHappened(post: Pick<FeedPost, 'source' | 'events' | 'text' | 'context'>): string[] {
+  const lines = post.events.map((event) => event.mine ?? event).filter(({ caption, summary }) => summary && caption !== summary).map(({ summary }) => summary)
+  if (post.source !== 'life' && post.context && post.context !== post.text) lines.push(post.context)
+  return [...new Set(lines)]
+}
+
 /**
  * Collects posts the reader actually saw and sends them in one batch, so opening the feed never
  * marks everything read and a new post never disappears from unread unseen.
@@ -75,7 +82,7 @@ export function seekStep(posts: FeedPost[], pages: number, more: boolean): 'show
   return more && pages < SEEK_PAGES ? 'more' : 'stop'
 }
 
-/** Today's "new in Feed" button asks the feed to open at the newest post not yet seen. Read once. */
+/** Today's "new in Posts" button asks the feed to open at the newest post not yet seen. Read once. */
 let wantsNew = false
 export function askForNew() { wantsNew = true }
 export function takeAskForNew(): boolean {

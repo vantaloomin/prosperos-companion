@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { badge, chatLabel, clampWidth, listButtonLabel, matching, newGroupNeeds, isOpen, othersUnread, preview, readThrough, unreadOf } from '../../src/features/chats/chatText.ts'
+import { badge, chatLabel, clampWidth, listButtonLabel, matching, newGroupNeeds, newInList, isOpen, othersUnread, preview, readThrough, unreadOf } from '../../src/features/chats/chatText.ts'
 
 test('a chat shows their latest message, or yours with "You:"', () => {
   assert.equal(preview({ name: 'Sally', last: { role: 'companion', text: 'Lunch?', at: '2026-10-08T12:00:00Z' } }), 'Lunch?')
@@ -51,4 +51,16 @@ test('a side list is kept between its narrowest and widest', () => {
   assert.equal(clampWidth('list', 999), 420)
   assert.equal(clampWidth('cast', 210.4), 210)
   assert.equal(clampWidth('unknown', 50), 200)
+})
+
+test('an unread text the open chat has not loaded says when it came', () => {
+  const last = { role: 'companion', text: 'hey', at: '2026-12-24T18:10:00Z' }
+  const list = [{ kind: 'companion', id: 'mira', unread: 1, last }] as Parameters<typeof newInList>[0]
+  const mine = { created_at: '2026-12-24T18:00:00Z', completed_at: null, held_until: null, status: 'complete' } as Parameters<typeof newInList>[2][0]
+  assert.equal(newInList(list, 'mira', []), last.at)
+  assert.equal(newInList(list, 'mira', [mine]), last.at)
+  assert.equal(newInList(list, 'mira', [{ ...mine, created_at: last.at }]), null)
+  assert.equal(newInList(list, 'mira', [{ ...mine, held_until: last.at }]), null)
+  assert.equal(newInList(list, 'sam', []), null)
+  assert.equal(newInList([{ ...list[0], unread: 0 }], 'mira', []), null)
 })

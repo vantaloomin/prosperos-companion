@@ -40,15 +40,23 @@ SPAN_WORDS = {'morning', 'afternoon', 'evening', 'night', 'day', 'lunch', 'break
 
 def span(block: dict) -> str:
     """The block as a stretch of time for "during the {label}". A label that names an activity or a
-    job ("Solo gaming", "Stage performer") reads as the shift, study session or part of the day instead."""
+    job ("Solo gaming", "Stage performer") reads as the shift, study session or part of the day instead, and so does one
+    only a timetable would say ("Free time after work"); a day off for a holiday is the holiday."""
+    if block.get('holiday'):
+        return 'holiday'
     label = block['label'].lower()
     # Whole words only: "Night shift" is a stretch of time, "Night-shift nurse" is a job.
-    if set(re.findall(r"[a-z]+(?:-[a-z]+)*", label)) & SPAN_WORDS:
+    words = set(re.findall(r"[a-z]+(?:-[a-z]+)*", label))
+    if words & SPAN_WORDS and not (words & SPAN_WORDS == {'time'} or words & {'after', 'before'}):
         return label
     if block.get('kind') == 'work':
         return 'shift'
     if block.get('kind') == 'study':
         return 'study session'
+    return day_part_of(block)
+
+
+def day_part_of(block: dict) -> str:
     hour = int((block.get('start') or '18:00')[:2])
     return 'morning' if hour < 12 else 'afternoon' if hour < 17 else 'evening'
 
@@ -498,6 +506,34 @@ def alone(text: str, name: str, forms: str) -> bool:
     return True
 
 
+# Everyone the companion could be with, their own family included: a "his" after one of them may be theirs.
+PEOPLE = re.compile(SOMEONE.pattern[:-3] + r"|grand\w+|step\w+|aunts?|uncles?|cousins?|niece|nephew|sons?|daughters?|"
+                    r"parents?|family|roommate|wife|husband|girlfriend|boyfriend|fianc[ée]e?|ex|him|them|he|she|they)\b",
+                    re.IGNORECASE)
+# Capitalized words that are a day or a place, not a person: "spent Christmas Day at", "in Patterson Park with".
+NAMED_THING = re.compile(r"\b(?:at|in|on|the|spent|celebrated|hosted) (?:[A-Z][\w'’-]* ?)+")
+
+
+def own_possessives(text: str, who: str, own: str | None) -> str:
+    """In a sentence whose subject is `who` alone, "his" is the companion's own until somebody else comes up: "Corey
+    spent the afternoon visiting his grandfather" is "visiting my grandfather" (1.7.0 review). `own` is their pronouns;
+    without them nothing changes."""
+    possessive = {'he/him': 'his', 'she/her': 'her', 'they/them': 'their'}.get(own or '')
+    if not possessive:
+        return text
+    sentences = re.split(r'(?<=[.!?]) ', text)
+    for index, sentence in enumerate(sentences):
+        start = re.match(rf'{who} (?!and )', sentence)
+        for found in re.finditer(rf"\b{possessive}\b(?: ([\w'-]+))?", sentence) if start else ():
+            before = NAMED_THING.sub(lambda thing: thing.group(0) if re.search(r"['’]s?\b", thing.group(0)) else ' ',
+                                     sentence[start.end():found.start()])
+            if PEOPLE.search(before) or re.search(r'\b[A-Z]', before) or \
+                    possessive == 'her' and (found.group(1) or 'to').lower() in OBJECT_AFTER:
+                break
+            sentences[index] = sentences[index].replace(found.group(0), found.group(0).replace(possessive, 'my', 1), 1)
+    return ' '.join(sentences)
+
+
 def own_pronouns(text: str, forms: str | None, name: str = '') -> str:
     """Sentences that start with the companion's own pronoun, said as "I" (see SUBJECTS). When the companion is the
     only person in the line (`alone`), a "he" or "she" further in ("Not much happened, and he did not mind") is them
@@ -560,7 +596,7 @@ def mine(text: str | None, name: str, own: str | None = None) -> str | None:
     names = sorted({name.strip(), name.strip().split()[0]}, key=len, reverse=True)
     who = '(?:' + '|'.join(re.escape(each) for each in names if each) + ')'
     adverbs = '|'.join(ADVERBS)
-    text = own_words(text, who, own)
+    text = own_words(own_possessives(text, who, own), who, own)
     text = re.sub(rf'^{who} and ((?:[A-Z][\w.\'-]*)(?: [A-Z][\w.\'-]*)*) ', r'\1 and I ', text)
     text = re.sub(rf"(^|[.!?] ){who}'s\b", lambda found: found.group(1) + 'My', text)
     text = re.sub(rf"\b{who}'s\b", 'my', text)
@@ -819,8 +855,8 @@ def plan_ahead(definition: dict, world, seed: str, future_slots: list[dict], upc
         friend = None
     at = f" at {place['name']}" if place else chosen.generic
     day = date.fromisoformat(target['local_date']).strftime('%A')
-    summary = f"{definition['name']} is planning to {outing_text(chosen.key, 0, at, friend)} on {day} " \
-              f"({target['block']['label'].lower()})."
+    summary = f"{definition['name']} is planning to {outing_text(chosen.key, 0, at, friend)} on {day}, " \
+              f"in the {day_part_of(target['block'])}."
     return {'summary': summary, 'activity': chosen.key, 'place': place, 'with': friend,
             'target': target, 'composer_version': COMPOSER_VERSION}
 

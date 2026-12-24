@@ -222,6 +222,50 @@ def test_claude_caches_the_system_prompt_and_the_conversation_before_the_latest_
         assert 'cache_control' not in str(body) and body['messages'][0] == {'role': 'system', 'content': 'sys'}
 
 
+def companion_prompt() -> tuple[str, list[str]]:
+    from companion.memory.context import HEADINGS
+    cut = ['You are Mya.\nShe bakes.', f"\n\n## {HEADINGS['home']}\n- A studio.\n\n## {HEADINGS['money']}\n- Tight.",
+           f"\n\n## {HEADINGS['profile']}\n- Name: Sam\n\n## {HEADINGS['politics']}\n- Rents."]
+    return ''.join(cut), cut
+
+
+def test_a_companions_prompt_is_cut_where_it_starts_to_change_and_reads_the_same():
+    from companion.prompt_pieces import pieces
+    system, cut = companion_prompt()
+    assert pieces(system) == cut
+    assert pieces(cut[0] + cut[1]) == cut[:2] and pieces(cut[0] + cut[2]) == [cut[0], cut[2]]
+    # Other prompts stay whole: a job's rules, and a group chat's, which starts with the conversation.
+    for other in ('sys', 'Rules.\n\n## Style\nPlain.', f'Group rules.\n\n## The group chat so far\nSam: hi\n\n{system}'):
+        assert pieces(other) == [other]
+
+
+def test_claude_keeps_each_piece_of_a_companions_prompt_for_an_hour():
+    system, cut = companion_prompt()
+    marked = [{'type': 'text', 'text': piece, 'cache_control': {'type': 'ephemeral', 'ttl': '1h'}} for piece in cut]
+    _path, body = REQUESTS['anthropic'](config('anthropic'), system, CONVERSATION)
+    assert body['system'] == marked and str(body).count('cache_control') == 4  # The most a request may set.
+    _path, body = REQUESTS['openrouter'](config('openrouter', model='anthropic/claude-sonnet-5.6'), system, CONVERSATION)
+    assert body['messages'][0] == {'role': 'system', 'content': marked}
+
+
+def test_newer_openai_models_get_the_prompt_with_marks():
+    system, cut = companion_prompt()
+    mark = {'prompt_cache_breakpoint': {'mode': 'explicit'}}
+    turns = [{'role': role, 'content': text} for role, text in [('user', 'a'), ('assistant', 'b'), ('user', 'c'),
+                                                                ('assistant', 'd'), ('user', 'e'), ('user', 'f')]]
+    for model in ('gpt-5.6-luna', 'gpt-5.6', 'gpt-6-sol', 'gpt-6.1-terra'):
+        _path, body = REQUESTS['openai'](config('openai', model=model), system, turns)
+        assert 'instructions' not in body and body['prompt_cache_options'] == {'mode': 'explicit'}
+        assert body['input'][0] == {'role': 'developer',
+                                    'content': [{'type': 'input_text', 'text': piece, **mark} for piece in cut]}
+        assert body['input'][3] == {'role': 'user', 'content': [{'type': 'input_text', 'text': 'c', **mark}]}
+        assert body['input'][5]['content'][0]['text'] == 'e' and body['input'][-1] == turns[-1]
+        assert body['input'][1] == turns[0]
+    for model in ('gpt-5.5', 'gpt-5', 'gpt-4o', 'gpt-4.1-mini', 'gpt-oss-120b', 'o4-mini'):  # These refuse marks.
+        _path, body = REQUESTS['openai'](config('openai', model=model), system, turns)
+        assert body['instructions'] == system and body['input'] == turns and 'prompt_cache' not in str(body)
+
+
 def test_anthropic_and_gemini_get_alternating_turns_that_open_with_the_user():
     path, body = REQUESTS['anthropic'](config('anthropic', thinking_mode='adaptive'), 'sys', CONVERSATION)
     assert path == '/messages' and body['system'] == [{'type': 'text', 'text': 'sys', 'cache_control': CACHED}]

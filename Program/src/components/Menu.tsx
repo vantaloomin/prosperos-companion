@@ -5,7 +5,8 @@ import { useFitOnScreen } from './fitOnScreen'
 /**
  * The ⋯ and + menus (style guide: secondary actions for one object, or things you add): an icon button that opens a
  * short list. Each item is an icon, a label and an optional quiet value on the right ("off", "2+ companions").
- * Escape, a pick or a click outside closes it; the arrow keys move between items.
+ * Escape, a pick or a click outside closes it; the arrow keys move between items. With `trigger` the button shows words
+ * instead of the icon alone (a post's React).
  */
 export interface MenuItem {
   label: string
@@ -21,6 +22,8 @@ interface MenuProps {
   /** The button's accessible name and tooltip ("More", "New"). */
   label: string
   icon: LucideIcon
+  /** What the button shows in place of its bare icon, as a quiet text button. */
+  trigger?: ReactNode
   items: MenuEntry[]
   /** Which edge the list lines up with, and whether it opens upward (from the composer). */
   align?: 'start' | 'end'
@@ -34,7 +37,7 @@ interface MenuProps {
   keepFocus?: boolean
 }
 
-export function Menu({ label, icon: Icon, items, align = 'end', up, footer, className, dot, keepFocus }: MenuProps) {
+export function Menu({ label, icon: Icon, trigger, items, align = 'end', up, footer, className, dot, keepFocus }: MenuProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -54,8 +57,8 @@ export function Menu({ label, icon: Icon, items, align = 'end', up, footer, clas
   const classes = ['menu-pop', align, up && 'up'].filter(Boolean).join(' ')
   return (
     <span className={className ? `menu-anchor ${className}` : 'menu-anchor'} onKeyDown={onKey}>
-      <button ref={button} type="button" className="icon-button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={() => setOpen(!open)}>
-        <Icon aria-hidden="true" />{dot && <span className="nav-dot" aria-hidden="true" />}
+      <button ref={button} type="button" className={trigger ? 'text-button' : 'icon-button'} aria-label={label} title={trigger ? undefined : label} aria-haspopup="menu" aria-expanded={open} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={() => setOpen(!open)}>
+        {trigger ?? <Icon aria-hidden="true" />}{dot && <span className="nav-dot" aria-hidden="true" />}
       </button>
       {open && <div ref={panel} className={classes} role="menu" aria-label={label} onClick={(event) => { if ((event.target as HTMLElement).closest('button')) close() }}>
         {items.map((entry, index) => entry === 'separator' ? <hr key={`sep-${index}`} className="menu-sep" /> : <MenuButton key={index} item={entry} />)}
@@ -82,12 +85,13 @@ function firstItem(panel: HTMLElement | null): HTMLElement | undefined {
   return items(panel)[0]
 }
 
-/** Up and down move between the items, wrapping at the ends; Home and End jump to them. */
+/** Up and down (or left and right, for items in a row) move between the items, wrapping at the ends; Home and End jump
+ * to them. */
 function moveFocus(event: KeyboardEvent, panel: HTMLElement | null) {
   const list = items(panel)
   if (!list.length) return
   const at = list.indexOf(document.activeElement as HTMLElement)
-  const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key]
+  const next = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 }[event.key]
   if (next === undefined) return
   event.preventDefault()
   list[(next + list.length) % list.length].focus()

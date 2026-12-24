@@ -34,10 +34,16 @@ def current_revision(connection, event_id) -> dict | None:
     return event
 
 
+def event_place(summary: str, details: dict) -> str:
+    """Where it was, for the quiet line under the companion's own words: the place, "At home", or nothing."""
+    place = (details.get('place') or {}).get('name', '')
+    return place or ('At home' if ' at home' in summary or ' stayed in ' in summary else '')
+
+
 def event_view(event) -> dict:
     details = decode(event['details'])
     return {'id': event['id'], 'summary': event['summary'], 'caption': details.get('post') or event['summary'],
-            'mood': details.get('mood', ''), 'label': details.get('label', ''), 'kind': event['kind'],
+            'place': event_place(event['summary'], details), 'mood': details.get('mood', ''), 'label': details.get('label', ''), 'kind': event['kind'],
             'starts_at': event['starts_at'], 'ends_at': event['ends_at'], 'revision': event['revision']}
 
 
