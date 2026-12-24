@@ -83,6 +83,9 @@
   as `weather` in `GET /api/life/where` and `scene.sky` in `GET /api/story`. The page draws bands at the chat's and
   Story's edges, movement outdoors on the Visual novel stage and in wide margins (none with reduced motion), and sound
   made with Web Audio. `workspace_settings.show_weather` (on) and `weather_sound` (off).
+- **Companions join you in Story (#744, #746):** asked in chat, from the map or from People you know, a companion comes
+  to where the user is in the Story, now or after work; one the user writes into a scene is there in their own right
+  instead of being voiced by the narrator.
 - **First and last times (#734):** `memory/first_last.py` reads by rule whether a question is about a first or last time
   and what it is about, then puts at most three dated lines ahead of ranked recall: events first, then a memory that
   calls itself the first, then talk. No model call. A/B-tested.
