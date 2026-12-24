@@ -46,8 +46,8 @@ class Web:
     """Nodes by id and links by unordered pair; a second link between the same two people is dropped.
     `became`: the companion's node for each person who became one, so they are one person here too."""
 
-    def __init__(self, became: dict[str, str]):
-        self.became = became
+    def __init__(self, became: dict[str, str] | None = None):
+        self.became = became or {}
         self.nodes: dict[str, dict] = {}
         self.links: dict[tuple[str, str], dict] = {}
 
