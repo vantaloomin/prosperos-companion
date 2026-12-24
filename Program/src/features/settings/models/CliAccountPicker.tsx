@@ -8,7 +8,7 @@ import { RefreshCw } from 'lucide-react'
 import { api } from '../../../api'
 import { SETTINGS_KEY, useWorkspaceSettings } from '../../../companion'
 import { Notice } from '../../../components/Feedback'
-import { FoldRow, RowGroup, SwitchRow } from '../../../components/Rows'
+import { FoldRow, SwitchRow } from '../../../components/Rows'
 import { shownPath } from '../../../paths'
 import type { WorkspaceSettings } from '../../../types'
 import { type FolderShown, WINDOWS, accountName, accountValue, isUsual, folderShown, sameAccount, signInStep, startingAccount, type CliAccount } from './cliAccounts'
@@ -105,10 +105,8 @@ export function CliLookRow() {
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'That setting was not saved.') }
   }
   return <>
-    <RowGroup>
-      <SwitchRow label="Look for Claude Code and Codex accounts" checked={settings?.find_cli_accounts ?? true} onChange={checked => void save(checked)}
-        tip="Finds your accounts on this computer from their commands (such as claude2), your PowerShell profile and folder names, for every Claude Code and Codex profile. Sign-ins are never opened." />
-    </RowGroup>
+    <SwitchRow label="Sign-ins found on this computer" checked={settings?.find_cli_accounts ?? true} onChange={checked => void save(checked)}
+        tip="Looks for your Claude Code and Codex accounts by their commands (such as claude2), your PowerShell profile and folder names, so a model can use one. Sign-ins are never opened." />
     {error && <Notice tone="error">{error}</Notice>}
   </>
 }

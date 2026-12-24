@@ -19,13 +19,13 @@ export function ReadyCard({ hasProfiles }: { hasProfiles: boolean }) {
   return null
 }
 
-/** On the built-in profile's own card when the user picked another chat model during the download: theirs stays,
+/** Under the list with the built-in profile when the user picked another chat model during the download: theirs stays,
  * and this is the one place to switch (Iris). */
 export function UseBuiltin({ profileId }: { profileId: string }) {
   const view = useReady().data
   const actions = useReadyActions()
   if (view?.status !== 'ready' || view.in_use || view.profile_id !== profileId) return null
-  return <p className="subtle">Ready. <button type="button" className="text-button use-it" onClick={() => void actions.use()}>Use it for conversation</button></p>
+  return <p className="subtle">{modelOf(view).name} is ready. <button type="button" className="text-button use-it" onClick={() => void actions.use()}>Use it for conversation</button></p>
 }
 
 function Offer({ view }: { view: ReadyView }) {

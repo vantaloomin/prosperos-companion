@@ -38,7 +38,7 @@ def test_what_a_computer_can_run():
     assert 'about 8B' in lines[0] and 'hosted image service' in lines[1]
     two = hardware.can_run(computer(card(0, 'RTX 5090', 32), card(1, 'RTX 4090', 24)))
     assert '--cuda-device 1' in two[1]
-    assert 'processor' in hardware.can_run(computer())[0]
+    assert 'slow on this computer' in hardware.can_run(computer())[0]
 
 
 def test_warns_when_text_and_pictures_cannot_share_one_card():

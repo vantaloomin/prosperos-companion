@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 import { Notice } from '../../../components/Feedback'
-import { TextInput, Toggle } from '../../../components/Fields'
+import { TextInput } from '../../../components/Fields'
+import { FoldRow, SwitchRow } from '../../../components/Rows'
 import { shownPath } from '../../../paths'
 import { usePhoneStatus } from '../../phone/phoneAccess'
 import { STATE_TEXT, programFor, useLauncher, type LauncherView, type LocalProgram } from './launcher'
@@ -32,40 +33,38 @@ export function LocalPrograms() {
   if (!data || data.programs.length === 0) return null
   const act = async (work: () => Promise<unknown>) => { setError(''); try { await work() } catch (failed) { setError(failure(failed)) } }
   const order = data.programs.map(item => item.label).join(', then ')
-  return <section className="settings-section form-stack" aria-labelledby="local-programs-heading">
-    <div>
-      <h2 id="local-programs-heading">Local programs</h2>
-      <p className="subtle">Start the programs your local models run in, with the address, model and context size set above. They keep running after the Companion closes.</p>
-    </div>
-    <ul className="model-profiles">
+  return <div className="row-group">
+    <h3 id="local-programs-heading" className="row-group-label">Local programs</h3>
+    <div className="row-list">
       {data.programs.map(item => <ProgramRow key={item.program} item={item} act={act} launcher={launcher} examples={PLACEHOLDERS[data.system] ?? PLACEHOLDERS.windows} />)}
-    </ul>
+      <SwitchRow label="Start these when the Companion starts" checked={data.auto_launch} onChange={(checked) => void act(() => launcher.setAuto(checked))}
+        tip={`${order}, each once the one before answers. They keep running after the Companion closes.`} />
+    </div>
     {error && <Notice tone="error">{error}</Notice>}
-    <Toggle label="Start these when the Companion starts" checked={data.auto_launch} onChange={(checked) => void act(() => launcher.setAuto(checked))}
-      hint={`${order}, each once the one before answers. Off until you turn it on, since it opens other programs.`} />
-  </section>
+  </div>
 }
 
 type Launcher = ReturnType<typeof useLauncher>
 
 function ProgramRow({ item, act, launcher, examples }: { item: LocalProgram; act: (work: () => Promise<unknown>) => Promise<void>; launcher: Launcher; examples: Placeholders }) {
   const [editing, setEditing] = useState(false)
+  const [open, setOpen] = useState<boolean>()
   const missing = !item.path
   const save = (body: { path: string; model_path?: string }) => act(async () => { await launcher.choose(item.program, body); setEditing(false) })
-  return <li className="model-profile">
-    <div>
-      <h3>{item.label}</h3>
-      <p className="subtle">For {item.used_by.map(use => use.name).join(', ')} · {item.address}</p>
+  // What it still needs is open to be typed.
+  return <div className="backend-row"><FoldRow summary={item.label} sub={item.used_by.map(use => use.name).join(', ')} value={rowState(item)} open={open ?? asksWhere(item)} onToggle={setOpen}>
+      <p className="subtle model-where">{item.address}</p>
       <StateLines item={item} />
       {!editing && !runsElsewhere(item) && <p className="subtle">{whereText(item)}</p>}
       {(editing || asksWhere(item)) && <WhereForm item={item} examples={examples} save={save} cancel={editing ? () => setEditing(false) : undefined} />}
-    </div>
-    <div className="form-actions">
+    <div className="post-actions backend-actions">
       <LaunchButton item={item} onLaunch={() => void act(() => launcher.launch(item.program))} />
       {!editing && !missing && <button type="button" className="text-button" onClick={() => setEditing(true)}>Change where it is</button>}
     </div>
-  </li>
+  </FoldRow></div>
 }
+
+const rowState = (item: LocalProgram) => asksWhere(item) ? 'Needs setting up' : STATE_TEXT[item.state].replace(/\.$/, '')
 
 /** How it is doing, and the system's own words under a failure so support can read them. */
 function StateLines({ item }: { item: LocalProgram }) {

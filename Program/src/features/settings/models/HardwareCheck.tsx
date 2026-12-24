@@ -1,35 +1,51 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../api'
+import { RefreshCw } from 'lucide-react'
 import { Notice } from '../../../components/Feedback'
+import { FoldRow, SectionTitle } from '../../../components/Rows'
+import { CliLookRow } from './CliAccountPicker'
+import { LocalPrograms } from './LocalPrograms'
 import { HARDWARE_KEY, gb, useHardware, type HardwareReport, type HardwareWarning } from './hardware'
 
-/** Settings > Models: the graphics card and memory, what fits, and setups that will run badly. */
-export function HardwareCheck() {
+/** The graphics card and memory, as a row that opens to what fits. */
+function HardwareRow({ data }: { data: HardwareReport }) {
   const client = useQueryClient()
-  const query = useHardware()
   const [busy, setBusy] = useState(false)
-  const data = query.data
-  if (!data) return null
   const { computer } = data
   const again = async () => {
     setBusy(true)
     try { client.setQueryData(HARDWARE_KEY, await api<HardwareReport>('/hardware?fresh=true')) } finally { setBusy(false) }
   }
-  return <section className="settings-section form-stack" aria-labelledby="hardware-heading">
-    <div>
-      <h2 id="hardware-heading">This computer</h2>
-      <p className="subtle">What models running on this computer can expect, from its graphics card and memory. Sizes are estimates.</p>
-    </div>
-    <ul className="plain-list hardware-summary">
+  return <div className="backend-row"><FoldRow summary="What it can run" value={computer.gpus[0]?.name ?? 'No graphics card'}>
+    <ul className="plain-list hardware-summary subtle">
       {computer.gpus.map(gpu => <li key={gpu.index}>{gpu.name}: {gb(gpu.memory_gb)}{gpu.used_gb != null && `, ${gb(gpu.used_gb)} in use now`}</li>)}
       <li>Memory: {computer.memory_gb ? gb(computer.memory_gb) : 'unknown'}, {computer.cores} processor threads</li>
       {computer.gpu_note && <li>{computer.gpu_note}</li>}
     </ul>
-    <ul className="plain-list">{data.can_run.map(line => <li key={line}>{line}</li>)}</ul>
-    <HardwareWarnings warnings={data.warnings} />
-    <div className="form-actions"><button type="button" className="button" disabled={busy} onClick={() => void again()}>{busy ? 'Checking…' : 'Check again'}</button></div>
+    <ul className="plain-list hardware-summary subtle">{data.can_run.map(line => <li key={line}>{line}</li>)}</ul>
+    <div className="post-actions backend-actions"><button type="button" className="text-button" disabled={busy} onClick={() => void again()}><RefreshCw aria-hidden="true" />{busy ? 'Checking…' : 'Check again'}</button></div>
+  </FoldRow></div>
+}
+
+/** Settings > Models: what this computer can run, the programs local models run in, and the sign-ins it has. A phone
+ * sees only the last: the rest reads and starts things on the PC (companion/phone/access.py). */
+export function ThisComputer({ remote }: { remote: boolean }) {
+  const hardware = useHardware(!remote).data
+  return <section className="settings-section form-stack" aria-labelledby="hardware-heading">
+    <SectionTitle id="hardware-heading" title="This computer" tip="What models running here can expect from the graphics card and memory. Sizes are estimates." />
+    {hardware && <Warnings warnings={hardware.warnings} />}
+    <div className="row-list">{hardware && <HardwareRow data={hardware} />}<CliLookRow /></div>
+    {!remote && <LocalPrograms />}
   </section>
+}
+
+/** In view while the rows are closed: a quiet line, or a box when there is something to press (Iris). */
+function Warnings({ warnings }: { warnings: HardwareWarning[] }) {
+  return <>
+    <HardwareWarnings warnings={warnings.filter(warning => warning.action)} />
+    {warnings.filter(warning => !warning.action).map(warning => <p key={warning.text} className="subtle hardware-line">{warning.text} {warning.after}</p>)}
+  </>
 }
 
 /** Warnings for the setup in use; `area` keeps only those about one part, such as pictures. */

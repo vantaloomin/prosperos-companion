@@ -9,6 +9,11 @@ import { InfoTip, StepTip } from './InfoTip'
  * see goes in a `tip`.
  */
 
+/** A settings section's title, with what it is about behind its "?". `id` is what Settings search lands on. */
+export function SectionTitle({ id, title, tip }: { id: string; title: string; tip: string }) {
+  return <div className="section-title"><h2 id={id}>{title}</h2><InfoTip id={`${id}-tip`} label={title} text={tip} /></div>
+}
+
 /** Rows in one bordered list, with an optional short label above it. */
 export function RowGroup({ id: given, label, children, className }: { id?: string; label?: string; children: ReactNode; className?: string }) {
   const id = useId()
