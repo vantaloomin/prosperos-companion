@@ -2,7 +2,7 @@
 
 [Back to the README](../../README.md)
 
-**Import a character or lorebook** on the Character page brings a character from another app into this
+**Import a character or lorebook**, under **Bring your characters** in Worlds, brings a character from another app into this
 world. No model is asked: the character arrives, moves into town and becomes the companion the app is about.
 Whoever was the main companion steps back and keeps every chat and memory (as when a townsperson takes over,
 [life-api.md](life-api.md)). Everything can be changed on the Character page afterwards.

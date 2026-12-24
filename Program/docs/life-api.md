@@ -579,7 +579,7 @@ GET /api/life/web    # {nodes: [{id, name, kind, detail, hood, companion_id?, ma
 ### Shared or seeded townsfolk
 
 A city's townsfolk are the same for every companion living in it, so the shipped cities come with their own
-people. The user can seed new townsfolk for their companion in Character > Townsfolk: the companion gets a
+people. The user can seed new townsfolk for their companion in Worlds > Who lives here > Townsfolk: the companion gets a
 `town_seed`, mixed into every person's seed (`townsfolk.seed_for`), so the same places and neighborhoods hold
 different people. Seeding again draws another town; clearing it goes back to the shared one. Either way the
 companion's meetings are forgotten, since they name people who are no longer there. Companions who switched

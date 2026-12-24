@@ -956,12 +956,6 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .text-button.inline::before { content: ''; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
 .rename-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .rename-row input { flex: 1; min-width: 140px; }
-.home-panel { margin-top: 32px; max-width: 760px; border-top: 1px solid var(--border); padding-top: 18px; display: grid; gap: 12px; }
-.home-panel h2 { margin: 0; }
-.home-panel > .button { justify-self: start; }
-/* The last panel before a settings section (the steps, then Townsfolk on the Character page) keeps the panels' own
- * 32px gap above that divider, not the list's last line against it. */
-.home-panel + .settings-section { margin-top: 32px; }
 /* Kitchen (src/features/character/Kitchen.tsx): the day sits in a fixed column so the dinners line up. */
 .kitchen-who p, .kitchen-pantry p { margin: 0; }
 .kitchen-who, .kitchen-pantry { display: grid; gap: 4px; }
@@ -3470,7 +3464,12 @@ p.breakup-line { align-items: center; }
 /* Step 4c: Character's life sections as fold rows; inside, rows and the odd block of detail share one list. */
 .character-folds { margin-top: var(--stack-gap); max-width: 760px; }
 .fold-body > * + * { border-top: 1px solid var(--border); }
-.fold-extra { display: grid; gap: 12px; padding: 12px 16px; min-width: 0; }
+.fold-extra { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 16px; min-width: 0; }
+.fold-extra select { max-width: 100%; }
+.section-fold > p { margin: 0; }
+.section-fold > .button { justify-self: start; }
+/* A section's empty announcer keeps no gap of its own. */
+.section-fold > [aria-live]:empty { margin-top: -12px; }
 .fold-extra > :is(h2, h3) { font-size: 0.875rem; }
 .fold-about { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 0.875rem; }
 .fold-extra.family-panel { padding-block: 12px 16px; }

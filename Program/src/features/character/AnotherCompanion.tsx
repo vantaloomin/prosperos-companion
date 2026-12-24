@@ -10,19 +10,16 @@ import { splitStart } from './helper'
 import { QuickStart } from './QuickStart'
 import { ImportCharacter } from './ImportCharacter'
 import { refocus } from './refocus'
+import { SectionFold } from './SectionFold'
 
-/** The Character page's way to someone new: made from scratch, with the same quick start and form as the first. */
+/** Worlds' way to someone new: made from scratch, with the same quick start and form as the first. */
 export function AnotherSection({ name, go }: { name: string; go: (view: View) => void }) {
   return (
-    <section className="settings-section form-stack" aria-labelledby="another-heading">
-      <div>
-        <h2 id="another-heading">Someone new</h2>
-        <p className="subtle">Make another companion from scratch, written your way, to live in this world alongside {name}. They become your main character, and {name} steps back, keeping every chat and memory and goes on with their own life, and you can switch between them any time.</p>
-      </div>
+    <SectionFold title="Someone new" className="form-stack" about={`Make another companion from scratch, written your way, to live in this world alongside ${name}. They become your main character, and ${name} steps back, keeping every chat and memory and goes on with their own life, and you can switch between them any time.`}>
       <div className="form-actions">
         <button type="button" className="button" onClick={() => go('another')}><UserPlus aria-hidden="true" />Create another companion</button>
       </div>
-    </section>
+    </SectionFold>
   )
 }
 
@@ -36,14 +33,14 @@ export function AnotherCompanion({ companion, go }: { companion: Companion; go: 
   const begin = (definition: CharacterDefinition, how: Omit<Start, 'definition' | 'attempt'>) =>
     setStart((current) => ({ definition, ...how, attempt: (current?.attempt ?? 0) + 1 }))
   const heading = (<>
-    <button type="button" className="text-button inline back-link" onClick={() => go('character')}><ChevronLeft aria-hidden="true" />Back to {old}</button>
+    <button type="button" className="text-button inline back-link" onClick={() => go('worlds')}><ChevronLeft aria-hidden="true" />Back to Worlds</button>
     <header className="page-header">
       <div>
         <h1>Create another companion</h1>
         <p className="subtle">They live in this world alongside {old}. Nothing here is required, and you can change everything later.</p>
       </div>
     </header>
-    <div className="start-notice"><Notice>Once you create them, they become your main character. {old} steps back: everything you two shared stays, {old} goes on living around town, and you can switch back from the Character page or the Chats button.</Notice></div>
+    <div className="start-notice"><Notice>Once you create them, they become your main character. {old} steps back: everything you two shared stays, {old} goes on living around town, and you can switch back from Worlds or the Chats button.</Notice></div>
   </>)
   if (!start) {
     return (
