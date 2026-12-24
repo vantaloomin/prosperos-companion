@@ -28,7 +28,7 @@ RELATIONS = {
     'neighbour': ('neighbor', '', 'neighbor'), 'coworker': ('coworker', '', 'coworker'),
     'co-worker': ('coworker', '', 'coworker'), 'colleague': ('coworker', '', 'coworker'),
     'boss': ('boss', '', 'mentor'), 'mentor': ('mentor', '', 'mentor'),
-    'aunt': ('aunt', 'she/her', 'cousin'), 'uncle': ('uncle', 'he/him', 'cousin'),
+    'aunt': ('aunt', 'she/her', 'aunt-or-uncle'), 'uncle': ('uncle', 'he/him', 'aunt-or-uncle'),
     'grandmother': ('grandparent', 'she/her', 'parent'), 'grandma': ('grandparent', 'she/her', 'parent'),
     'grandfather': ('grandparent', 'he/him', 'parent'), 'grandpa': ('grandparent', 'he/him', 'parent'),
 }

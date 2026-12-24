@@ -494,6 +494,9 @@ ADDED_COLUMNS = (
     # Where a match was made: 'app' on the dating app, 'story' when someone said yes to the user in their own story
     # (companion/story_pursuit.py).
     ('dating_swipes', 'source', "TEXT NOT NULL DEFAULT 'app' CHECK (source IN ('app', 'story'))"),
+    # Someone the user answered before the bank of standout details grew (companion/world/dating.py FIRST_DETAILS):
+    # set once at the upgrade.
+    ('dating_swipes', 'first_details', 'INTEGER NOT NULL DEFAULT 0'),
     # A trip or visit the user took off Today as never planned (companion/life/long_distance.py `remove`): status
     # 'cancelled' with no cancelled_at, so nobody in the story calls it off; this says when, for Undo.
     ('trips', 'removed_at', 'TEXT'),
@@ -681,6 +684,8 @@ def add_columns(connection):
                            ('moments_out', UPGRADE_MOMENTS)):
         if ('life_settings', column) in added:
             preset_upgrade(connection, upgrade)
+    if ('dating_swipes', 'first_details') in added:
+        connection.execute('UPDATE dating_swipes SET first_details=1')
     if ('life_settings', 'inner_voice') in added:
         preset_upgrade(connection, STRINGS_VOICE, 'paced_replies=0 AND day_shifts=1')
     if ('life_settings', 'read_pace') in added:

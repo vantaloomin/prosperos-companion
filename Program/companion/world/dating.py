@@ -9,9 +9,10 @@ The rates are rough real-world ones: most adults are straight, younger people ar
 surveys put adults under 30 near one in five identifying as LGBT, mostly bisexual, and adults over 60 near
 one in fifty), and the chance of having a partner rises with age until widowhood takes some away.
 """
+import json
 from datetime import date
 
-from companion.world import generators, lifespans, mix, townsfolk
+from companion.world import catalog, generators, lifespans, mix, townsfolk
 
 GENDERS = ('woman', 'man', 'nonbinary')
 GENDER_OF = {'she/her': 'woman', 'he/him': 'man', 'they/them': 'nonbinary'}
@@ -87,10 +88,12 @@ STYLES = {
                  'Oxford bags and a sweater vest', 'well-worn working clothes', 'neat Sunday best',
                  'two-tone shoes and a pocket square', 'mended but spotless', 'a raccoon coat and college colors'),
 }
-DETAILS = ('freckles', 'dimples', 'a gap-toothed smile', 'glasses', 'laugh lines', 'a crooked smile',
-           'a scar through one eyebrow', 'very long eyelashes', 'a small mole above the lip', 'a broken nose that '
-           'healed a little crooked', 'rosy cheeks', 'striking eyebrows')
-MODERN_DETAILS = ('a nose ring', 'a tattoo sleeve', 'a small tattoo on the wrist', 'several ear piercings')
+# One thing you would notice about them: every era's, and those of today and the future.
+_DETAILS = json.loads((catalog.DATA / 'standout_details.json').read_text(encoding='utf-8'))
+DETAILS, MODERN_DETAILS = tuple(_DETAILS['any']), tuple(_DETAILS['modern'])
+# The short bank from before 1.7.1. Companions' faces are drawn from it each time they are read, and so are matches
+# made before then (`first_details` on their sheet), so nobody the user knows wakes up with another face.
+FIRST_DETAILS = {'any': tuple(_DETAILS['first']['any']), 'modern': tuple(_DETAILS['first']['modern'])}
 BEARDS = ('a full beard', 'stubble', 'a neat moustache', 'a trimmed beard')
 
 # The bio -----------------------------------------------------------------------------------------------
@@ -243,7 +246,8 @@ def era_kind(data: dict) -> str:
 
 def looks(sheet: dict, data: dict) -> dict:
     seed, who, era = townsfolk.drawn(sheet), gender(sheet), era_kind(data)
-    details = list(DETAILS) + (list(MODERN_DETAILS) if era != 'period' else [])
+    anyone, modern = FIRST_DETAILS.values() if sheet.get('first_details') else (DETAILS, MODERN_DETAILS)
+    details = [*anyone, *(modern if era != 'period' else ())]
     tall = height_cm(seed, who, era != 'period')
     found = {'height_cm': tall, 'build': fitted(build(seed, sheet, who), tall, who),
              'hair': hair(seed, sheet, who, era), 'eyes': f"{weighted(seed, 'eyes', EYES[region(sheet)])} eyes",

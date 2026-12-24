@@ -255,13 +255,28 @@ def test_places_are_open_at_the_time_of_their_slot(client, baltimore, clock):
             assert composer.day_part(decode(row['block'])['start']) in open_at[place['id']]
 
 
-def test_circle_members_favor_their_haunts(client, baltimore, clock):
+def test_circle_members_favor_their_haunts(client, baltimore, clock, monkeypatch):
+    asked, real = [], composer.find_places
+
+    def watched(world, definition, slot, kinds):
+        asked.append(definition)
+        return real(world, definition, slot, kinds)
+    monkeypatch.setattr(composer, 'find_places', watched)
     clock.advance(timedelta(days=3))
     reconcile(client)
-    people = {person['id']: person for person in client.get('/api/life/circle').json() if person['local']}
-    visited = [(people[row['subject']], decode(row['entry'])['place']['name']) for row in rows(client)
-               if row['subject'] in people and row['entry'] and decode(row['entry'])['place']]
-    assert any(name in person['haunts'] for person, name in visited)
+    people = {person['name']: person for person in client.get('/api/life/circle').json() if person['local']}
+    theirs = {definition['name']: definition for definition in asked if definition['name'] in people}
+    assert theirs
+    places = {place['name']: place for place in CatalogWorld().find('baltimore')['places']}
+    for name, definition in theirs.items():
+        assert definition['haunts'] == people[name]['haunts']
+        # Whenever a regular spot of theirs would do, it is one of those they go to. Whether a week holds such an
+        # outing is a draw, so the rule is asked for directly.
+        spot = places[definition['haunts'][0]]
+        start = {'morning': '09:00', 'afternoon': '14:00', 'evening': '19:00', 'late': '23:00'}[spot['day_parts'][0]]
+        slot = {'local_date': '2026-10-08', 'block': {'start': start}}
+        found = real(CatalogWorld(), definition, slot, (spot['kind'],))
+        assert found and {place.name for place in found} <= set(definition['haunts']), (name, spot['name'])
 
 
 def test_a_shared_outing_shows_in_the_friends_diary(client, baltimore, clock):

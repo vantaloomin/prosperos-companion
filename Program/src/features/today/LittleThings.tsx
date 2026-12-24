@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { api } from '../../api'
 import type { Dream, Moment } from '../../types'
 import { storyDate } from './storyText'
+import { useFirstNames } from './theirName'
 
 /** Little things (companion/life/deck.py): the small moment the Life deck drew into each of the last few days. With
  * Hidden values > odds on, each opens to its odds and a way to make it go another way. */
 export function LittleThings({ moments, dreams, name }: { moments: Moment[] | undefined; dreams: Dream[] | undefined; name: string }) {
+  const named = useFirstNames()
   if (!moments?.length && !dreams?.length) return null
   return (
     <section className="today-section" aria-labelledby="little-things-heading">
@@ -15,13 +17,13 @@ export function LittleThings({ moments, dreams, name }: { moments: Moment[] | un
       <ul className="plain-list">
         {(dreams ?? []).map((item) => (
           <li key={`dream-${item.day}`}>
-            <p><time dateTime={item.day}>{storyDate(item.day)}</time> <span className="subtle">Dream:</span> {item.text}</p>
-            {item.sleep_talk && <p className="subtle">{item.sleep_talk}</p>}
+            <p><time dateTime={item.day}>{storyDate(item.day)}</time> <span className="subtle">Dream:</span> {named(item.text)}</p>
+            {item.sleep_talk && <p className="subtle">{named(item.sleep_talk)}</p>}
           </li>
         ))}
         {(moments ?? []).map((item) => (
           <li key={item.day}>
-            <p><time dateTime={item.day}>{storyDate(item.day)}</time> {item.text}</p>
+            <p><time dateTime={item.day}>{storyDate(item.day)}</time> {named(item.text)}</p>
             {item.odds !== undefined && <MomentOdds item={item} />}
           </li>
         ))}
@@ -35,6 +37,7 @@ function percent(odds: number): string {
 }
 
 function MomentOdds({ item }: { item: Moment }) {
+  const named = useFirstNames()
   const client = useQueryClient()
   const [failed, setFailed] = useState('')
   const change = async (way: 'another' | 'nothing') => {
@@ -52,8 +55,8 @@ function MomentOdds({ item }: { item: Moment }) {
       <summary>Why it went this way</summary>
       <p className="subtle">{item.picked_by === 'user' ? 'You drew another card. ' : ''}{item.source === 'Life deck' ? 'Drawn from the Life deck' : `From the ${item.source} table`}</p>
       <div className="deck-card">
-        <strong>{item.title}</strong>
-        <span>{item.text}</span>
+        <strong>{named(item.title)}</strong>
+        <span>{named(item.text)}</span>
         <span className="subtle">{percent(item.odds ?? 0)} today</span>
       </div>
       <div className="form-actions">

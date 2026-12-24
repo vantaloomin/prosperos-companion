@@ -36,6 +36,7 @@ import { bodyText, moodText, pauseToFill } from './todayText'
 import { SCRAPBOOKS_KEY, featuredCard } from '../year/yearText'
 import { askForNew } from '../feed/feedState'
 import { firstName } from '../character/panelText'
+import { TheirName } from './theirName'
 import { useEraWords } from '../world/useEraWords'
 
 const TODAY_KEY = ['today']
@@ -46,7 +47,7 @@ export function Today({ companion, go }: { companion: Companion; go: (view: View
   const away = useAwayTrips()
   const [feedback, setFeedback] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
   const seen = useRef(false)
-  const name = companion.version.name
+  const name = firstName(companion.version.name)
   const words = useEraWords()
 
   // The user has looked at Today once it has loaded; the next visit's changes start from here.
@@ -82,6 +83,7 @@ export function Today({ companion, go }: { companion: Companion; go: (view: View
   if (today.isError) return <section className="page"><ErrorNotice error={today.error} /></section>
   const data = today.data
   return (
+    <TheirName value={companion.version.name}>
     <section className="page today">
       <header className="today-head">
         <h1>Today</h1>
@@ -143,6 +145,7 @@ export function Today({ companion, go }: { companion: Companion; go: (view: View
       <TalkOfTheTown name={name} />
       <Townsfolk name={name} go={go} />
     </section>
+    </TheirName>
   )
 }
 

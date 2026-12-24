@@ -140,6 +140,23 @@ def test_an_older_circle_is_mended_once_and_what_the_user_gave_stays(client, clo
         assert found['age'] >= 72 and found['career'] == 'Line cook'
 
 
+def test_an_aunt_or_uncle_is_older_than_the_companion():
+    sheet = {**COREY, 'identity': 'Corey Mobley is 36. He grew up with his aunt Rosa and his uncle Henry.'}
+    for home in ('baltimore', ''):
+        for run in range(12):
+            people = {person['name']: person for person in
+                      circle.build({**sheet, 'home_city': home}, CatalogWorld(), f't{run}', 7)}
+            assert {people['Rosa']['role'], people['Henry']['role']} == {'aunt', 'uncle'}
+            if home:
+                assert all(36 + 16 <= people[name]['details']['age'] <= 36 + 36 for name in ('Rosa', 'Henry'))
+    given = {'name': 'Rosa', 'role': 'aunt', 'career': 'baker', 'schedule': [], 'details': {'age': 29, 'career': 'Baker'}}
+    [mended] = elders.fitted([given], sheet, None, 36, 's')
+    assert mended['details']['age'] >= 36 + 16 and (mended['career'] or mended['details']['career'] == 'Retired')
+    # An age the sheet gives stays, as does one only a little older than them.
+    assert elders.fit(given, 36, [], None, 's', {'age': 29}) is None
+    assert elders.fit({**given, 'details': {'age': 41}}, 36, [], None, 's', {}) is None
+
+
 def test_a_grandparents_age_stays_within_reason():
     assert all(75 <= elders.draw(f's{n}', 30, [58]) <= 95 for n in range(50))
     assert elders.draw('s', 36, [80]) >= 98

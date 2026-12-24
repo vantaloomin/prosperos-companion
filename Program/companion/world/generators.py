@@ -582,6 +582,7 @@ ROLES = {
     'old-classmate': ('occasional', (-1, 1), False), 'mentor': ('occasional', (12, 30), False),
     'longtime-friend': ('close', (-5, 5), False), 'new-friend': ('regular', (-14, 14), False),
     'sibling': ('close', (-10, 10), True), 'parent': ('close', (20, 40), True), 'cousin': ('occasional', (-12, 12), None),
+    'aunt-or-uncle': ('occasional', (16, 36), None),
 }
 # The order a circle fills in, so a small circle has the closest people.
 CIRCLE = ('close-friend', 'coworker', 'sibling', 'friend', 'parent', 'neighbor', 'friend', 'cousin', 'old-classmate',
@@ -752,7 +753,7 @@ def fits_age(career: dict | None, age: int) -> bool:
 
 def _age(data: dict, seed: str, career: str | None, around: int | None, role: str) -> int:
     offsets = ROLES[role][1]
-    if around is None and role in ('parent', 'sibling', 'cousin', 'mentor', 'old-classmate'):
+    if around is None and role in ('parent', 'sibling', 'cousin', 'aunt-or-uncle', 'mentor', 'old-classmate'):
         # Relatives and mentors are placed relative to someone; without an age, assume a companion of 33.
         around = 33
     ages = (catalog.careers_for(data, needs_met=False).get(career) or {}).get('ages') if career else None

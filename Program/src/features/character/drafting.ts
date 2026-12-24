@@ -1,6 +1,6 @@
 /** The quick start and per-field rewrites, drafted by the configured text model (docs/character-drafting.md). */
 import type { CharacterDefinition, CitySummary, Relationship } from '../../types'
-import { emptyDefinition, type ListTexts } from './definition.ts'
+import { emptyDefinition, joinItems, type ListTexts } from './definition.ts'
 import type { RoutineBlock } from './schedule.ts'
 
 export interface DraftRequest { idea: string; name: string; relationship: Relationship; age: string; pronouns: NonNullable<CharacterDefinition['pronouns']>; vibe: string; home_city: string; timezone: string; emotional_edges: boolean
@@ -46,9 +46,9 @@ export function toggleVibe(vibe: string, pick: string): string {
   return (has ? items.filter((item) => item.toLowerCase() !== pick.toLowerCase()) : [...items, pick]).join(', ')
 }
 
-const LIST_TEXT: Partial<Record<DraftField, { key: keyof ListTexts; separator: string }>> = {
-  skills: { key: 'skills', separator: '\n' }, flaws: { key: 'flaws', separator: '\n' },
-  interests: { key: 'interests', separator: ', ' }, life_themes: { key: 'themes', separator: ', ' },
+const LIST_TEXT: Partial<Record<DraftField, { key: keyof ListTexts; join: (items: string[]) => string }>> = {
+  skills: { key: 'skills', join: (items) => items.join('\n') }, flaws: { key: 'flaws', join: (items) => items.join('\n') },
+  interests: { key: 'interests', join: joinItems }, life_themes: { key: 'themes', join: joinItems },
 }
 
 /** The field as the form shows it, so a rewrite can be undone exactly. */
@@ -60,7 +60,7 @@ export function fieldValue(state: FormState, field: DraftField): FieldValue {
 
 export function withField(state: FormState, field: DraftField, value: FieldValue): FormState {
   const list = LIST_TEXT[field]
-  if (list) return { ...state, texts: { ...state.texts, [list.key]: Array.isArray(value) ? value.join(list.separator) : value } }
+  if (list) return { ...state, texts: { ...state.texts, [list.key]: Array.isArray(value) ? list.join(value as string[]) : value } }
   return { ...state, definition: { ...state.definition, [field]: value } }
 }
 

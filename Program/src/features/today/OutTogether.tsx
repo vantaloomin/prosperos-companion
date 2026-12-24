@@ -10,6 +10,7 @@ import { OUTING_STATES, TOGETHER_KEY, bigDayLine, meetLine, momentOdds, outingAn
 import { useTogether } from './useTogether'
 import { showOnToday } from './showOnToday'
 import { storylineAnchor } from './storyText'
+import { useFirstNames } from './theirName'
 
 /** Plans with the user. The companion picked the places; the user can call them off (with Undo for the rest of the
  * day), send them somewhere else, or head home early (with Undo for a minute or two). */
@@ -38,10 +39,11 @@ export function OutTogether({ name }: { name: string }) {
 }
 
 function OutingItem({ outing, name, act }: { outing: Outing; name: string; act: (path: string) => Promise<void> }) {
+  const named = useFirstNames()
   const changed = undoText(outing)
   if (changed) return (
     <li className="together-item together-undo">
-      <p><strong>{outingTitle(outing)}</strong> <span className="subtle">{changed}</span></p>
+      <p><strong>{named(outingTitle(outing))}</strong> <span className="subtle">{changed}</span></p>
       <button type="button" className="text-button" onClick={() => void act(`/life/outings/${outing.id}/undo`)}><Undo2 aria-hidden="true" />Undo</button>
     </li>
   )
@@ -49,7 +51,7 @@ function OutingItem({ outing, name, act }: { outing: Outing; name: string; act: 
   return (
     <li className="together-item" id={outingAnchor(outing.id)}>
       <div className="together-head">
-        <strong>{outingTitle(outing)}</strong>
+        <strong>{named(outingTitle(outing))}</strong>
         <span className="badge">{OUTING_STATES[outing.state]}</span>
       </div>
       <p className="subtle">{outingWhen(outing, name)}{outingPlace(outing) && ` · ${outingPlace(outing)}`}{outing.place.kind !== 'family-home' && !outing.place.id.startsWith('~') && <> <a className="text-button show-on-map" href={`#map/${encodeURIComponent(outing.place.id)}`}>Show on map</a></>}</p>
@@ -96,12 +98,13 @@ function PlayInStory({ outing }: { outing: Outing }) {
 /** Moments when you're out (companion/life/out_moments.py): the small moments the world dropped in while they were
  * together, oldest first, each as the chat's scene line reads. With Hidden values > odds on, each opens to its odds. */
 function Moments({ outing }: { outing: Outing }) {
+  const named = useFirstNames()
   if (!outing.moments?.length || outing.state === 'cancelled') return null
   return (
     <ul className="plain-list together-moments" aria-label="Moments while you were together">
       {outing.moments.map((moment) => (
         <li key={moment.id}>
-          <p className="subtle"><time dateTime={moment.at}>{timeText(moment.time)}</time> <em>{moment.text}</em></p>
+          <p className="subtle"><time dateTime={moment.at}>{timeText(moment.time)}</time> <em>{named(moment.text)}</em></p>
           {moment.odds !== undefined && (
             <details className="why-it-went">
               <summary>Why it went this way</summary>
