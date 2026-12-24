@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { calendarDay, clockTime, dayAndClock, exactTime, listTime, relativeTime } from '../../src/when.ts'
+import { calendarDay, clockTime, dayAndClock, exactTime, listTime, relativeTime, stampNow } from '../../src/when.ts'
 
 const at = (day: number, hour: number, minute = 0, second = 0) => new Date(2026, 9, day, hour, minute, second).getTime()
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -82,4 +82,11 @@ test('every chat list, the desktop sidebar and the phone list, uses the short li
 test('dates read in English whatever the browser speaks, so a French one never gives "jeu. 19 nov.."', () => {
   assert.equal(calendarDay('2026-11-19', { weekday: true }), 'Thu, Nov 19')
   assert.ok(!calendarDay('2026-11-19', { weekday: true }).endsWith('.'))
+})
+
+test('timestamps on one screen count from the same moment, so a later message never reads as older', () => {
+  const shared = now, real = now + 55_000
+  const ago = (ms: number) => relativeTime(iso(ms), stampNow(iso(ms), shared, real))
+  assert.deepEqual([ago(now - 90_000), ago(now - 30_000), ago(now + 50_000)], ['1 minute ago', 'just now', 'just now'])
+  assert.equal(stampNow(iso(real + 3_600_000), shared, real), real)
 })

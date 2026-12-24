@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { ArrowUp, FileText, ImagePlus, Info, Plus, Square, X } from 'lucide-react'
 import type { DraftState } from './useDraft'
 import { usePrepare } from './usePrepare'
@@ -55,11 +55,15 @@ export function Composer({ name, phoneName, chat, draft, streaming, compact, onS
       <p id="composer-help" className="visually-hidden">Enter sends, Shift and Enter adds a new line{streaming ? ', Escape stops the reply' : ''}. Unsent text is kept if you leave. {OUT_OF_CHARACTER}</p>
       {/* Send replaces Stop once the reply ends; keep the keyboard in the message box rather than losing focus. */}
       {streaming
-        ? <button type="button" className="button composer-send" onClick={() => { onStop(); text.current?.focus() }}><Square aria-hidden="true" /><span className="composer-label">Stop</span></button>
-        : <button type="submit" className="button primary composer-send" disabled={!canSend}><ArrowUp aria-hidden="true" /><span className="composer-label">Send</span></button>}
+        ? <button type="button" className="button composer-send" aria-label="Stop" title="Stop" {...keepFocus} onClick={() => { onStop(); text.current?.focus() }}><Square fill="currentColor" aria-hidden="true" /><span className="composer-label">Stop</span></button>
+        : <button type="submit" className="button primary composer-send" aria-label="Send" title="Send" {...keepFocus} disabled={!canSend}><ArrowUp aria-hidden="true" /><span className="composer-label">Send</span></button>}
     </form>
   </>)
 }
+
+/** Pressing a button leaves focus in the message box: on a phone, leaving it brings the tab bar back and moves the
+ * button out from under the finger before the tap lands. */
+const keepFocus = { onMouseDown: (event: MouseEvent) => event.preventDefault() }
 
 /** Enter sends, Shift+Enter is a new line, Escape stops the reply being written. */
 function keyHandler(canSend: boolean, streaming: boolean, onSend: () => void, onStop: () => void) {
@@ -117,7 +121,7 @@ function ComposerPictures({ draft, busy, error }: { draft: DraftState; busy: boo
   return <div className="composer-pictures" aria-label="Pictures to send">
     {attached.map((picture, index) => <span key={picture.id} className="composer-picture">
       <img src={`/api/pictures/${picture.id}`} alt={`Picture ${index + 1} to send`} />
-      <button type="button" className="text-button" aria-label={`Remove picture ${index + 1}`} onClick={() => draft.setPictures(attached.filter((item) => item.id !== picture.id))}><X aria-hidden="true" /></button>
+      <button type="button" className="text-button" aria-label={`Remove picture ${index + 1}`} {...keepFocus} onClick={() => draft.setPictures(attached.filter((item) => item.id !== picture.id))}><X aria-hidden="true" /></button>
     </span>)}
     {busy && <span className="subtle" role="status">Adding picture…</span>}
     {error && <span className="error-text" role="alert">{error}</span>}
