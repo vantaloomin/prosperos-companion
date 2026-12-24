@@ -157,7 +157,7 @@ PROMPTS = {prompt.name: prompt for prompt in (
            'that has a note switched on. Your note follows this line.',
            constant('companion.authors_note', 'HEADER')),
     Prompt('group-rules', CHAT, 'Group chats',
-           'Opens every reply in a group chat, before who is in the group and the chat so far. Each person still '
+           'In every reply in a group chat, before who is in the group and the chat so far. Each person still '
            "answers only from what they know, which the app decides; staying in character is enforced as in 1:1 chats.",
            constant('companion.groups', 'RULES')),
     Prompt('group-first-texts', CHAT, 'Groups starting a conversation',

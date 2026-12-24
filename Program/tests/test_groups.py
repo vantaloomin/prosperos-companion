@@ -9,7 +9,9 @@ from companion import groups
 from companion.characters import by_id, insert_version
 from companion.clock import stamp
 from companion.database import identifier
+from companion.memory import context
 from companion.models import CharacterDefinition
+from companion.prompt_pieces import pieces
 from companion.providers.chat import Chunk
 from companion.world import perception
 
@@ -140,6 +142,33 @@ def test_every_speaker_shares_the_cast_and_transcript_and_sees_only_their_own_li
     assert len({item['shared'] for item in built}) == 1
 
 
+def test_a_hosted_model_reads_the_speaker_first_and_a_local_one_the_group(client, cast):
+    group = start(client, [cast['Mira'], cast['Billy']])
+    database = client.app.state.database
+
+    def built(provider):
+        with database.connect() as connection:
+            chat, stay = groups.require_group(connection, group['id']), groups.current_members(connection, group['id'])[0]
+            config = {'provider': provider, 'context_tokens': 16000, 'max_output_tokens': 800}
+            return groups.prompt(connection, chat, by_id(connection, cast['Mira']), stay, database.clock.now(), config, 99, 'Hi')
+
+    def says(text):
+        with database.connect(write=True) as connection:
+            groups.add_line(connection, group['id'], stamp(database.clock.now()), 'user', 'User', text)
+    says('Quince for dinner?')
+    hosted, local = built('anthropic'), built('local')
+    with database.connect() as connection:
+        own = context.build(connection, by_id(connection, cast['Mira']), database.clock.now(), 15000)['system']
+    # The first piece is the one of their own chat, and a new line in the group changes nothing in the system prompt.
+    assert pieces(hosted['system'])[0] == pieces(own)[0] and len(pieces(hosted['system'])) > 1
+    assert hosted['system'].index(groups.RULES) < hosted['system'].index('## Who is in this group')
+    assert 'Quince' not in hosted['system'] and hosted['messages'][0]['content'].startswith('## The group chat so far\n')
+    says('Or plums?')
+    assert built('anthropic')['system'] == hosted['system'] and 'User: Or plums?' in built('anthropic')['messages'][0]['content']
+    assert local['system'].startswith(groups.RULES) and 'User: Quince for dinner?' in local['system']
+    assert sorted(hosted['system'] + hosted['messages'][0]['content']) == sorted(local['system'] + local['messages'][0]['content'])
+
+
 def test_someone_added_from_now_on_sees_nothing_from_before_and_everything_shows_it_all(client, cast, provider):
     group = start(client, [cast['Billy'], cast['Mira']])
     say(client, group['id'], 'Before Sally joins: the party is a surprise.', 'group-0001')
@@ -265,7 +294,7 @@ def test_in_a_small_context_the_transcript_gives_way_to_who_the_speaker_is(clien
         stay = groups.current_members(connection, group['id'])[0]
         speaker = by_id(connection, groups.companion_of(stay['member']))
         needed = context.own_room(connection, speaker, database.clock.now(), 0, {'previous': None})
-        opening = groups.token_estimate(groups.shared_part(connection, chat, stay['member'], 0, 0)[0])
+        opening = groups.token_estimate('\n\n'.join(groups.shared_part(connection, chat, stay['member'], 0, 0)[:2]))
         config = {'context_tokens': int(needed * 1.5) + opening + 500, 'max_output_tokens': 500}
         tight = groups.prompt(connection, chat, speaker, stay, database.clock.now(), config, 99, 'Hi')
         roomy = groups.prompt(connection, chat, speaker, stay, database.clock.now(),
