@@ -10,7 +10,7 @@ from test_story_plans import script
 from test_together import mira, notes, says, where
 
 from companion.characters import current
-from companion.life import joining, pacing
+from companion.life import joining, pacing, waking
 
 
 @pytest.fixture
@@ -114,6 +114,22 @@ def test_a_day_of_its_own_is_a_plan(client, out, provider):
     says(provider)
     send(client, 'Want to join me here for a walk on Saturday?', 'client-join-7')
     assert [found['local_date'] for found in visits(client) if found['activity'] == 'meet-up'] == []
+
+
+def test_nobody_is_invited_while_they_sleep(client, out, monkeypatch, clock):
+    """Out at the end of a late shift, then asleep: no invitation on the map or in the Story, which says so."""
+    clock.advance(timedelta(hours=10))
+    with client.app.state.database.connect(write=True) as connection:
+        companion = current(connection)
+        monkeypatch.setattr(waking, 'asleep', lambda *_: '2027-01-01T00:00:00Z')
+        assert waking.sound_asleep(connection, companion, clock.now())
+        assert joining.invite(connection, companion, clock.now()) is None
+        waking.wake(connection, companion, clock.now(), '2027-01-01T00:00:00Z', 'texts')
+        assert not waking.sound_asleep(connection, companion, clock.now())
+        assert joining.invite(connection, companion, clock.now())
+    clock.advance(timedelta(hours=1))
+    mira_now = ok(client.get('/api/story'))['companions'][0]
+    assert mira_now['asleep'] is True and mira_now['invite'] is None
 
 
 def test_the_map_and_the_story_offer_the_invitation(client, out, provider):

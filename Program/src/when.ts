@@ -30,6 +30,12 @@ function daysBetween(then: number, now: number) {
   return Math.round((startOfDay(now) - startOfDay(then)) / (24 * HOUR))
 }
 
+/** The time a timestamp counts from: `shared`, the moment every one on screen uses, or its own time when it came after
+ * that (but not later than the clock, `real`), so a new message reads "just now". */
+export function stampNow(value: string, shared: number, real: number): number {
+  return Math.max(shared, Math.min(Date.parse(value), real))
+}
+
 export function relativeTime(value: string, now: number): string {
   const then = Date.parse(value)
   if (Number.isNaN(then)) return ''

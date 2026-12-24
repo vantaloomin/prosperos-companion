@@ -7,8 +7,7 @@ import { Notice } from '../../components/Feedback'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { refocus } from '../character/refocus'
 import { SuggestInput } from '../../components/SuggestInput'
-import { RELATION_WORDS, displayName, personFacts, personNow, personWork } from './circleText'
-import { useCircleHome } from './useCircleHome'
+import { RELATION_WORDS, personFacts, personWork } from './circleText'
 import type { Act } from './PersonForm'
 
 type Feedback = { tone: 'info' | 'error'; text: string }
@@ -38,9 +37,8 @@ export function SharedCard({ person, companion, act, diary }: { person: CirclePe
     await act(() => api(`/life/circle/shared/${person.id}/remove`, {}), `${person.name} is no longer part of ${companion}'s life. They stay in ${owner}'s.`)
   }
   return (
-    <li className="person-card">
+    <div className="person-card">
       <header>
-        <h3>{displayName(person)}</h3>
         <p className="subtle">{personFacts(person)}</p>
         {shared && <p className="subtle person-from"><UsersRound aria-hidden="true" /><span><CompanionLink id={shared.owner_id} name={owner} />'s {shared.role}</span></p>}
       </header>
@@ -62,15 +60,13 @@ export function SharedCard({ person, companion, act, diary }: { person: CirclePe
           <p>{companion} stops knowing {person.name}. {person.name} stays in {owner}'s life as they are. You can add them again later.</p>
         </ConfirmDialog>
       )}
-    </li>
+    </div>
   )
 }
 
 function SharedDetails({ person }: { person: CirclePerson }) {
-  const aboard = useCircleHome()
   const work = personWork(person)
   return <>
-    <p>{personNow(person, aboard)}</p>
     {work && <p className="subtle">{work}</p>}
     {person.note && <p className="person-note">{person.note}</p>}
   </>

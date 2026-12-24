@@ -9,7 +9,7 @@ import { HISTORY_KEY } from '../../companion'
 import { draftLine, joinLine } from '../conversation/draft'
 import { WHERE_KEY } from '../conversation/whereText'
 import { TOGETHER_KEY } from '../today/outingText'
-import { ADDED_KINDS, dropByFound, dropByHint, dropByLabel, dropByLines, historyLine, inviteHint, isHome, joinHint, spotList, suggestHint, suggestion, type DropByResult, type MapHood, type MapPlace } from './mapText'
+import { ADDED_KINDS, dropByFound, dropByHint, dropByLabel, dropByLines, historyLine, inviteHint, isHome, joinHint, kindWord, spotList, suggestHint, suggestion, type DropByResult, type MapHood, type MapPlace } from './mapText'
 
 interface Props { inline?: boolean; place: MapPlace; city: string; hoods: MapHood[]; enclosed: boolean; companion: Companion; onClose: () => void; go: (view: View) => void
   /** A place added when the user named it was taken off the map: the map closes the card and offers Undo. */
@@ -70,7 +70,7 @@ function CardHeader({ place, name, editable, onEdit, onClose }: { place: MapPlac
   const label = home ? 'Edit home' : place.added ? 'Edit place' : 'Edit inside'
   return (
     <header>
-      <div><h2>{place.name}</h2><p className="subtle">{[isHome(place) ? place.relation : place.kind, place.hood].filter(Boolean).join(' · ')}</p></div>
+      <div><h2>{place.name}</h2><p className="subtle">{[isHome(place) ? place.relation : kindWord(place), place.hood].filter(Boolean).join(' · ')}</p></div>
       <div className="map-card-tools">
         {editable && <button type="button" className="icon-button" aria-label={label}
           title={home ? `Edit home. Changes here show on ${name}'s Character page too.` : label} onClick={onEdit}><Pencil aria-hidden="true" /></button>}

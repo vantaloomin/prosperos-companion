@@ -20,7 +20,7 @@ export function DeviceLookSettings() {
   const id = useId()
   return (
     <div className="form-stack">
-      <h2 className="section-title">On this device<InfoTip id={`${id}-about`} label="On this device" text="Text size, reading font and motion are set for each phone or computer on its own." /></h2>
+      <h2 id="device-look-heading" className="section-title">On this device<InfoTip id={`${id}-about`} label="On this device" text="Text size, reading font and motion are set for each phone or computer on its own." /></h2>
       <TextSize value={look.textScale} />
       <ReadingFonts font={look.font} everywhere={look.fontEverywhere} />
       <MotionChoice motion={look.motion} />

@@ -164,6 +164,8 @@ a.button { color: inherit; text-decoration: none; }
 .system-note-error { border-style: solid; border-color: var(--danger-border); background: var(--danger-tint); color: var(--danger); }
 .turn-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: -12px 0 24px; }
 .turn-note { margin: -16px 0 24px; font-size: 0.8125rem; color: var(--muted); }
+/* Your newest message reached them and their reply waits for its time: a quiet word under it, on your side (Iris). */
+.turn-note.delivered { margin-top: -20px; font-size: 0.75rem; color: var(--faint); }
 /* Settings > Models: the Mix's choices, inside its toggle, without the browser's fieldset box (Iris). */
 .plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .plain-fieldset small { color: var(--muted); }
@@ -384,11 +386,6 @@ a.button { color: inherit; text-decoration: none; }
   .conversation-title :is(h1, h2, p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .conversation-title { min-width: 0; }
   .app-nav button:last-child { margin-top: 0; }
-  .app-nav .nav-chats { order: 1; }
-  .app-nav .nav-today { order: 2; }
-  .app-nav .nav-story { order: 3; }
-  .app-nav .nav-dating { order: 4; }
-  .app-nav .nav-settings { order: 5; }
   .page { padding: 22px 16px 32px; }
   .page-header { flex-wrap: wrap; }
   .conversation-header { padding: 12px 16px; }
@@ -580,6 +577,11 @@ a.button { color: inherit; text-decoration: none; }
 .settings-search .search-field svg { width: 16px; height: 16px; color: var(--muted); flex: 0 0 auto; }
 .settings-search input { flex: 1; min-width: 0; }
 .settings-results { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-results-label { margin: 12px 0 0; font-size: 0.8125rem; color: var(--faint); }
+.settings-search:has(.settings-results) { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.settings-results a { text-decoration: none; }
+.settings-panel :is(h2, h3, section, span)[id$='-heading'], #persona-heading { scroll-margin-top: 16px; }
+@media (max-width: 720px) { .settings-results { gap: 0; } .settings-results .text-button { min-height: 44px; width: 100%; justify-content: flex-start; } }
 .settings-layout { display: flex; gap: 40px; align-items: flex-start; max-width: 1040px; }
 .settings-nav { display: flex; flex-direction: column; flex: 0 0 220px; position: sticky; top: 0; align-self: flex-start; }
 .settings-tabs { display: flex; flex-direction: column; gap: 2px; }
@@ -619,7 +621,8 @@ a.button { color: inherit; text-decoration: none; }
 /* Today (v1.3 design): a header with the tools, then the Now card: what they're doing, their day as a strip. */
 .today-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 760px; margin-bottom: 16px; }
 .today-head h1 { margin: 0; margin-right: auto; }
-.today-tools { display: flex; gap: 4px; }
+.today-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+@media (max-width: 720px) { .today-tools { width: 100%; } .today-tools .text-button { min-height: 44px; padding-left: 0; } }
 .now-card { max-width: 760px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 8px; }
 .now-card > p { margin: 0; }
 .now-card .feeling-lines > span { display: block; }
@@ -749,10 +752,10 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .post-event + .post-event { padding-top: 10px; border-top: 1px solid var(--border); }
 .post-event > .post-image { margin-top: 8px; }
 .post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.reactions { display: inline-flex; gap: 2px; }
+.react-menu .menu-pop { min-width: 0; grid-auto-flow: column; gap: 4px; }
 .reaction { width: 36px; height: 36px; border-radius: 8px; font-size: 1.05rem; filter: grayscale(.7); opacity: .75; }
 .reaction:hover { background: var(--raised); filter: none; opacity: 1; }
-.reaction[aria-pressed='true'] { background: var(--accent-tint); filter: none; opacity: 1; outline: 1px solid var(--accent); }
+.reaction[aria-checked='true'] { background: var(--accent-tint); filter: none; opacity: 1; outline: 1px solid var(--accent); }
 .discuss-form { display: flex; flex-direction: column; gap: 8px; }
 .discuss-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 /* The user's own post, at the top of the feed. */
@@ -779,6 +782,8 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .conversation-search { border-bottom: 1px solid var(--border); background: var(--surface); max-height: 50dvh; overflow-y: auto; }
 .search-bar { display: flex; gap: 8px; align-items: center; max-width: 760px; margin: 0 auto; padding: 12px 32px; }
 .search-bar input { flex: 1; min-width: 0; }
+/* Close sits right beside it, so the browser's own X would be a second one. Escape and Close both clear the search. */
+.search-bar input::-webkit-search-cancel-button { display: none; }
 .search-results { max-width: 760px; margin: 0 auto; padding: 0 32px 14px; }
 .search-results ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .search-result { display: grid; gap: 4px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; }
@@ -832,6 +837,18 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 /* People in the companion's life */
 .person-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .person-card { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+/* Today's people: one line each, the card folded under it. */
+.person-rows { list-style: none; margin: 4px 0 0; padding: 0; }
+.person-rows > li:first-child .fold-summary { border-radius: 11px 11px 0 0; }
+.person-rows > li:last-child .fold-row:not(.open) .fold-summary { border-radius: 0 0 11px 11px; }
+.person-rows > li:only-child .fold-row:not(.open) .fold-summary { border-radius: 11px; }
+.person-rows .person-card { border: 0; border-radius: 0; background: none; }
+.person-role { color: var(--muted); }
+@media (min-width: 721px) {
+  .person-rows .fold-text { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .person-rows .fold-text > :first-child { flex: none; max-width: 60%; }
+  .person-rows .row-sub { min-width: 0; text-align: right; }
+}
 .person-card.removed { opacity: .75; }
 .person-card.late { background: var(--canvas); border-style: dashed; }
 .person-card h3 { font-size: 1.05rem; margin: 0; color: var(--text); }
@@ -1612,6 +1629,7 @@ input[type='range'], input[type='checkbox'], input[type='radio'] { accent-color:
 .chat-bubbles .chat-photo { margin-top: 4px; }
 .chat-bubbles .chat-photo-frame { border-radius: 18px; }
 .chat-bubbles .turn-actions { margin: -6px 0 16px 6px; align-self: flex-start; }
+.chat-bubbles .turn-note.delivered { align-self: flex-end; margin: -12px 8px 14px; }
 .chat-bubbles .load-earlier { align-self: center; }
 
 /* Community: a chat-server layout with an avatar, name and time on every message. */
@@ -1638,6 +1656,7 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .chat-community .message-user + .message-user .avatar { visibility: hidden; height: 0; }
 .chat-community .message-user + .message-user .speaker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .chat-community .turn-actions { margin: 2px 0 10px 78px; }
+.chat-community .turn-note.delivered { margin: 0 0 10px 78px; }
 .chat-community .composer, .chat-community .conversation-notice { max-width: none; }
 .chat-community .load-earlier { margin-top: 8px; }
 /* The column is edge to edge so message hover rows span it; everything that isn't a message gets the same inset. */
@@ -1702,6 +1721,7 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 /* Your message tools keep their row while hidden, so showing them on hover or focus moves nothing. */
 .chat-retro .message-actions .text-button, .chat-retro .reply-tools .text-button, .chat-retro .turn-actions .text-button { padding: 2px 0; font-size: 0.6875rem; }
 .chat-retro .turn-actions { margin: 0 0 8px; }
+.chat-retro .turn-note.delivered { margin: 0 0 8px; font-size: 0.6875rem; }
 .chat-retro .message.found { outline-offset: 2px; }
 .chat-retro .composer { max-width: none; padding: 6px 6px 8px; }
 .chat-retro .composer textarea { border-radius: 0; border: 2px inset #e8e6e1; font-size: 0.875rem; }
@@ -1733,7 +1753,6 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .novel-stage > :not(.novel-scene) { position: relative; }
 .novel-stage img { height: 94%; max-width: 72%; object-fit: cover; object-position: top; border-radius: 14px 14px 0 0; mask-image: linear-gradient(to bottom, #000 72%, transparent); }
 .novel-figure { display: grid; place-items: center; width: clamp(110px, 26dvh, 280px); height: 88%; border-radius: 50% 50% 0 0; background: linear-gradient(to bottom, var(--accent-tint), var(--figure-end)); color: var(--accent); font-family: var(--read-font); font-size: clamp(3.5rem, 14dvh, 9rem); }
-.chat-novel .reading-column { max-width: 860px; }
 .chat-novel .message { margin: 0 0 18px; padding: 12px 20px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .chat-novel .message-companion { border-color: var(--novel-edge); }
 .chat-novel .message > header { margin-bottom: 10px; }
@@ -1741,6 +1760,7 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .chat-novel .message-companion .speaker { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chat-novel .message-user .prose { color: var(--text); }
 .chat-novel .turn-actions { margin: -8px 0 18px; }
+.chat-novel .turn-note.delivered { margin: -10px 0 18px; }
 .chat-novel .chat-photo { margin-top: 12px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); }
 .chat-novel .chat-photo-frame { border-radius: 6px; }
 /* A growing message box takes the stage's height first (down to 120px), so the dialogue card stays in view;
@@ -1753,7 +1773,7 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 @media (max-width: 720px) {
   .chat-style-switch { max-width: 104px; }
   .chat-community .message { padding: 8px 14px; }
-  .chat-community .turn-actions { margin-left: 68px; }
+  .chat-community :is(.turn-actions, .turn-note.delivered) { margin-left: 68px; }
   .chat-community .reading-column > :is(.getting-started, .notice) { margin-inline: 14px; }
   .chat-retro { margin: 4px; }
   .novel-stage { flex-basis: clamp(120px, 28dvh, 300px); }
@@ -3313,16 +3333,16 @@ p.breakup-line { align-items: center; }
   .conversation-title :is(h1, p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 .secrets-title { display: flex; align-items: center; gap: 4px; }
-.secrets-title :is(h1, h2) { margin: 0; }
+.secrets-title h1 { margin: 0; }
 /* v1.3 chat header and composer (ConversationHeader.tsx, ChatMenu.tsx, Composer.tsx). */
 .conversation-meta { color: var(--muted); }
 .conversation-status { display: flex; min-width: 0; font-size: 0.8125rem; color: var(--muted); }
 .conversation-status > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-status .conversation-meta { flex: 1 1 auto; }
 .conversation-status .status-line { flex: 0 1 auto; }
-.style-previews { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px 4px 4px; }
-.style-preview { display: grid; justify-items: center; gap: 4px; padding: 8px 2px; border-radius: 8px; font-size: 0.6875rem; white-space: nowrap; color: var(--app-muted); }
-.chat-menu .menu-pop { min-width: 320px; }
+.style-previews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) max-content; gap: 4px; padding: 4px 4px 4px; }
+.style-preview { display: grid; justify-items: center; gap: 4px; padding: 8px 3px; border-radius: 8px; font-size: 0.6875rem; white-space: nowrap; color: var(--app-muted); }
+.chat-menu .menu-pop { min-width: min(340px, calc(100vw - 16px)); }
 .style-preview:hover, .style-preview:focus-visible { background: var(--app-raised); }
 .style-preview[aria-checked='true'] { background: var(--app-accent-tint); color: var(--app-text); }
 .style-thumb { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 36px; height: 24px; padding: 4px; border: 1px solid var(--app-border); border-radius: 4px; background: var(--app-canvas); }

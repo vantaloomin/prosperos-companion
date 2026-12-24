@@ -8,11 +8,16 @@ type Theme = NonNullable<WorkspaceSettings['theme']>
 type Save = (change: { color_scheme?: ColorScheme; custom_palette?: Palette; theme?: Theme }) => Promise<void>
 interface Props { theme: Theme; scheme: ColorScheme; palette: Palette | null; save: Save; children?: ReactNode }
 
+/** The scheme's own background beside the color it leans to; the backgrounds alone all look black at this size. */
+function swatchStyle({ swatch, hue }: typeof COLOR_SCHEMES[number]) {
+  return { background: `linear-gradient(135deg, ${swatch} 50%, ${hue} 50%)` }
+}
+
 /** The swatch row: Match my computer (Paper or Ink, following the computer), the dark schemes, Paper and Custom. */
 function choices(palette: Palette | null) {
   return [
     { id: 'system', label: 'Match my computer', className: 'swatch swatch-split', style: {}, change: { theme: 'system' as const } },
-    ...COLOR_SCHEMES.map(option => ({ id: option.id, label: option.label, className: 'swatch', style: { background: option.swatch },
+    ...COLOR_SCHEMES.map(option => ({ id: option.id, label: option.label, className: 'swatch', style: swatchStyle(option),
       change: { theme: 'scheme' as const, color_scheme: option.id } })),
     { id: 'paper', label: 'Paper', className: 'swatch swatch-light', style: { background: paperPalette.background }, change: { theme: 'paper' as const } },
     ...(palette ? [{ id: 'custom', label: 'Custom', className: 'swatch swatch-light', style: { background: palette.background },
@@ -27,7 +32,7 @@ export function ColorSchemeSettings({ theme, scheme, palette, save, children }: 
   const chosen = theme === 'scheme' ? scheme : theme
   return (
     <div className="form-stack">
-      <h2 className="section-title">Colors<InfoTip id={`${name}-about`} label="Colors" text="The colors of the whole app, on every device. Retro IM keeps its own messenger colors." /></h2>
+      <h2 id="colors-heading" className="section-title">Colors<InfoTip id={`${name}-about`} label="Colors" text="The colors of the whole app, on every device. Retro IM keeps its own messenger colors." /></h2>
       <fieldset className="palette-options">
         <legend className="visually-hidden">Color scheme</legend>
         {choices(palette).map((option) => (

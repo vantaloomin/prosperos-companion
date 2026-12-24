@@ -1,5 +1,6 @@
 import type { Chat } from '../../types'
 import { shown } from '../status/statusText.ts'
+import { shownAt } from '../conversation/held.ts'
 
 /** The line under a chat's name: their latest message, or yours with "You: " in front; their status before any. */
 export function preview(chat: Pick<Chat, 'last' | 'name' | 'status'>): string {
@@ -37,6 +38,14 @@ export function readThrough(messages: { seq: number; role: string; status: strin
     if (seq === null || message.seq > seq) seq = message.seq
   }
   return seq
+}
+
+/** When their newest unread message in the chat list came, if the open chat has not loaded it yet; else null. */
+export function newInList(chats: Pick<Chat, 'kind' | 'id' | 'unread' | 'last'>[], companionId: string, messages: Parameters<typeof shownAt>[0][]): string | null {
+  const chat = chats.find((item) => item.kind === 'companion' && item.id === companionId)
+  if (!chat?.unread || chat.last?.role !== 'companion') return null
+  const at = chat.last.at
+  return messages.some((message) => shownAt(message) >= at) ? null : at
 }
 
 /** The narrowest and widest a resizable list may be, by style. */

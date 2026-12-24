@@ -165,6 +165,7 @@ test('a companion in the people list says where they are now', () => {
   assert.equal(companionLine(mira, 'Baltimore'), 'Now at Club Charles')
   assert.equal(companionLine(mira, 'New York'), 'Now at Club Charles, Baltimore')
   assert.equal(companionLine({ ...mira, place: null }, 'Baltimore'), 'Not out right now')
+  assert.equal(companionLine({ ...mira, place: null, asleep: true }, 'Baltimore'), 'Asleep')
 })
 
 test('while a line waits, the narrator writes first and then each companion in the scene answers', () => {

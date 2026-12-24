@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { Companion } from '../../types'
 import { ModelCalls } from './ModelCalls'
@@ -28,7 +28,7 @@ import { usePhoneStatus } from '../phone/phoneAccess'
 import { NextStep } from './NextStep'
 import { useOtherTab } from '../worlds/useOtherTab'
 import { SETTINGS_LINE } from '../worlds/tabsText'
-import { SETTINGS_TABS, availableTabs, pickTab, searchSettings, type SettingsMatch, type SettingsTab } from './sections'
+import { SETTINGS_TABS, availableTabs, pickTab, searchResults, type ElsewhereMatch, type SettingsMatch, type SettingsTab } from './sections'
 
 interface Props {
   companion: Companion | null
@@ -148,7 +148,7 @@ function SettingsList({ hasCompanion, onPhone, otherTab, onTab }: { hasCompanion
 }
 
 /**
- * Moves focus to a section heading, for a search result or a finished review. The heading only
+ * Moves focus to a section heading and brings it to the top, for a search result or a finished review. The heading only
  * exists once its tab and that section's data have rendered, so it keeps looking for a moment.
  */
 function useLanding() {
@@ -161,7 +161,8 @@ function useLanding() {
       const heading = document.getElementById(id)
       if (!heading) { if (performance.now() < until) frame.current = requestAnimationFrame(attempt); return }
       if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
-      heading.focus()
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: 'start' })
     }
     frame.current = requestAnimationFrame(attempt)
   }
@@ -218,9 +219,18 @@ function SettingsTabs({ current, hasCompanion, onPhone, otherTab, onTab }: { cur
   )
 }
 
+/** Opens a result on another screen, at the part it is about (Worlds.tsx reads `focus`). */
+function openElsewhere(event: MouseEvent, item: ElsewhereMatch) {
+  if (!item.focus) return
+  event.preventDefault()
+  window.history.pushState({ focus: item.focus }, '', `#${item.view}`)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
 function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompanion: boolean; onPhone: boolean; otherTab: boolean; onPick: (match: SettingsMatch) => void }) {
   const [query, setQuery] = useState('')
-  const matches = searchSettings(query, hasCompanion, onPhone, otherTab)
+  const results = searchResults(query, hasCompanion, onPhone, otherTab)
+  const count = results.length
   const searching = query.trim().length > 0
   return (
     <div className="settings-search">
@@ -230,18 +240,23 @@ function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompan
         <input autoComplete="off" id="settings-search" type="search" placeholder="Find a setting" value={query} onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Escape') setQuery('') }} aria-describedby="settings-search-count" />
       </div>
-      <p id="settings-search-count" className="visually-hidden" aria-live="polite">{searching ? `${matches.length} ${matches.length === 1 ? 'setting' : 'settings'} found` : ''}</p>
-      {searching && (matches.length ? (
-        <ul className="settings-results">
-          {matches.map((match) => (
-            <li key={match.section.heading}>
-              <button type="button" className="text-button" onClick={() => { setQuery(''); onPick(match) }}>
-                {match.section.title}{match.section.title !== match.tab.label && <span className="subtle"> in {match.tab.label}</span>}
+      <p id="settings-search-count" className="visually-hidden" aria-live="polite">{searching ? `${count} ${count === 1 ? 'setting' : 'settings'} found` : ''}</p>
+      {searching && (count ? <>
+        <p className="settings-results-label" aria-hidden="true">Matches</p>
+        <ul className="settings-results" aria-label="Matches">
+          {results.map((result) => 'elsewhere' in result ? (
+            <li key={result.elsewhere.title}>
+              <a className="text-button" href={`#${result.elsewhere.view}`} onClick={(event) => openElsewhere(event, result.elsewhere)}>{result.elsewhere.title}<span className="subtle"> in {result.elsewhere.place}</span></a>
+            </li>
+          ) : (
+            <li key={result.setting.section.heading}>
+              <button type="button" className="text-button" onClick={() => { setQuery(''); onPick(result.setting) }}>
+                {result.setting.section.title}{result.setting.section.title !== result.setting.tab.label && <span className="subtle"> in {result.setting.tab.label}</span>}
               </button>
             </li>
           ))}
         </ul>
-      ) : <p className="subtle settings-results">No settings match “{query.trim()}”.</p>)}
+      </> : <p className="subtle settings-results">No settings match “{query.trim()}”.</p>)}
     </div>
   )
 }

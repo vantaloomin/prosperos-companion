@@ -133,12 +133,14 @@ def place_item(seed: str, definition: dict, data: dict | None, age: int | None =
                         held(seed, definition, data, budget, age))
     match = catalog.resolve(definition.get('location') or '')
     near = match['neighborhood'] if match and match['city'] == data['id'] else None
-    bedrooms = generators.pick(seed, 'bedrooms', list(SIZES), [3, 5, 2])
+    said = money.said_unit(definition)
+    bedrooms = said if said in SIZES else generators.pick(seed, 'bedrooms', list(SIZES), [3, 5, 2])
+    said = said or bedrooms  # A shared place is a room in one of any size.
     # A neighbourhood their own words name is where they live ("runs the fighting pits": The Pits).
     named = money.named_hood(definition, data)
     found = generators.home({**data, 'neighborhoods': [named]} if named else data, seed=seed, bedrooms=bedrooms,
                             near=None if named else near)
-    name = home_name(found['housing'], bedrooms, data)
+    name = home_name(found['housing'], said, data)
     hood = found['neighborhood']['name']
     return {'kind': 'home', 'name': name, 'variety': found['housing'], 'details': {
         'description': f'{name} in {hood}', 'neighborhood': hood, 'city': data['name'], 'bedrooms': bedrooms,
