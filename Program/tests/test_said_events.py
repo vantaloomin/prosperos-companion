@@ -228,12 +228,17 @@ def test_saying_it_twice_writes_it_once(world):
 def test_a_baby_born_joins_the_circle_with_the_name_they_gave(world, monkeypatch):
     monkeypatch.setattr(families, 'ACTIVE', True)
     sister = person(world, 'sister', age=31)
-    says(world, 'my sister had a baby girl named Lily last night!!', 'client-said-13')
+    with world.app.state.database.connect() as connection:
+        people = circle.people(connection, require_current(connection)['active_timeline_id'])
+    # A name nobody in this seeded circle has: news that seems to name two of their people changes nothing.
+    child = next(name for name in ('Lily', 'Clara', 'Hazel', 'Josie', 'Tess')
+                 if not any(said_events.named(row, name) for row in people))
+    says(world, f'my sister had a baby girl named {child} last night!!', 'client-said-13')
     with world.app.state.database.connect() as connection:
         children = families.children_of(connection, sister['id'])
-    assert [(child['name'], child['pronouns'], child['status']) for child in children] == [('Lily', 'she/her', 'born')]
+    assert [(row['name'], row['pronouns'], row['status']) for row in children] == [(child, 'she/her', 'born')]
     line, = diary_lines(world, sister['id'])
-    assert line['summary'] == f"{sister['name']} had a baby, Lily."
+    assert line['summary'] == f"{sister['name']} had a baby, {child}."
     world.post(f"/api/life/said/{line['said']['fact_id']}/undo")
     with world.app.state.database.connect() as connection:
         assert families.children_of(connection, sister['id']) == []
