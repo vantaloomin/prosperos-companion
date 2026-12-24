@@ -274,10 +274,10 @@ def test_their_texting_style_stays_out_of_the_prompt_on_a_call(client, monkeypat
     mira(client, monkeypatch, texting={'bursts': True, 'lowercase': True, 'typos': True})
     says(provider)
     send(client, 'hi', 'client-call-style-1')
-    assert 'How you text:' in provider.requests[-1]['system']
+    assert 'How you text:' in provider.requests[-1]['prompt']
     clock.advance(timedelta(hours=7))
     press(client)
     says(provider, "hey. i'm here")
     reply = send(client, 'hey you', 'client-call-style-2')['reply']
-    assert 'How you text:' not in provider.requests[-1]['system']
-    assert texting.OUT_LOUD in provider.requests[-1]['system'] and reply['text'] == "Hey. I'm here"
+    assert 'How you text:' not in provider.requests[-1]['prompt']
+    assert texting.OUT_LOUD in provider.requests[-1]['prompt'] and reply['text'] == "Hey. I'm here"
