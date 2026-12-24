@@ -3,13 +3,13 @@ import type { WorkspaceSettings } from '../../types'
 
 export interface Palette { accent: string; background: string; surface: string; text: string }
 export const COLOR_SCHEMES = [
-  // Each swatch is the scheme's surface, a shade lighter than its canvas, so the dark ones read as colors (Iris).
-  { id: 'ink', label: 'Ink', swatch: '#201f1c' },
-  { id: 'slate', label: 'Slate', swatch: '#1c2026' },
-  { id: 'umber', label: 'Umber', swatch: '#231e19' },
-  { id: 'moss', label: 'Moss', swatch: '#1e241d' },
-  { id: 'wine', label: 'Wine', swatch: '#251c20' },
-  { id: 'ash', label: 'Ash', swatch: '#242424' },
+  // `swatch` is the scheme's surface; `hue` is the color it leans to, only for telling the choices apart in Settings.
+  { id: 'ink', label: 'Ink', swatch: '#201f1c', hue: '#d9c9a8' },
+  { id: 'slate', label: 'Slate', swatch: '#1c2026', hue: '#6d8fb5' },
+  { id: 'umber', label: 'Umber', swatch: '#231e19', hue: '#b5794a' },
+  { id: 'moss', label: 'Moss', swatch: '#1e241d', hue: '#7ba066' },
+  { id: 'wine', label: 'Wine', swatch: '#251c20', hue: '#b05a7a' },
+  { id: 'ash', label: 'Ash', swatch: '#242424', hue: '#9a9a9a' },
 ] as const
 export type ColorScheme = typeof COLOR_SCHEMES[number]['id'] | 'custom'
 // The app's error color, and a darker one for light backgrounds where the usual pink would not read.
