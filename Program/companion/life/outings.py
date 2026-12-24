@@ -53,6 +53,8 @@ ACTIVITIES = {
     'visit-in': (r'(?!x)x', ('home',), '19:00', 3.0, 'visit', 'time together at their place'),
     'visit-yours': (r'(?!x)x', ('your-home',), '19:00', 3.0, 'visit', "time together at the user's place"),
     'dinner-yours': (r'(?!x)x', ('your-home',), '19:00', 3.0, 'visit', "dinner at the user's place"),
+    # Joining the user where they are in town (companion/life/joining.py): found by its own words, never by these.
+    'meet-up': (r'(?!x)x', (), '19:00', 3.0, 'visit', 'time together'),
     # Dropping by where they work (companion/life/drop_by.py): only from the map, never by these words.
     'visit-work': (r'(?!x)x', (), '12:00', 0.5, 'visit', 'a visit at their work'),
     # Meeting their people (companion/life/their_people.py): planned by the app, never by these words.
@@ -67,7 +69,8 @@ ACTIVITIES = {
     'big-day': (r'(?!x)x', ('venue', 'landmark', 'garden', 'restaurant'), '15:00', 6.0, 'big-day', 'a big day'),
 }
 HOME = '~home'
-AT_HOMES = ('visit-in', 'visit-yours', 'dinner-yours', 'dinner-in')  # At one of their homes: these may pass midnight.
+AT_HOMES = ('visit-in', 'visit-yours', 'dinner-yours', 'dinner-in')  # At one of their homes.
+PAST_MIDNIGHT = (*AT_HOMES, 'meet-up')  # These may run past midnight.
 LAST_MINUTE = '23:59'  # Where every other outing's day ends.
 FOOD = re.compile(r"\b(?:dinner|supper|eat|a meal|cook\w*|something to eat)\b", re.IGNORECASE)
 # The user asking to come to theirs ("can I come over for dinner?", "dinner at your place Friday?", "cook for me?"),
@@ -466,7 +469,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> dict | N
     definition = version['definition']
     local_now = parse(message['created_at']).astimezone(zone(version['timezone']))
     data = city_data(connection, definition)
-    from companion.life import coming_over, hobbies
+    from companion.life import coming_over, hobbies, joining
+    if not firm and joining.note(connection, message, companion, timestamp):
+        return None  # "Come join me here when you're done": they come to where the user is.
     if firm and coming_over.note(connection, message, companion, timestamp):
         return None  # "I'm on my way to you", "I'll come over after my shift": a visit to the user's place.
     wanted = proposal(message['text'], local_now.date(), own_plans.holiday_dates(
@@ -609,7 +614,7 @@ def in_force(connection, timeline_id: str, since: str = '', include_cancelled: b
 
 def past_midnight(outing: dict) -> bool:
     """A visit whose end time is on the next day (from 23:00 until 01:30)."""
-    return outing['activity'] in AT_HOMES and bool(outing['until_time']) and outing['until_time'] < outing['at_time']
+    return outing['activity'] in PAST_MIDNIGHT and bool(outing['until_time']) and outing['until_time'] < outing['at_time']
 
 
 def end_day(outing: dict) -> date:
@@ -700,6 +705,8 @@ def out_doing(outing: dict) -> str:
         return f'went for a walk at {place}'
     if activity in ('dinner', 'lunch-out', 'coffee', 'drinks'):
         return f"went out for {ACTIVITIES[activity][5]} at {place}"
+    if activity == 'meet-up':
+        return f'spent some time at {place}'
     if activity == 'show':
         return f'went to see a show at {place}'
     return f'spent a few hours at {place}' if activity == 'museum' else f'browsed around {place}'
@@ -1238,6 +1245,8 @@ def memory_text(outing: dict, name: str) -> dict:
         elif place.get('surprise') and outing['activity'] == 'visit-in':
             subject, said = f"Dropped by {name}'s place", f"You dropped by {name}'s place"
         return {'subject': subject, 'value': f'{said} {on}.'}
+    if outing['activity'] == 'meet-up':
+        return {'subject': f"Together at {place['name']}", 'value': f"{name} came to join you at {place['name']} {on}."}
     pastime = (place.get('hobby') or {}).get('label') if outing['activity'] == 'hobby' else None
     return {'subject': f"{pastime or ACTIVITIES[outing['activity']][5].capitalize()} together at {place['name']}",
             'value': f"Went out together for {onward.before_text(outing)}{what(outing)}{onward.then_text(outing)} {on}."}
@@ -1363,7 +1372,7 @@ def early_ok(connection, companion: dict, outing: dict, now: datetime) -> bool:
 def longer_end(outing: dict) -> str | None:
     """The end an hour later: past midnight only for a visit at one of their homes."""
     end = datetime.combine(date(2000, 1, 1), datetime.strptime(outing['until_time'], '%H:%M').time()) + LONGER
-    return None if end.date() > date(2000, 1, 1) and outing['activity'] not in AT_HOMES else hhmm(end)
+    return None if end.date() > date(2000, 1, 1) and outing['activity'] not in PAST_MIDNIGHT else hhmm(end)
 
 
 def longer_ok(connection, companion: dict, outing: dict, now: datetime) -> bool:

@@ -522,6 +522,20 @@ The wording was chosen by A/B on ten models (`/mnt/project-files/companion-story
 the companion acted as if they had not expected the user in 52 of 85 replies, with it in 4 of 88, and a friend
 along spoke in 1 of 28 of the narrator's replies against 24 of 29.
 
+### Asking a companion to join you
+
+Out somewhere in the Story, the user can ask a companion to come to them there, in their chat
+(`companion/life/joining.py`, rules only): "come join me here", "meet me here when you finish work". Where the user is
+is where the Story is while its last line is under 3 hours old, or the place they name ("I'm at Lupa, come join
+me"). It books a meet-up at that place, a plan like any other: from now, from the end of their shift or at the time
+said, and with the reason in the reply when they can't. What the companion says counts too ("ok, I'm here in 15",
+`companion/life/coming_over.py`), also when they leave work for it. "Come over" is still the user's home.
+
+The Story's time runs ahead of the clock, so someone at most 45 minutes away walks in on the user's next line there:
+"Mira joins you." The narrator and the companion are told the user was here first and asked them to come.
+"Invite Mira here" on the map (the place the story is at) and on their card in People you know puts the invitation in
+their composer, worded for after their shift while they work; it is "Invite Mira over" with the story at home.
+
 ## Asking someone out
 
 Someone in the scene can be pursued (`companion/story_pursuit.py`). When the user's line asks them out, their own

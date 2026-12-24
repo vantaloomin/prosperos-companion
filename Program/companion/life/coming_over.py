@@ -46,7 +46,11 @@ STRONG = re.compile(rf"{IM} {MOVING} {THERE}|{ILL} {MOVE} {THERE}|"
 # What only an invitation just before makes about the user's place.
 WEAK = re.compile(rf"\b(?:on my way|omw)\b(?! (?:home|back|out|to|from|somewhere)\b)|{IM} coming\b(?! (?:over|home|back|from|"
                   rf"down|up|to|off|out|with)\b)|^\W*coming\b\s*(?:[.,!]|now\b|$)|(?:{ILL} |^\W*)be there\b(?! (?:for|when)\b)|"
-                  rf"(?:{IM} |^\W*)(?:leaving|heading out|headed out) (?:right )?now\b", re.IGNORECASE)
+                  rf"(?:{IM} |^\W*)(?:leaving|heading out|headed out) (?:right )?now\b|{ILL} (?:meet|join|come find|come join) you\b|"
+                  rf"^\W*see you there\b", re.IGNORECASE)
+# "I'm here in 15", "there in ten": with a time to it, it is about where the user is, asked or not.
+NEAR = re.compile(rf"(?:{IM} |{ILL} (?:be )?|^\W*(?:be )?)(?:right )?(?:here|there) in (?:about |like |maybe )?"
+                  rf"(?:\d{{1,2}}|an?|half|five|ten|fifteen|twenty|thirty|forty|two)\b", re.IGNORECASE)
 # Words right before it that make it talk of a visit: "when I'm coming over", "you'd think I'm coming over daily".
 TALK = re.compile(r"\b(?:when|whenever|before|until|till?|while|since|time|because|like|wish|said|say|think|thinks|"
                   r"thought|thinking|dreamed|dreamt|swear|i'?d be|i'?d already be|it'?s|that'?s|is|was)(?: that)?\W*$", re.IGNORECASE)
@@ -123,12 +127,13 @@ def meant(sentence: str, found: re.Match) -> bool:
                 or own_plans.NEGATED.search(clause))
 
 
-def coming(text: str, invited: bool) -> Said | None:
+def coming(text: str, invited: bool, out: bool = False) -> Said | None:
     """The companion saying they are coming to the user's place, the sentence that says when best. `invited`: the user
-    has just asked them over."""
+    has just asked them over. `out`: the user is out in town (companion/life/joining.py)."""
     said, sentences = [], [part.strip() for part in SENTENCES.split(plain(text)) if part.strip()]
     for index, sentence in enumerate(sentences):
-        found = STRONG.search(sentence) or (WEAK.search(sentence) if invited else None)
+        found = STRONG.search(sentence) or (WEAK.search(sentence) if invited else None) or (
+            NEAR.search(sentence) if invited or out else None)
         if found and meant(sentence, found):
             said.append(Said(sentence, sentences[index - 1] if index else '', tuple(sentences[:index]),
                              bool(THEN.search(sentence[:found.start()]))))
@@ -148,9 +153,9 @@ def recent_from_user(connection, message: dict) -> list[dict]:
 
 
 def invites(text: str) -> bool:
-    from companion.life import together
+    from companion.life import joining, together
     text = plain(text)
-    return together.asked(text) in together.AT_YOURS or bool(HINT.search(text)) and not own_plans.PAST.search(text)
+    return bool(joining.asking(text)) or together.asked(text) in together.AT_YOURS or bool(HINT.search(text)) and not own_plans.PAST.search(text)
 
 
 def accepted(connection, message: dict) -> str | None:
@@ -288,12 +293,20 @@ def on_day(connection, companion: dict, day, at: str | None, after: bool) -> dat
 def book(connection, companion: dict, message: dict, start: datetime, timestamp: str) -> dict:
     """A visit to the user's place from `start`. A shift still going then is one they left for it."""
     from companion.life import together
-    local = start.astimezone(zone(companion['version']['timezone'])).replace(second=0, microsecond=0)
-    left = at_work(connection, companion, local)
-    end = max(together.visit_end(companion['version']['definition'], local, together.VISIT_HOURS, left), local + LEAST)
+    local, end, left = hours(connection, companion, start)
     place = {**together.your_place(connection), **({'left_work': True} if left else {})}
     return together.insert(connection, companion, message['id'], 'visit-yours', place, local.date(),
                            local.strftime('%H:%M'), end.strftime('%H:%M'), None, timestamp)
+
+
+def hours(connection, companion: dict, start: datetime) -> tuple[datetime, datetime, bool]:
+    """(from when, until when, whether a shift was still going, one they left for it) for time together from `start`,
+    on their clock."""
+    from companion.life import together
+    local = start.astimezone(zone(companion['version']['timezone'])).replace(second=0, microsecond=0)
+    left = at_work(connection, companion, local)
+    end = together.visit_end(companion['version']['definition'], local, together.VISIT_HOURS, left)
+    return local, max(end, local + LEAST), left
 
 
 def can_visit(connection, companion: dict, now: datetime) -> bool:
@@ -314,15 +327,18 @@ def clash(connection, companion: dict, start: datetime, now: datetime) -> bool:
 
 def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
     """A finished companion message that says they are coming over: the visit is booked, now or for when they said."""
-    from companion.life import together, trips
+    from companion.life import joining, together, trips
     if not together.ACTIVE or message['role'] != 'companion':
         return False
     # A reply held back while they are busy (companion/life/pacing.py) is said when it shows.
     now = parse(max(filter(None, (message['created_at'], message.get('held_until')))))
     asked = recent_from_user(connection, message)
     invited = any(invites(row['text']) for row in asked)
-    said = coming(message['text'], invited)
-    if not said or asked and REFUSED.search(plain(asked[0]['text'])) or not can_visit(connection, companion, now):
+    said = coming(message['text'], invited, isinstance(joining.spot(connection, companion, now), dict))
+    if not said or asked and REFUSED.search(plain(asked[0]['text'])):
+        return False
+    place = joining.place_meant(connection, companion, said.sentence, asked, now)  # Out in town, or None: their home.
+    if not (joining.free_to if place else can_visit)(connection, companion, now):
         return False
     if message['reply_to'] and optional(connection, "SELECT id FROM outings WHERE message_id=? AND status!='cancelled'",
                                         (message['reply_to'],)):
@@ -333,7 +349,10 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
     day = start.astimezone(zone(companion['version']['timezone'])).date()
     if trips.away_on(connection, companion['id'], day) or clash(connection, companion, start, now):
         return False
-    book(connection, companion, message, start, timestamp)
+    if place:
+        joining.book(connection, companion, message, place, start, timestamp)
+    else:
+        book(connection, companion, message, start, timestamp)
     return True
 
 
