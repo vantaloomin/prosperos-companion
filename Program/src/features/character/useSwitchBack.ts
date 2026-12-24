@@ -36,8 +36,8 @@ export function useStartWith(go: (view: View) => void) {
     setError('')
     try {
       const draft = await api<CastDraft>(`/companion/cast/draft?key=${encodeURIComponent(key)}`)
-      await api<Companion>('/companion/cast/switch', { key, definition: draft.definition, ties: [] })
-      await refocus(client)
+      const companion = await api<Companion>('/companion/cast/switch', { key, definition: draft.definition, ties: [] })
+      await refocus(client, companion)
       go('conversation')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'They could not become a companion. Try again.')
