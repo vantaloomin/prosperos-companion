@@ -76,7 +76,7 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
-## v1.7.0 "Calm Seas, Auspicious Gales" (2026-12-23)
+## v1.7.0 "Calm Seas, Auspicious Gales" (2026-12-24)
 
 - **Weather in chat and Story (#733, #735, #736, #737):** `companion/life/sky.py` is the one sky for the chat notes,
   outings, moments when you're out and Story (the recorded day, else the simulated one), with `{sky, indoors, evening}`
