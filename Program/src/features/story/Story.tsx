@@ -473,7 +473,8 @@ function StoryComposer({ busy, onSend }: { busy: boolean; onSend: (text: string)
           onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
       </MessageBox>
       <InfoTip id="story-tip" label="the story" above text={`Enter sends, Shift+Enter adds a new line. ${OUT_OF_STORY}`} />
-      <button type="submit" className="button primary" disabled={busy || !text.trim()}><Send aria-hidden="true" />Send</button>
+      {/* Keeps focus in the box: on a phone, leaving it brings the tab bar back and moves Send away before the tap lands. */}
+      <button type="submit" className="button primary" onMouseDown={(event) => event.preventDefault()} disabled={busy || !text.trim()}><Send aria-hidden="true" />Send</button>
     </form>
     <AiFooter />
   </>)

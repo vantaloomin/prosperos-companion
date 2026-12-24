@@ -163,6 +163,15 @@ def asleep(connection, companion: dict, now: datetime) -> str | None:
     return found[1] if found and pacing.busy_kind(found[0]) == 'sleep' else None
 
 
+def sound_asleep(connection, companion: dict, now: datetime) -> bool:
+    """Asleep and not up all the same: woken a little while ago, or still texting past bedtime."""
+    ends_at = asleep(connection, companion, now)
+    if ends_at is None:
+        return False
+    woken = this_night(connection, companion, ends_at)
+    return not (woken and now - parse(woken['last_at']) < AWAKE_FOR or still_up(connection, companion, now))
+
+
 def local_clock(companion: dict, instant: datetime) -> str:
     return instant.astimezone(zone(companion['version']['timezone'])).strftime('%H:%M')
 
