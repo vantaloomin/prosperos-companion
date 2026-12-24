@@ -25,6 +25,15 @@ export function personNow(person: CirclePerson, aboard: Aboard = null): string {
   return person.now.kind === 'sleep' && !person.now.stay ? 'Asleep right now' : `Right now: ${person.now.label}`
 }
 
+/** The end of someone's one-line row: what they are up to now, or nothing where the list's heading already says how
+ * they stand (passed away, not in touch). */
+export function rowNow(person: CirclePerson, aboard: Aboard = null): string {
+  if (person.late || person.estranged) return ''
+  if (person.status === 'removed') return 'Removed'
+  const now = personNow(person, aboard).replace(/^Right now: /, '')
+  return now.charAt(0).toUpperCase() + now.slice(1)
+}
+
 export function personWork(person: CirclePerson): string | null {
   if (!person.career) return person.employer ? `Works at ${person.employer}` : null
   return person.employer ? `${person.career}, ${person.employer}` : person.career

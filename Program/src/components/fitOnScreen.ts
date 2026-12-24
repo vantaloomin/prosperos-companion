@@ -52,15 +52,15 @@ function scrollArea(element: HTMLElement): { top: number; bottom: number } {
 
 /** For a menu inside something that scrolls: true when it should open upward (`opensUp`). Its height is held to the
  * room on that side, so every item can be reached. */
-export function useRoomBelow(ref: RefObject<HTMLElement | null>, open: boolean): boolean {
+export function useRoomBelow(ref: RefObject<HTMLElement | null>, open: boolean, inScroll = false): boolean {
   const [up, setUp] = useState(false)
   useLayoutEffect(() => {
     const panel = ref.current, button = panel?.parentElement?.getBoundingClientRect()
-    if (!open || !panel || !button) return
+    if (!open || !inScroll || !panel || !button) return
     const area = scrollArea(panel)
     const upward = opensUp(button, panel.scrollHeight, area)
     panel.style.maxHeight = `${Math.max((upward ? button.top - area.top : area.bottom - button.bottom) - GUTTER, 120)}px`
     setUp(upward)
-  }, [ref, open])
+  }, [ref, open, inScroll])
   return up
 }

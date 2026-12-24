@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, type CSSProperties } from 'react'
 import { Maximize, Minus, Plus } from 'lucide-react'
 import { mainPin, narrow, type CityMapData, type MapPlace } from './mapText'
 import { drawn, GROUNDS, labels, lakeOutline, pathOf, type District, type Drawn, type MapLabel } from './drawn'
+import { PIN_SHAPES } from './pins'
 import { useZoom } from './useZoom'
 
 /** `zoomable` (the Draft Table) fits the whole place in view, with zoom buttons, the wheel and a pinch; it fits again when `refit` changes. */
@@ -115,17 +116,10 @@ function PlacePin({ place, x, y, grow, hit, named, selected, onSelect }: PinProp
       {selected && <circle className="sketch-ring" r={pin === 'place' ? 9 : 16} />}
       {pin === 'place' ? <><circle className="sketch-dot" r={4.5} /><text className="sketch-label sketch-hover-label" x={9} y={4}>{place.name}</text></> : <>
         <circle className="sketch-badge" r={13} />
-        <g className="sketch-glyph" transform="translate(-8 -8) scale(0.667)"><PinShape pin={pin} /></g>
+        <g className="sketch-glyph" transform="translate(-8 -8) scale(0.667)" dangerouslySetInnerHTML={{ __html: PIN_SHAPES[pin] }} />
         {!named && <text className="sketch-label sketch-hover-label" x={17} y={4}>{place.name}</text>}
       </>}
       <title>{place.name}</title>
     </g>
   )
-}
-
-/** The same glyphs as the street map's pins (pins.ts). */
-function PinShape({ pin }: { pin: ReturnType<typeof mainPin> }) {
-  if (pin === 'home' || pin === 'yours' || pin === 'known') return <path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" />
-  if (pin === 'work') return <><rect x="4" y="8" width="16" height="11" rx="2" /><path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8" /></>
-  return <circle cx="12" cy="12" r="6" />
 }

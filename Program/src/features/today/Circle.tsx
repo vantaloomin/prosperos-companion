@@ -6,9 +6,11 @@ import type { CirclePerson, CircleRoom, DiaryEntry, SaidNews } from '../../types
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Toggle } from '../../components/Fields'
+import { FoldRow } from '../../components/Rows'
+import { InfoTip } from '../../components/InfoTip'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { stageText } from '../memories/pairText'
-import { displayName, knowingText, metText, personFacts, personNow, personTies, personWork } from './circleText'
+import { displayName, knowingText, metText, personFacts, personTies, personWork, rowNow } from './circleText'
 import { WhyItWent } from './WhyItWent'
 import { PersonForm, type Act } from './PersonForm'
 import { useCircleHome } from './useCircleHome'
@@ -56,14 +58,14 @@ export function Circle({ name }: { name: string }) {
   }
   return (
     <section className="today-section" aria-labelledby="circle-heading">
-      <h2 id="circle-heading">People in {firstName(name)}'s life</h2>
-      <p className="subtle">Fictional people in {name}'s world. They are never you, and nothing about them is treated as a fact about you.</p>
-      <Toggle label="Show people you removed" checked={removed} onChange={setRemoved} />
+      <div className="today-section-title"><h2 id="circle-heading">People in {firstName(name)}'s life</h2>
+        <InfoTip id="circle-about" label={`People in ${firstName(name)}'s life`} text={`Fictional people in ${name}'s world. They are never you, and nothing about them is treated as a fact about you.`} /></div>
       <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
       {circle.isPending && <Loading label="Loading the people in their life" />}
       {circle.isError && <ErrorNotice error={circle.error} />}
       {circle.isSuccess && circle.data.length === 0 && <p className="subtle">No one yet. People join {name}'s life as their days begin.</p>}
       {circle.isSuccess && circle.data.length > 0 && <People people={circle.data} name={name} act={act} />}
+      <Toggle label="Show people you removed" checked={removed} onChange={setRemoved} />
       {circle.isSuccess && <CircleFooter name={name} act={act} />}
     </section>
   )
@@ -86,7 +88,7 @@ function Group({ title, people, name, act, quiet }: { title: string | null; peop
   if (people.length === 0) return null
   return <>
     {title && <h3 className={quiet ? 'subtle' : undefined}>{title}</h3>}
-    <ul className="person-list">{people.map((person) => <PersonCard key={person.id} person={person} companion={name} act={act} />)}</ul>
+    <ul className="row-list person-rows">{people.map((person) => <PersonRow key={person.id} person={person} companion={name} act={act} />)}</ul>
   </>
 }
 
@@ -154,6 +156,18 @@ const cardClass = (person: CirclePerson) => `person-card${person.late ? ' late' 
 /** Someone who passed away before their story began has no funeral to call off: they come back with Restore. */
 const longAgo = (person: CirclePerson) => person.late && person.long_ago != null
 
+/** One line a person: their name, who they are to the companion and what they're up to. It opens to their card. */
+function PersonRow({ person, companion, act }: { person: CirclePerson; companion: string; act: Act }) {
+  const aboard = useCircleHome()
+  return (
+    <li>
+      <FoldRow summary={<>{displayName(person)} <span className="person-role">· {person.role}</span></>} sub={rowNow(person, aboard)}>
+        <PersonCard person={person} companion={companion} act={act} />
+      </FoldRow>
+    </li>
+  )
+}
+
 function PersonCard({ person, companion, act }: { person: CirclePerson; companion: string; act: Act }) {
   if (person.shared) return <SharedCard person={person} companion={companion} act={act} diary={() => <Diary person={person} />} />
   return <OwnCard person={person} companion={companion} act={act} />
@@ -164,10 +178,9 @@ function OwnCard({ person, companion, act }: { person: CirclePerson; companion: 
   const [notice, setNotice] = useNotice()
   const edit = () => { setNotice(null); setEditing(true) }
   return (
-    <li className={cardClass(person)}>
+    <div className={cardClass(person)}>
       {editing
         ? <>
-          <h3>{displayName(person)}</h3>
           <PersonForm person={person} companion={companion} act={act} local={setNotice} onDone={() => setEditing(false)} />
           <CircleTies person={person} act={act} />
           <CirclePets person={person} act={act} />
@@ -177,7 +190,7 @@ function OwnCard({ person, companion, act }: { person: CirclePerson; companion: 
           <div aria-live="polite">{notice && <Notice tone={notice.tone}>{notice.text}</Notice>}</div>
           <CardBody person={person} companion={companion} act={act} onEdit={edit} />
         </>}
-    </li>
+    </div>
   )
 }
 
@@ -213,7 +226,6 @@ function CardBody({ person, companion, act, onEdit }: { person: CirclePerson; co
 function PersonHeader({ person, companion }: { person: CirclePerson; companion: string }) {
   return (
     <header>
-      <h3>{displayName(person)}</h3>
       <p className="subtle">{longAgo(person) ? longAgoFacts(person) : personFacts(person)}</p>
       {person.also && person.also.length > 0 && <p className="subtle person-from"><UsersRound aria-hidden="true" /><span>Also {person.also.map((item, index) => <span key={item.companion_id}>
         {index > 0 && (index === person.also!.length - 1 ? ' and ' : ', ')}<CompanionLink id={item.companion_id} name={item.name} />'s {item.role}</span>)}</span></p>}
@@ -315,9 +327,7 @@ function PersonActions({ gone, late, diary, network, name, onEdit, onDiary, onNe
 
 /** With the Diary open, its recent lines are in it: the preview hides so no line shows twice (Iris, #103). */
 function PersonDetails({ person, work, companion, diary }: { person: CirclePerson; work: string | null; companion: string; diary: boolean }) {
-  const aboard = useCircleHome()
   return <>
-    <p>{personNow(person, aboard)}</p>
     {work && <p className="subtle">{work}</p>}
     {person.note && <PersonNote note={person.note} />}
     {personTies(person) && <p className="subtle">{personTies(person)}</p>}

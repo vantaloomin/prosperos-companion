@@ -209,3 +209,10 @@ def test_discussing_a_post_can_return_before_the_reply_finishes(client, life, cl
     events = client.get(f"/api/conversation/replies/{reply['id']}/events").text
     assert '"status": "complete"' in events
     assert 'feed post the user is replying to' in provider.requests[-1]['prompt']
+
+
+def test_a_post_says_where_it_was_under_its_own_words():
+    place = {'place': {'id': 'patterson-park', 'name': 'Patterson Park'}}
+    assert feed_module.event_place('Maya fit in a workout at Patterson Park.', place) == 'Patterson Park'
+    assert feed_module.event_place('Maya cooked burritos at home.', {'place': None}) == 'At home'
+    assert feed_module.event_place('Maya joined the waitlist.', {}) == ''

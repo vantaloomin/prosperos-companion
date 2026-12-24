@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { EyeOff, Eye, MessageCircle, Send, Trash2, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { EyeOff, Eye, Info, MessageCircle, MoreHorizontal, Send, SmilePlus, Trash2, UserRound } from 'lucide-react'
 import type { FeedPost, Reaction } from '../../types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { REACTIONS, SEEN_STEPS, seenEnough } from './feedState'
+import { Menu, type MenuEntry } from '../../components/Menu'
+import { REACTIONS, SEEN_STEPS, seenEnough, whatHappened } from './feedState'
 import { PostImage } from './PostImage'
-import { Audience, SocialBody } from './SocialPost'
+import { Audience, PostPlace, SocialBody } from './SocialPost'
 import { usePortrait } from '../conversation/portrait'
 import { Stamp } from '../../components/Stamp'
 import { useEraWords } from '../world/useEraWords'
@@ -28,42 +29,22 @@ export function PostCard({ post, name, actions }: { post: FeedPost; name: string
   // The draft outlives closing the box, so closing it by mistake loses nothing.
   const [draft, setDraft] = useState('')
   const [removing, setRemoving] = useState(false)
-  // Counted as read once half of the post has been on screen, or a post taller than that has filled half the screen.
-  const saw = useRef(() => actions.saw(post))
-  useEffect(() => { saw.current = () => actions.saw(post) })
-  useEffect(() => {
-    const element = card.current
-    if (post.read || !element || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => {
-      const screen = entry.rootBounds?.height ?? window.innerHeight
-      if (entry.isIntersecting && seenEnough(entry.intersectionRatio, entry.intersectionRect.height, screen)) { saw.current(); observer.disconnect() }
-    }, { threshold: SEEN_STEPS })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [post.read])
+  const [told, setTold] = useState(false)
+  useSeen(card, post, actions)
   const hidden = post.status === 'hidden'
   // The user's own post: nothing to react to or talk over, only to take down.
   const own = post.source === 'user'
+  const more = moreItems({ post, told, onTold: () => setTold(!told), onHide: () => actions.hide(post, !hidden), onRemove: () => setRemoving(true) })
   return (
     <article ref={card} tabIndex={-1} className={`post${hidden ? ' hidden-post' : ''}`} aria-labelledby={`post-${post.id}`}>
-      <PostHeader post={post} name={name} />
+      <PostHeader post={post} name={name} more={<Menu label="Post actions" icon={MoreHorizontal} items={more} />} />
       {post.intro && <p className="post-intro">{post.intro}</p>}
-      <PostBody post={post} actions={actions} />
+      <PostBody post={post} actions={actions} told={told} />
       <Audience audience={post.audience} thread={post.thread} poster={post.author.name} />
-      <div className="post-actions">
-        {!own && <>
-          <span className="reactions" role="group" aria-label="React">
-            {REACTIONS.map((reaction) => (
-              <button key={reaction.id} type="button" className="reaction" aria-pressed={post.reaction === reaction.id} aria-label={reaction.label} onClick={() => actions.react(post, reaction.id)}>
-                <span aria-hidden="true">{reaction.emoji}</span>
-              </button>
-            ))}
-          </span>
-          <button type="button" className="text-button" aria-expanded={commenting} onClick={() => setCommenting(!commenting)}><MessageCircle aria-hidden="true" />Comment</button>
-          <button type="button" className="text-button" onClick={() => actions.hide(post, !hidden)}>{hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}{hidden ? 'Show' : 'Hide'}</button>
-        </>}
-        <button type="button" className="text-button danger-text" onClick={() => setRemoving(true)}><Trash2 aria-hidden="true" />Remove</button>
-      </div>
+      {!own && <div className="post-actions">
+        <ReactButton post={post} onPick={(reaction) => actions.react(post, reaction)} />
+        <button type="button" className="text-button" aria-expanded={commenting} onClick={() => setCommenting(!commenting)}><MessageCircle aria-hidden="true" />Comment</button>
+      </div>}
       {commenting && <CommentForm post={post} name={name} actions={actions} text={draft} setText={setDraft} onDone={() => setCommenting(false)} />}
       {removing && (
         <ConfirmDialog title="Remove this post?" onClose={() => setRemoving(false)} actions={<>
@@ -77,42 +58,86 @@ export function PostCard({ post, name, actions }: { post: FeedPost; name: string
   )
 }
 
+/** A post is read once the reader has had it on screen. */
+function useSeen(card: RefObject<HTMLElement | null>, post: FeedPost, actions: PostActions) {
+  // Counted as read once half of the post has been on screen, or a post taller than that has filled half the screen.
+  const saw = useRef(() => actions.saw(post))
+  useEffect(() => { saw.current = () => actions.saw(post) })
+  useEffect(() => {
+    const element = card.current
+    if (post.read || !element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => {
+      const screen = entry.rootBounds?.height ?? window.innerHeight
+      if (entry.isIntersecting && seenEnough(entry.intersectionRatio, entry.intersectionRect.height, screen)) { saw.current(); observer.disconnect() }
+    }, { threshold: SEEN_STEPS })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [card, post.read])
+}
+
+interface MoreArgs { post: FeedPost; told: boolean; onTold: () => void; onHide: () => void; onRemove: () => void }
+
+/** The post's ⋯: what happened in plain words, Hide and Remove. The user's own post can only be taken down. */
+function moreItems({ post, told, onTold, onHide, onRemove }: MoreArgs): MenuEntry[] {
+  const hidden = post.status === 'hidden'
+  const items: MenuEntry[] = []
+  if (whatHappened(post).length) items.push({ label: told ? 'Hide what happened' : 'What happened', icon: Info, onSelect: onTold })
+  if (post.source !== 'user') items.push({ label: hidden ? 'Show' : 'Hide', icon: hidden ? Eye : EyeOff, onSelect: onHide })
+  return [...items, { label: 'Remove', icon: Trash2, onSelect: onRemove }]
+}
+
+/** One button for the five reactions: it shows the one picked, and picking that one again takes it off. */
+function ReactButton({ post, onPick }: { post: FeedPost; onPick: (reaction: Reaction) => void }) {
+  const picked = REACTIONS.find((reaction) => reaction.id === post.reaction)
+  return (
+    <Menu className="react-menu" label={picked ? `React (${picked.label})` : 'React'} icon={SmilePlus} align="start" items={[]}
+      trigger={picked ? <><span aria-hidden="true">{picked.emoji}</span>{picked.label}</> : <><SmilePlus aria-hidden="true" />React</>}
+      footer={REACTIONS.map((reaction) => (
+        <button key={reaction.id} type="button" role="menuitemradio" className="reaction" aria-checked={reaction === picked} aria-label={reaction.label} title={reaction.label} onClick={() => onPick(reaction.id)}>
+          <span aria-hidden="true">{reaction.emoji}</span>
+        </button>
+      ))} />
+  )
+}
+
 function removeText(post: FeedPost, name: string) {
   if (post.source === 'user') return 'The post is removed for good, for everyone, with its likes and comments.'
   const life = post.source === 'life' ? ` What happened stays part of ${name}'s life and can still come up in conversation.` : ''
   return `The post is removed for good.${life} To keep it but out of sight, choose Hide instead.`
 }
 
-function PostBody({ post, actions }: { post: FeedPost; actions: PostActions }) {
+function PostBody({ post, actions, told }: { post: FeedPost; actions: PostActions; told: boolean }) {
   const imageFirst = post.events.length > 1
   return <>
-    <PostEvents post={post} imageFirst={imageFirst} refresh={actions.refresh} />
-    {post.source !== 'life' && <SocialBody post={post} answer={actions.answer} />}
+    <PostEvents post={post} told={told} imageFirst={imageFirst} refresh={actions.refresh} />
+    {post.source !== 'life' && <SocialBody post={post} told={told} answer={actions.answer} />}
     {post.image && !imageFirst && <PostImage post={post} image={post.image} onChange={actions.refresh} />}
   </>
 }
 
-/** What happened. A post of several moments is illustrated by its first, so the picture sits under that one. */
-function PostEvents({ post, imageFirst, refresh }: { post: FeedPost; imageFirst: boolean; refresh: () => void }) {
+/** Their words about each moment; what happened in plain words is under ⋯. A post of several moments is illustrated by its first, so the picture sits under that one. */
+function PostEvents({ post, told, imageFirst, refresh }: { post: FeedPost; told: boolean; imageFirst: boolean; refresh: () => void }) {
   return post.events.map((event, index) => {
     // The post is the companion's own, so its lines say "I".
     const { caption, summary } = event.mine ?? event
     return <div key={event.id} className="post-event">
       <p className="post-caption">{caption}</p>
-      {caption !== summary && <p className="subtle">{summary}</p>}
+      {told && caption !== summary && <p className="subtle">{summary}</p>}
+      {caption !== summary && <PostPlace place={event.place} />}
       {index === 0 && imageFirst && post.image && <PostImage post={post} image={post.image} onChange={refresh} />}
     </div>
   })
 }
 
 /** A friend's post says who they are to the companion ("Kimberly's mom"), never to the user. */
-function PostHeader({ post, name }: { post: FeedPost; name: string }) {
+function PostHeader({ post, name, more }: { post: FeedPost; name: string; more: ReactNode }) {
   const role = post.author.role && `${name.trim().split(/\s+/)[0]}'s ${post.author.role}`
   return (
     <header className="post-header">
       <PostAvatar post={post} />
       <span id={`post-${post.id}`} className="speaker">{post.author.name}{role && <span className="post-role"> · {role}</span>}{!post.read && <span className="unread-dot" role="img" aria-label="unread" />}</span>
       <Stamp value={post.occurs_at} />
+      {more}
     </header>
   )
 }
