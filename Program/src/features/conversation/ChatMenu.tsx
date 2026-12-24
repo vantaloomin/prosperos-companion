@@ -1,7 +1,7 @@
 import { Download, Ellipsis } from 'lucide-react'
 import type { ChatStyle } from '../../types'
 import { Menu, type MenuEntry } from '../../components/Menu'
-import { EXPORT_FORMATS, exportHref } from '../chats/exportText'
+import { EXPORT_FORMATS, download } from '../chats/exportText'
 import { CHAT_STYLES } from './chatStyles'
 import { useChatStyle } from './useChatStyle'
 import { MIX, useModelSwitch } from '../settings/models/useModelSwitch'
@@ -12,16 +12,8 @@ import { MIX, useModelSwitch } from '../settings/models/useModelSwitch'
  * picture explains the style, so no descriptions.
  */
 export function ChatMenu({ threadId, items = [] }: { threadId: string; items?: MenuEntry[] }) {
-  const exports: MenuEntry[] = EXPORT_FORMATS.map(({ format, label }) => ({ label, icon: Download, onSelect: () => download(exportHref({ kind: 'chat', threadId }, format)) }))
+  const exports: MenuEntry[] = EXPORT_FORMATS.map(({ format, label }) => ({ label, icon: Download, onSelect: () => download({ kind: 'chat', threadId }, format) }))
   return <Menu label="More" icon={Ellipsis} items={[...items, ...(items.length ? ['separator' as const] : []), ...exports]} footer={<><ModelSwitch /><StylePreviews /></>} className="chat-menu" />
-}
-
-/** The file is made by the server and saved by the browser, as a plain link would. */
-function download(href: string) {
-  const link = document.createElement('a')
-  link.href = href
-  link.download = ''
-  link.click()
 }
 
 /** Which model answers in chat, once there is more than one to pick. */
@@ -58,6 +50,10 @@ function StylePreviews() {
 /** Three lines drawn the way each style lays out messages: yours right in Bubbles and Retro, a stage in Novel. */
 const ROWS: Record<ChatStyle, string[]> = { feed: ['', '', ''], bubbles: ['l', 'r', 'l'], community: ['a', 'a', 'a'], retro: ['n', 'n', 'n'], novel: ['s', 'b', 'b'] }
 
+export function Thumb({ rows }: { rows: string[] }) {
+  return <span className="style-thumb" aria-hidden="true">{rows.map((kind, index) => <i key={index} className={kind ? `t-${kind}` : undefined} />)}</span>
+}
+
 export function StyleThumb({ style }: { style: ChatStyle }) {
-  return <span className={`style-thumb thumb-${style}`} aria-hidden="true">{ROWS[style].map((kind, index) => <i key={index} className={kind ? `t-${kind}` : undefined} />)}</span>
+  return <Thumb rows={ROWS[style]} />
 }

@@ -12,8 +12,8 @@ nothing is sent anywhere.
 - **On first start**, before anything else, the app shows a one-time notice that the characters are AI, that what
   they say is written by an AI model and can be wrong, and that the app is for adults. It can't be dismissed without
   ticking **I'm 18 or older**. Confirming is recorded once in your workspace.
-- **Under every message box** a small line says *Characters are AI and can make mistakes.* It shows in one-on-one
-  chats, group chats and Story mode, in every chat style and on a phone, the whole time you are chatting.
+- **At the top of every chat** a small line says *Characters are AI and can make mistakes.* It is the first line of
+  one-on-one chats, group chats and the Story, in every style and on a phone.
 - **The notices come from the app, never from a character.** A character still never says it is an AI (see
   "They stay in character" in the README); a message starting with `OOC:` or wrapped in ((double parentheses)) goes to the
   sidecar (which is not a character) by default, and with that turned off the character gives a plain,

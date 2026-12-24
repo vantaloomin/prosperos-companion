@@ -77,6 +77,15 @@ export function aroundText(around: string[], home = false, host: string | null =
   return `${list} ${around.length === 1 ? 'is' : 'are'} here.`
 }
 
+/** The bar's second line: "Thu 11:15 AM · Overcast, high 42°F · Jennifer is here". A plan being played says who and
+ * until when. It comes first, as who is here does on a phone, since a full line is cut short at its end. */
+export function barText(scene: Pick<StoryScene, 'local_time' | 'weather_brief' | 'plan' | 'around' | 'place'>, phone: boolean): string {
+  const { day, clock } = parts(scene.local_time)
+  const who = (scene.plan ? planText(scene.plan) : aroundText(scene.around, scene.place.home, scene.place.host_name)).replace(/\.$/, '')
+  const time = `${dayText(day, { weekday: 'short' })} ${clock}`
+  return (phone || scene.plan ? [who, time, scene.weather_brief] : [time, scene.weather_brief, who]).filter(Boolean).join(' · ')
+}
+
 /** The city's places by neighborhood, for the place picker. */
 export function placeGroups(places: StoryPlace[]): [string, StoryPlace[]][] {
   const groups = new Map<string, StoryPlace[]>()

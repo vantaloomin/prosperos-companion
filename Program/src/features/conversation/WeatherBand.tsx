@@ -17,13 +17,13 @@ function useLeaving(tint: string): string {
 }
 
 /**
- * The weather at the edge of a page: a soft band under the header, and one above the message box (none on a phone).
- * The top one carries what moves in the margins beside the words, where there are any.
+ * The weather at the edge of a page: a soft band under the header.
+ * It carries what moves in the margins beside the words, where there are any.
  * It has its own room, so it is never behind or over the words. Decoration only: the weather is said in words elsewhere.
  */
-export function WeatherBand({ weather, at }: { weather: Weather | null; at: 'top' | 'bottom' }) {
+export function WeatherBand({ weather }: { weather: Weather | null }) {
   const tint = weatherClass(weather)
   const leaving = useLeaving(tint)
-  if (leaving) return <div className={`weather-band weather-${at} ${leaving} weather-leaving`} aria-hidden="true" />
-  return tint ? <div className={`weather-band weather-${at} ${tint}`} aria-hidden="true">{at === 'top' && <WeatherSides weather={weather} />}</div> : null
+  if (leaving) return <div className={`weather-band ${leaving} weather-leaving`} aria-hidden="true" />
+  return tint ? <div className={`weather-band ${tint}`} aria-hidden="true"><WeatherSides weather={weather} /></div> : null
 }

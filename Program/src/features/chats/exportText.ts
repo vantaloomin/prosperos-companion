@@ -9,6 +9,14 @@ export const EXPORT_FORMATS: { format: ExportFormat; label: string }[] = [
   { format: 'md', label: 'Export as Markdown' },
 ]
 
+/** Saves the file from a menu, as a plain link would: the server makes it and the browser keeps it. */
+export function download(target: ExportTarget, format: ExportFormat) {
+  const link = document.createElement('a')
+  link.href = exportHref(target, format)
+  link.download = ''
+  link.click()
+}
+
 /** The download link: a plain GET that the server answers with the file, so it works on a phone too. */
 export function exportHref(target: ExportTarget, format: ExportFormat): string {
   const path = target.kind === 'story' ? '/api/export/story' : `/api/export/chat/${encodeURIComponent(target.threadId)}`

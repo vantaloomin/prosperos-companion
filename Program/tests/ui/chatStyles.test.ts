@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { STORY_STYLES, storyStyleOf } from '../../src/features/story/storyStyles.ts'
 import { CHAT_STYLES, chatStyleOf, retroDarkOn, soundsOn } from '../../src/features/conversation/chatStyles.ts'
 
 test('the chat keeps the Feed style until another is saved', () => {
@@ -36,4 +37,10 @@ test('a panel before a settings section keeps the panels’ gap above its divide
   const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8')
   assert.match(css, /\.home-panel \{ margin-top: 32px;/)
   assert.match(css, /\.home-panel \+ \.settings-section \{ margin-top: 32px; \}/)
+})
+
+test('the Story keeps its page until another style is saved, whatever the chat wears', () => {
+  assert.equal(storyStyleOf(undefined), 'page')
+  assert.equal(storyStyleOf({ story_style: 'script' }), 'script')
+  assert.deepEqual(STORY_STYLES.map((style) => style.id), ['page', 'script', 'adventure'])
 })

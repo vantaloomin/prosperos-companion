@@ -4,6 +4,7 @@ import type { ColorScheme, Palette } from './features/settings/palette'
 
 export type Relationship = 'friendship' | 'romance' | 'mentor' | 'family' | 'other'
 export type ChatStyle = 'feed' | 'bubbles' | 'community' | 'retro' | 'novel'
+export type StoryStyle = 'page' | 'script' | 'adventure'
 export type ReplyStatus = 'complete' | 'streaming' | 'incomplete' | 'cancelled' | 'failed' | 'withheld'
 
 export interface Message {
@@ -345,6 +346,8 @@ export interface WorkspaceSettings {
   ask_about_people?: boolean
   /** How the chat looks; the messages and every action are the same in each style. */
   chat_style?: ChatStyle
+  /** How the Story's page looks, apart from the chat's style. */
+  story_style?: StoryStyle
   /** Retro IM message sounds; off unless turned on. */
   chat_sounds?: boolean
   chat_retro_dark?: boolean
@@ -2079,6 +2082,8 @@ export interface StoryScene {
   home: StoryHome | null
   local_time: string
   weather: string
+  /** "Overcast, high 42°F", for the bar. */
+  weather_brief?: string
   /** The same weather for the edges of the page, by the kind of place: outdoors it moves, indoors it is fainter. */
   sky?: { sky: 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'storm' | 'snow'; indoors: boolean; evening: boolean } | null
   places: StoryPlace[]

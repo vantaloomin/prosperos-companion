@@ -22,6 +22,39 @@ export function useStoryScroll(end: RefObject<HTMLElement | null>, lines: number
   }, [end, lines, changed])
 }
 
+/** How near the end still counts as being there. */
+const NEAR_END = 24
+
+/** Keeps the last line in view while the reader is at the end and the page around it changes: the bar opens or
+ * closes, the weather's band arrives, a style or its font lays the lines out anew. A reader further up stays put. */
+export function useStayAtEnd(end: RefObject<HTMLElement | null>, style: string) {
+  const atEnd = useRef(true)
+  useEffect(() => { if (atEnd.current) end.current?.scrollIntoView?.({ block: 'end' }) }, [end, style])
+  useEffect(() => {
+    const log = end.current?.parentElement
+    if (!log || typeof ResizeObserver === 'undefined') return
+    const near = () => log.scrollHeight - log.scrollTop - log.clientHeight < NEAR_END
+    let top = log.scrollTop
+    // Only scrolling up leaves the end: lines that grew since the last scroll (a font arriving) do not.
+    const onScroll = () => {
+      if (near()) atEnd.current = true
+      else if (log.scrollTop < top) atEnd.current = false
+      top = log.scrollTop
+    }
+    const settle = () => { if (atEnd.current) log.scrollTop = log.scrollHeight }
+    const observer = new ResizeObserver(settle)
+    atEnd.current = near()
+    observer.observe(log)
+    log.addEventListener('scroll', onScroll)
+    document.fonts?.addEventListener('loadingdone', settle)
+    return () => {
+      observer.disconnect()
+      log.removeEventListener('scroll', onScroll)
+      document.fonts?.removeEventListener('loadingdone', settle)
+    }
+  }, [end])
+}
+
 /** Room left above a telling's first line when it is put under the header, so it does not touch the rule. */
 const UNDER_HEADER = 12
 

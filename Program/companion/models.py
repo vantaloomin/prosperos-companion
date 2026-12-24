@@ -426,6 +426,7 @@ class SettingsUpdate(Input):
     background_activity: bool | None = None
     model_memory_suggestions: bool | None = None
     chat_style: Literal['feed', 'bubbles', 'community', 'retro', 'novel'] | None = None
+    story_style: Literal['page', 'script', 'adventure'] | None = None
     chat_sounds: bool | None = None
     chat_retro_dark: bool | None = None
     # Period words in period cities (companion/world/era_words.py).
