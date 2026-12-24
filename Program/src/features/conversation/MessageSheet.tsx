@@ -1,10 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Copy } from 'lucide-react'
 import type { Action, Held } from './useMessageSheet'
-
-function copy(message: Held) {
-  void navigator.clipboard?.writeText(message.text).catch(() => undefined)
-}
 
 /** The actions of one message in a sheet from the bottom of the screen, under a preview of the message and a small
  * copy of the picture it sent, so it is clear which picture New picture or Remove picture changes. */
@@ -18,7 +13,6 @@ export function MessageSheet<T extends Held>({ message, actions, picture, onClos
     element?.showModal()
     return () => { element?.close(); if (opener?.isConnected) opener.focus({ preventScroll: true }) }
   }, [])
-  const all: Action<T>[] = message.text.trim() ? [['Copy', <Copy key="icon" aria-hidden="true" />, copy], ...actions] : actions
   const preview = message.text.length > 400 ? `${message.text.slice(0, 400)}…` : message.text
   return (
     <dialog ref={dialog} className={`message-sheet message-sheet-${message.role}`} aria-label="Message actions" onClose={onClose} onCancel={onClose}
@@ -28,7 +22,7 @@ export function MessageSheet<T extends Held>({ message, actions, picture, onClos
       {preview && <div className="sheet-preview" aria-hidden="true">{preview}</div>}
       {picture && <img className="sheet-picture" src={picture} alt="" aria-hidden="true" />}
       <div className="sheet-group" role="group">
-        {all.map(([label, icon, action, danger]) => (
+        {actions.map(([label, icon, action, danger]) => (
           <button key={label} type="button" className={danger ? 'sheet-action danger' : 'sheet-action'} onClick={() => { onClose(); action(message) }}>{icon}<span>{label}</span></button>
         ))}
       </div>

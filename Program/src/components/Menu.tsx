@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { useFitOnScreen } from './fitOnScreen'
+import { useFitOnScreen, useRoomBelow } from './fitOnScreen'
 
 /**
  * The ⋯ and + menus (style guide: secondary actions for one object, or things you add): an icon button that opens a
@@ -10,8 +10,12 @@ import { useFitOnScreen } from './fitOnScreen'
 export interface MenuItem {
   label: string
   icon?: LucideIcon
+  /** An icon already drawn, in place of `icon`. */
+  glyph?: ReactNode
   value?: string
   disabled?: boolean
+  /** Takes something away: shown in the danger colour, and listed last. */
+  danger?: boolean
   onSelect: () => void
 }
 
@@ -32,13 +36,16 @@ interface MenuProps {
   dot?: boolean
   /** Pressing the button leaves focus where it is (the message box), so a phone's keyboard and layout don't jump mid-tap. */
   keepFocus?: boolean
+  /** The button sits in something that scrolls (a message in its chat): the list opens upward where there is more room. */
+  inScroll?: boolean
 }
 
-export function Menu({ label, icon: Icon, items, align = 'end', up, footer, className, dot, keepFocus }: MenuProps) {
+export function Menu({ label, icon: Icon, items, align = 'end', up, footer, className, dot, keepFocus, inScroll }: MenuProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   useFitOnScreen(panel, open)
+  const flipped = useRoomBelow(panel, open && !!inScroll)
   useCloseOutside(open, panel, button, setOpen)
   useEffect(() => { if (open) firstItem(panel.current)?.focus() }, [open])
   // Focus goes back to the button, unless the pick moved it on (a dialog it opened).
@@ -51,7 +58,7 @@ export function Menu({ label, icon: Icon, items, align = 'end', up, footer, clas
     if (event.key === 'Escape') { event.stopPropagation(); close() } else if (event.key === 'Tab') setOpen(false)
     else moveFocus(event, panel.current)
   }
-  const classes = ['menu-pop', align, up && 'up'].filter(Boolean).join(' ')
+  const classes = ['menu-pop', align, (up || flipped) && 'up'].filter(Boolean).join(' ')
   return (
     <span className={className ? `menu-anchor ${className}` : 'menu-anchor'} onKeyDown={onKey}>
       <button ref={button} type="button" className="icon-button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={() => setOpen(!open)}>
@@ -66,10 +73,10 @@ export function Menu({ label, icon: Icon, items, align = 'end', up, footer, clas
 }
 
 function MenuButton({ item }: { item: MenuItem }) {
-  const { label, icon: Icon, value, disabled, onSelect } = item
+  const { label, icon: Icon, glyph, value, disabled, danger, onSelect } = item
   return (
-    <button type="button" role="menuitem" className="menu-item" disabled={disabled} onClick={onSelect}>
-      {Icon && <Icon aria-hidden="true" />}<span className="menu-label">{label}</span>{value && <span className="menu-value">{value}</span>}
+    <button type="button" role="menuitem" className={danger ? 'menu-item danger' : 'menu-item'} disabled={disabled} onClick={onSelect}>
+      {Icon ? <Icon aria-hidden="true" /> : glyph}<span className="menu-label">{label}</span>{value && <span className="menu-value">{value}</span>}
     </button>
   )
 }

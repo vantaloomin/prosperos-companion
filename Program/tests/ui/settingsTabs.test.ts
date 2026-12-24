@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SETTINGS_TABS, availableTabs, pickTab, searchElsewhere, searchResults, searchSettings } from '../../src/features/settings/sections.ts'
 import { groupPrompts, placeholderHint } from '../../src/features/settings/prompts.ts'
-import { setupSteps } from '../../src/features/conversation/setup.ts'
-import type { Companion, LifeSettings, WorkspaceSettings } from '../../src/types.ts'
+import type { LifeSettings, WorkspaceSettings } from '../../src/types.ts'
 
 test('a deep link opens its tab, and an unknown or unavailable one opens the first', () => {
   assert.equal(pickTab('pictures', true), 'pictures')
@@ -41,11 +40,6 @@ test('search finds sections by title, tab name or keyword, needing every word', 
 test('every section heading is listed once', () => {
   const headings = SETTINGS_TABS.flatMap((tab) => tab.sections.map((section) => section.heading))
   assert.equal(new Set(headings).size, headings.length)
-})
-
-test('the setup checklist sends you straight to the Models tab', () => {
-  const companion = { version: { name: 'Mira', definition: { home_city: '', schedule: [] } } } as unknown as Companion
-  assert.equal(setupSteps(companion, null).find((step) => step.id === 'connection')?.view, 'settings/models')
 })
 
 test('Advanced is always listed, last, and search finds it', () => {

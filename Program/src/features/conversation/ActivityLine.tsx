@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { Message } from '../../types'
 import { sidecar } from '../sidecar/store'
 import type { AsideNote } from './useOoc'
-import { activityLine, nextChange, type Phase } from './activity'
+import { activityLine, nextChange, saidByCard, type Phase } from './activity'
 
 /**
  * One small line above the message box saying what the app is doing: sending, getting a reply ready,
@@ -14,6 +14,7 @@ import { activityLine, nextChange, type Phase } from './activity'
 export function ActivityLine({ messages, phases, sending, aside = null }: { messages: Message[]; phases: Record<string, Phase>; sending: boolean; aside?: AsideNote | null }) {
   const [now, setNow] = useState(() => appNow())
   const text = activityLine(messages, phases, sending, now)
+  const quiet = saidByCard(text)
   const next = nextChange(messages, now)
   useEffect(() => {
     if (next === null) return undefined
@@ -23,7 +24,7 @@ export function ActivityLine({ messages, phases, sending, aside = null }: { mess
   }, [next, now])
   // The aside's note shows beside a reply's progress too: a slow model would otherwise hide it for its whole life.
   return <p className="chat-activity subtle" role="status" aria-live="polite">
-    {text}{text && aside && ' · '}<AsideText note={aside} />
+    {quiet ? <span className="visually-hidden">{text}</span> : text}{text && !quiet && aside && ' · '}<AsideText note={aside} />
   </p>
 }
 

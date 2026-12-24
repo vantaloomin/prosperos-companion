@@ -17,12 +17,20 @@ export function activityLine(messages: Message[], phases: Record<string, Phase>,
   return ''
 }
 
+/** Lines the "…" card under the chat already says (Iris): still spoken, but not shown. The others say why it is slow. */
+export function saidByCard(line: string): boolean {
+  return line === READY || line === WRITING
+}
+
+const READY = 'Getting a reply ready…'
+const WRITING = 'Writing a reply…'
+
 function phaseLine(phase: Phase | undefined): string {
   if (phase === 'looking') return 'Looking at your picture…'
   if (phase === 'waiting') return 'Waiting for the model to be free…'
   if (phase === 'remembering') return 'Checking older memories…'
-  if (phase === 'writing') return 'Writing a reply…'
-  return 'Getting a reply ready…'
+  if (phase === 'writing') return WRITING
+  return READY
 }
 
 /** When the line next changes on its own: the earliest held reply's time, in milliseconds, else null. */

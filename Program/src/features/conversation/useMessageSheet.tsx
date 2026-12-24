@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Message } from '../../types'
+import { Copy } from 'lucide-react'
 import { MessageSheet } from './MessageSheet'
 
 /** What a sheet needs of a message: a chat's, or a line of the Story (src/features/story/Story.tsx). */
@@ -8,12 +9,23 @@ export type Act<T extends Held = Message> = (message: T) => void
 /** A label, its icon, what it does and, for one that takes something away, `danger` (shown last, in the danger colour). */
 export type Action<T extends Held = Message> = [string, ReactNode, Act<T>, 'danger'?]
 
+function copy(message: Held) {
+  void navigator.clipboard?.writeText(message.text).catch(() => undefined)
+}
+
 const HOLD_MS = 450
 const SLOP_PX = 10
 
+/** Everything that can be done to a message, Copy first: the phone's sheet and the ⋯ menu beside a message (TurnView.tsx)
+ * list the same, in the same order. */
+function withCopy<T extends Held>(message: T, actions: Action<T>[]): Action<T>[] {
+  return actions.length && message.text.trim() ? [['Copy', <Copy key="icon" aria-hidden="true" />, copy], ...actions] : actions
+}
+
 /** Phones: press and hold a message, as in Messages, WhatsApp or Google Messages, to open its actions in a sheet
  * from the bottom of the screen. Only touch starts it; a mouse keeps the hover actions (TurnView.tsx). */
-export function useMessageSheet<T extends Held = Message>(message: T, actions: Action<T>[], picture?: string | null) {
+export function useMessageSheet<T extends Held = Message>(message: T, own: Action<T>[], picture?: string | null) {
+  const actions = withCopy(message, own)
   const [open, setOpen] = useState(false)
   const [pressing, setPressing] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -43,6 +55,6 @@ export function useMessageSheet<T extends Held = Message>(message: T, actions: A
     onContextMenu: (event: MouseEvent) => { if (matchMedia('(hover: none)').matches) event.preventDefault() },
   } : {}
   const sheet = open ? <MessageSheet message={message} actions={actions} picture={picture} onClose={() => setOpen(false)} /> : null
-  return { press, pressing, sheet, open: () => setOpen(true), available }
+  return { press, pressing, sheet, open: () => setOpen(true), actions }
 }
 

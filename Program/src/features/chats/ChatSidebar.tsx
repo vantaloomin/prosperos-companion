@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { View } from '../../companion'
 import type { Chat, ChatStyle } from '../../types'
 import { Stamp } from '../../components/Stamp'
-import { badge, chatLabel, isOpen, matching, preview, type OpenChat } from './chatText'
+import { badge, chatLabel, isOpen, matching, onlyOpen, preview, type OpenChat } from './chatText'
 import { ChatAvatar, ChatSearch, ChatWhere } from './ChatList'
 import { useChats, useOpenChat } from './useChats'
 import { useChatListCollapsed, useChatListWidth } from './layout'
@@ -13,7 +13,7 @@ import { StatusText } from '../status/StatusLine'
 /**
  * The chat list beside the chat on a wide screen, in the look of the app each style borrows from: a rail of
  * round pictures for Community, a buddy list window for Retro IM, a tray of ringed pictures across the top for
- * Feed, a cast of portrait cards for Visual novel and a conversation list for Bubbles. Only
+ * Feed (hidden while the only chat is the open one), a cast of portrait cards for Visual novel and a conversation list for Bubbles. Only
  * names, the latest message, when, what is unread and, in the buddy list, their status or away message
  * (companion/life/status.py): never an online or idle dot, and never whether anyone is typing.
  * Group chats sit in the same list. The + adds a group, opens Matchlight or Secrets. Phones have the list as
@@ -116,12 +116,13 @@ function BuddyList({ chats, busy, here, current, dark, onOpen, go }: ListProps &
 
 /** Feed: a tray of pictures across the top, the way a social app shows who has something new: a ring for news. */
 function Tray({ chats, busy, here, current, onOpen, go }: ListProps) {
+  if (onlyOpen(chats, current)) return null
   return (
     <nav className="chat-side side-tray" aria-label="Chats">
       <ul>
         {chats.map((chat) => (
           <li key={`${chat.kind}:${chat.id}`}>
-            <button type="button" className={`tray-item${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} aria-label={chatLabel(chat, current)}
+            <button type="button" className={`tray-item${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} title={chat.name} aria-label={chatLabel(chat, current)}
               aria-current={here(chat) ? 'true' : undefined} disabled={busy !== null} onClick={() => onOpen(chat)}>
               <span className="tray-ring"><ChatAvatar chat={chat} /></span>
               {chat.unread > 0 && <span className="unread-badge" aria-hidden="true">{badge(chat.unread)}</span>}

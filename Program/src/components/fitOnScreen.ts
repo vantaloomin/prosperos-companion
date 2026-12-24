@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 
 const GUTTER = 8
 
@@ -35,4 +35,32 @@ export function useFitOnScreen(ref: RefObject<HTMLElement | null>, open: boolean
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [ref, open])
+}
+
+/** Whether a list `height` tall under a button opens upward: it runs past the bottom, and there is more room above. */
+export function opensUp(button: { top: number; bottom: number }, height: number, area: { top: number; bottom: number }): boolean {
+  const below = area.bottom - button.bottom
+  return height + GUTTER > below && button.top - area.top > below
+}
+
+/** The box around an element that scrolls it, or the window. */
+function scrollArea(element: HTMLElement): { top: number; bottom: number } {
+  let around = element.parentElement
+  while (around && getComputedStyle(around).overflowY === 'visible') around = around.parentElement
+  return around?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
+}
+
+/** For a menu inside something that scrolls: true when it should open upward (`opensUp`). Its height is held to the
+ * room on that side, so every item can be reached. */
+export function useRoomBelow(ref: RefObject<HTMLElement | null>, open: boolean): boolean {
+  const [up, setUp] = useState(false)
+  useLayoutEffect(() => {
+    const panel = ref.current, button = panel?.parentElement?.getBoundingClientRect()
+    if (!open || !panel || !button) return
+    const area = scrollArea(panel)
+    const upward = opensUp(button, panel.scrollHeight, area)
+    panel.style.maxHeight = `${Math.max((upward ? button.top - area.top : area.bottom - button.bottom) - GUTTER, 120)}px`
+    setUp(upward)
+  }, [ref, open])
+  return up
 }
