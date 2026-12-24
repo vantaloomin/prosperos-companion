@@ -381,7 +381,7 @@ def chance_lines(connection, view: dict, item: dict) -> list[tuple[str, str]]:
     if place.get('host') == item['id']:  # At their own home (companion/story_homes.py).
         lines = [(f"story:{place['id']}", f"You are {item['name']}, in person with the user at your own home. "
                   f"{story_homes.OWN_DOING.get(item['doing'], story_homes.OWN_DOING[story_homes.AT_HOME])}")]
-    return lines + (story_partings.own_lines(item) or came_lines(connection, item))
+    return lines + (story_partings.own_lines(connection, item, view['now']) or came_lines(connection, item))
 
 
 HERE_FIRST = 'You were here first. The user has come in; you did not know they were coming.'

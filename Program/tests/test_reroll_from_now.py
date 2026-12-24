@@ -10,6 +10,8 @@ from companion.life import first_text_reason, storylines
 
 CONNECTION = {'base_url': 'http://127.0.0.1:1234/v1', 'model': 'local-model', 'api_key': 'secret-key'}
 BEAT = 'A new coworker keeps taking credit for your work in meetings.'
+# How the storyline and the texts about it put it; "credit" alone can also be one of her seeded pet peeves.
+TOLD = ('taking credit', 'took credit', 'credit problem', 'credit thing', 'new guy')
 
 
 def asked(provider) -> str:
@@ -50,12 +52,12 @@ def test_another_version_after_the_storyline_ended_tells_none_of_it(client, soci
     assert third['text'] == 'hey you. how is your evening going?' and third['version_of'] == message['id']
     # Neither the reason kept with the first text nor the versions written from it reach the model again.
     sent = asked(provider)
-    assert 'credit' not in sent and 'new guy' not in sent and 'Another reply' not in sent
+    assert not [words for words in TOLD if words in sent] and 'Another reply' not in sent
     assert first_text_reason.PLAIN in provider.requests[-1]['messages'][-1]['content']
     # A version after that is another take on the check-in, and quotes only the check-in.
     again(client, third['id'])
     sent = asked(provider)
-    assert 'credit' not in sent and 'new guy' not in sent
+    assert not [words for words in TOLD if words in sent]
     assert 'Your earlier one was:\n"hey you. how is your evening going?"' in sent
 
 

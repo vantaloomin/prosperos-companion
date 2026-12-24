@@ -3,6 +3,7 @@ import type { View } from '../../companion'
 import type { StoryCompanion, StoryPerson } from '../../types'
 import { companionLine, findLine, personLine, usualLine } from './storyText'
 import { useStoryAround } from './useStoryAround'
+import { draftLine, joinLine } from '../conversation/draft'
 import { useStartWith } from '../character/useSwitchBack'
 import { Notice } from '../../components/Feedback'
 import { useEraWords } from '../world/useEraWords'
@@ -23,6 +24,13 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
   const starting = useStartWith(go)
   const words = useEraWords()
   if (!people.length && !companions.length) return null
+  // A draft in their chat, as every invitation is.
+  const invite = ({ id, invite: to }: StoryCompanion) => {
+    if (!to) return
+    try { draftLine(window.localStorage, joinLine(to.place, to.home, to.working)) } catch { /* No storage: the chat opens empty. */ }
+    go(`chat/${id}`)
+    window.setTimeout(() => document.getElementById('composer-text')?.focus(), 0)
+  }
   return (
     <details className="story-people">
       <summary>{companions.length ? 'People you know' : "People you've met"} ({people.length + companions.length})</summary>
@@ -38,6 +46,7 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
               <button type="button" className="text-button" disabled={busy} onClick={() => onPart(companion.id)}>Part ways with {companion.name}</button>
             </div> : <div className="form-actions">
               {companion.place && <button type="button" className="text-button" onClick={() => onFind(companion.key)}>Go to {companion.name}</button>}
+              {companion.invite && <button type="button" className="text-button" onClick={() => invite(companion)}>Invite {companion.name} {companion.invite.home ? 'over' : 'here'}</button>}
               <button type="button" className="text-button" onClick={() => go(`chat/${companion.id}`)}>{say(words, 'message_to', companion.name)}</button>
             </div>}
           </li>))}
