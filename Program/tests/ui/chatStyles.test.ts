@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { STORY_STYLES, storyStyleOf } from '../../src/features/story/storyStyles.ts'
 import { CHAT_STYLES, chatStyleOf, retroDarkOn, soundsOn } from '../../src/features/conversation/chatStyles.ts'
 
 test('the chat keeps the Feed style until another is saved', () => {
@@ -32,8 +33,15 @@ test('the chat list beside a chat (feed, bubbles, novel) never grows wider than 
   assert.match(css, /\.side-list ul \{ grid-template-columns: minmax\(0, 1fr\); \}/)
 })
 
-test('a panel before a settings section keeps the panels’ gap above its divider (Iris, v0.15)', () => {
+test('an open section never runs past its row on a phone, however long a choice in it is', () => {
   const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8')
-  assert.match(css, /\.home-panel \{ margin-top: 32px;/)
-  assert.match(css, /\.home-panel \+ \.settings-section \{ margin-top: 32px; \}/)
+  assert.match(css, /\.fold-extra \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/)
+  assert.match(css, /\.fold-extra select \{ max-width: 100%; \}/)
+  assert.doesNotMatch(css, /\.home-panel/, 'the Character page has rows now, no panels')
+})
+
+test('the Story keeps its page until another style is saved, whatever the chat wears', () => {
+  assert.equal(storyStyleOf(undefined), 'page')
+  assert.equal(storyStyleOf({ story_style: 'script' }), 'script')
+  assert.deepEqual(STORY_STYLES.map((style) => style.id), ['page', 'script', 'adventure'])
 })

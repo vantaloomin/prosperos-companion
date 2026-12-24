@@ -19,6 +19,20 @@ Find Mira: it moves the story to where they are and says "I look around for Mira
 asleep the line says so ("Mira isn't out right now.") and the button is Look around. The dating app is its own
 feature.
 
+## The bar and the page's style
+
+Above the page stands one slim bar (`src/features/story/StoryBar.tsx`, v1.7.1): the place, and a line with the time,
+the weather and who is here (`barText`; on a phone, and while a plan is played, who comes first). Its buttons open one
+thing at a time under it (the ⋯ menu closes them): going somewhere else, the people, or with the arrow everything about the scene. Only the
+arrow's state is kept, on that device. While a plan is played, Head home (Call it a night) is in the bar too, as a
+picture on a phone, where going somewhere else is in the ⋯ menu. The ⋯ menu also has the map, the exports, Start a new
+chapter, Clear the pages and the Story style. That the characters are AI is the page's first line, as in chats.
+
+**Story style** (Settings > General, `workspace_settings.story_style`, `storyStyles.ts`) is how the page looks, apart
+from the chat style: `page`, the default; `script`, with names in the margin (above the line on a phone); and
+`adventure`, one typewriter font with the user's lines after a `>`. Each is styling over the same lines and actions.
+A reading font picked for legibility wins over all three.
+
 ## Who decides what
 
 The app decides the scene, the same way the life sim decides the companion's day
@@ -327,7 +341,7 @@ that decide who is in the scene, reading the whole city in one pass. Nothing is 
 - **"People you could meet"**, under People you know, lists the well-known people and the companions' own people the user
   has not met, those out somewhere first, with "Go to …". Someone who is not out shows when they usually are:
   "Usually at the Scarred Wall Mon and Wed, 9:00 PM–11:30 PM" (`townsfolk.usual`). So does anyone met.
-- **At a place** whose well-known person is not there, the header says when they usually are.
+- **At a place** whose well-known person is not there, the open bar says when they usually are.
 
 ### A companion's people
 

@@ -23,10 +23,8 @@ test('hidden values read as words, and only when shown', () => {
   assert.equal(itemNumbers(shown, 'a', 'music'), 'On repeat for 1 more day.')
 })
 
-test('the heading goes by first name and titles and verdicts split out of the line', async () => {
-  const { panelHeading, titled, verdictSplit, byLabel } = await import('../../src/features/character/mediaText.ts')
-  assert.equal(panelHeading('Dana Reyes'), "Dana's books, shows and music")
-  assert.equal(panelHeading('Jess'), "Jess's books, shows and music")
+test('titles and verdicts split out of the line', async () => {
+  const { titled, verdictSplit, byLabel } = await import('../../src/features/character/mediaText.ts')
   assert.deepEqual(titled('Reading Ripley by X: about halfway.', 'Ripley'), ['Reading ', ' by X: about halfway.'])
   assert.equal(titled('Reading A', 'B'), null)
   assert.deepEqual(verdictSplit('Finished Ripley: loved it.'), ['Finished Ripley', 'loved it'])

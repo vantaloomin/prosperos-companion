@@ -138,8 +138,7 @@ line that fails isn't kept, and the same news isn't tried again until the app re
 
 ### Building one speaker's prompt
 
-Each reply is one model call for one companion, with the conversation's text model. The request is built so the
-start is the same for every speaker, and local servers and providers reuse it:
+Each reply is one model call for one companion, with the conversation's text model. It is made of:
 
 1. **Group rules** ("Group chats" in Settings > Advanced, `RULES` in `companion/groups.py`).
 2. **The cast**: each member's chat name, in join order, with their "Others see" line (`groups.public_line`, from
@@ -155,6 +154,15 @@ start is the same for every speaker, and local servers and providers reuse it:
    the time, recalled memories and one `group` section ("This group chat (only you know this part)") naming the
    group and its members and saying when they joined late; then "Write Billy's next message in the group chat
    "Friday crew"…"
+
+The order depends on what the model can reuse (`groups.laid_out`):
+
+- **A hosted model** gets the speaker's own part, the group rules and the cast as the system prompt, and the transcript
+  with the turn, before the notes. The system prompt then stays the same from one of their replies to the next, and
+  starts as their own chat does.
+- **A model on this computer** (Local / LM Studio, KoboldCpp) gets everything in the order above. It keeps its work on
+  one prompt at a time and the speakers take turns, so the part they all share goes first and a long transcript is
+  not read again for every speaker.
 
 Another member's 1:1 chat, memories, self facts, circle, storylines and mood never enter a speaker's prompt.
 Replies pass the same in-character filter as 1:1 replies; a leading "Billy:" is removed, and a reply that starts
@@ -183,8 +191,8 @@ writing someone else's line is cut there (`groups.tidy`).
 
 A secret is something only some of them know: "Billy and Katie have been secretly seeing each other", kept from
 Sally. Sally's prompt never holds it, so no model has to keep it (`companion/secrets.py`, tables `knowledge` and
-`knowledge_holders`). It rides only in a knower's private part, below the shared transcript, so the shared prefix
-and its cache stay the same for every speaker. A Story scene runs the same rules for everyone in it (docs/story.md,
+`knowledge_holders`). It rides only in a knower's private part, never in the shared transcript, which stays the
+same for every speaker. A Story scene runs the same rules for everyone in it (docs/story.md,
 "Secrets and news in a scene"). `tests/test_who_may_know.py` checks that a secret and a piece of news reach no prompt
 of anyone who doesn't hold them, through every builder: chat, a call, a first text and a voice note, a feed answer,
 a group, a Story scene and the Watching page.

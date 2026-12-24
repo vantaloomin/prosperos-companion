@@ -11,6 +11,7 @@ import { TextInput } from '../../components/Fields'
 import { usePhoneStatus } from '../phone/phoneAccess'
 import { nameMatches, othersStay, removedSummary, type StartOverMode } from './startOverText'
 import { refocus } from './refocus'
+import { SectionFold } from './SectionFold'
 
 const PREVIEW_KEY = ['start-over']
 
@@ -20,17 +21,13 @@ export function StartOver({ name, go }: { name: string; go: (view: View) => void
   const [mode, setMode] = useState<StartOverMode | null>(null)
   if (onPhone) return null
   return (
-    <section className="settings-section form-stack" aria-labelledby="start-over-heading">
-      <div>
-        <h2 id="start-over-heading">Start over or delete</h2>
-        <p className="subtle">Starting over keeps {name} as you wrote them, with their look, and clears everything that happened: chats, memories, their life, the feed, their circle and every timeline. Deleting removes {name} completely, so you can create someone new. Either way a full backup is saved first, and your settings and model connections stay.</p>
-      </div>
+    <SectionFold title="Start over or delete" className="form-stack" about={`Starting over keeps ${name} as you wrote them, with their look, and clears everything that happened: chats, memories, their life, the feed, their circle and every timeline. Deleting removes ${name} completely, so you can create someone new. Either way a full backup is saved first, and your settings and model connections stay.`}>
       <div className="form-actions">
         <button type="button" className="button" onClick={() => setMode('reset')}><RotateCcw aria-hidden="true" />Start over…</button>
         <button type="button" className="button danger" onClick={() => setMode('delete')}><Trash2 aria-hidden="true" />Delete {name}…</button>
       </div>
       {mode && <ConfirmStartOver mode={mode} onClose={() => setMode(null)} go={go} />}
-    </section>
+    </SectionFold>
   )
 }
 

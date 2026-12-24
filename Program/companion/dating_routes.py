@@ -52,6 +52,11 @@ def status(request: Request):
     return dating.installed(request.app.state.database)
 
 
+@router.get('/around')
+def look_around(request: Request):
+    return dating.look_around(request.app.state.database)
+
+
 @router.delete('/profile')
 def uninstall(request: Request):
     return dating.uninstall(request.app.state.database)

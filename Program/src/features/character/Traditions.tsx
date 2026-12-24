@@ -7,7 +7,7 @@ import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Toggle } from '../../components/Fields'
 import { decorationsText, nextText } from './traditionsText'
-import { panelTitle } from './panelText'
+import { SectionFold } from './SectionFold'
 
 const TRADITIONS_KEY = ['traditions']
 const TEXT_LIMIT = 400
@@ -16,7 +16,7 @@ type Act = (action: () => Promise<TraditionsView>, done: string) => Promise<bool
 
 /** The holidays their family keeps, drawn from their city's calendar and their circle, and what is up at home for the
  * season. The app decides them; the user can reword one, drop it, bring it back or add their own. */
-export function Traditions({ name }: { name: string }) {
+export function Traditions() {
   const client = useQueryClient()
   const [feedback, setFeedback] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
   const view = useQuery({ queryKey: TRADITIONS_KEY, queryFn: () => api<TraditionsView>('/life/traditions') })
@@ -32,14 +32,12 @@ export function Traditions({ name }: { name: string }) {
     }
   }
   return (
-    <section className="home-panel traditions-panel" aria-labelledby="traditions-heading">
-      <h2 id="traditions-heading">{panelTitle(name, 'family traditions')}</h2>
-      <p className="subtle">The holidays their family keeps, from their city's calendar and the people in their life. They come up in chat the week before, and the day itself goes to them.</p>
+    <SectionFold title="Family traditions" className="traditions-panel" about="The holidays their family keeps, from their city's calendar and the people in their life. They come up in chat the week before, and the day itself goes to them.">
       <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
       {view.isPending && <Loading label="Loading their traditions" />}
       {view.isError && <ErrorNotice error={view.error} />}
       {view.data && <TraditionList data={view.data} act={act} />}
-    </section>
+    </SectionFold>
   )
 }
 

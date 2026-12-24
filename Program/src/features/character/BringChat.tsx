@@ -7,6 +7,7 @@ import type { Companion } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { fileData } from './helper'
 import { CHAT_FILE_LIMIT, importedText, type ChatImportResult } from './chatImportText'
+import { SectionFold } from './SectionFold'
 
 type Result = { tone: 'info' | 'error'; text: string }
 
@@ -39,11 +40,7 @@ export function BringChat({ companion }: { companion: Companion }) {
     }
   }
   return (
-    <section className="settings-section form-stack" aria-labelledby="bring-chat-heading">
-      <div>
-        <h2 id="bring-chat-heading">Bring an old chat</h2>
-        <p className="subtle">A SillyTavern chat (.jsonl) or a JSON list of messages with {name} becomes the history before your chat here. Its dates are kept when the file has them, and what you said in it is remembered the usual way.</p>
-      </div>
+    <SectionFold title="Bring an old chat" className="form-stack" about={`A SillyTavern chat (.jsonl) or a JSON list of messages with ${name} becomes the history before your chat here. Its dates are kept when the file has them, and what you said in it is remembered the usual way.`}>
       <input ref={input} type="file" accept=".jsonl,.json,application/json" hidden onChange={(event) => void bring(event.target.files?.[0])} />
       <div className="form-actions">
         <button type="button" className="button" disabled={busy} onClick={() => input.current?.click()}>
@@ -51,6 +48,6 @@ export function BringChat({ companion }: { companion: Companion }) {
         </button>
       </div>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
-    </section>
+    </SectionFold>
   )
 }

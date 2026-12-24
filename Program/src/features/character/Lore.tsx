@@ -5,6 +5,7 @@ import { api } from '../../api'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Notice } from '../../components/Feedback'
 import { bookSummary, entryWhen, MOMENT_KINDS, type LoreBook, type LoreEntry, type MomentChoices } from './loreText'
+import { SectionFold } from './SectionFold'
 
 const LORE_KEY = ['lore']
 interface Listing { books: LoreBook[]; choices: MomentChoices }
@@ -67,11 +68,7 @@ export function Lore() {
   if (!books?.length || !lore.data) return null
   const choices = lore.data.choices
   return (
-    <section className="settings-section form-stack" aria-labelledby="lore-heading">
-      <div>
-        <h2 id="lore-heading">Lore</h2>
-        <p className="subtle">Facts from lorebooks and from the city they live in. An entry joins a reply when one of its words comes up in the last few messages, or when the moment fits: the weather, the time of day, a holiday, a place, being at work. Always-on entries are part of every reply.</p>
-      </div>
+    <SectionFold title="Lore" className="form-stack" about="Facts from lorebooks and from the city they live in. An entry joins a reply when one of its words comes up in the last few messages, or when the moment fits: the weather, the time of day, a holiday, a place, being at work. Always-on entries are part of every reply.">
       {books.map((book) => (
         <details key={book.id} className="lore-book">
           <summary><strong>{book.name}</strong> <span className="subtle">{bookSummary(book)}</span></summary>
@@ -104,6 +101,6 @@ export function Lore() {
       </>}>
         <p>Its {removing.entries.length} entries leave every reply from now on. Import the file again to bring them back.</p>
       </ConfirmDialog>}
-    </section>
+    </SectionFold>
   )
 }

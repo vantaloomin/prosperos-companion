@@ -78,6 +78,12 @@ only the last piece new. Those pieces are kept for an hour, everything else for 
 GPT-5.6 on get the same pieces as a developer message with marks of their own, and marks on the user's last two turns
 before the latest one. Other providers cache on their own.
 
+A companion's reply in a group chat ([group-chat.md](group-chat.md#building-one-speakers-prompt)) on
+a hosted model opens with the same character and sections as their own chat, so the two share that part; the group's
+rules come after it, and what was said goes with the turn. In the Story the scene's rules stay in front: with them
+after the character, a small model gave away what it was told to keep from someone there more often (13 of 150 turns
+against 4 of 150, A/B 2026-12-24).
+
 Story follows the same rule (`companion/story.py`, `companion/story_cast.py`). The narrator's system prompt is its
 rules alone; the scene (the place, the clock, who is here) is a note with the user's latest line, so the story so far
 reads the same as it did a line ago. A companion's system prompt is the scene rules and their own sections; the scene

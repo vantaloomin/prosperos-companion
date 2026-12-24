@@ -43,30 +43,10 @@ export function LineTime({ at, began }: { at: string; began?: string }) {
   return <time className="story-time" dateTime={at}>{lineTime(at, began)}</time>
 }
 
-interface FooterProps {
-  empty: boolean; waiting: boolean; busy: boolean; onChapter: () => void
-  /** The people met and the chapter waiting, for starting over with some of them as the pages go. */
-  people: StoryPerson[]; next: StoryChapter | null; onClear: (startOver: string[]) => Promise<void>
-}
-
-/** Under the box: keep a copy, start a new chapter (nothing is cleared), or clear the written pages. */
-export function StoryFooter({ empty, waiting, busy, onChapter, people, next, onClear }: FooterProps) {
-  const [asking, setAsking] = useState(false)
-  if (empty) return null
-  return (
-    <div className="story-footer">
-      <ExportLinks target={{ kind: 'story' }} />
-      {!waiting && <button type="button" className="text-button" disabled={busy} onClick={onChapter}>Start a new chapter</button>}
-      <button type="button" className="text-button" onClick={() => setAsking(true)}>Clear the pages…</button>
-      {asking && <ClearPages people={people} chapter={endedChapter(next)} onClose={() => setAsking(false)} onClear={onClear} />}
-    </div>
-  )
-}
-
 interface ClearProps { people: StoryPerson[]; chapter: number | null; onClose: () => void; onClear: (startOver: string[]) => Promise<void> }
 
 /** Only the pages go, and everyone met stays. Folded under that: starting over with some of them too, nobody picked. */
-function ClearPages({ people, chapter, onClose, onClear }: ClearProps) {
+export function ClearPages({ people, chapter, onClose, onClear }: ClearProps) {
   const [choosing, setChoosing] = useState(false)
   const [picked, toggle] = usePicked()
   return (

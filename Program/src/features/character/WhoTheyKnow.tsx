@@ -7,6 +7,7 @@ import { Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { PAIR_STAGES, howText, listedHow, modelHow, tieText } from '../memories/pairText'
 import { firstName } from './panelText'
+import { SectionFold } from './SectionFold'
 
 type TiesView = { ties: PairTie[]; untold: UntoldTie[] }
 const TIES_KEY = ['companion-ties']
@@ -27,15 +28,11 @@ export function WhoTheyKnow({ name }: { name: string }) {
     setSaved(other)
   }
   return (
-    <section className="settings-section form-stack who-they-know" aria-labelledby="who-they-know-heading">
-      <div>
-        <h2 id="who-they-know-heading">Who {first} knows</h2>
-        <p className="subtle">Your other companions {first} knows, and how close they feel. Time they spend together, in group chats or around town, changes it.</p>
-      </div>
+    <SectionFold title="Companions they know" className="form-stack who-they-know" about={`Your other companions ${first} knows, and how close they feel. Time they spend together, in group chats or around town, changes it.`}>
       <Known name={name} ties={ties} />
       {saved && <Notice>Saved. {first} and {firstName(saved)} know each other now.</Notice>}
       {untold.length > 0 && <TellTie name={name} untold={untold} onTold={told} />}
-    </section>
+    </SectionFold>
   )
 }
 

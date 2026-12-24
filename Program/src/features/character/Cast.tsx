@@ -5,6 +5,7 @@ import type { CastMember } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { steppedBack } from './castText'
 import { useSwitchBack } from './useSwitchBack'
+import { SectionFold } from './SectionFold'
 
 const CAST_KEY = ['cast']
 
@@ -16,11 +17,7 @@ export function Cast({ go }: { go: (view: View) => void }) {
   const main = (members.data ?? []).find((member) => member.main)?.name ?? 'your main companion'
   if (others.length === 0) return null
   return (
-    <section className="settings-section form-stack" aria-labelledby="cast-heading">
-      <div>
-        <h2 id="cast-heading">Your other companions</h2>
-        <p className="subtle">They go on living their own lives in town and can message you first, just like {main}. Switching to one picks up where you left off, with every chat and memory. The Chats button at the top of a chat switches too, and shows who wrote.</p>
-      </div>
+    <SectionFold title="Your other companions" className="form-stack" about={`They go on living their own lives in town and can message you first, just like ${main}. Switching to one picks up where you left off, with every chat and memory. The Chats button at the top of a chat switches too, and shows who wrote.`}>
       <ul className="network-list">
         {others.map((member) => (
           <li key={member.id}>
@@ -30,6 +27,6 @@ export function Cast({ go }: { go: (view: View) => void }) {
         ))}
       </ul>
       {error && <Notice tone="error">{error}</Notice>}
-    </section>
+    </SectionFold>
   )
 }
