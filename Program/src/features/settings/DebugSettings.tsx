@@ -9,6 +9,7 @@ import type { DebugTime } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { Field } from '../../components/Fields'
 import { FoldRow } from '../../components/Rows'
+import { firstName } from '../watch/watchText'
 import { formatAppTime, SPEED_LABELS } from './debugText'
 
 const JUMPS: { label: string; hours: number }[] = [
@@ -48,7 +49,7 @@ export function DebugSettings({ name }: { name: string }) {
   const on = !!data?.active
   return (
     <FoldRow summary={<span id="debug-heading">Debug time</span>} value={on ? 'On' : 'Off'} open={chosen ?? on} onToggle={setOpen}>
-      <DebugTimeBody who={name || 'your companion'} />
+      <DebugTimeBody who={name ? firstName(name) : 'your companion'} />
     </FoldRow>
   )
 }

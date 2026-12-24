@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { QrCode, RefreshCw } from 'lucide-react'
 import { api } from '../../api'
+import { appDate } from '../../appTime.ts'
 import { useWorkspaceSettings } from '../../companion'
 import { Notice } from '../../components/Feedback'
 import { ActionRow, RowGroup, RowNote, SwitchRow, TitledRows } from '../../components/Rows'
 import { SectionPending } from '../../components/SectionPending'
-import { linkParts } from '../phone/pairing'
+import { linkParts, pairedText } from '../phone/pairing'
 import { PHONE_ACCESS_KEY, PHONE_STATUS_KEY, usePhoneStatus, type PhoneAccess, type PhonePairing, type TailnetPhone } from '../phone/phoneAccess'
-
-const formatDate = (iso: string | null) => iso ? new Date(iso).toLocaleString() : 'never'
 
 const ABOUT = 'Use your companion from your phone, at home or away. Your PC has to be on for the phone to reach it, and nothing is opened to the internet or your router.'
 
@@ -80,11 +79,12 @@ function OnThePc() {
 
 /** Over Tailscale, at home or away, with the next step in view until it works. */
 function Anywhere({ access, busy, onChange, check }: { access: PhoneAccess; busy: boolean; onChange: (on: boolean) => void; check: () => void }) {
+  const loraMaker = useWorkspaceSettings().data?.lora_maker
   const waiting = !access.enabled && !access.tailscale.running
   return <>
     <SwitchRow label="At home or away" checked={access.enabled} disabled={waiting || busy} onChange={onChange}
       extra={waiting ? <button type="button" className="text-button row-link" aria-disabled={busy} onClick={check}><RefreshCw aria-hidden="true" />Check again</button> : undefined}
-      tip="Tailscale gives the Companion a private https address that only your own devices can open." />
+      tip={`Tailscale gives the Companion a private https address that only your own devices can open. A paired phone can chat and use Today, Posts, Memories and Character. ${pcOnly(loraMaker)} stay on this PC.`} />
     <RowNote><Explanation access={access} /></RowNote>
   </>
 }
@@ -93,7 +93,7 @@ function PairedPhones({ devices, busy, remove }: { devices: PhoneAccess['devices
   return (
     <RowGroup label="Paired phones">
       {devices.map((device) => (
-        <ActionRow key={device.id} label={device.name} sub={`Paired ${formatDate(device.created_at)}, last used ${formatDate(device.last_seen_at)}`}>
+        <ActionRow key={device.id} label={device.name} sub={pairedText(device.created_at, device.last_seen_at, appDate())}>
           <button type="button" className="text-button" aria-disabled={busy} aria-label={`Remove ${device.name}`} onClick={() => remove(device.id)}>Remove</button>
         </ActionRow>
       ))}
@@ -123,7 +123,6 @@ function pcOnly(loraMaker?: boolean) {
 }
 
 function Explanation({ access: { enabled, address, tailscale } }: { access: PhoneAccess }) {
-  const loraMaker = useWorkspaceSettings().data?.lora_maker
   if (!tailscale.installed) {
     return <p>First, install Tailscale on this PC and on your phone, and sign in to both with the same account. It is free for personal use. <a className="text-button" href={tailscale.install_url} target="_blank" rel="noreferrer">Get Tailscale</a></p>
   }
@@ -134,7 +133,6 @@ function Explanation({ access: { enabled, address, tailscale } }: { access: Phon
       <p>Your phone opens the Companion at <strong>{address}</strong>.{!tailscale.serving && ' Tailscale is not sharing it right now; turn this off and on again.'}</p>
       <PhonesOnTailnet phones={tailscale.phones} />
       {!tailscale.magic_dns && <Notice tone="warning"><Linked text={`MagicDNS is off for your tailnet, so a phone cannot find ${tailscale.name}. Turn it on under DNS in the Tailscale admin console, https://login.tailscale.com/admin/dns, or use the backup address when you pair.`} /></Notice>}
-      <p>A paired phone can chat and use Today, the Feed, Memories and Character. {pcOnly(loraMaker)} stay on this PC.</p>
     </>
   )
 }
