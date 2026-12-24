@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { anythingTicked, characterLines, tickBook, entryCount, entryHint, mapCounts, pictureHint, owners, startingPicks, type CharacterFile, type FileContents, type MapFile, type Picks, type PreviewBook } from './importPicksText'
+import { anythingTicked, characterLines, tickBook, entryCount, entryHint, identities, mapCounts, pictureHint, owners, startingPicks, type CharacterFile, type FileContents, type MapFile, type Picks, type PreviewBook } from './importPicksText'
 
 interface Props { filename: string; found: FileContents; busy: boolean; onImport: (picks: Picks) => void; onCancel: () => void }
 
@@ -41,13 +41,31 @@ function Check({ checked, disabled, onChange, label, hint }: { checked: boolean;
 
 function CharacterPart({ found, picks, change }: PartProps<CharacterFile>) {
   if (!found.character) return null
-  const { name, hint, about } = characterLines(found, found.character)
+  const { name, hint, about } = characterLines(found, found.character, picks)
   return (
     <li>
       <Check checked={picks.main} onChange={(main) => change({ main, loreFor: '' })} label={name} hint={hint} />
       {about && <p className="import-about subtle">{about}</p>}
+      {picks.main && <Who found={found} picks={picks} change={change} />}
       {found.picture && <PicturePart picture={found.picture} picks={picks} change={change} />}
     </li>
+  )
+}
+
+/** Who the character is, when the user already knows someone by that name; the likeliest is picked. */
+function Who({ found, picks, change }: PartProps<CharacterFile>) {
+  const id = useId()
+  const options = identities(found)
+  if (options.length < 2) return null
+  return (
+    <div className="import-nested">
+      <div className="field import-owner">
+        <label htmlFor={id}>Who this is</label>
+        <select id={id} value={picks.who} onChange={(event) => change({ who: event.target.value, loreFor: '' })}>
+          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div>
+    </div>
   )
 }
 

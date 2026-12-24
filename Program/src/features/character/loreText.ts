@@ -1,5 +1,7 @@
 /** Words for Bring your characters and the lore it brings (companion/imports/characters.py, companion/lore.py). */
 
+import type { Member } from './importPicksText'
+
 /** `owner` names the companion whose lore it became, when it is not the world's. */
 export interface BroughtBook { id: string; name: string; world: boolean; entries: number; off: number; owner?: string | null }
 export interface Brought {
@@ -11,6 +13,10 @@ export interface Brought {
   /** Why the file's picture was left out, when it had one. */
   picture_note?: string | null
   stepped_back?: string | null
+  /** A companion the card was for, who was already here. */
+  updated?: Member | null
+  /** Someone already met whom the card was for: a companion now. */
+  met?: Member | null
 }
 /** One condition of an entry's "when" (companion/lore_moments.py): `kind:value`, such as "weather:rain". */
 export interface Moment { key: string; label: string }
@@ -69,15 +75,26 @@ function theirBook(book: BroughtBook, name: string): string {
   return `Their lorebook came too: ${bookLine(book)}.`
 }
 
+function pictureLine(result: Brought): string[] {
+  if (result.picture) return [result.portrait ? 'Their picture is their profile picture.' : 'Their picture is with their reference pictures.']
+  return result.picture_note ? [result.picture_note] : []
+}
+
+function updatedText(result: Brought, name: string): string {
+  return [`${name} is now as the card describes them. Your chats and memories are as they were.`,
+    ...(result.book ? [theirBook(result.book, name)] : []), ...pictureLine(result)].join(' ')
+}
+
 /** What an import made, in one or two sentences. */
 export function broughtText(result: Brought): string {
+  if (result.updated) return updatedText(result, result.updated.name)
   if (!result.companion) return result.book ? bookOnly(result.book) : 'Nothing was imported.'
   const name = result.companion.version.name
   const life = result.companion.version.definition.identity.trim()
-  const parts = [`${name} is here (from a ${result.format}).${life ? ` ${life}` : ''}`]
+  const parts = [result.met ? `${name} is now one of your companions, as the card describes them.`
+    : `${name} is here (from a ${result.format}).${life ? ` ${life}` : ''}`]
   if (result.book) parts.push(theirBook(result.book, name))
-  if (result.picture) parts.push(result.portrait ? 'Their picture is their profile picture.' : 'Their picture is with their reference pictures.')
-  else if (result.picture_note) parts.push(result.picture_note)
+  parts.push(...pictureLine(result))
   if (result.stepped_back) parts.push(`${result.stepped_back} is still here, with everything you two shared.`)
   return parts.join(' ')
 }

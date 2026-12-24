@@ -51,8 +51,8 @@ CARD = {'spec': 'chara_card_v2', 'spec_version': '2.0', 'data': {
         {'keys': ['off'], 'content': 'Turned off.', 'enabled': False}]}}}
 
 
-def bring(client, filename, data, status=200):
-    response = client.post('/api/import/character', json={'filename': filename, 'data': data})
+def bring(client, filename, data, status=200, **pick):
+    response = client.post('/api/import/character', json={'filename': filename, 'data': data, 'pick': pick})
     assert response.status_code == status, response.text
     return response.json()
 
@@ -85,7 +85,7 @@ def test_importing_with_a_companion_opens_the_new_ones_chat(client, companion):
 
 def test_the_same_card_gets_the_same_life(client, companion):
     first = bring(client, 'dana.json', as_json(CARD))['companion']['version']['definition']
-    second = bring(client, 'dana.json', as_json(CARD))['companion']['version']['definition']
+    second = bring(client, 'dana.json', as_json(CARD), who='new')['companion']['version']['definition']
     assert first['identity'] == second['identity'] and first['routine'] == second['routine']
 
 

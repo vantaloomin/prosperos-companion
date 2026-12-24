@@ -14,7 +14,11 @@ export interface CharacterFile {
   unused: string[]
   companions: Member[]
   already: Member | null
+  /** People by this name the user has met who are not companions yet, the likeliest first (companion/imports/known.py). */
+  met: Met[]
 }
+/** How the user knows them: their own story, a match, or `by`, a companion who has run into them around town. */
+export interface Met { key: string; name: string; given: string; how: 'story' | 'match' | 'town'; by: string | null }
 /** A Marinara world map. `already` names the city it came in as before. */
 export interface MapFile {
   kind: 'map'
@@ -34,12 +38,27 @@ export interface Picks {
   entries: Set<number>
   /** '' for the app's choice, 'new', 'world' or a companion's id. */
   loreFor: string
+  /** Who the character is: 'new', the key of someone met, or the companion they already are. */
+  who: string
 }
 
 /** Everything ticked, except a character who is already here or a city that already came in. */
 export function startingPicks(found: FileContents): Picks {
   const main = found.kind === 'map' ? !found.already : found.character !== null && !found.already
-  return { main, picture: true, book: true, entries: new Set(found.book?.entries.map((_, index) => index) ?? []), loreFor: '' }
+  const who = found.kind === 'map' ? 'new' : found.already?.id ?? found.met[0]?.key ?? 'new'
+  return { main, picture: true, book: true, entries: new Set(found.book?.entries.map((_, index) => index) ?? []), loreFor: '', who }
+}
+
+/** Who the character can be, in the order offered; one choice alone is not shown. */
+export function identities(found: CharacterFile): { value: string; label: string }[] {
+  const known = found.already ? [{ value: found.already.id, label: `${found.already.name}, your companion` }]
+    : found.met.map((person) => ({ value: person.key, label: `${found.met.length > 1 ? person.name : person.given}, ${metHow(person)}` }))
+  return [...known, { value: 'new', label: 'Someone new' }]
+}
+
+function metHow({ how, by }: Met): string {
+  if (how === 'story') return 'met in your story'
+  return how === 'match' ? 'your match' : `met by ${by ?? 'a companion'}`
 }
 
 /** Whose the lorebook can become, in the order offered, and the one the app picks. */
@@ -47,7 +66,7 @@ export function owners(found: CharacterFile, picks: Picks): { options: { value: 
   const bringing = found.character !== null && picks.main
   const options = [
     ...(bringing ? [{ value: 'new', label: found.character?.name || 'The new character' }] : []),
-    ...found.companions.map((member) => ({ value: member.id, label: member.name })),
+    ...found.companions.filter((member) => !(bringing && member.id === picks.who)).map((member) => ({ value: member.id, label: member.name })),
     { value: 'world', label: 'Everyone in this world' },
   ]
   const fallback = bringing ? 'new' : found.already?.id ?? 'world'
@@ -65,7 +84,7 @@ export function pickBody(found: FileContents, picks: Picks) {
   const total = found.book?.entries.length ?? 0
   const entries = picks.entries.size === total ? null : [...picks.entries].sort((a, b) => a - b)
   if (found.kind === 'map') return { city: picks.main && !found.already, book: picks.book, entries }
-  return { character: picks.main, picture: picks.picture, book: picks.book, entries, lore_for: owners(found, picks).chosen }
+  return { character: picks.main, who: picks.who, picture: picks.picture, book: picks.book, entries, lore_for: owners(found, picks).chosen }
 }
 
 export function entryCount(picks: Picks, book: PreviewBook): string {
@@ -88,11 +107,19 @@ export function mapCounts(found: MapFile): string {
 }
 
 /** The character's line: their name, what happens to them, and the start of their description. */
-export function characterLines(found: CharacterFile, character: NonNullable<CharacterFile['character']>) {
+export function characterLines(found: CharacterFile, character: NonNullable<CharacterFile['character']>, picks: Pick<Picks, 'main' | 'who'>) {
   const name = character.name || 'The character'
-  const hint = found.already ? `${found.already.name} is already one of your companions, so they start unticked.` : 'Moves into town with a job, a home and a routine of their own.'
+  const hint = whoHint(found, picks)
   const about = character.about.length >= 300 ? `${character.about.trimEnd()}…` : character.about
   return { name, hint, about }
+}
+
+function whoHint(found: CharacterFile, { main, who }: Pick<Picks, 'main' | 'who'>): string {
+  if (found.already && !main) return `${found.already.name} is already one of your companions, so they start unticked.`
+  if (found.already && who === found.already.id) return `Rewrites who ${found.already.name} is from this card. Your chats and memories stay.`
+  const person = found.met.find((item) => item.key === who)
+  if (!person) return 'Moves into town with a job, a home and a routine of their own.'
+  return `Becomes one of your companions, as this card describes them. They keep their life in town and ${person.how === 'town' ? 'everyone they have met' : 'the times you have met'}.`
 }
 
 export function pictureHint(picture: NonNullable<CharacterFile['picture']>): string {

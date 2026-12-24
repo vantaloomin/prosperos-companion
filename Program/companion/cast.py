@@ -284,25 +284,28 @@ def profile(data: dict, sheet: dict, found: dict, today: date, changed: dict | N
 
 def draft(database, key: str) -> dict:
     """Their drafted profile for the form to review; nothing is saved."""
-    now = database.clock.now()
     with database.connect() as connection:
-        found = candidate(connection, key, now)
-        data, sheet, focus = found['data'], found['sheet'], found['focus']
-        today = now.astimezone(zone(data['timezone'])).date()
-        town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
-        changed = town_personality.edited(connection, town, key)
-        family = found.get('family')
-        age = sheet['age'] if family else ages.town_age(connection, sheet, today)  # A circle's ages are kept current.
-        definition = profile(data, sheet, found, today, changed, age)
-        if family:
-            definition = CharacterDefinition.model_validate(family_companion.told(definition, found)).model_dump()
-        ties = pairs.defaults_for_new(connection, others(connection), key, now)
-        return {'definition': definition,
-                'person': person_view(data, {**sheet, 'age': age} | ({'role': family['role']} if family else {})),
-                'family': family['host']['version']['name'] if family else None,
-                'main': keeps['version']['name'] if (keeps := main(connection)) else None,
-                'met_by': focus['version']['name'] if found['meetings'] else None, 'matched': found['match'] is not None,
-                'ties': [family_tie(found, item) for item in ties] if family else ties}
+        return draft_in(connection, key, database.clock.now())
+
+
+def draft_in(connection, key: str, now) -> dict:
+    found = candidate(connection, key, now)
+    data, sheet, focus = found['data'], found['sheet'], found['focus']
+    today = now.astimezone(zone(data['timezone'])).date()
+    town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
+    changed = town_personality.edited(connection, town, key)
+    family = found.get('family')
+    age = sheet['age'] if family else ages.town_age(connection, sheet, today)  # A circle's ages are kept current.
+    definition = profile(data, sheet, found, today, changed, age)
+    if family:
+        definition = CharacterDefinition.model_validate(family_companion.told(definition, found)).model_dump()
+    ties = pairs.defaults_for_new(connection, others(connection), key, now)
+    return {'definition': definition,
+            'person': person_view(data, {**sheet, 'age': age} | ({'role': family['role']} if family else {})),
+            'family': family['host']['version']['name'] if family else None,
+            'main': keeps['version']['name'] if (keeps := main(connection)) else None,
+            'met_by': focus['version']['name'] if found['meetings'] else None, 'matched': found['match'] is not None,
+            'ties': [family_tie(found, item) for item in ties] if family else ties}
 
 
 def family_tie(found: dict, item: dict) -> dict:
@@ -363,29 +366,33 @@ def switch(database, key: str, definition, ties=()) -> dict:
     companions already here when the user wrote it on the form (once; companion/memory/pairs.py)."""
     zone(definition.timezone)
     require(definition.name.strip(), 'Give them a name.', 422)
-    timestamp = database.now()
     with database.connect(write=True) as connection:
-        found = candidate(connection, key, database.clock.now())
-        focus = found['focus']
-        companion_id, timeline_id = identifier(), identifier()
-        # They live in the same town, among the same people, as the companion who met them (or the town the
-        # dating app found them in).
-        town = found['match']['town'] if found['match'] else focus.get('town_seed') or ''
-        connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
-                           'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
-        note = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
-            if found['match'] else 'Met in your story.' if found.get('family') else \
-            f"Met {focus['version']['name']} in town."
-        version_id = insert_version(connection, companion_id, 1, definition, note, timestamp)
-        connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
-                           (timeline_id, companion_id, timestamp))
-        connection.execute('UPDATE companions SET active_version_id=?, active_timeline_id=? WHERE id=?',
-                           (version_id, timeline_id, companion_id))
-        step_back(connection, timestamp, companion_id)
-        for tie in family_companion.with_tie(found, [item.model_dump() for item in ties]):
-            pairs.tell(connection, pairs.companion_key(companion_id), pairs.companion_key(tie['companion_id']),
-                       tie['level'], tie['how'], timestamp)
-        return current(connection)
+        return switch_in(connection, database.now(), candidate(connection, key, database.clock.now()), key, definition, ties)
+
+
+def switch_in(connection, timestamp: str, found: dict, key: str, definition, ties=(), note: str = '') -> dict:
+    """`switch` inside the caller's write transaction, for the person `candidate` found. `note`: what their first
+    version says about where it came from, when it is not how they met (companion/imports/known.py)."""
+    focus = found['focus']
+    companion_id, timeline_id = identifier(), identifier()
+    # They live in the same town, among the same people, as the companion who met them (or the town the
+    # dating app found them in).
+    town = found['match']['town'] if found['match'] else focus.get('town_seed') or ''
+    connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
+                       'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
+    how = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
+        if found['match'] else 'Met in your story.' if found.get('family') else \
+        f"Met {focus['version']['name']} in town."
+    version_id = insert_version(connection, companion_id, 1, definition, note or how, timestamp)
+    connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
+                       (timeline_id, companion_id, timestamp))
+    connection.execute('UPDATE companions SET active_version_id=?, active_timeline_id=? WHERE id=?',
+                       (version_id, timeline_id, companion_id))
+    step_back(connection, timestamp, companion_id)
+    for tie in family_companion.with_tie(found, [item.model_dump() for item in ties]):
+        pairs.tell(connection, pairs.companion_key(companion_id), pairs.companion_key(tie['companion_id']),
+                   tie['level'], tie['how'], timestamp)
+    return current(connection)
 
 
 def add(database, definition) -> dict:

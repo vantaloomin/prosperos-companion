@@ -21,9 +21,24 @@ character, their picture, their lorebook entry by entry, and the parts left out.
   companion instead. What did not fit their background (below) stays theirs either way.
 
 A character who is already one of your companions (by name) starts unticked, and their lorebook goes to them,
-so importing the same file again adds lore rather than a second copy. A Marinara world map picked here lists its
+so importing the same file again adds lore rather than a second copy. Ticked, the card updates them: see below. A Marinara world map picked here lists its
 city and its places' notes the same way (`/api/world/import/marinara/inspect` and `/picked`); notes brought
 without their city are lore for the whole world, and a map that already came in has its city unticked.
+
+## A character you already know
+
+A card that names someone you have met is about them, not a second person with their name
+(`companion/imports/known.py`). It covers people met in your story, people the companion whose chat is open has met
+around town, and matches. **Who this is** has them picked; "Someone new" is the other choice. The names
+have to be the same, or a single name has to be the start of the other: "Yasuo the Unforgiven" is Yasuo, "Dana Kim"
+is not Dana Reyes.
+
+- **Someone met** becomes a companion as in "Start talking to ..." ([life-api.md](life-api.md)), with Undo until you write
+  to them. The card gives their background, personality, voice, appearance and picture. Their name, job, home, week,
+  looks and the times you met stay. An age in the card replaces the one drawn for them in town.
+- **A companion you already have** gets a new version, with what the card says over what it replaces; what the card leaves
+  out stays. Their chats, memories, job, home, week and Closeness are not touched, and personality sliders you set
+  stay as set.
 
 ## What it reads
 
@@ -153,7 +168,7 @@ cities, it updates that city in place ([making-a-city.md](making-a-city.md)).
 
 | Request | Purpose |
 | --- | --- |
-| `POST /api/import/character {filename, data}` | Imports one file (`data` is base64, up to 10 MiB). Returns `format`, `companion` (or null for a lorebook), `book` (`name`, `world`, `entries`, `off`), `picture`, `stepped_back` |
+| `POST /api/import/character {filename, data, pick}` | Imports one file (`data` is base64, up to 10 MiB). `pick.who`: '' for the app's choice, `new`, the key of someone met or a companion's id. Returns `format`, `companion` (null for a lorebook or an updated companion), `met`, `updated`, `book` (`name`, `world`, `entries`, `off`), `picture`, `stepped_back` |
 | `GET /api/export/companion/{id}` | A companion saved with their history, as a `.companion` zip (`manifest.json`, `rows.json`, `files/`) |
 | `POST /api/export/companion` | Opens a saved companion in this world (the file as the body, up to 4 GiB). Returns `companion`, `name`, `moved_to`, `stepped_back`, `counts`, `left_out` |
 | `GET /api/lore` | The open companion's lorebooks and the world's, with entries |
