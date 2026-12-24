@@ -61,7 +61,7 @@ export function title(proposal: Proposal, name: string): string {
 export function effect(proposal: Proposal, formOpen: boolean): string {
   const { change } = proposal
   if (change.kind === 'whole') return `Replaces every field except the relationship.${change.filledIn.length ? ` Filled in, not from your text: ${change.filledIn.map((field) => FIELD_LABELS[field]).join(', ')}.` : ''}`
-  if (change.kind === 'field') return formOpen ? 'Changes the form; nothing is saved until you save it.' : 'Saves a new character version.'
+  if (change.kind === 'field') return formOpen ? '' : 'Saves a new character version.'
   if (change.kind === 'reply') return 'Later replies and recall see the new wording.'
   if (change.kind === 'memory') return 'Corrects the memory everywhere it is used.'
   if (change.kind === 'forget_memory') return 'Keeps it in Memories but stops using it.'

@@ -188,7 +188,7 @@ export function CharacterForm({ companion, start, onRestart, go, saved, onSaved,
             placeholder="Left empty, they are relaxed about time apart" tip="Left empty, they never make you feel guilty for time apart." />
         </>}
         {companion && <TextInput label="What changed" value={note} onChange={setNote} maxLength={500} placeholder="A note for the version history" />}
-        <SaveBar creating={!companion} saving={saving} label={chrome.label} problems={problems} ready={nameReady(definition.name, !companion)}>
+        <SaveBar creating={!companion} started={begun(definition)} saving={saving} label={chrome.label} problems={problems} ready={nameReady(definition.name, !companion)}>
           <SaveFeedback result={result} saved={savedNow(saved, companion)} onReload={() => void client.invalidateQueries({ queryKey: COMPANION_KEY })} />
         </SaveBar>
         <VersionLine companion={companion} />
@@ -312,11 +312,11 @@ function PronounsField({ value, onChange }: { value: CharacterDefinition['pronou
   )
 }
 
-/** The save button with whatever stands in its way. While someone is being made it stays at the bottom of the screen,
- * so a long draft never hides it. */
-function SaveBar({ creating, saving, label, problems, ready, children }: { creating: boolean; saving: boolean; label: string; problems: string[]; ready: boolean; children: ReactNode }) {
+/** The save button with whatever stands in its way. Once there is something of a new person it stays at the bottom of the
+ * screen, so a long draft never hides it. */
+function SaveBar({ creating, started, saving, label, problems, ready, children }: { creating: boolean; started: boolean; saving: boolean; label: string; problems: string[]; ready: boolean; children: ReactNode }) {
   return (
-    <div className={creating ? 'save-bar create-bar' : 'save-bar'}>
+    <div className={creating ? `save-bar create-bar${started ? ' started' : ''}` : 'save-bar'}>
       {children}
       {problems.length > 0 && <Notice tone="error">{problems.join(' ')}</Notice>}
       <div className="form-actions">
@@ -324,6 +324,10 @@ function SaveBar({ creating, saving, label, problems, ready, children }: { creat
       </div>
     </div>
   )
+}
+
+function begun({ name, identity, personality, voice, background, appearance }: CharacterDefinition): boolean {
+  return [name, identity, personality, voice, background, appearance].some((text) => text.trim())
 }
 
 function nameReady(name: string, creating: boolean): boolean {

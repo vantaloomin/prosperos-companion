@@ -24,7 +24,7 @@ test('field proposals skip fields that already say exactly that, and read their 
   assert.equal(found.length, 1)
   assert.equal(found[0].before, 'IVs')
   assert.equal(title(found[0], 'Dana'), 'Skills')
-  assert.equal(effect(found[0], true), 'Changes the form; nothing is saved until you save it.')
+  assert.equal(effect(found[0], true), '')
   assert.equal(effect(found[0], false), 'Saves a new character version.')
   const saved = proposals([{ kind: 'field', field: 'voice', value: 'Short.' }], null, { ...emptyDefinition(), voice: 'Long.' }, id)
   assert.equal(saved[0].before, 'Long.')

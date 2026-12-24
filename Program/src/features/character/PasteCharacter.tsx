@@ -28,7 +28,7 @@ export function PasteCharacter({ connected, onSplit }: Props) {
   return (
       <form className="form-stack" onSubmit={submit}>
         <TextArea label="Your character" value={text} onChange={setText} maxLength={40000} rows={6} fits
-          placeholder={'Name: Dana Whitfield\nDana is 34 and works nights as a nurse…'} hint="Notes, a bio, a character card or a scene, in any order. You review everything before it is saved." />
+          placeholder={'Name: Dana Whitfield\nDana is 34 and works nights as a nurse…'} tip="Notes, a bio, a character card or a scene, in any order. You review everything before it is saved." />
         <CardButton onText={setText} onError={setError} disabled={busy} />
         <Field label="Relationship" tip="Someone you haven't met yet starts as a Friendship at Just met. Romance starts only with your yes.">
           {(id, hint) => (

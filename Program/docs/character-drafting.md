@@ -76,7 +76,7 @@ there** restores the previous text. This works when creating and when editing a 
 
 Under the quick start, **Import** opens one place for a character the user already has: **File** (cards, lorebooks,
 companions from another world), **Text**, or, for the first companion, **Prospero's Study**. Pasted text takes a
-whole character at once: notes, a bio, a scene, or a character card. **Open a character card** reads a SillyTavern-style card (JSON,
+whole character at once: notes, a bio, a scene, or a character card. **Sort a card file into the form** reads a SillyTavern-style card (JSON,
 or a PNG with the card embedded; V1, V2 and V3) or a `.txt`/`.md` file into the box, so the user
 sees exactly what will be sent before anything is. The card reader (`companion/imports/cards.py`,
 copied from Prospero's Study) keeps the name, description, personality, scenario, greeting, example

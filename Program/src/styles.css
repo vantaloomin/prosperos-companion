@@ -1259,9 +1259,10 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .create-page > * { width: 100%; max-width: 760px; margin-inline: auto; }
 .create-page > .back-link { display: flex; justify-content: flex-start; }
 /* The page's own bottom padding would hold a sticky bar above the edge. */
-.create-bar { position: sticky; bottom: -48px; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); background: var(--canvas); }
+.create-bar { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); background: var(--canvas); }
 .save-bar:not(.create-bar) { display: contents; }
-@media (max-width: 720px) { .form-grid.quick-picks { grid-template-columns: minmax(0, 1fr); } .create-bar { bottom: -32px; } }
+.create-bar.started { position: sticky; bottom: -48px; z-index: 5; }
+@media (max-width: 720px) { .form-grid.quick-picks { grid-template-columns: minmax(0, 1fr); } .create-bar.started { bottom: -32px; } }
 .notice > .start-actions { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .import-character-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .import-character-head h2 { margin: 0; font-size: 1rem; }

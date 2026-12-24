@@ -7,6 +7,7 @@ import type { Connection } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { TextComparison } from '../../components/TextComparison'
 import { CardButton } from '../character/CardButton'
+import { givenName } from '../character/castText'
 import { after, effect, pendingLine, title, type Proposal } from './proposals'
 import { lookingAt } from './context'
 import { sidecar, useSidecar } from './store'
@@ -23,7 +24,7 @@ export function Sidecar({ view, go, windowed = false }: { view: View; go: (view:
       <header>
         <div>
           <h2 id="sidecar-title"><Lightbulb aria-hidden="true" />Sidecar</h2>
-          <p className="subtle">Only you see this. Nothing here reaches {chat.name}.</p>
+          <p className="subtle">Only you see this. Nothing here reaches {chat.name === 'your companion' ? chat.name : givenName(chat.name)}.</p>
           {windowed && <p className="sidecar-context subtle">{lookingAt(view, chat.name)}</p>}
         </div>
         <div className="sidecar-header-actions">
