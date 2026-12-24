@@ -81,7 +81,7 @@ export function PersonaForm({ persona, world, cityId, onSaved, onCancel, kinds }
   return (
     <form className="settings-section form-stack persona-form" aria-labelledby={headingId} onSubmit={(event) => { event.preventDefault(); if (valid) void save() }}>
       <div className="persona-form-title">
-        <h2 id={headingId}>{text.heading}</h2>
+        <h2 id={headingId} tabIndex={-1}>{text.heading}</h2>
         <InfoTip id={`${headingId}-about`} label={text.heading} text={`${text.intro} Leave anything but the name blank to keep it to yourself.`} />
       </div>
       <div className="persona-grid">

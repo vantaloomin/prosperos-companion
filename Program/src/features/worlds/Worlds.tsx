@@ -46,7 +46,11 @@ export function Worlds() {
   const show = (world: World) => { if (world.elsewhere?.address) reached(world.name, showTab(world.elsewhere.address, !!worlds.data?.tabs?.other)) }
   const store = (data: WorldsData) => client.setQueryData(WORLDS_KEY, data)
   const loaded = !!worlds.data
-  useEffect(() => { if (loaded && window.history.state?.focus === 'persona-home') toHomeCity() }, [loaded])
+  useEffect(() => {
+    if (!loaded) return
+    if (window.history.state?.focus === 'persona-home') toHomeCity()
+    if (window.history.state?.focus === 'persona') toPersona()
+  }, [loaded])
   if (worlds.isPending) return <Loading label="Loading your worlds" />
   if (worlds.isError) return <ErrorNotice error={worlds.error} />
   const data = worlds.data
@@ -148,6 +152,13 @@ function PersonaGroup({ persona, tabs, tag, pane, arrived, onPick, onNewWorld }:
 /** A persona's name in the list, or "You" for the one you are now while it has none (Iris). */
 function groupName(persona: Persona): string {
   return personaName(persona) || (persona.active ? 'You' : personaTitle(persona))
+}
+
+/** Who you are here, from a search in Settings. */
+function toPersona() {
+  const heading = document.getElementById('persona-heading')
+  heading?.scrollIntoView({ block: 'start' })
+  heading?.focus({ preventScroll: true })
 }
 
 /** Where you live, on the persona form (opened from "Change your home city" on the Character page). */
