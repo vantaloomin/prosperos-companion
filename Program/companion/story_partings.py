@@ -42,6 +42,14 @@ WITH_USER = 'here with the user; the two of them came here together'
 OVERNIGHT = "here with the user, staying the night at the user's home"
 # Their own note on how they come to be there (story_cast.chance_lines), in place of who came to whom.
 CAME_ALONG = 'You and the user came here together.'
+# Someone the story's lines had come to the user (companion/story_arrivals.py): `story_cast.along` until the two go on
+# somewhere together.
+JOINED = 2
+CAME_TO_USER = 'here with the user, who was here first'
+CAME_JOINED = 'The user was here first, and you have come to be with them.'
+# Their day still has them at work or in bed then, and their notes say so.
+LEFT_WORK = ' You left work early to come: you are not at work now, whatever your day says.'
+GOT_UP = ' You got up to come: you are not in bed now, whatever your day says.'
 OWN_OVERNIGHT = "It is your night, and you are staying over at the user's home with them."
 # The story's own lines.
 PARTED = 'You and {name} part ways.'
@@ -58,8 +66,15 @@ def came_along(row: dict | None, place_id: str) -> bool:
     return bool(row) and bool(row.get('along') or (row.get('place_id') and row['place_id'] != place_id))
 
 
-def along_here(connection, companion_id: str, place_id: str) -> bool:
-    return came_along(optional(connection, 'SELECT * FROM story_cast WHERE companion_id=?', (companion_id,)), place_id)
+def joined(row: dict | None, place_id: str) -> bool:
+    """Whether they came to the user at this place, by the story's own lines (companion/story_arrivals.py)."""
+    return bool(row) and row.get('along') == JOINED and row.get('place_id') == place_id
+
+
+def along_here(connection, companion_id: str, place_id: str) -> int:
+    """0, 1 for someone who came here with the user, or JOINED for someone who came to them here."""
+    row = optional(connection, 'SELECT * FROM story_cast WHERE companion_id=?', (companion_id,))
+    return JOINED if joined(row, place_id) else int(came_along(row, place_id))
 
 
 def keeps(connection, row: dict, place_id: str, quiet: timedelta, now: datetime) -> str | None:
@@ -71,7 +86,7 @@ def keeps(connection, row: dict, place_id: str, quiet: timedelta, now: datetime)
     companion = by_id(connection, row['companion_id'])
     if companion and place_id == story.HOME and story_homes.resting(connection, companion, now):
         return OVERNIGHT
-    return WITH_USER if quiet <= ALONG else None
+    return (CAME_TO_USER if joined(row, place_id) else WITH_USER) if quiet <= ALONG else None
 
 
 def settle(connection, present: list[dict], place_id: str) -> None:
@@ -84,11 +99,19 @@ def settle(connection, present: list[dict], place_id: str) -> None:
                                (place_id, int(came_along(row, place_id)), item['id']))
 
 
-def own_lines(item: dict) -> list[tuple[str, str]] | None:
+def own_lines(connection, item: dict, now: datetime) -> list[tuple[str, str]] | None:
     """How they come to be here, for their own notes, when they came with the user; None for anyone else."""
     if item.get('along'):
-        return [('story:came', OWN_OVERNIGHT if item['doing'] == OVERNIGHT else CAME_ALONG)]
+        return [('story:came', OWN_OVERNIGHT if item['doing'] == OVERNIGHT else
+                 came_joined(connection, item, now) if item['along'] == JOINED else CAME_ALONG)]
     return None
+
+
+def came_joined(connection, item: dict, now: datetime) -> str:
+    from companion.life import coming_over
+    if item['doing'] != story_cast.AT_WORK and coming_over.at_work(connection, item['companion'], now):
+        return CAME_JOINED + LEFT_WORK
+    return CAME_JOINED + (GOT_UP if story_homes.resting(connection, item['companion'], now) else '')
 
 
 # Who comes on a picked move ---------------------------------------------------------------------------
@@ -153,6 +176,11 @@ def parted(connection, place_id: str, now: datetime) -> set[str]:
     rows = many(connection, 'SELECT companion_id FROM story_parted WHERE place_id=?', (place_id,))
     latest = optional(connection, 'SELECT created_at FROM story_messages ORDER BY seq DESC LIMIT 1') if rows else None
     return {row['companion_id'] for row in rows} if latest and now - parse(latest['created_at']) <= ALONG else set()
+
+
+def parted_from(connection, companion_id: str, place_id: str) -> bool:
+    return optional(connection, 'SELECT 1 FROM story_parted WHERE companion_id=? AND place_id=?',
+                    (companion_id, place_id)) is not None
 
 
 def part(connection, add, view: dict, companion_id: str, where: dict, now: datetime, stamped: str) -> None:
