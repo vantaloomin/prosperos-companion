@@ -599,6 +599,8 @@ def initialize(connection, timestamp: str):
                        'model_memory_suggestions=1, memory_on_by_default=1 WHERE memory_on_by_default=0')
     from companion.life.outings import reword_memories
     reword_memories(connection, timestamp)
+    from companion.story_people import mend_evenings
+    mend_evenings(connection)
     connection.executemany('INSERT OR REPLACE INTO app_identity (key, value) VALUES (?, ?)',
                            (('schema_version', str(SCHEMA_VERSION)), ('schema_digest', schema_digest()),
                             ('app_version', VERSION)))
