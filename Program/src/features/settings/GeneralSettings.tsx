@@ -8,7 +8,8 @@ import { Notice } from '../../components/Feedback'
 import { RowGroup, SettingRow, SwitchRow } from '../../components/Rows'
 import { timezones } from '../character/definition'
 import { CHAT_STYLES } from '../conversation/chatStyles'
-import { StyleThumb } from '../conversation/ChatMenu'
+import { StyleThumb, Thumb } from '../conversation/ChatMenu'
+import { STORY_STYLES } from '../story/storyStyles'
 import { useChatStyle } from '../conversation/useChatStyle'
 import { DEFAULT_OOC_MARKERS } from '../conversation/ooc'
 import { usePhoneStatus } from '../phone/phoneAccess'
@@ -79,7 +80,8 @@ function TemperatureRow({ data, save }: { data: Settings; save: Save }) {
   )
 }
 
-/** The five chat styles as small pictures, with Retro IM's own two switches under it while it is picked; then the
+/** The five chat styles as small pictures, with Retro IM's own two switches under it while it is picked, and the
+ * Story's three, picked apart from the chat's; then the
  * app's colors and this device's text, font and motion. */
 function ChatStyleRows() {
   const chat = useChatStyle()
@@ -100,6 +102,14 @@ function ChatStyleRows() {
         <SwitchRow label="Retro IM sounds" tip="A chime for each new reply." checked={chat.soundsSetting} onChange={(checked) => void save({ chat_sounds: checked })} />
         <SwitchRow label="Retro IM dark mode" checked={chat.retroDarkSetting} onChange={(checked) => void save({ chat_retro_dark: checked })} />
       </RowGroup>}
+      <h2 id="story-style-heading" className="section-title">Story style</h2>
+      <div className="style-tiles story-style-tiles" role="radiogroup" aria-labelledby="story-style-heading">
+        {STORY_STYLES.map((style) => (
+          <button key={style.id} type="button" role="radio" aria-checked={chat.storyStyle === style.id} className="style-tile" title={style.description} onClick={() => void save({ story_style: style.id })}>
+            <Thumb rows={style.rows} /><span>{style.label}</span>
+          </button>
+        ))}
+      </div>
       <RowGroup>
         <SwitchRow label="Weather in chat and Story" tip="While you're together in person, the edges of a chat take on the weather you're both in. In Story, they take on the weather where the scene is." checked={chat.weather} onChange={(checked) => void save({ show_weather: checked })}>
           <SwitchRow nested label="With sound" tip="Quiet rain and wind while you're together, and in Story. Muffled indoors." checked={chat.weatherSound} onChange={(checked) => void save({ weather_sound: checked })} />

@@ -89,7 +89,7 @@ In Settings > Memory:
 | Let the model catch more | Yes | The background model pass in step 2 above. Uses extra model time. |
 | Ask about people in your life | Yes | Now and then they ask how someone is doing or how their news turned out. Never after a loss, and never about anyone a boundary covers. |
 | Let them look back when they need to | Yes | When you bring up something they can't place, they may take one more look before answering. |
-| Share what you've told them across alternate timelines | Yes | Facts about you, your plans and how you're doing apply on every timeline. |
+| Remember you across alternate timelines | Yes | Facts about you, your plans and how you're doing apply on every timeline. |
 
 At the bottom of Memories, **What their next reply uses** shows exactly which memories go into the next reply,
 and the exact instructions sent to the model.

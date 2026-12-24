@@ -4,6 +4,8 @@ import { FolderInput, FolderOpen } from 'lucide-react'
 import { api } from '../../api'
 import type { DataFolderStatus } from '../../types'
 import { Notice } from '../../components/Feedback'
+import { ActionRow, TitledRows } from '../../components/Rows'
+import { SectionPending } from '../../components/SectionPending'
 import { shownPath } from '../../paths'
 
 const DATA_FOLDER_KEY = ['data-folder']
@@ -33,43 +35,33 @@ export function DataFolder() {
     client.setQueryData(DATA_FOLDER_KEY, await api<DataFolderStatus>('/backups/data-folder/move', undefined, 'DELETE'))
   }, 'The move was not cancelled.')
   const data = status.data
+  if (!data) return <SectionPending queries={[status]} heading="data-folder-heading" title="Data folder" />
   return (
-    <section className="settings-section form-stack" aria-labelledby="data-folder-heading">
-      <div>
-        <h2 id="data-folder-heading">Data folder</h2>
-        <p className="subtle">Everything the Companion keeps (your conversations, memories, life, images, logs and backups) is in this folder.</p>
-      </div>
-      {status.isError && <Notice tone="error">{status.error.message}</Notice>}
-      {error && <Notice tone="error">{error}</Notice>}
-      {data && (
-        <>
-          <div className="form-actions">
-            <button type="button" className="button" aria-disabled={busy} onClick={() => void open()}><FolderOpen size={15} aria-hidden="true" />Open data folder</button>
-            <small>{shownPath(data.path)}</small>
-          </div>
-          {data.portable && <p className="subtle">Your data is inside the app folder, so it goes wherever the app folder goes. Copy or move the whole app folder together, and keep its Data folder with it.</p>}
-          {data.notes.map((note) => <Notice key={note}>{note}</Notice>)}
-          {data.pending && (
-            <Notice action={<button type="button" className="text-button" aria-disabled={busy} onClick={() => void cancel()}>Cancel</button>}>
-              Your data will move to {shownPath(data.target)} the next time the Companion starts. Close it and start it again to finish.
-            </Notice>
-          )}
-          {!data.portable && !data.pending && (
-            <div className="form-stack">
-              <h3>Keep data with the app</h3>
-              <p className="subtle">Moving your data into the app folder keeps everything together, for example on an external drive. The Companion copies it when it next starts, checks the copy, and leaves the old folder as it was until you delete it.</p>
-              {data.reason
-                ? <p className="subtle">{data.reason}</p>
-                : confirming
-                  ? <div className="form-actions">
-                      <button type="button" className="button" aria-disabled={busy} onClick={() => void move()}>Move on next start</button>
-                      <button type="button" className="text-button" onClick={() => setConfirming(false)}>Keep it here</button>
-                    </div>
-                  : <div className="form-actions"><button type="button" className="button" onClick={() => setConfirming(true)}><FolderInput size={15} aria-hidden="true" />Move into the app folder…</button><small>{shownPath(data.target)}</small></div>}
-            </div>
-          )}
-        </>
+    <TitledRows id="data-folder-heading" title="Data folder" tip="Everything the Companion keeps is in this folder: your conversations, memories, life, images, logs and backups."
+      after={<>
+        {error && <Notice tone="error">{error}</Notice>}
+        {data.notes.map((note) => <Notice key={note}>{note}</Notice>)}
+        {data.pending && (
+          <Notice action={<button type="button" className="text-button" aria-disabled={busy} onClick={() => void cancel()}>Cancel</button>}>
+            Your data will move to {shownPath(data.target)} the next time the Companion starts. Close it and start it again to finish.
+          </Notice>
+        )}
+      </>}>
+      <ActionRow label="Where it is" sub={shownPath(data.path)}
+        tip={data.portable ? 'Your data is inside the app folder, so it goes wherever the app folder goes. Copy or move the whole app folder together, and keep its Data folder with it.' : undefined}>
+        <button type="button" className="text-button" aria-disabled={busy} onClick={() => void open()}><FolderOpen aria-hidden="true" />Open</button>
+      </ActionRow>
+      {!data.portable && !data.pending && (
+        <ActionRow label="Keep it in the app folder" sub={data.reason || shownPath(data.target)}
+          tip="Keeps everything together, for example on an external drive. The Companion copies your data when it next starts, checks the copy, and leaves the old folder as it was until you delete it.">
+          {!data.reason && (confirming
+            ? <span className="row-actions">
+                <button type="button" className="text-button" aria-disabled={busy} onClick={() => void move()}>Move on next start</button>
+                <button type="button" className="text-button" onClick={() => setConfirming(false)}>Keep it here</button>
+              </span>
+            : <button type="button" className="text-button" onClick={() => setConfirming(true)}><FolderInput aria-hidden="true" />Move…</button>)}
+        </ActionRow>
       )}
-    </section>
+    </TitledRows>
   )
 }

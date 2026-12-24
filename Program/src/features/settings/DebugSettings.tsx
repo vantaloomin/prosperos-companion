@@ -8,6 +8,8 @@ import { useWorkspaceSettings } from '../../companion'
 import type { DebugTime } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { Field } from '../../components/Fields'
+import { FoldRow } from '../../components/Rows'
+import { firstName } from '../watch/watchText'
 import { formatAppTime, SPEED_LABELS } from './debugText'
 
 const JUMPS: { label: string; hours: number }[] = [
@@ -39,27 +41,38 @@ function useDebugCalls() {
   return { call, finish, busy, problem }
 }
 
-/** Settings > Data: move the app's time ahead or run it faster, then go back (companion/debug_time.py). */
+/** Settings > Data: move the app's time ahead or run it faster, then go back (companion/debug_time.py). It opens by
+ * itself while it is on, since the banner's link leads here to turn it off. */
 export function DebugSettings({ name }: { name: string }) {
+  const data = useDebugTime().data
+  const [chosen, setOpen] = useState<boolean | null>(null)
+  const on = !!data?.active
+  return (
+    <FoldRow summary={<span id="debug-heading">Debug time</span>} value={on ? 'On' : 'Off'} open={chosen ?? on} onToggle={setOpen}>
+      <DebugTimeBody who={name ? firstName(name) : 'your companion'} />
+    </FoldRow>
+  )
+}
+
+function DebugTimeBody({ who }: { who: string }) {
   const status = useDebugTime()
   const { call, finish, busy, problem } = useDebugCalls()
   const data = status.data
-  const who = name || 'your companion'
   const shown = problem ?? status.error?.message
   return (
-    <section className="settings-section form-stack" aria-labelledby="debug-heading">
-      <div>
-        <h2 id="debug-heading">Debug time</h2>
-        <p className="subtle">Move time ahead or make it run faster, to check several days of {who}'s life in a few minutes. Starting takes a backup first, and returning to real time undoes everything that happened in debug time unless you choose to keep it.</p>
-      </div>
+    <div className="form-stack row-detail">
+      <p className="subtle">Move time ahead or make it run faster, to check several days of {who}'s life in a few minutes. Starting takes a backup first, and returning to real time undoes everything that happened in debug time unless you choose to keep it.</p>
       {shown && <Notice tone="error">{shown}</Notice>}
-      {data && (data.active ? <Controls data={data} who={who} busy={busy} call={call} finish={finish} /> : (
-        <div className="form-actions">
-          <button type="button" className="button" disabled={busy} onClick={() => void call('start')}><Play aria-hidden="true" />{busy ? 'Backing up…' : 'Start debug time'}</button>
-        </div>
-      ))}
-    </section>
+      {data?.active && <Controls data={data} who={who} busy={busy} call={call} finish={finish} />}
+      {data && !data.active && <StartButton busy={busy} start={() => void call('start')} />}
+    </div>
   )
+}
+
+function StartButton({ busy, start }: { busy: boolean; start: () => void }) {
+  return <div className="form-actions">
+    <button type="button" className="button" disabled={busy} onClick={start}><Play aria-hidden="true" />{busy ? 'Backing up…' : 'Start debug time'}</button>
+  </div>
 }
 
 interface ControlsProps {

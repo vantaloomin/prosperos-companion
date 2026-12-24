@@ -21,15 +21,17 @@ function headers(type: string): Record<string, string> {
   return { 'Content-Type': type, 'X-Companion-Client': 'workspace', ...(world ? { 'X-Companion-World': world } : {}) }
 }
 
-export async function api<T>(path: string, body?: unknown, method?: string): Promise<T> {
+export async function api<T>(path: string, body?: unknown, method?: string, signal?: AbortSignal): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
+      signal,
       method: method ?? (body === undefined ? 'GET' : 'POST'),
       headers: headers('application/json'),
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
+    if (signal?.aborted) throw new ApiError('Cancelled.', 0, 'cancelled')
     throw new ApiError('Cannot reach the Companion. Check that it is still running.', 0, 'offline')
   }
   const data = await response.json().catch(() => ({}))

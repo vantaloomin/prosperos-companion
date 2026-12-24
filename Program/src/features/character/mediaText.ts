@@ -1,6 +1,5 @@
 /** Wording for the Reading, watching, listening panel (companion/life/media.py). */
 import type { MediaNow, MediaView } from '../../types'
-import { panelTitle } from './panelText.ts'
 
 export const MEDIA_KEY = ['media']
 
@@ -48,11 +47,6 @@ export function examples(kind: MediaNow['kind'], bank?: string): Example {
 /** The note under something the user recommended: their own pick waits for it. */
 export function recommendedNote(item: MediaNow): string {
   return item.waiting ? `You recommended it. ${item.waiting} waits until they finish.` : 'You recommended it.'
-}
-
-/** "Dana's books, shows and music", by first name like the other Character panels. */
-export function panelHeading(name: string): string {
-  return panelTitle(name, 'books, shows and music')
 }
 
 /** The text before and after the title, to set the title off; null when the title is not in it. */

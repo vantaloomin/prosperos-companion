@@ -55,7 +55,7 @@ def test_a_companion_at_work_is_in_the_scene_and_answers_for_themself(client, ba
     assert 'Place: Club Charles, a bar in Station North, Baltimore.' in own['prompt']
     assert '## The scene so far\nUser: I look around.\nNarrator: The bar is dim and nearly empty.' in own['prompt']
     assert 'You are Mira. For this whole conversation you are Mira' in own['system']
-    assert 'Pictures: you send one only' not in own['system']  # In person, nobody texts.
+    assert 'Pictures: you send one only' in own['system']  # As in their chat: the same words before what differs.
     notes = own['messages'][-1]['content']
     assert 'You are Mira, in person with the user at Club Charles. You are at work here.' in notes
     assert 'You were here first. The user has come in' in notes

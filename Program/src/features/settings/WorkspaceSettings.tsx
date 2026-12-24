@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Notice } from '../../components/Feedback'
-import { Toggle } from '../../components/Fields'
+import { SwitchRow, TitledRows } from '../../components/Rows'
 import { DEFAULT_OOC_MARKERS, type OocMarker } from '../conversation/ooc'
 import { useWorkspace } from './useWorkspace'
 
@@ -24,28 +24,28 @@ export function RestoredReview({ onDone }: { onDone: () => void }) {
   )
 }
 
+/** Settings > Memory: what is saved on its own, and what they do with it. */
 export function MemorySettings() {
   const { data, save, problem } = useWorkspace()
   if (!data) return <SectionError problem={problem} />
-  return (
-        <section className="settings-section form-stack" aria-labelledby="memory-heading">
-          <h2 id="memory-heading" tabIndex={-1}>Memory</h2>
-          <SectionError problem={problem} />
-          <Toggle label="Remember things automatically" checked={data.automatic_memory} onChange={(value) => void save({ automatic_memory: value })}
-            hint="When on, facts you state directly in new messages (your name, where you live, a plan with a date) are saved with the messages they came from, after each reply. Questions, hypotheticals, quotes and roleplay are never saved. Earlier messages are not scanned. When off, only what you choose to remember is saved; your conversation is kept either way." />
-          <Toggle label="Allow sensitive memories" checked={data.sensitive_memory} onChange={(value) => void save({ sensitive_memory: value })}
-            hint="Health (like an allergy), beliefs, money and similar details are saved automatically with this on, so they can be remembered when it matters. Turn it off to have them wait in Memories as suggestions for you to keep or decline." />
-          <Toggle label="Let the model catch more" checked={data.model_memory_suggestions ?? true} disabled={!data.automatic_memory}
-            onChange={(value) => void save({ model_memory_suggestions: value })}
-            hint="Messages the built-in rules found nothing in are sent to your model connection in the background, which picks out facts in your own words. They are saved automatically and marked that way in Memories, where you can correct or delete them; anything that contradicts a saved fact waits for you. Uses extra model time." />
-          <Toggle label="Ask about people in your life" checked={data.ask_about_people ?? true} onChange={(value) => void save({ ask_about_people: value })}
-            hint="People you mention (your sister, your boss, a friend by name) and what you say about them are remembered under the same setting as everything else. With this on, they may now and then ask how someone is doing or how their news turned out, at most once per question. Never after a loss, or about anyone a boundary covers." />
-          <Toggle label="Let them look back when they need to" checked={data.recall_more ?? true} onChange={(value) => void save({ recall_more: value })}
-            hint="When you bring up something from before that they can't place, they may take one more look through their memories and your earlier chats before answering. That reply can take up to twice as long. The app also widens its own search when the first look finds little; that needs no extra model time." />
-          <Toggle label="Share what you've told them across alternate timelines" checked={data.share_profile_across_timelines} onChange={(value) => void save({ share_profile_across_timelines: value })}
-            hint="Facts about you, your plans and how you're doing apply in every timeline, including ones you start with Edit from here. When off, each timeline only knows what you told it, plus what came before its edit. Shared moments and the companion's own life always stay in their own timeline." />
-        </section>
-  )
+  return <>
+    <SectionError problem={problem} />
+    <TitledRows id="memory-heading" title="Memory" quiet>
+      <SwitchRow label="Remember things automatically" checked={data.automatic_memory} onChange={(value) => void save({ automatic_memory: value })}
+        tip="Saves facts you state directly in new messages, like your name or a plan with a date. Questions, hypotheticals, quotes and roleplay are never saved, and earlier messages are not scanned. Off: only what you choose to remember is saved.">
+        <SwitchRow nested label="Let the model catch more" checked={data.model_memory_suggestions ?? true} onChange={(value) => void save({ model_memory_suggestions: value })}
+          tip="Your model reads messages the built-in rules found nothing in, in the background, and picks out facts in your own words. They are marked in Memories, and anything that contradicts a saved fact waits for you. Uses extra model time." />
+      </SwitchRow>
+      <SwitchRow label="Allow sensitive memories" checked={data.sensitive_memory} onChange={(value) => void save({ sensitive_memory: value })}
+        tip="Health (like an allergy), beliefs, money and similar details are saved automatically too. Off: they wait in Memories for you to keep or decline." />
+      <SwitchRow label="Ask about people in your life" checked={data.ask_about_people ?? true} onChange={(value) => void save({ ask_about_people: value })}
+        tip="Now and then they ask how someone you mentioned is doing, or how their news turned out, at most once per question. Never after a loss, or about anyone a boundary covers." />
+      <SwitchRow label="Let them look back when they need to" checked={data.recall_more ?? true} onChange={(value) => void save({ recall_more: value })}
+        tip="When they can't place something you bring up, they may take one more look through their memories and your earlier chats before answering. That reply can take up to twice as long." />
+      <SwitchRow label="Remember you across alternate timelines" checked={data.share_profile_across_timelines} onChange={(value) => void save({ share_profile_across_timelines: value })}
+        tip="Facts about you, your plans and how you're doing apply in every timeline, including ones you start with Edit from here. Off: each timeline only knows what you told it, plus what came before its edit. Shared moments and their own life always stay in their own timeline." />
+    </TitledRows>
+  </>
 }
 
 const sameMarkers = (a: OocMarker[], b: OocMarker[]) =>

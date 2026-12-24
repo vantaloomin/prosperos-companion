@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS workspace_settings (
   model_memory_suggestions INTEGER NOT NULL DEFAULT 0 CHECK (model_memory_suggestions IN (0, 1)),
   -- How the chat looks; presentation only, the same messages in every style.
   chat_style TEXT NOT NULL DEFAULT 'feed' CHECK (chat_style IN ('feed', 'bubbles', 'community', 'retro', 'novel')),
+  -- How the Story's page looks, apart from the chat's style; presentation only.
+  story_style TEXT NOT NULL DEFAULT 'page' CHECK (story_style IN ('page', 'script', 'adventure')),
   chat_sounds INTEGER NOT NULL DEFAULT 0 CHECK (chat_sounds IN (0, 1)),
   chat_retro_dark INTEGER NOT NULL DEFAULT 0 CHECK (chat_retro_dark IN (0, 1)),
   -- Start the local programs in use when the Companion starts (companion/launcher.py); off until turned on.

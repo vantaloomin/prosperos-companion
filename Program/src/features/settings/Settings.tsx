@@ -12,6 +12,7 @@ import { RealismPage } from './RealismPage'
 import { SUB_PAGES, subFor, type RealismSub, type WorldSub } from './subPages'
 import { WorldPage } from './WorldPage'
 import { InfoTip } from '../../components/InfoTip'
+import { TitledRows } from '../../components/Rows'
 import { NotificationSettings } from './NotificationSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { PromptSettings } from './PromptSettings'
@@ -160,6 +161,8 @@ function useLanding() {
     const attempt = () => {
       const heading = document.getElementById(id)
       if (!heading) { if (performance.now() < until) frame.current = requestAnimationFrame(attempt); return }
+      // A folded row opens, so the search doesn't end at a closed door.
+      heading.closest<HTMLElement>('.fold-summary[aria-expanded="false"]')?.click()
       if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
       heading.focus({ preventScroll: true })
       heading.scrollIntoView({ block: 'start' })
@@ -185,7 +188,8 @@ function TabContent({ tab, companion, otherTab, pages, onCreate }: { onCreate?: 
     memory: <><MemorySettings /><OwnWords name={name} /></>,
     pictures: <ImageSettings />,
     devices: <><NotificationSettings />{!otherTab && <PhoneSettings />}</>,
-    data: <>{!remote && <DataFolder />}<Backups /><DebugSettings name={name} />{!remote && <><ModelCalls /><TownsfolkMix /><DebugMatches /></>}</>,
+    data: <>{!remote && <DataFolder />}<Backups />
+      <TitledRows id="testing-heading" title="Testing"><DebugSettings name={name} />{!remote && <><ModelCalls /><DebugMatches /><TownsfolkMix /></>}</TitledRows></>,
     advanced: <PromptSettings />,
   }
   return content[tab]

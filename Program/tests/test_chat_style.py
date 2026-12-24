@@ -11,6 +11,15 @@ def test_chat_style_defaults_to_feed_and_saves(client):
     assert client.get('/api/settings').json()['chat_style'] == 'retro'
 
 
+def test_story_style_is_page_until_another_is_picked_and_leaves_the_chat_alone(client):
+    assert client.get('/api/settings').json()['story_style'] == 'page'
+    saved = client.put('/api/settings', json={'story_style': 'script'})
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()['story_style'], saved.json()['chat_style']) == ('script', 'feed')
+    assert client.get('/api/settings').json()['story_style'] == 'script'
+    assert client.put('/api/settings', json={'story_style': 'bubbles'}).status_code == 422
+
+
 def test_retro_dark_mode_is_off_until_turned_on(client):
     assert client.get('/api/settings').json()['chat_retro_dark'] is False
     saved = client.put('/api/settings', json={'chat_retro_dark': True})

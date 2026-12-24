@@ -24,7 +24,7 @@ export function CardButton({ onText, onError, disabled }: { onText: (text: strin
   return (<>
     <input ref={input} type="file" accept={CARD_TYPES} hidden onChange={(event) => void read(event.target.files?.[0])} />
     <button type="button" className="text-button" disabled={disabled || reading} onClick={() => input.current?.click()}>
-      <FileUp aria-hidden="true" />{reading ? 'Reading…' : 'Open a character card'}
+      <FileUp aria-hidden="true" />{reading ? 'Reading…' : 'Sort a card file into the form'}
     </button>
   </>)
 }

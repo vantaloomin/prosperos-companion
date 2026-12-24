@@ -5,7 +5,7 @@ import { ChatsMenu } from './ChatsMenu'
 
 /**
  * The phone's Chats tab: every one-to-one and group chat in one list with search, the way a messaging app opens.
- * Your persona's avatar sits top left and opens Worlds; + starts a group, opens Matchlight or Secrets.
+ * Your persona's avatar sits top left and opens Worlds; + makes a new companion, starts a group, opens Matchlight or Secrets.
  */
 export function ChatsHome({ go }: { go: (view: View) => void }) {
   return (

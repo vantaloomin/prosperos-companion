@@ -338,7 +338,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
       <section ref={section} className={`conversation chat-${chat.style}${chat.retroDark ? ' retro-dark' : ''}${look.className}`} style={look.style}
         data-their-font={look.font} aria-label={`Conversation with ${name}`}>
         <ConversationTop companion={companion} go={go} onJump={jumpTo} timeline={timeline} stage={chat.style === 'novel'} photoId={latestPhotoId(messages)} scene={newestScene(turns)} weather={weather} />
-        <WeatherBand weather={weather} at="top" />
+        <WeatherBand weather={weather} />
         {following.map((id) => <ReplyFollower key={id} id={id} onText={onText} onPhase={onPhase} onDone={onDone} onLost={onLost} />)}
         <div className="transcript" ref={transcript} onScroll={scroll.onScroll} data-start={starting ? '' : undefined} role="log" aria-label="Messages" aria-live="off" tabIndex={0}>
           <div className="reading-column">
@@ -377,7 +377,6 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
             if (was && was.status !== 'complete') void client.invalidateQueries({ queryKey: HISTORY_KEY })
           }} />
         {declining && <DeclineDialog name={name} onCancel={() => setDeclining(null)} onConfirm={() => void decline(declining)} />}
-        <WeatherBand weather={weather} at="bottom" />
         <Composer name={name} chat={`companion:${companion.id}`} talking={together} draft={draft} streaming={streaming} compact={scroll.away} onSend={send} onStop={() => writing.forEach((id) => void stop(id))} />
       </section>
     </div>

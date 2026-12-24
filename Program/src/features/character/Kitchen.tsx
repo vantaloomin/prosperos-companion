@@ -7,12 +7,12 @@ import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field, Toggle } from '../../components/Fields'
 import { AVOID_LABELS, DIET_LABELS, KITCHEN_KEY, WEEK_SHOWN, cuisineLine, favoritesLine, mealDay, mealLine, numbersLine, parseFavorites, skillLabel } from './kitchenText'
-import { panelTitle } from './panelText'
+import { SectionFold } from './SectionFold'
 
 type Feedback = { tone: 'info' | 'error'; text: string } | null
 
 /** How the companion cooks and eats, their week of dinners and what is out at home: drawn by the app, changeable here. */
-export function Kitchen({ name }: { name: string }) {
+export function Kitchen() {
   const client = useQueryClient()
   const kitchen = useQuery({ queryKey: KITCHEN_KEY, queryFn: () => api<KitchenView>('/life/kitchen') })
   const [editing, setEditing] = useState(false)
@@ -29,9 +29,7 @@ export function Kitchen({ name }: { name: string }) {
   }
   const view = kitchen.data
   return (
-    <section className="home-panel kitchen-panel" aria-labelledby="kitchen-heading">
-      <h2 id="kitchen-heading">{panelTitle(name, 'kitchen')}</h2>
-      <p className="subtle">How they cook and eat, from who they are and their city. Their dinners, grocery runs and what runs out happen on their own; change anything below and the days ahead follow.</p>
+    <SectionFold title="Kitchen" className="kitchen-panel" about="How they cook and eat, from who they are and their city. Their dinners, grocery runs and what runs out happen on their own; change anything below and the days ahead follow.">
       <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
       {kitchen.isPending && <Loading label="Loading their kitchen" />}
       {kitchen.isError && <ErrorNotice error={kitchen.error} />}
@@ -54,7 +52,7 @@ export function Kitchen({ name }: { name: string }) {
           {numbersLine(view.numbers) && <p className="subtle">{numbersLine(view.numbers)}</p>}
         </div>
       </>}
-    </section>
+    </SectionFold>
   )
 }
 

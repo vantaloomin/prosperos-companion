@@ -9,6 +9,7 @@ import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { enter, useWorlds } from '../worlds/useWorlds'
 import { backWhenNote, backWhenYears, firstPick, firstYear, HISTORY_HINT, momentLine, pickedYear, type BackWhenPick } from './backWhenText'
+import { SectionFold } from './SectionFold'
 
 /** Back when (companion/back_when.py): go back to a year when the two of you were younger, in a new world the app
  * builds for it. Only from a world in the present, so a Back when world doesn't offer it again. */
@@ -20,16 +21,12 @@ export function BackWhen({ id, name }: { id: string; name: string }) {
   const earliest = useBackWhen(id, present).data?.earliest
   if (!present) return null
   return (
-    <section className="settings-section form-stack" aria-labelledby="back-when-heading">
-      <div>
-        <h2 id="back-when-heading">Back when</h2>
-        <p className="subtle">Go back to when you and {name} were younger: the year you met, before a big step, or any year back to {earliest ?? 'when you were both grown up'}. Phones, prices and songs are from that year.</p>
-      </div>
+    <SectionFold title="Back when" className="form-stack" about={`Go back to when you and ${name} were younger: the year you met, before a big step, or any year back to ${earliest ?? 'when you were both grown up'}. Phones, prices and songs are from that year.`}>
       <div className="form-actions">
         <button type="button" className="button" onClick={() => setOpen(true)}><History aria-hidden="true" />Back when…</button>
       </div>
       {open && <BackWhenSheet id={id} name={name} onClose={() => setOpen(false)} />}
-    </section>
+    </SectionFold>
   )
 }
 

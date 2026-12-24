@@ -63,7 +63,8 @@ small local models, which follow facts best when they sit right next to the mess
    not one, so the start of the conversation stays the same for several replies; older messages stay recallable.
 3. **The notes for this reply**, in front of the latest message (`NOW` in `context.py`), between two lines in
    square brackets: the time and what the companion is doing right now, what the people in their life are up
-   to, what they have on, lorebook entries whose keywords just came up, the "you keep repeating" nudge, recalled memories, lookups, and anything saved since
+   to, what they have on, how this reply is written (their texting habits, or out loud on a call and in person: the
+   system prompt stays the same between the two), lorebook entries whose keywords just came up, the "you keep repeating" nudge, recalled memories, lookups, and anything saved since
    the conversation's first message (marked "new in this conversation"; it joins the system prompt when that
    first message moves on). A busy note, an out-of-character note or a reminder for a redraft is added here too.
 
@@ -76,6 +77,12 @@ pieces (`companion/prompt_pieces.py`): who they are, their daily life, and what 
 only the last piece new. Those pieces are kept for an hour, everything else for five minutes. OpenAI's models from
 GPT-5.6 on get the same pieces as a developer message with marks of their own, and marks on the user's last two turns
 before the latest one. Other providers cache on their own.
+
+A companion's reply in a group chat ([group-chat.md](group-chat.md#building-one-speakers-prompt)) on
+a hosted model opens with the same character and sections as their own chat, so the two share that part; the group's
+rules come after it, and what was said goes with the turn. In the Story the scene's rules stay in front: with them
+after the character, a small model gave away what it was told to keep from someone there more often (13 of 150 turns
+against 4 of 150, A/B 2026-12-24).
 
 Story follows the same rule (`companion/story.py`, `companion/story_cast.py`). The narrator's system prompt is its
 rules alone; the scene (the place, the clock, who is here) is a note with the user's latest line, so the story so far

@@ -8,14 +8,14 @@ import { ErrorNotice } from '../../components/ErrorNotice'
 import { Toggle } from '../../components/Fields'
 import { sentence } from './homeText'
 import { grouped, pieceSince, pieceTitle, wearingText } from './wardrobeText'
-import { panelTitle } from './panelText'
+import { SectionFold } from './SectionFold'
 
 const WARDROBE_KEY = ['wardrobe']
 
 type Act = (action: () => Promise<WardrobeView>, done: string) => Promise<boolean>
 
 /** The companion's clothes: sized and styled from their pay, job and personality, changing slowly, editable here. */
-export function Wardrobe({ name }: { name: string }) {
+export function Wardrobe() {
   const client = useQueryClient()
   const [removed, setRemoved] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -36,9 +36,7 @@ export function Wardrobe({ name }: { name: string }) {
   const view = wardrobe.data
   const wearing = view ? wearingText(view.wearing) : null
   return (
-    <section className="home-panel wardrobe-panel" aria-labelledby="wardrobe-heading">
-      <h2 id="wardrobe-heading">{panelTitle(name, 'wardrobe')}</h2>
-      <p className="subtle">Sized and styled from their pay, job and personality, and changing slowly as they shop and wear things out. Replies and pictures dress them from these. Edits apply to upcoming days.</p>
+    <SectionFold title="Wardrobe" className="wardrobe-panel" about="Sized and styled from their pay, job and personality, and changing slowly as they shop and wear things out. Replies and pictures dress them from these. Edits apply to upcoming days.">
       <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
       {wardrobe.isPending && <Loading label="Loading their wardrobe" />}
       {wardrobe.isError && <ErrorNotice error={wardrobe.error} />}
@@ -63,7 +61,7 @@ export function Wardrobe({ name }: { name: string }) {
           </div>
         )}
       </>}
-    </section>
+    </SectionFold>
   )
 }
 
