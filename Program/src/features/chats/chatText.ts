@@ -19,8 +19,9 @@ export function badge(count: number): string {
 }
 
 /** For screen readers: "Sally, 2 unread messages". */
-export function chatLabel(chat: Pick<Chat, 'kind' | 'id' | 'name' | 'unread' | 'focus'>, open: OpenChat = null): string {
+export function chatLabel(chat: Pick<Chat, 'kind' | 'id' | 'name' | 'unread' | 'focus' | 'main'>, open: OpenChat = null, main = false): string {
   const parts = [chat.kind === 'group' ? `${chat.name} (group)` : chat.name]
+  if (main) parts.push('main companion')
   if (chat.unread) parts.push(`${chat.unread} unread message${chat.unread === 1 ? '' : 's'}`)
   if (isOpen(chat, open)) parts.push('open now')
   return parts.join(', ')

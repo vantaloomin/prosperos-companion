@@ -61,7 +61,7 @@ def test_everyone_met_or_heard_about_is_in_the_web_with_how_they_are_tied(client
     town = [node for node in nodes.values() if node['kind'] == 'townsperson']
     assert town and all(tied(links, companion['id'], node['id'])['kind'] == 'met' for node in town)
     # Nothing secret or hidden rides along: only names, roles and how people are tied.
-    assert all(set(node) <= {'id', 'name', 'kind', 'detail', 'hood', 'companion_id', 'main'} for node in nodes.values())
+    assert all(set(node) <= {'id', 'name', 'kind', 'detail', 'hood', 'companion_id', 'main', 'start'} for node in nodes.values())
 
 
 def test_the_users_own_people_and_matches_hang_off_the_user(client, clock):

@@ -4,18 +4,19 @@ import { ChevronLeft, UserPlus } from 'lucide-react'
 import { api } from '../../api'
 import type { View } from '../../companion'
 import type { CharacterDefinition, Companion } from '../../types'
-import { Notice } from '../../components/Feedback'
 import { CharacterForm, StartNotice, type Start } from './Character'
 import { splitStart } from './helper'
 import { QuickStart } from './QuickStart'
 import { ImportCharacter } from './ImportCharacter'
 import { refocus } from './refocus'
+import { useCast } from '../groups/groupState'
+import { mainOf, ownChatText } from './mainText'
 import { SectionFold } from './SectionFold'
 
 /** Worlds' way to someone new: made from scratch, with the same quick start and form as the first. */
 export function AnotherSection({ name, go }: { name: string; go: (view: View) => void }) {
   return (
-    <SectionFold title="Someone new" className="form-stack" about={`Make another companion from scratch, written your way, to live in this world alongside ${name}. They become your main character, and ${name} steps back, keeping every chat and memory and goes on with their own life, and you can switch between them any time.`}>
+    <SectionFold title="Someone new" className="form-stack" about={`Make another companion from scratch, written your way, to live in this world alongside ${name}. They get a chat of their own, and everyone already here keeps theirs.`}>
       <div className="form-actions">
         <button type="button" className="button" onClick={() => go('another')}><UserPlus aria-hidden="true" />Create another companion</button>
       </div>
@@ -23,12 +24,13 @@ export function AnotherSection({ name, go }: { name: string; go: (view: View) =>
   )
 }
 
-/** Another companion beside the main character (companion/cast.py `add`): they live in the same town, start in
- * the main character's city and time zone unless the user picks otherwise, and take over once created. */
+/** Another companion beside the ones here (companion/cast.py `add`): they live in the same town, start in the open
+ * companion's city and time zone unless the user picks otherwise, and their chat opens once created. */
 export function AnotherCompanion({ companion, go }: { companion: Companion; go: (view: View) => void }) {
   const client = useQueryClient()
   const [start, setStart] = useState<Start | null>(null)
   const old = companion.version.name
+  const main = mainOf(useCast().data?.members ?? [])?.name ?? old
   const { home_city: city = '', location = '', timezone } = companion.version.definition
   const begin = (definition: CharacterDefinition, how: Omit<Start, 'definition' | 'attempt'>) =>
     setStart((current) => ({ definition, ...how, attempt: (current?.attempt ?? 0) + 1 }))
@@ -40,7 +42,6 @@ export function AnotherCompanion({ companion, go }: { companion: Companion; go: 
         <p className="subtle">They live in this world alongside {old}. Nothing here is required, and you can change everything later.</p>
       </div>
     </header>
-    <div className="start-notice"><Notice>Once you create them, they become your main character. {old} steps back: everything you two shared stays, {old} goes on living around town, and you can switch back from Worlds or the Chats button.</Notice></div>
   </>)
   if (!start) {
     return (
@@ -60,7 +61,7 @@ export function AnotherCompanion({ companion, go }: { companion: Companion; go: 
   return (
     <CharacterForm key={`another-${start.attempt}`} companion={null} start={start} onRestart={() => setStart(null)} go={go} saved={null} onSaved={() => undefined}
       create={{
-        save, label: 'Create companion', heading,
+        save, label: 'Create companion', heading, under: ownChatText(null, main),
         notice: <StartNotice start={start} onRestart={() => setStart(null)} />,
       }} />
   )

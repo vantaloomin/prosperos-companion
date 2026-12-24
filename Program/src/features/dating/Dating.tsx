@@ -8,7 +8,8 @@ import { InfoTip } from '../../components/InfoTip'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { useWatchActions } from '../watch/useObserver'
-import { useStartWith, useSwitchBack } from '../character/useSwitchBack'
+import { StartTalking } from '../character/StartTalking'
+import { useSwitchBack } from '../character/useSwitchBack'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { DATING_STATUS_KEY, aboutMatches, cardHeading, finished, humanTerms, type Draft, interestText } from './datingText'
 import { Deck } from './Deck'
@@ -71,7 +72,7 @@ export function Dating({ go }: { go: (view: View) => void }) {
           {data.date && <Notice action={<button type="button" className="text-button" onClick={() => void api('/dating/dates/current', undefined, 'DELETE').then(() => client.invalidateQueries())}>End the date</button>}>
             You are on a date with {data.date.name} in your story.</Notice>}
           <DeckOrWaiting data={data}>
-            <Deck data={data} onSwipe={swipe} onUndo={undo} moment={matched && <Match key={matched.key} data={data} card={matched} onKeepLooking={() => setMatched(null)}><StartTalking name={matched.name} matchKey={matched.key} go={go} primary /></Match>}
+            <Deck data={data} onSwipe={swipe} onUndo={undo} moment={matched && <Match key={matched.key} data={data} card={matched} onKeepLooking={() => setMatched(null)}><StartTalking name={matched.name} townKey={matched.key} page="match" go={go} /></Match>}
               onPassedAgain={() => void run(() => api<DatingData>('/dating/swipes/passed', undefined, 'DELETE'))} />
           </DeckOrWaiting>
           <Matches matches={data.matches.filter((match) => match.key !== matched?.key)} go={go} onUnmatch={(key) => void run(() => api<DatingData>(`/dating/matches/${encodeURIComponent(key)}`, undefined, 'DELETE')).then(() => setMatched((shown) => shown?.key === key ? null : shown))}
@@ -124,16 +125,6 @@ function LookingIn({ data, onEdit, onMove }: { data: DatingData; onEdit: () => v
   )
 }
 
-/** One tap makes a match a companion and opens the chat; their profile can be read and changed first, or later. */
-function StartTalking({ name, matchKey, go, primary = false }: { name: string; matchKey: string; go: (view: View) => void; primary?: boolean }) {
-  const { startWith, busy, error } = useStartWith(go)
-  return (<>
-    <button type="button" className={primary ? 'button primary' : 'text-button'} disabled={busy !== null} onClick={() => void startWith(matchKey)}>{busy ? 'Starting…' : `Start talking to ${name}`}</button>
-    <button type="button" className="text-button" onClick={() => go(`match/${encodeURIComponent(matchKey)}`)}>Read their profile first</button>
-    {error && <Notice tone="error">{error}</Notice>}
-  </>)
-}
-
 interface MatchesProps { matches: DatingMatch[]; go: (view: View) => void; onUnmatch: (key: string) => void; onDate: (key: string, placeId: string) => Promise<void> }
 
 function Matches({ matches, go, onUnmatch, onDate }: MatchesProps) {
@@ -152,7 +143,7 @@ function Matches({ matches, go, onUnmatch, onDate }: MatchesProps) {
           </div> : <div className="form-actions">
             {match.companion_id
               ? <button type="button" className="button primary" disabled={busy !== null} onClick={() => void switchTo(match.companion_id!)}>Talk to {match.name}</button>
-              : <StartTalking name={match.name} matchKey={match.key} go={go} primary />}
+              : <StartTalking name={match.name} townKey={match.key} page="match" go={go} />}
             <MeetInStory match={match} onDate={onDate} />
             {!match.companion_id && <button type="button" className="text-button" onClick={() => onUnmatch(match.key)}>Unmatch</button>}
           </div>}

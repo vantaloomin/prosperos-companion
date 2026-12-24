@@ -10,7 +10,7 @@ test('an imported character says who came and what they brought', () => {
     companion: { version: { name: 'Dana', definition: { identity: 'Works as a nurse. Lives in Fells Point.' } } },
     book: { id: 'b', name: 'Dana lore', world: false, entries: 4, off: 1 } })
   assert.equal(text, 'Dana is here (from a Character Card V2). Works as a nurse. Lives in Fells Point. Their lorebook came too: '
-    + '4 lore entries, 1 of them off. Their picture is with their reference pictures. Mira stepped back and keeps everything.')
+    + '4 lore entries, 1 of them off. Their picture is with their reference pictures. Mira is still here, with everything you two shared.')
 })
 
 test('a lorebook on its own joins the world', () => {
@@ -55,6 +55,6 @@ test('an entry that fits the moment says when, in words', () => {
 test('a saved companion says what came along and where they moved', () => {
   assert.ok(isSavedCompanion('Spock.companion') && isSavedCompanion('SPOCK.COMPANION') && !isSavedCompanion('spock.json'))
   const result = { name: 'Spock', companion: { version: { name: 'Spock' } }, moved_to: 'USS Enterprise', stepped_back: 'Kirk', counts: { messages: 1204, memories: 1 } }
-  assert.equal(carriedText(result), 'Spock is here with everything that happened between you, including 1,204 messages and 1 memory. They moved to USS Enterprise, with a home and the same kind of work there. Their friends and family stayed where they were. Kirk stepped back and keeps everything.')
+  assert.equal(carriedText(result), 'Spock is here with everything that happened between you, including 1,204 messages and 1 memory. They moved to USS Enterprise, with a home and the same kind of work there. Their friends and family stayed where they were. Kirk is still here, with everything you two shared.')
   assert.equal(carriedText({ ...result, moved_to: null, stepped_back: null, counts: { memories: 3 } }), 'Spock is here with everything that happened between you, including 3 memories.')
 })

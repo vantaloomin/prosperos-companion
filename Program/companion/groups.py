@@ -48,7 +48,7 @@ from companion import (
     secrets,
     texting,
 )
-from companion.characters import by_id
+from companion.characters import by_id, main_id
 from companion.database import identifier, many, one, optional, settings
 from companion.errors import DomainError, require
 from companion.life import reactions
@@ -227,7 +227,7 @@ def clean_name(name: str | None) -> str:
 
 
 def create(database, companion_ids: list[str], name: str | None = None, ties=None) -> dict:
-    """A new group of two or more companions, any of them; it never changes who the main character is. `ties`
+    """A new group of two or more companions, any of them; it never changes who the main companion is. `ties`
     are the backstories the user wrote for pairs meeting in a group for the first time; any other such pair gets
     the one the app works out (memory/pairs.py)."""
     chosen = list(dict.fromkeys(companion_ids))
@@ -404,7 +404,7 @@ def member_view(connection, stay: dict) -> dict:
     found = by_id(connection, companion_id) if companion_id else None
     return {'companion_id': companion_id, 'key': stay['member'],
             'name': found['version']['name'] if found else stay['name'], 'label': stay['name'],
-            'main': bool(found and found['slot'] == 1), 'joined_at': stay['joined_at'], 'sees_from': stay['sees_from'],
+            'main': bool(found and found['id'] == main_id(connection)), 'joined_at': stay['joined_at'], 'sees_from': stay['sees_from'],
             'guest': group_guests.view(connection, stay)}
 
 

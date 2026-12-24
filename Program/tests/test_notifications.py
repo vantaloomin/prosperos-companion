@@ -61,7 +61,7 @@ def test_preview_privacy(app, client, active, clock):
     configure(client, enabled=True, quiet_start='00:00', quiet_end='00:00', preview='private')
     background(app, client, clock)
     assert check(client)['notification'] | {'id': None, 'post_ids': None} == {
-        'id': None, 'post_ids': None, 'kind': 'post', 'title': 'Prospero Companion', 'body': 'Something new is waiting.'}
+        'id': None, 'post_ids': None, 'companion_id': client.get('/api/companion').json()['companion']['id'], 'kind': 'post', 'title': 'Prospero Companion', 'body': 'Something new is waiting.'}
     configure(client, preview='full', min_gap_minutes=30)
     background(app, client, clock, hours=6)
     assert check(client)['notification']['body'] == 'Lovely light today.'

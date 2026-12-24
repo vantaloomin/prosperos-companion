@@ -3246,3 +3246,10 @@ CREATE TABLE IF NOT EXISTS story_parted (
   place_id TEXT NOT NULL,
   parted_at TEXT NOT NULL
 );
+
+-- The user's main companion (companion/characters.py `main`), set apart from whose chat is open (companions.slot = 1),
+-- so opening a chat never changes it. No row, or one naming someone gone: whoever's chat is open.
+CREATE TABLE IF NOT EXISTS main_companion (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  main_id TEXT NOT NULL
+);

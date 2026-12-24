@@ -46,6 +46,7 @@ import { openNewGroup } from '../chats/newGroupStore'
 import { newInList, readThrough } from '../chats/chatText'
 import { useChats, useMarkRead } from '../chats/useChats'
 import { takeArrival, takeNote } from '../worlds/arrival'
+import { StartedNote } from '../character/StartedNote'
 import { pinnedIn, useSetVoicePin, useVoicePins, VoiceActions } from './voicePins'
 import { useChatLook } from './useTheirLook'
 import { notesBefore, notesAfter } from './lookNotes'
@@ -359,6 +360,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
             <LookNotes notes={notesAfter(look.changes, turns)} />
             <StoryVisitNotes visits={notesAfter(visits, turns)} go={go} />
             <MovedNote />
+            <StartedNote key={companion.id} companionId={companion.id} messages={messages} />
             </VoiceActions.Provider>
           </div>
           {scroll.away && <div className="jump-latest"><button type="button" className="icon-button" aria-label="Jump to the newest messages" onClick={scroll.toLatest}><ArrowDown aria-hidden="true" /></button></div>}

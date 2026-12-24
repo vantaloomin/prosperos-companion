@@ -7,6 +7,7 @@ pick. A refused request is recorded as a failed job, so the post shows why.
 """
 from datetime import timedelta
 
+from companion.characters import main
 from companion.clock import parse, stamp
 from companion.database import decode, encode, identifier, many, one, optional, settings
 from companion.errors import DomainError, require
@@ -235,7 +236,7 @@ def automatic_candidate(database) -> str | None:
                    (since,))['n']
         if used >= current['daily_limit']:
             return None
-        companion = optional(connection, 'SELECT active_timeline_id FROM companions WHERE slot=1')
+        companion = main(connection)
         if companion is None:
             return None
         rows = many(connection, "SELECT * FROM feed_posts WHERE timeline_id=? AND kind='event' AND status='visible' "

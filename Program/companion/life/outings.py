@@ -1566,7 +1566,7 @@ def where_now(connection, companion: dict, outing: dict, now: datetime) -> dict:
 
 
 def photo_ready(connection, now: datetime) -> list[dict]:
-    """Done outings of the companion in focus from the last day with no photo tried yet."""
+    """Done outings from the last day with no photo tried yet."""
     return many(connection, "SELECT * FROM outings WHERE status='done' AND photo_post_id IS NULL AND photo_tried=0 "
                 'AND local_date>=?', ((now - timedelta(days=1)).date().isoformat(),))
 
@@ -1574,12 +1574,12 @@ def photo_ready(connection, now: datetime) -> list[dict]:
 def photograph(database) -> None:
     """With pictures in chat on, a photo of a finished outing for the feed post its event is told in. Called by the
     image runner each tick; at most one try per outing."""
-    from companion.characters import current
+    from companion.characters import main
     from companion.images import jobs, prompts
     from companion.life import feed, simulation
     now = database.clock.now()
     with database.connect(write=True) as connection:
-        companion = current(connection)
+        companion = main(connection)
         ready = [row for row in photo_ready(connection, now) if companion and row['companion_id'] == companion['id']]
         if not ready or not jobs.image_settings(connection)['chat_photos']:
             return

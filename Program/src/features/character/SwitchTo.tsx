@@ -9,12 +9,14 @@ import { ErrorNotice } from '../../components/ErrorNotice'
 import { PAIR_STAGES } from '../memories/pairText'
 import { CharacterForm, type Start } from './Character'
 import { givenName } from './castText'
+import { ownChatText } from './mainText'
+import { started } from './started'
 import { refocus } from './refocus'
 
 interface Props { townKey: string; go: (view: View) => void }
 
-/** A townsperson the companion has met, or a dating match, becomes the main character, from a profile the user
- * reviews first. */
+/** A townsperson the companion has met, someone met in Story, or a dating match becomes a companion, from a profile the
+ * user reads first. The main companion stays the main one. */
 export function SwitchTo({ townKey, go }: Props) {
   const client = useQueryClient()
   const draft = useQuery({ queryKey: ['cast-draft', townKey], queryFn: () => api<CastDraft>(`/companion/cast/draft?key=${encodeURIComponent(townKey)}`), staleTime: Infinity, retry: false })
@@ -31,26 +33,27 @@ export function SwitchTo({ townKey, go }: Props) {
       </section>
     )
   }
-  const { person, stepping_back: old, matched, family } = draft.data
+  const { person, main, matched, met_by: metBy } = draft.data
   const name = givenName(person.full)
   const current = start ?? { definition: draft.data.definition, drafted: false, attempt: 0 }
   const save = async (definition: CharacterDefinition) => {
     const told = Object.entries(ties).filter(([, item]) => item.level || item.how.trim())
       .map(([companionId, item]) => ({ companion_id: companionId, level: item.level, how: item.how.trim() }))
     const saved = await api<Companion>('/companion/cast/switch', { key: townKey, definition, ties: told })
+    if (main) started({ id: saved.id, name: saved.version.name })
     await refocus(client)
     return saved
   }
   return (
     <CharacterForm key={`switch-${current.attempt}`} companion={null} start={current} onRestart={() => setStart(null)} go={go} saved={null} onSaved={() => undefined}
       create={{
-        save, label: old ? `Make ${name} the main character` : `Start talking to ${name}`,
+        save, label: `Start talking to ${name}`, under: ownChatText(name, main),
         heading: <header className="page-header"><div>
           <h1>{person.full}</h1>
-          <p className="subtle">{person.role.charAt(0).toUpperCase()}{person.role.slice(1)}, {person.neighborhood}. {metText({ matched, family, name, old })} Read their profile through and change anything you like before {old ? 'they take over' : 'you start talking'}.</p>
+          <p className="subtle">{person.role.charAt(0).toUpperCase()}{person.role.slice(1)}, {person.neighborhood}. {metText({ matched, metBy, name })} Read their profile through and change anything you like before you start talking.</p>
         </div></header>,
         notice: <>
-          <Written old={old} name={name} townKey={townKey} written={current.drafted} onWritten={(definition) => setStart({ definition, drafted: true, attempt: current.attempt + 1 })} onReset={() => setStart(null)} />
+          <Written name={name} townKey={townKey} written={current.drafted} onWritten={(definition) => setStart({ definition, drafted: true, attempt: current.attempt + 1 })} onReset={() => setStart(null)} />
           <SwitchTies name={name} ties={draft.data.ties ?? []} value={ties} onChange={setTies} />
         </>,
       }} />
@@ -58,9 +61,9 @@ export function SwitchTo({ townKey, go }: Props) {
 }
 
 /** How this person came up: a match, one of a companion's own people met in Story, or someone from around town. */
-function metText({ matched, family, name, old }: { matched?: boolean; family?: string | null; name: string; old: string | null }): string {
+function metText({ matched, metBy, name }: { matched?: boolean; metBy?: string | null; name: string }): string {
   if (matched) return `You matched with ${name}.`
-  return family ? `You met ${name} in your story.` : `${old} has run into ${name} around town.`
+  return metBy ? `${metBy} has run into ${name} around town.` : `You met ${name} in your story.`
 }
 
 interface Told { level: number | null; how: string }
@@ -90,10 +93,10 @@ function SwitchTies({ name, ties, value, onChange }: { name: string; ties: NewTi
   )
 }
 
-interface WrittenProps { old: string | null; name: string; townKey: string; written: boolean; onWritten: (definition: CharacterDefinition) => void; onReset: () => void }
+interface WrittenProps { name: string; townKey: string; written: boolean; onWritten: (definition: CharacterDefinition) => void; onReset: () => void }
 
-/** What switching means, and an offer to have the text model write the sheet out in full. */
-function Written({ old, name, townKey, written, onWritten, onReset }: WrittenProps) {
+/** An offer to have the text model write the sheet out in full. */
+function Written({ name, townKey, written, onWritten, onReset }: WrittenProps) {
   const connection = useQuery({ queryKey: ['connection'], queryFn: () => api<{ connection: Connection | null }>('/connection').then((data) => data.connection) })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -108,7 +111,6 @@ function Written({ old, name, townKey, written, onWritten, onReset }: WrittenPro
   }
   return (
     <div className="form-stack">
-      <Notice>{name} becomes the main character, and the text model plays them from now on.{old ? ` ${old} steps back: everything you two shared stays, ${old} goes on living around town by simple rules, and you can switch back from the Character page.` : ''}</Notice>
       {written
         ? <p className="subtle">Written out by your text model. <button type="button" className="text-button inline" onClick={onReset}>Use the plain profile instead</button></p>
         : connection.data && <p className="subtle">This profile comes from what the town knows about {name}.{' '}

@@ -75,11 +75,12 @@ def test_a_card_becomes_a_companion_with_a_life_in_town(client):
                             'owner': 'Dana Reyes'}
 
 
-def test_importing_with_a_companion_makes_the_new_one_the_focus(client, companion):
+def test_importing_with_a_companion_opens_the_new_ones_chat(client, companion):
     made = bring(client, 'dana.json', as_json(CARD))
     assert made['stepped_back'] == 'Mira' and made['companion']['version']['name'] == 'Dana Reyes'
     members = client.get('/api/companion/cast').json()['members']
-    assert [(member['name'], member['main']) for member in members] == [('Dana Reyes', True), ('Mira', False)]
+    assert [(member['name'], member['main'], member['open']) for member in members] == \
+        [('Mira', True, False), ('Dana Reyes', False, True)]
 
 
 def test_the_same_card_gets_the_same_life(client, companion):

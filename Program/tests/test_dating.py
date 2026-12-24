@@ -228,7 +228,7 @@ def test_undo_takes_back_only_the_answer_just_given_and_only_once(client, clock)
 def test_a_match_becomes_a_companion_even_as_the_first_one(client, clock, provider):
     match = match_someone(client)
     draft = ok(client.get('/api/companion/cast/draft', params={'key': match['key']}))
-    assert draft['matched'] is True and draft['stepping_back'] is None
+    assert draft['matched'] is True and draft['main'] is None
     definition = draft['definition']
     assert definition['relationship'] == 'romance' and definition['history_together'] == 'Matched on Matchlight.'
     assert definition['home_city'] == 'baltimore'
@@ -245,14 +245,15 @@ def test_a_match_becomes_a_companion_even_as_the_first_one(client, clock, provid
     assert 'swipe' not in provider.requests[-1]['system'].lower()
 
 
-def test_a_friends_match_stays_a_friend_and_a_new_match_steps_the_main_character_back(client, clock):
+def test_a_friends_match_stays_a_friend_and_the_main_companion_stays(client, clock):
     make(client, 'Warm and curious.')
     match = match_someone(client, PROFILE | {'looking_for': 'friends', 'interested_in': ['woman', 'man', 'nonbinary']})
     draft = ok(client.get('/api/companion/cast/draft', params={'key': match['key']}))
-    assert draft['definition']['relationship'] == 'friendship' and draft['stepping_back'] == 'Mira'
+    assert draft['definition']['relationship'] == 'friendship' and draft['main'] == 'Mira'
     ok(client.post('/api/companion/cast/switch', json={'key': match['key'], 'definition': draft['definition']}))
     members = ok(client.get('/api/companion/cast'))['members']
-    assert [member['main'] for member in members] == [True, False] and members[1]['name'] == 'Mira'
+    assert [(member['main'], member['open']) for member in members] == [(True, False), (False, True)]
+    assert members[0]['name'] == 'Mira'
 
 
 def test_a_match_can_be_met_on_a_date_in_story_mode(client, clock, provider):

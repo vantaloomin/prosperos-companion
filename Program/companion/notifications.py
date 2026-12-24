@@ -9,7 +9,7 @@ change when or how often a notification is shown, and settings and prompts stay 
 """
 from datetime import datetime, timedelta
 
-from companion.characters import current
+from companion.characters import current, main
 from companion.clock import parse, stamp, zone
 from companion.database import identifier, many, one, optional, settings
 from companion.errors import require
@@ -236,7 +236,9 @@ def deliver(database, focused=False) -> dict:
         if not config['enabled'] or companion is None:
             return {'notification': None, 'held': 'off'}
         messages = ready_messages(connection, companion, now) + ready_held(connection, companion, now)
-        ready = ready_posts(connection, companion, now)
+        # Posts are the main companion's, whoever's chat is open.
+        poster = main(connection)
+        ready = ready_posts(connection, poster, now)
         if not ready and not messages:
             return {'notification': None, 'held': None}
         reason = 'focused' if focused else held(connection, config, settings(connection), now)
@@ -248,11 +250,12 @@ def deliver(database, focused=False) -> dict:
         posts = [post for _item, post in ready]
         delivery_id, timestamp = identifier(), stamp(now)
         kind = 'post' if len(ready) == 1 else 'digest'
-        shown = message(config, companion, posts, voice(connection, companion, now))
+        shown = message(config, poster, posts, voice(connection, poster, now))
         connection.execute('INSERT INTO notification_deliveries (id, kind, post_count, delivered_at) '
                            'VALUES (?, ?, ?, ?)', (delivery_id, kind, len(ready), timestamp))
         connection.executemany("UPDATE notifications SET status=?, delivery_id=?, settled_at=? WHERE id=?",
                                [('delivered' if kind == 'post' else 'digested', delivery_id, timestamp, item['id'])
                                 for item, _post in ready])
         return {'notification': {'id': delivery_id, 'kind': kind, 'post_ids': [post['id'] for post in posts],
+                                 'companion_id': poster['id'],
                                  **shown}, 'held': None}

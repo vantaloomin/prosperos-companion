@@ -50,7 +50,7 @@ Left empty, the app fills them in this order:
 3. The companion's seed.
 
 The sidecar can rewrite either field when asked. A townsperson or Matchlight match who becomes a companion
-keeps the lines they had in town, and a companion who steps back keeps theirs while living in town.
+keeps the lines they had in town, and every companion keeps theirs while living in town.
 
 ### For group chat
 
@@ -69,8 +69,8 @@ entry for period towns.
 ## Groups
 
 The **Groups** view (also the group button in a chat's header) lists every group chat, most recently active
-first. A group is the user and two or more companions, any mix of the main character and companions who stepped
-back. Groups sit beside the 1:1 chats and never change who the main character is. There can be as many as the
+first. A group is the user and two or more companions, the main one among them or not.
+Groups sit beside the 1:1 chats and never change who the main companion is. There can be as many as the
 user likes, each with its own history (`companion/groups.py`, tables `group_chats`, `group_members`,
 `group_messages`).
 

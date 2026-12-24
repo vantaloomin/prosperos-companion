@@ -45,10 +45,10 @@ export function useNotifications(enabled: boolean, go: (view: 'feed' | 'conversa
   }, [enabled, client, go, onPhone])
 }
 
-/** Open what a notification is about: a message opens the chat of the companion who wrote it. */
+/** Open what a notification is about: a message opens the chat of the companion who wrote it, a post their Feed. */
 export async function reach(client: QueryClient, go: (view: 'feed' | 'conversation') => void, view: 'feed' | 'conversation', companionId?: string) {
   const focus = client.getQueryData<ChatList>(CHATS_KEY)?.chats.find((chat) => chat.focus)
-  if (view === 'conversation' && companionId && focus?.id !== companionId) {
+  if (companionId && focus?.id !== companionId) {
     try {
       await api('/companion/cast/focus', { companion_id: companionId })
       await refocus(client)

@@ -67,10 +67,10 @@ time and nothing is stored:
 - **Dry spells**: after `DRY_SPELL` (3) likes in a row that were not returned, the deck puts the first person
   who would say yes on top, as real apps show likelier matches first. Nobody's own answer changes; passes
   neither count nor end the spell.
-- A match can be **started talking to**: the Make-the-main-character form opens with their profile drafted
-  from their sheet (`#match/<key>`). It starts as a romance, or a friendship if they matched for friends,
+- A match can be **started talking to**: one tap makes them a companion with a profile drafted
+  from their sheet, and "Read their profile first" opens it (`#match/<key>`). It starts as a romance, or a friendship if they matched for friends,
   and says they matched through the app. It works with no companion yet (they become the first) or with
-  one (who steps back as in a cast switch). The new companion lives in the town they were found in.
+  one (who stays the main companion). The new companion lives in the town they were found in.
 - Someone who said yes when the user asked them out in their own story ([story.md](story.md#asking-someone-out))
   is a match too (`dating_swipes.source` 'story', `in_story` on the match): "Met in your story" under Your
   matches. They do not count toward a dry spell, and their profile says they met in person.

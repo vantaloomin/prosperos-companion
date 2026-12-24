@@ -177,7 +177,7 @@ def card_read(definition: dict, seed: str) -> dict | None:
 
 
 def add_companion(connection, timestamp: str, made: CharacterDefinition, note: str, focus: dict | None) -> str:
-    """The new companion, who becomes the one the app is about; whoever was steps back with everything they have."""
+    """The new companion, whose chat opens; the others keep everything they have."""
     if focus is None:
         return characters.create_in(connection, timestamp, made, note)['id']
     return cast.add_in(connection, timestamp, made, note, focus)

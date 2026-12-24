@@ -372,7 +372,7 @@ class CharacterRevision(Input):
 
 
 class CastDraftRequest(Input):
-    """A townsperson the main character has met (companion/cast.py)."""
+    """A townsperson the companion has met (companion/cast.py)."""
     key: str = Field(min_length=1, max_length=200)
 
 
@@ -384,7 +384,7 @@ class Tie(Input):
 
 
 class CastSwitch(Input):
-    """Make that townsperson the main character, with the definition the user reviewed."""
+    """Make that townsperson a companion, with the definition the user reviewed."""
     key: str = Field(min_length=1, max_length=200)
     definition: CharacterDefinition
     ties: list[Tie] = Field(default_factory=list, max_length=200)
