@@ -753,6 +753,8 @@ class PersonaPet(Input):
     looks: str = Field(default='', max_length=160)
     # Years old, when the user says; otherwise the pet keeps the birth date it was given.
     age: int | None = Field(default=None, ge=0, le=90)
+    # The name it was saved under, when this renames it, so it stays the same pet with the same birth date.
+    was: str | None = Field(default=None, max_length=40)
 
 
 class PictureMake(Input):

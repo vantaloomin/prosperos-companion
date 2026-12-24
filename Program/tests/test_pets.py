@@ -231,6 +231,12 @@ def test_the_user_pets_are_their_own_words_with_lives(client, provider, connecte
     assert pet['name'] == 'Miso' and pet['born'] < '2022-10-05' and pet['added'] == '2026-10-05'
     yours = client.get('/api/life/pets').json()['yours']
     assert yours[0]['name'] == 'Miso' and yours[0]['age'] == '4 years old'
+    # A new name is still the same pet, with the birth date it had.
+    renamed = client.patch(f"/api/worlds/personas/{persona['id']}", json={
+        'pets': [{'name': 'Mochi', 'kind': 'dog', 'looks': 'a scruffy terrier', 'was': 'Miso'}]}).json()['persona']['pets'][0]
+    assert renamed['name'] == 'Mochi' and (renamed['born'], renamed['added']) == (pet['born'], pet['added'])
+    client.patch(f"/api/worlds/personas/{persona['id']}", json={
+        'pets': [{'name': 'Miso', 'kind': 'dog', 'looks': 'a scruffy terrier', 'was': 'Mochi'}]})
     send(client, 'Hey!', 'pets-message-1')
     assert 'Pets: Miso (dog: a scruffy terrier, 4 years old)' in provider.requests[-1]['prompt']
 

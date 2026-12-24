@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { asKindOption, foundOption, humanTermsText, kindSummary, lifeAge, longLived, pickedLifespan, spanChoices, yearsText } from '../../src/features/kinds/kindText.ts'
-import { ageHint, ageText, personaAges } from '../../src/features/worlds/worldsText.ts'
+import { ageToSave, birthdayOf, birthdayParts, fitAge } from '../../src/features/worlds/worldsText.ts'
 import type { KindShown } from '../../src/types.ts'
 
 const elf: KindShown = { kind: 'elf', label: 'Elf', own: null, years: 600, kind_years: 600, life_age: 49 }
@@ -53,17 +53,24 @@ test('life age in the browser matches the rules', () => {
   assert.ok(!longLived(110) && !longLived(150) && !longLived(80))
 })
 
-test('a persona age is picked from a list: to 120, and to 5,000 only for a long-lived kind', () => {
-  const human = personaAges(false, null)
-  assert.equal(human[0], 18)
-  assert.equal(human[human.length - 1], 120)
-  const elf = personaAges(true, null)
-  assert.equal(elf[elf.length - 1], 5000)
-  assert.ok(elf.includes(125) && elf.includes(310) && elf.includes(1050) && !elf.includes(121))
-  assert.ok(personaAges(true, 312).includes(312))
-  assert.ok(new Set(elf).size === elf.length)
-  assert.equal(ageText(1050), '1,050')
-  assert.match(ageHint(300, false) ?? '', /long-lived kind/)
-  assert.equal(ageHint(300, true), undefined)
-  assert.equal(ageHint(90, false), undefined)
+test('a typed age stays inside its range and says when it moved', () => {
+  assert.deepEqual(fitAge('', false), { age: '', note: '' })
+  assert.deepEqual(fitAge('34', false), { age: '34', note: '' })
+  assert.deepEqual(fitAge('9', false), { age: '18', note: 'Set to 18, the youngest allowed.' })
+  assert.equal(fitAge('300', false).age, '120')
+  assert.match(fitAge('300', false).note, /long-lived kind/)
+  assert.deepEqual(fitAge('300', true), { age: '300', note: '' })
+  assert.equal(fitAge('9999', true).age, '5000')
+  assert.equal(ageToSave(''), null)
+  assert.equal(ageToSave('3'), undefined)
+  assert.equal(ageToSave('34'), 34)
+})
+
+test('a birthday is a month and a day that month has', () => {
+  assert.deepEqual(birthdayParts('04-23'), { month: 4, day: 23 })
+  assert.deepEqual(birthdayParts('04-'), { month: 4, day: 0 })
+  assert.deepEqual(birthdayParts(''), { month: 0, day: 0 })
+  assert.equal(birthdayOf(4, 0), '04-')
+  assert.equal(birthdayOf(2, 31), '02-29')
+  assert.equal(birthdayOf(0, 12), '')
 })
