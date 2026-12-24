@@ -20,6 +20,49 @@ export function RowGroup({ id: given, label, children, className }: { id?: strin
   )
 }
 
+interface TitledRowsProps {
+  /** The heading's id, where a search in Settings lands. */
+  id: string
+  title: string
+  tip?: string
+  /** The page's own title already says it, so the heading is only for screen readers and search. */
+  quiet?: boolean
+  children: ReactNode
+  /** What belongs to the group but is no row, such as an error or a code to scan. */
+  after?: ReactNode
+}
+
+/** A titled group of rows on a Settings page. */
+export function TitledRows({ id, title, tip, quiet, children, after }: TitledRowsProps) {
+  return (
+    <section className="row-group" aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1} className={quiet ? 'visually-hidden' : 'section-title'}>{title}{tip && <InfoTip id={`${id}-tip`} label={title} text={tip} />}</h2>
+      <div className="row-list">{children}</div>
+      {after}
+    </section>
+  )
+}
+
+/** A row that does something rather than hold a value: what it is on the left, with a quiet line under it for its
+ * state, and its button on the right. */
+export function ActionRow({ id: given, label, sub, tip, children }: { id?: string; label: string; sub?: ReactNode; tip?: string; children?: ReactNode }) {
+  const own = useId()
+  return (
+    <div className="setting-row action-row">
+      <span className="action-row-text">
+        <span className="setting-row-label"><span id={given}>{label}</span>{tip && <InfoTip id={`${own}-tip`} label={label} text={tip} />}</span>
+        {sub && <span className="row-sub">{sub}</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+/** Words inside a list of rows that the user needs in view: a next step, or a warning. */
+export function RowNote({ children }: { children: ReactNode }) {
+  return <div className="row-note">{children}</div>
+}
+
 interface SettingRowProps {
   label: string
   /** Only where a value follows a rule the user can't see. */

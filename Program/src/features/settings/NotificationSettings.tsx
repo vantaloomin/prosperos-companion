@@ -3,16 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api'
 import type { NotificationPreview, NotificationSettings as Values } from '../../types'
 import { Notice } from '../../components/Feedback'
-import { Field, TextInput, Toggle } from '../../components/Fields'
-import { PresetSelect, Stepper } from '../../components/NumberFields'
-import { countText, minutesText } from '../../components/numberBounds'
+import { CountStepper, RowNote, SettingRow, SwitchRow, TitledRows } from '../../components/Rows'
+import { minutesText, presetOptions } from '../../components/numberBounds'
 import { currentPermission, permissionNote } from '../notifications/permission'
 import { usePhoneStatus } from '../phone/phoneAccess'
 import { PhonePush } from './PhonePush'
 import { SectionPending } from '../../components/SectionPending'
 
 const KEY = ['notification-settings']
-type Draft = Partial<Record<'quiet_start' | 'quiet_end', string>>
 
 const PREVIEWS: { value: NotificationPreview; label: string }[] = [
   { value: 'name', label: 'Name only' },
@@ -24,13 +22,13 @@ const PREVIEWS: { value: NotificationPreview; label: string }[] = [
 export function NotificationSettings() {
   const client = useQueryClient()
   const settings = useQuery({ queryKey: KEY, queryFn: () => api<Values>('/notifications/settings') })
-  const [result, setResult] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
+  const [result, setResult] = useState<{ tone: 'error'; text: string } | null>(null)
   const [permission, setPermission] = useState(currentPermission)
   const onPhone = !!usePhoneStatus().data?.remote
-  const save = async (change: Partial<Values>, done?: string) => {
+  const save = async (change: Partial<Values>) => {
     try {
       client.setQueryData(KEY, await api<Values>('/notifications/settings', change, 'PUT'))
-      setResult(done ? { tone: 'info', text: done } : null)
+      setResult(null)
       return true
     } catch (error) {
       setResult({ tone: 'error', text: error instanceof Error ? error.message : 'Not saved.' })
@@ -48,51 +46,42 @@ export function NotificationSettings() {
   const data = settings.data
   const note = permissionNote(permission)
   return (
-    <section className="settings-section form-stack" aria-labelledby="notifications-heading">
-      <div>
-        <h2 id="notifications-heading">Notifications</h2>
-        <p className="subtle">{onPhone
-          ? 'Notifications for new posts and messages, with the same quiet hours and limits as on your PC. If several are waiting, you get one summary instead.'
-          : 'Desktop notifications for new posts made while the app runs in the background. They are shown only while the Companion is open in a browser tab. If several are waiting, you get one summary instead. Paired phones can also get them while the app is closed.'}</p>
-      </div>
+    <TitledRows id="notifications-heading" title="Notifications"
+      tip={onPhone ? 'New posts and messages, with the same quiet hours and limits as on your PC. If several are waiting, you get one summary instead.'
+        : 'New posts and messages while the Companion is open in a browser tab. If several are waiting, you get one summary instead. Paired phones can also get them while the app is closed.'}
+      after={result && <Notice tone={result.tone}>{result.text}</Notice>}>
       {onPhone ? <PhonePush enabled={data.enabled} onEnable={() => save({ enabled: true })} /> : <>
-        <Toggle label="Show desktop notifications" checked={data.enabled} disabled={!data.enabled && (permission === 'denied' || permission === 'unsupported')} onChange={(value) => void toggle(value)}
-          hint="Turning this off also cancels any that are waiting, on paired phones too." />
-        {note && !data.enabled && <Notice tone="info">{note}</Notice>}
+        <SwitchRow label="Show desktop notifications" checked={data.enabled} disabled={!data.enabled && (permission === 'denied' || permission === 'unsupported')} onChange={(value) => void toggle(value)}
+          tip="Turning this off also cancels any that are waiting, on paired phones too." />
+        {note && !data.enabled && <RowNote>{note}</RowNote>}
       </>}
-      <Field label="What notifications show" hint="Choose Nothing personal if other people can see your screen or lock screen.">
-        {(id, hint) => (
-          <select id={id} aria-describedby={hint} value={data.preview} onChange={(event) => void save({ preview: event.target.value as NotificationPreview })}>
-            {PREVIEWS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        )}
-      </Field>
-      <Limits data={data} save={save} />
-      {result && <Notice tone={result.tone}>{result.text}</Notice>}
-    </section>
+      <SettingRow label="What they show" tip="Choose Nothing personal if other people can see your screen or lock screen.">
+        {(id) => <select id={id} value={data.preview} onChange={(event) => void save({ preview: event.target.value as NotificationPreview })}>
+          {PREVIEWS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>}
+      </SettingRow>
+      <SettingRow label="Quiet from" tip="Nothing is shown in quiet hours, in your time zone. They can run past midnight. Use the same start and end for none.">
+        {(id) => <TimeInput key={data.quiet_start} id={id} saved={data.quiet_start} save={(quiet_start) => save({ quiet_start })} />}
+      </SettingRow>
+      <SettingRow label="Quiet until">
+        {(id) => <TimeInput key={data.quiet_end} id={id} saved={data.quiet_end} save={(quiet_end) => save({ quiet_end })} />}
+      </SettingRow>
+      <SettingRow label="Most a day">
+        {(id) => <CountStepper id={id} label="Most notifications a day" value={data.daily_cap} min={1} max={6} onChange={(value) => void save({ daily_cap: value })} />}
+      </SettingRow>
+      <SettingRow label="Time between">
+        {(id) => <select id={id} value={data.min_gap_minutes} onChange={(event) => void save({ min_gap_minutes: Number(event.target.value) })}>
+          {presetOptions([30, 60, 120, 180, 240, 360, 720], data.min_gap_minutes, minutesText).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>}
+      </SettingRow>
+    </TitledRows>
   )
 }
 
-function Limits({ data, save }: { data: Values; save: (change: Partial<Values>, done?: string) => Promise<boolean> }) {
-  const [draft, setDraft] = useState<Draft>({})
-  const changed = Object.entries(draft).filter(([key, value]) => value !== undefined && value !== String(data[key as keyof Draft]))
-  const saveLimits = async () => {
-    const change = Object.fromEntries(changed)
-    if (await save(change, 'Notification settings saved.')) setDraft({})
-  }
-  return (
-    <>
-      <div className="form-grid">
-        <TextInput label="Quiet hours start" type="time" value={draft.quiet_start ?? data.quiet_start} hint="Nothing is shown in quiet hours. Use the same start and end for none."
-          onChange={(value) => setDraft((current) => ({ ...current, quiet_start: value }))} />
-        <TextInput label="Quiet hours end" type="time" value={draft.quiet_end ?? data.quiet_end} hint="In your timezone. Quiet hours can run past midnight."
-          onChange={(value) => setDraft((current) => ({ ...current, quiet_end: value }))} />
-        <Stepper label="Most notifications a day" value={data.daily_cap} min={1} max={6} format={(value) => countText(value, 'notification', 'notifications')}
-          onChange={(value) => void save({ daily_cap: value }, 'Saved.')} />
-        <PresetSelect label="Time between notifications" value={data.min_gap_minutes} presets={[30, 60, 120, 180, 240, 360, 720]} format={minutesText}
-          onChange={(value) => void save({ min_gap_minutes: value }, 'Saved.')} />
-      </div>
-      {changed.length > 0 && <div className="form-actions"><button type="button" className="button primary" onClick={() => void saveLimits()}>Save</button><button type="button" className="button" onClick={() => setDraft({})}>Cancel</button></div>}
-    </>
-  )
+/** A time of day, saved when you leave the box or press Enter, so a half-typed time is never saved. */
+function TimeInput({ id, saved, save }: { id: string; saved: string; save: (value: string) => Promise<boolean> }) {
+  const [draft, setDraft] = useState(saved)
+  const commit = () => { if (!draft) setDraft(saved); else if (draft !== saved) void save(draft).then((ok) => { if (!ok) setDraft(saved) }) }
+  return <input id={id} type="time" value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={commit}
+    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit() } }} />
 }

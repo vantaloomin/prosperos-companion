@@ -1,4 +1,4 @@
-"""Settings > Phone access on the PC, and pairing and signing out on the phone (companion/phone/access.py)."""
+"""Settings > Devices on the PC, and pairing and signing out on the phone (companion/phone/access.py)."""
 import segno
 from fastapi import APIRouter, Request, Response
 from fastapi.concurrency import run_in_threadpool

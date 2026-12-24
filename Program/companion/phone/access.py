@@ -5,9 +5,9 @@ tailnet to it, so a request came from a phone when it arrived through that proxy
 headers, or names a host other than this PC. Such a request needs phone access turned on and the cookie
 of a paired device. Even then a few things stay on the PC: anything that runs a program or reads a file
 there, restores a backup, starts the companion over or deletes them, or could send a saved API key to a
-new address. A lost phone is revoked in Settings > Phone access.
+new address. A lost phone is revoked in Settings > Devices.
 
-With "Use on home Wi-Fi" on, a second listener answers on the home network (companion/phone/lan.py). Every request
+With "On your home Wi-Fi" on, a second listener answers on the home network (companion/phone/lan.py). Every request
 through it is a phone's, needs that switch on and a paired device, and must come from and name a home-network
 address.
 """
@@ -150,12 +150,12 @@ class Gate:
             if not (lan.home_address(host_name(request)) and lan.home_address(client)):
                 return PlainTextResponse('Invalid host header', status_code=400)
             if not config['lan_enabled']:
-                return refuse(403, 'Home Wi-Fi access is off. Turn it on in Settings > Phone access on your PC.',
+                return refuse(403, 'Home Wi-Fi access is off. Turn it on in Settings > Devices on your PC.',
                               'lan_off')
         elif not allowed_host(request, config['address']):
             return PlainTextResponse('Invalid host header', status_code=400)
         elif not config['enabled']:
-            return refuse(403, 'Phone access is off. Turn it on in Settings > Phone access on your PC.', 'phone_off')
+            return refuse(403, 'Phone access is off. Turn it on in Settings > Devices on your PC.', 'phone_off')
         if device:
             request.state.device = device
             self.mark_seen(device['id'])
@@ -163,7 +163,7 @@ class Gate:
                 return refuse(403, pc_only_reason(path), 'pc_only')
             return None
         if path.startswith('/api') and (method, path) not in OPEN:
-            return refuse(401, 'Pair this phone first: scan the code in Settings > Phone access on your PC.',
+            return refuse(401, 'Pair this phone first: scan the code in Settings > Devices on your PC.',
                           'phone_unpaired')
         return None
 
@@ -213,7 +213,7 @@ def devices(connection) -> list[dict]:
 
 def pair(database, gate: Gate, code: str, name: str) -> tuple[dict, str]:
     if not gate.redeem(code):
-        raise DomainError('That code did not work. Make a new one in Settings > Phone access on your PC.', 403,
+        raise DomainError('That code did not work. Make a new one in Settings > Devices on your PC.', 403,
                           'pairing_code')
     token = secrets.token_urlsafe(32)
     row = {'id': identifier(), 'name': name.strip() or 'Phone', 'token_hash': token_hash(token),

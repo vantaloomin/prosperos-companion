@@ -9,21 +9,21 @@ to reach it.
 ## Setting it up
 
 1. Install Tailscale on the PC and on the phone, and sign in to both with the same account.
-2. In the Companion on the PC, open Settings > Phone access and choose **Turn on phone access**. This runs
+2. In the Companion on the PC, open Settings > Devices and turn on **At home or away** under Phone access. This runs
    `tailscale serve --bg http://127.0.0.1:<port>`. The first time, Tailscale may ask you to allow https
    certificates for your tailnet; the Companion shows the link it gives. It also runs
    `tailscale serve --bg --http=<port> http://127.0.0.1:<port>` for the backup address (below).
-3. Choose **Pair a phone** and scan the QR code with the phone's camera, or open the link and type the code.
+3. At **Pair a phone**, choose **Show a code** and scan the QR code with the phone's camera, or open the link and type the code.
    A code works once, for ten minutes.
 4. On the phone, use the browser's Add to Home Screen to install it like an app.
 
 Turning phone access off runs `tailscale serve --https=443 off` and `tailscale serve --http=<port> off`, and refuses
 phones until it is turned on again.
-Paired phones are listed in Settings > Phone access, where each can be removed; a phone can also sign itself out.
+Paired phones are listed in Settings > Devices, where each can be removed; a phone can also sign itself out.
 
 ## If nothing opens on the phone
 
-Settings > Phone access lists the phones and tablets signed in to your tailnet and says when none is, or when
+Settings > Devices lists the phones and tablets signed in to your tailnet and says when none is, or when
 Tailscale is switched off on them; that is the usual reason the link opens and nothing loads. It also warns when
 MagicDNS is off for the tailnet, since the phone then cannot look up the PC's name. Under the QR code, **If nothing
 opens on the phone** walks through the rest:
@@ -38,7 +38,7 @@ opens on the phone** walks through the rest:
 
 ## On your home Wi-Fi, without Tailscale
 
-**Use on home Wi-Fi** in Settings > Phone access is off by default. Turned on, it opens a second listener on port
+**On your home Wi-Fi** in Settings > Devices is off by default. Turned on, it opens a second listener on port
 8776 (or `COMPANION_LAN_PORT`) on every network the PC is on, so a phone on the same Wi-Fi can open
 `http://<the PC's address>:8776`; the app's own port stays on this PC only. It stays on across restarts until
 turned off; restoring a backup keeps it as it is (only a restore onto a new computer turns it off). Windows or macOS may ask once whether to let the Companion accept

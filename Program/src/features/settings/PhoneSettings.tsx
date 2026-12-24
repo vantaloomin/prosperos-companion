@@ -1,28 +1,22 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { QrCode, RefreshCw, Smartphone } from 'lucide-react'
+import { QrCode, RefreshCw } from 'lucide-react'
 import { api } from '../../api'
 import { useWorkspaceSettings } from '../../companion'
 import { Notice } from '../../components/Feedback'
-import { Toggle } from '../../components/Fields'
-import { ErrorNotice } from '../../components/ErrorNotice'
+import { ActionRow, RowGroup, RowNote, SwitchRow, TitledRows } from '../../components/Rows'
+import { SectionPending } from '../../components/SectionPending'
 import { linkParts } from '../phone/pairing'
 import { PHONE_ACCESS_KEY, PHONE_STATUS_KEY, usePhoneStatus, type PhoneAccess, type PhonePairing, type TailnetPhone } from '../phone/phoneAccess'
 
 const formatDate = (iso: string | null) => iso ? new Date(iso).toLocaleString() : 'never'
 
-/** Settings > Phone access: share the Companion privately over Tailscale and pair phones (companion/phone/). */
+const ABOUT = 'Use your companion from your phone, at home or away. Your PC has to be on for the phone to reach it, and nothing is opened to the internet or your router.'
+
+/** Settings > Devices: share the Companion privately over Tailscale and pair phones (companion/phone/). */
 export function PhoneSettings() {
   const status = usePhoneStatus()
-  return (
-    <section className="settings-section form-stack" aria-labelledby="phone-heading">
-      <div>
-        <h2 id="phone-heading">Phone access</h2>
-        <p className="subtle">Use your companion from your phone, at home or away. Tailscale gives the Companion a private https address that only your own devices can open. Nothing is opened to the internet or your router, and your PC has to be on for the phone to reach it.</p>
-      </div>
-      {status.data?.remote ? <ThisPhone /> : <OnThePc />}
-    </section>
-  )
+  return status.data?.remote ? <ThisPhone /> : <OnThePc />
 }
 
 function ThisPhone() {
@@ -37,12 +31,10 @@ function ThisPhone() {
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Signing out did not work.') }
   }
   return (
-    <div className="form-stack">
-      {error && <Notice tone="error">{error}</Notice>}
-      <p>This phone is paired as <strong>{status.data?.device?.name}</strong>.</p>
-      <p className="subtle">{pcOnly(loraMaker)} can only be changed on your PC. To keep the Companion on your home screen, use your browser’s Add to Home Screen.</p>
-      <div className="form-actions"><button type="button" className="button" onClick={() => void signOut()}>Sign this phone out</button></div>
-    </div>
+    <TitledRows id="phone-heading" title="Phone access" tip={`${pcOnly(loraMaker)} can only be changed on your PC. To keep the Companion on your home screen, use your browser’s Add to Home Screen.`}
+      after={error && <Notice tone="error">{error}</Notice>}>
+      <ActionRow label={`Paired as ${status.data?.device?.name ?? 'this phone'}`}><button type="button" className="text-button" onClick={() => void signOut()}>Sign out</button></ActionRow>
+    </TitledRows>
   )
 }
 
@@ -70,55 +62,59 @@ function OnThePc() {
     const { devices } = await api<{ devices: PhoneAccess['devices'] }>(`/phone/devices/${encodeURIComponent(id)}`, undefined, 'DELETE')
     client.setQueryData<PhoneAccess>(PHONE_ACCESS_KEY, (old) => old && { ...old, devices })
   })
-  if (access.isPending) return <p className="subtle">Checking Tailscale…</p>
-  if (access.isError) return <ErrorNotice error={access.error} />
+  if (!access.data) return <SectionPending queries={[access]} heading="phone-heading" title="Phone access" />
   const { enabled, devices, tailscale, lan } = access.data
   const canPair = (enabled && tailscale.running) || lan.enabled
   return (
-    <div className="form-stack">
+    <TitledRows id="phone-heading" title="Phone access" tip={ABOUT} after={<>
       {error && <Notice tone="error"><Linked text={error} /></Notice>}
-      <Explanation access={access.data} />
-      <div className="form-actions"><TailscaleButton enabled={enabled} running={tailscale.running} busy={busy} change={change} check={() => void access.refetch()} /></div>
-      <HomeWifi lan={lan} busy={busy} onChange={(on) => void change(on ? '/phone/lan/enable' : '/phone/lan/disable')} />
-      {canPair && <div className="form-actions"><button type="button" className="button primary" aria-disabled={busy} onClick={() => void pair()}><QrCode aria-hidden="true" />Pair a phone</button></div>}
       {pairing && <PairingCode pairing={pairing} />}
-      {devices.length > 0 && (
-        <div className="form-stack">
-          <h3>Paired phones</h3>
-          <ul className="plain-list">
-            {devices.map((device) => (
-              <li key={device.id}>
-                <strong>{device.name}</strong> <span className="subtle">paired {formatDate(device.created_at)}, last used {formatDate(device.last_seen_at)}</span>{' '}
-                <button type="button" className="text-button" aria-disabled={busy} onClick={() => void remove(device.id)}>Remove</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+      {devices.length > 0 && <PairedPhones devices={devices} busy={busy} remove={(id) => void remove(id)} />}
+    </>}>
+      <Anywhere access={access.data} busy={busy} onChange={(on) => void change(on ? '/phone/enable' : '/phone/disable')} check={() => void access.refetch()} />
+      <HomeWifi lan={lan} busy={busy} onChange={(on) => void change(on ? '/phone/lan/enable' : '/phone/lan/disable')} />
+      {canPair && <ActionRow label="Pair a phone"><button type="button" className="button" aria-disabled={busy} onClick={() => void pair()}><QrCode aria-hidden="true" />Show a code</button></ActionRow>}
+    </TitledRows>
   )
 }
 
-function TailscaleButton({ enabled, running, busy, change, check }: { enabled: boolean; running: boolean; busy: boolean; change: (path: string) => Promise<void>; check: () => void }) {
-  if (enabled) return <button type="button" className="button" aria-disabled={busy} onClick={() => void change('/phone/disable')}>Turn off phone access</button>
-  if (running) return <button type="button" className="button primary" aria-disabled={busy} onClick={() => void change('/phone/enable')}><Smartphone aria-hidden="true" />Turn on phone access</button>
-  return <button type="button" className="button" aria-disabled={busy} onClick={check}><RefreshCw aria-hidden="true" />Check again</button>
+/** Over Tailscale, at home or away, with the next step in view until it works. */
+function Anywhere({ access, busy, onChange, check }: { access: PhoneAccess; busy: boolean; onChange: (on: boolean) => void; check: () => void }) {
+  const waiting = !access.enabled && !access.tailscale.running
+  return <>
+    <SwitchRow label="At home or away" checked={access.enabled} disabled={waiting || busy} onChange={onChange}
+      extra={waiting ? <button type="button" className="text-button row-link" aria-disabled={busy} onClick={check}><RefreshCw aria-hidden="true" />Check again</button> : undefined}
+      tip="Tailscale gives the Companion a private https address that only your own devices can open." />
+    <RowNote><Explanation access={access} /></RowNote>
+  </>
 }
 
-/** The opt-in home-network listener: no Tailscale needed, but plain http, so only for a network you trust. */
-function HomeWifi({ lan, busy, onChange }: { lan: PhoneAccess['lan']; busy: boolean; onChange: (on: boolean) => void }) {
+function PairedPhones({ devices, busy, remove }: { devices: PhoneAccess['devices']; busy: boolean; remove: (id: string) => void }) {
   return (
-    <div className="form-stack">
-      <h3>On your home Wi-Fi</h3>
-      <Toggle label="Use on home Wi-Fi" checked={lan.enabled} disabled={busy} onChange={onChange}
-        hint={`Lets a paired phone on the same network open the Companion without Tailscale, on port ${lan.port}. Off by default.`} />
-      <Notice tone="warning">Only turn this on at home, on a network you trust. The connection is not encrypted, so anyone else on the same Wi-Fi could read your chats or copy a phone’s sign-in. Phones still need to pair, and the PC-only settings stay on this PC. Notifications need Tailscale.</Notice>
-      {lan.enabled && (lan.addresses.length > 0
-        ? <p>On your home Wi-Fi, the phone opens <strong>{lan.addresses[0]}</strong>{lan.addresses.length > 1 && <span className="subtle"> (or {lan.addresses.slice(1).join(', ')})</span>}. If your PC asks whether to let the Companion accept connections, allow it on private networks.</p>
-        : <p>This PC does not seem to be on a home network right now. Connect it to your Wi-Fi or router, then check again.</p>)}
-      {lan.enabled && !lan.running && <Notice tone="error">Home Wi-Fi access is switched on but not listening. Turn it off and on again; if it still fails, the message says why.</Notice>}
-    </div>
+    <RowGroup label="Paired phones">
+      {devices.map((device) => (
+        <ActionRow key={device.id} label={device.name} sub={`Paired ${formatDate(device.created_at)}, last used ${formatDate(device.last_seen_at)}`}>
+          <button type="button" className="text-button" aria-disabled={busy} aria-label={`Remove ${device.name}`} onClick={() => remove(device.id)}>Remove</button>
+        </ActionRow>
+      ))}
+    </RowGroup>
   )
+}
+
+/** The opt-in home-network listener: no Tailscale needed, but plain http, so only for a network you trust. The
+ * warning stays in view, since it is what the choice is about. */
+function HomeWifi({ lan, busy, onChange }: { lan: PhoneAccess['lan']; busy: boolean; onChange: (on: boolean) => void }) {
+  return <>
+    <SwitchRow label="On your home Wi-Fi" checked={lan.enabled} disabled={busy} onChange={onChange}
+      tip={`Lets a paired phone on the same network open the Companion without Tailscale, on port ${lan.port}. Phones still need to pair, and the PC-only settings stay on this PC. Notifications need Tailscale.`} />
+    <RowNote>
+      <p>Only turn this on at home, on a network you trust. It is not encrypted, so anyone else on the same Wi-Fi could read your chats or copy a phone’s sign-in.</p>
+      {lan.enabled && (lan.addresses.length > 0
+        ? <p>The phone opens <strong>{lan.addresses[0]}</strong>{lan.addresses.length > 1 && <> (or {lan.addresses.slice(1).join(', ')})</>}. If your PC asks whether to let the Companion accept connections, allow it on private networks.</p>
+        : <p>This PC does not seem to be on a home network right now. Connect it to your Wi-Fi or router, then open this page again.</p>)}
+      {lan.enabled && !lan.running && <Notice tone="error">Home Wi-Fi access is switched on but not listening. Turn it off and on again; if it still fails, the message says why.</Notice>}
+    </RowNote>
+  </>
 }
 
 /** What only the PC can change; LoRA training is named only while the LoRA creator is switched on. */
@@ -132,13 +128,13 @@ function Explanation({ access: { enabled, address, tailscale } }: { access: Phon
     return <p>First, install Tailscale on this PC and on your phone, and sign in to both with the same account. It is free for personal use. <a className="text-button" href={tailscale.install_url} target="_blank" rel="noreferrer">Get Tailscale</a></p>
   }
   if (!tailscale.running) return <p>Tailscale is installed but not connected. Open it on this PC and sign in, then check again.</p>
-  if (!enabled) return <p>Tailscale is connected as <strong>{tailscale.name}</strong>. Turning phone access on asks Tailscale to share the Companion at https://{tailscale.name}.</p>
+  if (!enabled) return <p>Tailscale is connected as <strong>{tailscale.name}</strong>. Turning this on asks Tailscale to share the Companion at https://{tailscale.name}.</p>
   return (
     <>
-      <p>Your phone opens the Companion at <strong>{address}</strong>.{!tailscale.serving && ' Tailscale is not sharing it right now; turn phone access off and on again.'}</p>
+      <p>Your phone opens the Companion at <strong>{address}</strong>.{!tailscale.serving && ' Tailscale is not sharing it right now; turn this off and on again.'}</p>
       <PhonesOnTailnet phones={tailscale.phones} />
       {!tailscale.magic_dns && <Notice tone="warning"><Linked text={`MagicDNS is off for your tailnet, so a phone cannot find ${tailscale.name}. Turn it on under DNS in the Tailscale admin console, https://login.tailscale.com/admin/dns, or use the backup address when you pair.`} /></Notice>}
-      <p className="subtle">A paired phone can chat and use Today, the Feed, Memories and Character. {pcOnly(loraMaker)} stay on this PC.</p>
+      <p>A paired phone can chat and use Today, the Feed, Memories and Character. {pcOnly(loraMaker)} stay on this PC.</p>
     </>
   )
 }
@@ -154,7 +150,7 @@ function PhonesOnTailnet({ phones }: { phones: TailnetPhone[] }) {
     return <Notice tone="warning">Tailscale is switched off on {names(phones)}. Open the Tailscale app on the phone and switch it on before you scan the code.</Notice>
   }
   const offline = phones.filter((phone) => !phone.online)
-  return <p className="subtle">Connected to Tailscale now: {names(online)}.{offline.length > 0 && ` Not connected: ${names(offline)}.`}</p>
+  return <p>Connected to Tailscale now: {names(online)}.{offline.length > 0 && ` Not connected: ${names(offline)}.`}</p>
 }
 
 function PairingCode({ pairing }: { pairing: PhonePairing }) {
