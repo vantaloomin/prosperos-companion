@@ -7,7 +7,8 @@ import { calendarDay } from '../../when.ts'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Fields'
-import { LATELY_SHOWN, MEDIA_KEY, byLabel, examples, itemNumbers, kindNoun, numbersLine, panelHeading, recommendedNote, titled, verdictSplit } from './mediaText'
+import { LATELY_SHOWN, MEDIA_KEY, byLabel, examples, itemNumbers, kindNoun, numbersLine, recommendedNote, titled, verdictSplit } from './mediaText'
+import { SectionFold } from './SectionFold'
 
 type Feedback = { tone: 'info' | 'error'; text: string } | null
 type Save = (body: object, done: string) => Promise<boolean>
@@ -15,7 +16,7 @@ type Save = (body: object, done: string) => Promise<boolean>
 const ICONS = { book: BookOpen, show: Tv, music: Music }
 
 /** The book, show and song the companion is in the middle of, and what they finished lately: picked by the app, changeable here. */
-export function Media({ name }: { name: string }) {
+export function Media() {
   const client = useQueryClient()
   const media = useQuery({ queryKey: MEDIA_KEY, queryFn: () => api<MediaView>('/life/media') })
   const [feedback, setFeedback] = useState<Feedback>(null)
@@ -31,9 +32,7 @@ export function Media({ name }: { name: string }) {
   }
   const view = media.data
   return (
-    <section className="home-panel media-panel" aria-labelledby="media-heading">
-      <h2 id="media-heading">{panelHeading(name)}</h2>
-      <p className="subtle">What they are in the middle of, picked from their tastes and their city's time and place. They move on to the next on their own; set one yourself and they start it today.</p>
+    <SectionFold title="Books, shows and music" className="media-panel" about="What they are in the middle of, picked from their tastes and their city's time and place. They move on to the next on their own; set one yourself and they start it today.">
       <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
       {media.isPending && <Loading label="Loading what they are into" />}
       {media.isError && <ErrorNotice error={media.error} />}
@@ -43,7 +42,7 @@ export function Media({ name }: { name: string }) {
         {numbersLine(view) && <p className="subtle">{numbersLine(view)}</p>}
         {view.lately.length > 0 && <Lately view={view} />}
       </>}
-    </section>
+    </SectionFold>
   )
 }
 

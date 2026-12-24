@@ -7,7 +7,7 @@ import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { PETS_KEY, capital, petDate, petNumbers, sentenceOf } from '../pets/petText'
 import { PetForm, type PetChange } from '../pets/PetForm'
-import { panelTitle } from './panelText'
+import { SectionFold } from './SectionFold'
 
 type Act = (action: () => Promise<PetsView>, done: string) => Promise<boolean>
 
@@ -31,9 +31,7 @@ export function Pets({ name }: { name: string }) {
     }
   }
   return (
-    <section className="home-panel pets-panel" aria-labelledby="pets-heading">
-      <h2 id="pets-heading">{panelTitle(name, 'pets')}</h2>
-      <p className="subtle">Pets have lives of their own: off days, vet visits and growing old. How often depends on Settings &gt; Realism.</p>
+    <SectionFold title="Pets" className="pets-panel" about="Pets have lives of their own: off days, vet visits and growing old. How often depends on Settings &gt; Realism.">
       <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
       {pets.isPending && <Loading label="Loading their pets" />}
       {pets.isError && <ErrorNotice error={pets.error} />}
@@ -51,7 +49,7 @@ export function Pets({ name }: { name: string }) {
           </div>
         )}
       </>}
-    </section>
+    </SectionFold>
   )
 }
 

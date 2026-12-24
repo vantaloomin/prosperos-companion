@@ -43,11 +43,7 @@ import { SelfFacts } from './SelfFacts'
 import { TakeAlong } from './TakeAlong'
 import { BackWhen } from './BackWhen'
 import { StartOver } from './StartOver'
-import { Cast } from './Cast'
 import { WhoTheyKnow } from './WhoTheyKnow'
-import { AnotherSection } from './AnotherCompanion'
-import { TownSeed } from './TownSeed'
-import { BringCharacter } from './BringCharacter'
 import { BringChat } from './BringChat'
 import { Lore } from './Lore'
 import { Library } from './Library'
@@ -202,39 +198,45 @@ export function CharacterForm({ companion, start, onRestart, go, saved, onSaved,
 function SavedSections({ companion, details, go }: { companion: Companion; details: boolean; go: (view: View) => void }) {
   const name = companion.version.name
   return (<>
-    {/* Their life as Settings-style fold rows, each showing its state (Iris, 4c). */}
-    <RowGroup className="character-folds">
+    {/* Fold rows in five groups (Iris, 4c): each opens to its detail. What belongs to the whole world is in Worlds. */}
+    <RowGroup className="character-folds" label="Their life">
       <Steps name={name} />
       <Family name={name} />
       <WorkingToward name={name} />
+      {details && <>
+        <LifeLately />
+        <WorkLife />
+        <Home name={name} />
+        <Kitchen />
+        <Pets name={name} />
+        <Hobbies name={name} />
+        <Media />
+        <Traditions />
+        <LifeAdmin />
+      </>}
+    </RowGroup>
+    <RowGroup className="character-folds" label="Look and voice">
       <TheirLook name={name} />
       <Voice name={name} />
+      {details && <>
+        <Wardrobe />
+        <LooksLately name={name} />
+      </>}
     </RowGroup>
-    {details && <>
-      <LifeLately name={name} />
-      <Home name={name} />
-      <Pets name={name} />
-      <Traditions name={name} />
-      <Wardrobe name={name} />
-      <LooksLately name={name} />
-      <Kitchen name={name} />
-      <WorkLife name={name} />
-      <Media name={name} />
-      <Hobbies name={name} />
-      <LifeAdmin name={name} />
-      <SelfFacts name={name} />
-    </>}
-    <Lore />
-    <Library name={name} />
-    <TownSeed companion={companion} />
-    <Cast go={go} />
-    <WhoTheyKnow name={name} />
-    <AnotherSection name={name} go={go} />
-    <BringCharacter />
-    <BringChat companion={companion} />
-    <BackWhen id={companion.id} name={name} />
-    <TakeAlong id={companion.id} name={name} />
-    <StartOver name={name} go={go} />
+    <RowGroup className="character-folds" label="What they know">
+      {details && <SelfFacts name={name} />}
+      <WhoTheyKnow name={name} />
+      <Lore />
+      <Library name={name} />
+    </RowGroup>
+    <RowGroup className="character-folds" label="Your history">
+      <BringChat companion={companion} />
+      <BackWhen id={companion.id} name={name} />
+    </RowGroup>
+    <RowGroup className="character-folds" label="Move or start over">
+      <TakeAlong id={companion.id} name={name} />
+      <StartOver name={name} go={go} />
+    </RowGroup>
   </>)
 }
 

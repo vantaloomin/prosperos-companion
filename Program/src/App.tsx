@@ -174,7 +174,7 @@ function inWorkspace(view: View) {
 function WorkspaceView({ view, companion, go, openTab }: CurrentViewProps) {
   // Back to where the user came from, or, opened from a link, to the page it belongs under.
   const back = (home: View) => () => { if (window.history.length > 1) window.history.back(); else go(home) }
-  const page = { story: <Story go={go} />, chats: <ChatsHome go={go} />, worlds: <Worlds />, watch: <Watch go={go} />, dating: <Dating go={go} />,
+  const page = { story: <Story go={go} />, chats: <ChatsHome go={go} />, worlds: <Worlds go={go} />, watch: <Watch go={go} />, dating: <Dating go={go} />,
     secrets: <SecretsPage onBack={back('chats')} />, 'secrets/today': <SecretsPage onBack={back('today')} /> }[view as string]
   if (page) return page
   if (view.startsWith('group/')) return <GroupChat key={view} id={decodeURIComponent(view.slice(6))} go={go} />

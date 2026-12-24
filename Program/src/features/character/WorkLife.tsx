@@ -8,25 +8,23 @@ import { Loading } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { AdminList } from '../today/AdminList'
 import { WORK_KEY, eventDay, eventText, meterText, projectChange, projectField, timeOffText, yearOn } from './workText'
-import { panelTitle } from './panelText'
+import { SectionFold } from './SectionFold'
 
 // A rota's changing shifts go unsaid: the "This week:" line right below shows them (Iris).
 const HOURS_TEXT = { staff: '', rota: '', freelance: ' Freelance work comes and goes, in busy and quiet spells.' }
 
 /** The companion's job in plain words: the week, the project, late nights, time off and what changed lately. Nothing
  * for a companion without work in their week. */
-export function WorkLife({ name }: { name: string }) {
+export function WorkLife() {
   const query = useQuery({ queryKey: WORK_KEY, queryFn: () => api<{ work: WorkLifeView | null }>('/life/work') })
   const view = query.data?.work
   if (query.isSuccess && !view) return null
   return (
-    <section id="work-life" className="home-panel work-panel" aria-labelledby="work-heading">
-      <h2 id="work-heading">{panelTitle(name, view?.studying ? 'classes' : 'work life')}</h2>
-      <p className="subtle">{introText(view)} You can change the project or its due date, and move a late night like anything on their calendar.</p>
+    <SectionFold title={view?.studying ? 'Classes' : 'Work life'} className="work-panel" about={`${introText(view)} You can change the project or its due date, and move a late night like anything on their calendar.`}>
       {query.isPending && <Loading label="Loading their work life" />}
       {query.isError && <ErrorNotice error={query.error} />}
       {view && <WorkDetails view={view} />}
-    </section>
+    </SectionFold>
   )
 }
 

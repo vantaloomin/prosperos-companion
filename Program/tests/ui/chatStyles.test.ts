@@ -33,10 +33,11 @@ test('the chat list beside a chat (feed, bubbles, novel) never grows wider than 
   assert.match(css, /\.side-list ul \{ grid-template-columns: minmax\(0, 1fr\); \}/)
 })
 
-test('a panel before a settings section keeps the panels’ gap above its divider (Iris, v0.15)', () => {
+test('an open section never runs past its row on a phone, however long a choice in it is', () => {
   const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8')
-  assert.match(css, /\.home-panel \{ margin-top: 32px;/)
-  assert.match(css, /\.home-panel \+ \.settings-section \{ margin-top: 32px; \}/)
+  assert.match(css, /\.fold-extra \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/)
+  assert.match(css, /\.fold-extra select \{ max-width: 100%; \}/)
+  assert.doesNotMatch(css, /\.home-panel/, 'the Character page has rows now, no panels')
 })
 
 test('the Story keeps its page until another style is saved, whatever the chat wears', () => {

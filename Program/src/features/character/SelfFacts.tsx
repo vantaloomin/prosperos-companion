@@ -6,7 +6,7 @@ import type { SelfFact } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { conflictText, orderFacts, selfFactText } from './selfFactText'
 import { PETS_KEY } from '../pets/petText'
-import { firstName } from './panelText'
+import { SectionFold } from './SectionFold'
 
 const KEY = ['self-facts']
 
@@ -30,9 +30,7 @@ export function SelfFacts({ name }: { name: string }) {
   }
   const list = orderFacts(facts.data?.facts ?? [])
   return (
-    <section className="settings-section" aria-labelledby="self-facts-heading">
-      <h2 id="self-facts-heading">What {firstName(name)} has said about themselves</h2>
-      <p className="subtle">Picked up from what {name} says in chat and in Story so later replies stay consistent. Keep the ones you like; remove any you don't want to hold.</p>
+    <SectionFold title="What they've said about themselves" about={`Picked up from what ${name} says in chat and in Story so later replies stay consistent. Keep the ones you like; remove any you don't want to hold.`}>
       {error && <Notice tone="error">{error}</Notice>}
       {list.length === 0 ? <p className="subtle">Nothing yet. Things like "I hate cilantro" or "my brother Theo" show up here.</p> : (
         <ul className="plain-list">
@@ -51,6 +49,6 @@ export function SelfFacts({ name }: { name: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </SectionFold>
   )
 }
