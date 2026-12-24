@@ -310,6 +310,26 @@ def where_they_live(definition: dict) -> str:
     return ' '.join(sentence for sentence in re.split(r'(?<=[.!?])\s+', text) if LIVES.search(sentence))
 
 
+# What their own words say of their place: shared with someone who is not family or a partner, or how big it is.
+SHARES = re.compile(r"\b(?:with|has|have) (?:(?:his|her|their|a|an|two|three|four|some|\w+) ){0,3}(?:room|flat|house)mates?\b",
+                    re.IGNORECASE)
+SAID_SIZE = (('studio', re.compile(r'\b(?:in|rents?|has) (?:a|an|his|her|their) (?:[\w-]+ ){0,3}studio (?:apartment|flat)\b'
+                                   r'|\blives? (?:\w+ )?in (?:a|an|his|her|their) (?:[\w-]+ ){0,2}studio\b', re.IGNORECASE)),
+             ('one_bedroom', re.compile(r'\bone-bed(?:room)?\b', re.IGNORECASE)),
+             ('two_bedroom', re.compile(r'\btwo-bed(?:room)?\b', re.IGNORECASE)))
+NOT_NOW = re.compile(r"\b(?:without|no longer|never|used to|until|former|ex-?)\b|n't\b", re.IGNORECASE)
+
+
+def said_unit(definition: dict) -> str | None:
+    """The size of place their own words give them ("rents half of a rowhouse with a roommate" is a shared one), which
+    beats what their pay would take: the chat said a shared rowhouse and the Story a studio (1.7.0 review)."""
+    lived = [sentence for sentence in re.split(r'(?<=[.!?])\s+', where_they_live(definition))
+             if not NOT_NOW.search(sentence)]
+    if any(SHARES.search(sentence) for sentence in lived):
+        return 'shared'
+    return next((unit for unit, words in SAID_SIZE for sentence in lived if words.search(sentence)), None)
+
+
 def name_pattern(name: str) -> re.Pattern | None:
     """A neighbourhood or place name as it shows up in someone's words: without its "The", in any case, one or many
     ("The Pits" in "above the fighting pits", "The Great Pit"). None for a name too short to tell."""
@@ -366,12 +386,16 @@ def home_hood(definition: dict, city: dict, tier: int, seed: str) -> dict:
     return random.Random(f'{seed}:hood').choice(fitting)
 
 
-def housing(hood: dict, tier: int, income: float, seed: str) -> tuple[str, float]:
+def housing(hood: dict, tier: int, income: float, seed: str, said: str | None = None) -> tuple[str, float]:
     """The place they can manage: a smaller one, or a shared one, when rent would take too much; a bigger one when
-    they are paid well enough that a small place would cost them next to nothing (`roomier`)."""
+    they are paid well enough that a small place would cost them next to nothing (`roomier`). A size their own words
+    give (`said`) is the one they have."""
     point = random.Random(f'{seed}:rent').random()
     rent = hood['rent']
-    for unit in UNITS[tier]:
+    if said in rent:
+        low, high = rent[said]
+        return said, low + (high - low) * point
+    for unit in UNITS[tier] if said != 'shared' else ():
         low, high = rent[unit]
         amount = low + (high - low) * point
         if amount <= income * RENT_CEILING:
@@ -409,7 +433,7 @@ def same_money(one: dict | None, other: dict) -> bool:
 def rent_at(definition: dict, hood: dict) -> tuple[str, float] | None:
     """The place their budget takes in this neighbourhood, and its rent per the city's rent period."""
     found = profile(definition)
-    return housing(hood, found.tier, found.income, found.seed) if found else None
+    return housing(hood, found.tier, found.income, found.seed, said_unit(definition)) if found else None
 
 
 def build(definition: dict) -> Profile | None:
@@ -427,7 +451,7 @@ def build(definition: dict) -> Profile | None:
     if pay is not None:
         tier = pay_tier(city, income)
     hood = home_hood(definition, city, tier, seed)
-    unit, rent = housing(hood, tier, income, seed)
+    unit, rent = housing(hood, tier, income, seed, said_unit(definition))
     era = era_of(city)
     essentials = income * ESSENTIALS[era]
     weekly = city['rent_period'] == 'week'

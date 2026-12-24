@@ -25,7 +25,7 @@ from datetime import date, timedelta
 from companion.clock import stamp, zone
 from companion.database import decode, encode, identifier, many, one, optional
 from companion.errors import require
-from companion.life import ages, job_words, named
+from companion.life import ages, elders, job_words, named
 from companion.world import catalog, decades, generators, lifespans, naming
 
 CIRCLE_SIZE = 5
@@ -49,10 +49,9 @@ GRANDPARENTS = {'grandparent', 'grandmother', 'grandfather', 'grandma', 'grandpa
 # Family by blood or marriage, and an ex: never friends with the rest of the circle by chance (tie), only when the
 # user says so. Someone the companion is seeing may be.
 KIN = (FAMILY | GRANDPARENTS | {'ex'}) - {'partner', 'wife', 'husband', 'girlfriend', 'boyfriend', 'fiancée', 'fiancé'}
-# A companion younger than this has a grandparent in their circle, aged ELDER_AGES (v0.15: so People can pass away
-# finds someone old). They come on top of the circle's size.
+# A companion younger than this has a grandparent in their circle (v0.15: so People can pass away finds someone old),
+# aged by companion/life/elders.py. They come on top of the circle's size.
 GRANDCHILD_UNDER = 40
-ELDER_AGES = (75, 95)
 ELDERS = True
 # Parents in the circle who parted: a quarter today, this share in an older city, where it reads "separated".
 OLDER_PARTED = 0.04
@@ -183,7 +182,7 @@ def from_city(data: dict, definition: dict, timeline_id: str, size: int = CIRCLE
     def make(index, person):
         made = city_named(data, definition, timeline_id, person, f'{base}:named:{index}')
         return made | {'details': made['details'] | {'sheet': person['name']}}
-    return with_named(result, sheet_people, make)
+    return elders.fitted(with_named(result, sheet_people, make), definition, data, life, base)
 
 
 # Friends a circle keeps beside a big family, however small its size.
@@ -554,6 +553,7 @@ def ensure(connection, companion: dict, world, now) -> list[dict]:
     rows = people(connection, timeline_id, include_removed=True)
     if rows:
         changed = match_family(connection, companion, world, rows, now)
+        changed = elders.mend(connection, companion, world, rows, now) or changed
         changed = add_named(connection, companion, world, rows, now) or changed
         # A circle assembled smaller than it should now be (a bigger size in Settings, a more sociable
         # companion) fills itself. People the user removed still count, so nobody is replaced behind their back.
@@ -590,7 +590,8 @@ def add_grandparent(connection, companion: dict, world, now) -> bool:
     age = ages.companion_life_age(connection, companion['id'], definition, today)  # In human terms.
     if not ELDERS or age is None or age >= GRANDCHILD_UNDER or any(role_kind(row['role']) in GRANDPARENTS for row in rows):
         return False
-    elder = grandparent(definition, world, timeline_id, age, {row['name'] for row in rows})
+    parents = elders.parent_ages(elders.opened(rows), city_data(definition, world))
+    elder = grandparent(definition, world, timeline_id, age, {row['name'] for row in rows}, parents)
     ordinal = max((row['ordinal'] for row in rows), default=-1) + 1
     insert(connection, timeline_id, [elder], ordinal, now)
     added = one(connection, 'SELECT id FROM circle_people WHERE timeline_id=? AND ordinal=?', (timeline_id, ordinal))
@@ -611,11 +612,10 @@ def elder_resident(data: dict, seed: str, age: int, local: bool, family: str | N
     return member
 
 
-def grandparent(definition: dict, world, timeline_id: str, age: int, taken: set[str]) -> dict:
+def grandparent(definition: dict, world, timeline_id: str, age: int, taken: set[str], parents=()) -> dict:
     """The seeded grandparent: retired, local or out of town, on the family's side about half the time."""
     seed = f'circle:{timeline_id}:grandparent'
-    low = max(ELDER_AGES[0], age + 42)
-    elder_age = low + round((generators.unit(seed, 'age-a') + generators.unit(seed, 'age-b')) / 2 * (ELDER_AGES[1] - low))
+    elder_age = elders.draw(seed, age, list(parents))
     local = generators.unit(seed, 'local') < 0.5
     data = city_data(definition, world)
     folk = lifespans.sheet_kind(definition, data)  # Ages here are in human terms; their real one follows their kind.
