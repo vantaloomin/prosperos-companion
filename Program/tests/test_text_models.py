@@ -444,7 +444,7 @@ def test_a_wrong_key_is_said_plainly_beside_the_key_box(tmp_path, clock, monkeyp
     from companion.identity import CLIENT_HEADER
     with TestClient(app, headers={CLIENT_HEADER: 'workspace'}) as client:
         refused = client.post('/api/models/discover', json={'config': {'provider': provider}, 'api_key': 'wrong'})
-        assert refused.json() == {'detail': "That key wasn't accepted.", 'code': 'key'}
+        assert refused.json() == {'detail': "That key wasn’t accepted.", 'code': 'key'}
         missing = client.post('/api/models/discover', json={'config': {'provider': provider}})
         assert missing.json() == {'detail': 'Add your API key first.', 'code': 'key'}
 

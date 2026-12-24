@@ -166,7 +166,7 @@ function ComputerFields({ answers, change, form }: FieldsProps) {
       {Object.entries(LOCAL_APPS).map(([app, { label }]) => <option key={app} value={app}>{label}</option>)}
     </select>}</Field>
     <Address answers={answers} change={change} placeholder={LOCAL_APPS[answers.app].address} />
-    {hardware && !hardware.computer.gpus.length && <p className="subtle">{hardware.can_run[0]}</p>}
+    {hardware && !hardware.computer.gpus.length && <p className="subtle">Replies would be slow on this computer. Claude or another service will be quicker.</p>}
     <Connection form={form} />
   </>
 }
@@ -192,14 +192,13 @@ function ModelChoice({ form: { config, discovery, setConfig } }: { form: Form })
   const models = discovery.result?.model_details ?? []
   const cost = costLine(config, models)
   if (!discovery.result && config.provider !== 'compatible') {
-    const line = [newest(familyName(config.provider)), cost].filter(Boolean).join(' · ')
-    return line ? <p className="subtle">{line}</p> : null
+    const family = familyName(config.provider)
+    return family ? <p className="subtle">Newest {family}</p> : null
   }
   return <div><ModelCombobox label="Model" models={models} value={config.model} recommended={recommendedModel(config.provider, models)?.id} placeholder="Search, or type an ID" onChange={(id) => setConfig(typedAs(id, config, models))} />
     {cost && <p className="subtle model-cost">{cost}</p>}</div>
 }
 
-const newest = (family: string) => family && `Newest ${family}`
 const typedAs = (id: string, config: ProfileConfig, models: Parameters<typeof typedModelSettings>[2]) => ({ ...config, ...typedModelSettings(id, config, models) })
 
 /** "Set it up for me": the only thing here that starts a download, and they can go on while it runs. */

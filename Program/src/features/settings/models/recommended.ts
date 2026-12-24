@@ -5,16 +5,18 @@ import type { ProfileConfig, Provider } from './types.ts'
 
 /** Dollars per million tokens in and out. */
 export type Price = [number, number]
-interface Family { name: string; pattern: RegExp; price?: Price }
+interface Family { name: string; pattern: RegExp }
 
-// Prices looked up on 2026-12-24, for services that do not list them with their models. The first match wins.
 const SONNET: Price = [2, 10]
+// For services that do not list prices with their models: exact models only, so a newer one never shows an old price.
+// Looked up on 2026-12-24.
+const PRICES: Record<string, Price> = { 'claude-sonnet-5-6': SONNET }
 const FAMILIES: Partial<Record<Provider, Family>> = {
-  anthropic: { name: 'Claude Sonnet', pattern: /^claude-sonnet-(\d+)-(\d{1,2})$/, price: SONNET },
-  openrouter: { name: 'Claude Sonnet', pattern: /^anthropic\/claude-sonnet-(\d+)(?:\.(\d+))?$/, price: SONNET },
-  nanogpt: { name: 'Claude Sonnet', pattern: /^anthropic\/claude-sonnet-(\d+)(?:\.(\d+))?$/, price: SONNET },
-  openai: { name: 'GPT Sol', pattern: /^gpt-(\d+)(?:\.(\d+))?-sol$/, price: [2, 10] },
-  google: { name: 'Gemini Flash', pattern: /^gemini-(\d+)(?:\.(\d+))?-flash$/, price: [0.83, 4.13] },
+  anthropic: { name: 'Claude Sonnet', pattern: /^claude-sonnet-(\d+)-(\d{1,2})$/ },
+  openrouter: { name: 'Claude Sonnet', pattern: /^anthropic\/claude-sonnet-(\d+)(?:\.(\d+))?$/ },
+  nanogpt: { name: 'Claude Sonnet', pattern: /^anthropic\/claude-sonnet-(\d+)(?:\.(\d+))?$/ },
+  openai: { name: 'GPT Sol', pattern: /^gpt-(\d+)(?:\.(\d+))?-sol$/ },
+  google: { name: 'Gemini Flash', pattern: /^gemini-(\d+)(?:\.(\d+))?-flash$/ },
   claude_code: { name: 'Claude Sonnet', pattern: /^sonnet$/ },
 }
 // What runs on this computer, or a plan's own list, is already the user's short list: the first that writes text.
@@ -38,10 +40,9 @@ export const modelTitle = (model: Pick<DiscoveredModel, 'id' | 'name'>) => model
 // 52 real requests on Claude Sonnet 5.6 ($2 in, $10 out) came to $0.45 on 2026-12-24.
 const REPLY_COST = 0.45 / 52
 
-/** "About 1¢ a reply", from the price the service lists, else the family's; '' when neither is known. */
+/** "About 1¢ a reply", from the price the service lists for this model, else the table's; '' when neither has it. */
 export function costLine(config: Pick<ProfileConfig, 'provider' | 'model'>, models: DiscoveredModel[] = []): string {
-  const family = FAMILIES[config.provider]
-  const price = models.find(model => model.id === config.model)?.price ?? (family && (!config.model || family.pattern.test(config.model)) ? family.price : undefined)
+  const price = models.find(model => model.id === config.model)?.price ?? (config.provider === 'anthropic' ? PRICES[config.model] : undefined)
   if (!price) return ''
   const cents = REPLY_COST * (price[0] / SONNET[0] + price[1] / SONNET[1]) / 2 * 100
   if (cents === 0) return 'Free'

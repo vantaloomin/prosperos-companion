@@ -48,7 +48,7 @@ function useDownload(connected: boolean) {
 /** Where they are when they just arrived in a new world; the app's name on a first run. */
 function WelcomeHeader({ arrival }: { arrival: Arrival | null }) {
   return (<>
-    <p className="eyebrow">{arrival ? `New world · ${arrival.city}` : 'Prospero Companion'}</p>
+    <p className="eyebrow">{arrival ? `New world · ${arrival.city}` : 'Prospero’s Companion'}</p>
     <h1>Meet someone new</h1>
     <p className="lede">{arrival ? arrivalLede(arrival) : WELCOME_LEDE}</p>
   </>)

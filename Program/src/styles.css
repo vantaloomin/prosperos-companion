@@ -1471,6 +1471,7 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .writer-body p { margin: 0; }
 .choose-writer .row-list > div + div { border-top: 1px solid var(--border); }
 .choose-writer .form-actions { gap: 8px 16px; flex-wrap: wrap; }
+.choose-writer .form-actions .text-button { min-height: 44px; }
 .ready-line { margin: 0; padding: 16px 40px 0; }
 @media (max-width: 720px) {
   .ready-line { padding: 12px 16px 0; }

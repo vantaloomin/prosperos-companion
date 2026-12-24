@@ -34,7 +34,7 @@ def response_problem(config, response, explanation, action):
 
 def key_problem(config):
     """Said beside the key box, so it needs no address, status code or place to go."""
-    text = "That key wasn't accepted." if config['provider'] in NEEDS_KEY else \
+    text = "That key wasn’t accepted." if config['provider'] in NEEDS_KEY else \
         "The server didn't accept the key. Check it, or the login set up on your server."
     return DomainError(text, 502, 'key')
 

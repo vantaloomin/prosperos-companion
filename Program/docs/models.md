@@ -38,7 +38,7 @@ The first run asks for this in one step, "Choose who writes for them" (`src/feat
 service, or this computer, with one already picked. It checks the key, starts on the service's newest everyday model
 (`recommended.ts`: the newest Claude Sonnet, GPT Sol or Gemini Flash the service lists, or the first text model a local
 server has loaded), saves the profile and goes on to creating the companion. The model form starts on the same pick,
-and shows about what a reply costs: from the price the service lists, or one looked up on the date in that file.
+and shows about what a reply costs: from the price the service lists for it, or that file's short table of exact models; without either it shows none.
 
 A key the service turns down says so under the key box (error code `key`). OpenRouter and NanoGPT list their models to
 anyone, so their key is checked on its own (`check_open_list_key`).
