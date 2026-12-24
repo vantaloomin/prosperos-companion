@@ -170,8 +170,6 @@ a.button { color: inherit; text-decoration: none; }
 /* Settings > Models: the Mix's choices, inside its toggle, without the browser's fieldset box (Iris). */
 .plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .plain-fieldset small { color: var(--muted); }
-.model-mix { margin-top: 4px; }
-.model-mix-options { margin-top: 10px; }
 .typing { font-style: italic; }
 .conversation-notice { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 32px 10px; }
 .conversation-notice .text-button { flex-shrink: 0; padding: 0; }
@@ -1490,11 +1488,8 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .model-profile .form-actions { flex-wrap: wrap; }
 /* Voice notes: on a phone, Preview drops under its voice and a hint under its button. */
 .voice-settings .form-actions { flex-wrap: wrap; }
-.voice-settings .form-actions > .field { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.voice-settings .form-actions > .field select { max-width: 100%; }
 .voice-settings .form-actions > .button { flex: none; }
 .voice-settings .form-actions > small { flex: 1 1 240px; }
-.model-jobs { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 0.8125rem; margin-top: 6px; }
 .model-usage { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 8px 0 0; font-size: 0.8125rem; animation: usage-in 0.25s ease-out; }
 .model-usage dt { color: var(--muted); }
 .model-usage dd { display: inline-grid; margin: 0; font-variant-numeric: tabular-nums; }
@@ -1565,8 +1560,6 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .model-search-popup [role='option'] { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; cursor: pointer; }
 .model-search-popup [role='option'] small { display: block; color: var(--muted); }
 .model-search-popup [role='option'][data-active='true'] { background: var(--accent-tint); }
-.model-routes { border: 0; padding: 0; margin: 0; }
-.model-routes legend { font-weight: 500; margin-bottom: 8px; }
 
 /* Chat styles: presentation only. Each lays out the same message markup; Feed is the base rules above. */
 .avatar { display: none; }
@@ -3313,9 +3306,16 @@ p.breakup-line { align-items: center; }
 .world-image-pick { gap: 10px; }
 .world-image-pick legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .world-image-list { display: flex; flex-direction: column; gap: 8px; padding-left: 12px; }
-.world-model-pick { border-bottom: 1px solid var(--border); padding-bottom: 16px; }
 /* Style guide building blocks (src/components/Rows.tsx, Menu.tsx): rows on a 4px grid, 48px tall, label left and
    control right; one bordered list per group; a switch; a fold-out row; the ⋯ and + menus. */
+.settings-section .section-title h2 { margin: 0; }
+.model-where { overflow-wrap: anywhere; }
+.settings-section .recall-files, .settings-section .hardware-summary { padding-left: 0; }
+.recall-files { font-size: 0.875rem; }
+.backend-row .fold-body .form-actions { flex-wrap: wrap; }
+.backend-row .fold-body .form-actions small { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .voice-settings .setting-row > .icon-button { flex: none; } .voice-settings .setting-row:has(> .icon-button) > .setting-row-label { flex: 1 0 100%; } .voice-settings .setting-row:has(> .icon-button) > select { flex: 1; width: auto; } }
+.backend-row .fold-body > .model-profile-editor { margin: 0; padding: 16px; border: 0; background: none; }
 .row-group { display: grid; gap: 8px; min-width: 0; }
 .row-group-label { margin: 0; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
 .row-list { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
@@ -3619,7 +3619,7 @@ p.breakup-line { align-items: center; }
 /* Settings > Pictures (v1.3 design, step 10): models as fold rows with their content chip, rows for the rest. */
 .row-group-head { display: flex; align-items: center; gap: 12px; }
 .row-group-head > :first-child { flex: 1; }
-.backend-row .fold-body:not([hidden]) { display: grid; padding: 0 0 12px; }
+.backend-row .fold-body:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 0 12px; }
 .backend-row .fold-body > * + * { border-top: 0; }
 /* Rows sit flush in an open fold, edge to edge with a line between (Iris, step 11 r2); notes and actions keep the inset. */
 .backend-row .fold-body > :not(.setting-row):not(.fold-row) { margin: 12px 16px 0; }

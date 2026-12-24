@@ -44,12 +44,13 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
     ],
   },  {
     id: 'models', label: 'Models', withoutCompanion: true, mainOnly: true, sections: [
-      { heading: 'hardware-heading', title: 'This computer', keywords: 'hardware graphics card gpu vram memory ram nvidia fit warning slow local' },
-      { heading: 'models-heading', title: 'Models', keywords: 'model connection provider api key openai anthropic openrouter google local kobold codex profile chat life memory drafting recall temperature password token cost price credits usage spending ai llm claude gpt gemini slow' },
-      { heading: 'recall-profiles-heading', title: 'Recall', keywords: 'recall embedding embeddings semantic memory search ollama lm studio openai nomic qwen gemma profile' },
-      { heading: 'local-programs-heading', title: 'Local programs', keywords: 'launch start open run lm studio ollama kobold koboldcpp comfyui local program auto start boot' },
-      { heading: 'recall-heading', title: 'Built-in recall', keywords: 'recall embedding embeddings semantic llama.cpp llama-server gguf gemma embeddinggemma qwen local memory search' },
+      { heading: 'models-heading', title: 'Your models', keywords: 'model connection provider api key openai anthropic openrouter google local kobold codex profile chat life memory drafting recall temperature password token cost price credits usage spending ai llm claude gpt gemini slow' },
+      { heading: 'routes-heading', title: 'Which model does what', keywords: 'job jobs conversation life phrasing memory suggestions drafting sidecar pictures mix rotate rotation random in turn world own model' },
+      { heading: 'recall-profiles-heading', title: 'Finding memories', keywords: 'recall embedding embeddings semantic memory search ollama lm studio openai nomic qwen gemma profile' },
+      { heading: 'recall-heading', title: 'Finding memories, built in', keywords: 'recall embedding embeddings semantic llama.cpp llama-server gguf gemma embeddinggemma qwen local memory search' },
       { heading: 'voice-heading', title: 'Voice notes', keywords: 'voice voices voice notes audio speech tts text to speech kokoro sherpa openai elevenlabs google accent preview' },
+      { heading: 'hardware-heading', title: 'This computer', keywords: 'hardware graphics card gpu vram memory ram nvidia fit warning slow local sign-in sign in account claude code codex' },
+      { heading: 'local-programs-heading', title: 'Local programs', keywords: 'launch start open run lm studio ollama kobold koboldcpp comfyui local program auto start boot' },
     ],
   },  {
     // Every setting that dials real life down or off, in one place (Vanta, 2026-10-10).

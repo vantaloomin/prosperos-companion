@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Play, Wrench } from 'lucide-react'
 import { api, ApiError } from '../../../api'
 import { Notice } from '../../../components/Feedback'
-import { Field, TextInput, Toggle } from '../../../components/Fields'
+import { TextInput } from '../../../components/Fields'
+import { InfoTip } from '../../../components/InfoTip'
+import { RowGroup, SectionTitle, SettingRow, SwitchRow } from '../../../components/Rows'
 
 type Engine = 'builtin' | 'openai' | 'elevenlabs' | 'google'
 type Hosted = Exclude<Engine, 'builtin'>
@@ -21,7 +23,7 @@ interface CompanionVoice { id: string; name: string; voice: string; chosen_by: '
 interface CompanionVoices { engine: Engine; voices: VoiceOption[]; companions: CompanionVoice[]; message: string }
 
 const KEY = ['voice']
-const ENGINES: Record<Engine, string> = { builtin: 'Built-in voice (Kokoro, on this PC)', openai: 'OpenAI', elevenlabs: 'ElevenLabs', google: 'Google Cloud' }
+const ENGINES: Record<Engine, string> = { builtin: 'Built-in (Kokoro)', openai: 'OpenAI', elevenlabs: 'ElevenLabs', google: 'Google Cloud' }
 const KEY_HINTS: Record<Hosted, string> = {
   openai: 'From platform.openai.com. Without one here, a key saved for an OpenAI text model is used.',
   elevenlabs: 'From elevenlabs.io, under your profile > API keys.',
@@ -58,16 +60,16 @@ export function VoiceSettings() {
     try { client.setQueryData(KEY, await api<VoiceView>('/voice', change, 'PUT')) } catch (failed) { setError(failure(failed)) }
   }
   return <section className="settings-section form-stack voice-settings" aria-labelledby="voice-heading">
-    <div>
-      <h2 id="voice-heading">Voice notes</h2>
-      <p className="subtle">Now and then a companion sends a short voice note instead of a text, a few a day at most, in a voice the app picks to suit them. The model writes the words as usual; a voice engine only reads them aloud.</p>
+    <SectionTitle id="voice-heading" title="Voice notes" tip="Now and then a companion sends a short voice note instead of a text, a few a day at most, in a voice the app picks to suit them. The model writes the words as usual; the voice only reads them aloud." />
+    <div className="row-list">
+      <SwitchRow label="Send voice notes now and then" checked={data.voice_notes} onChange={(on) => void save({ voice_notes: on })} />
+      <SettingRow label="Voice">{(id) => (
+        <select id={id} value={data.engine} onChange={(event) => void save({ engine: event.target.value as Engine })}>
+          {(Object.keys(ENGINES) as Engine[]).map((engine) => <option key={engine} value={engine}>{ENGINES[engine]}</option>)}
+        </select>
+      )}</SettingRow>
     </div>
-    <Toggle label="Send voice notes now and then" checked={data.voice_notes} onChange={(on) => void save({ voice_notes: on })} hint={data.voice_notes && !data.ready ? 'Messages stay texts until the voice below is ready.' : undefined} />
-    <Field label="Voice engine">{(id) => (
-      <select id={id} value={data.engine} onChange={(event) => void save({ engine: event.target.value as Engine })}>
-        {(Object.keys(ENGINES) as Engine[]).map((engine) => <option key={engine} value={engine}>{ENGINES[engine]}</option>)}
-      </select>
-    )}</Field>
+    {data.voice_notes && !data.ready && <p className="subtle">Messages stay texts until the voice is ready.</p>}
     {data.engine === 'builtin' ? <BuiltinVoice view={data} onChange={(view) => client.setQueryData(KEY, view)} /> : <VoiceKey engine={data.engine} source={data.keys[data.engine]} onChange={(view) => { client.setQueryData(KEY, view); void client.invalidateQueries({ queryKey: ['voice-companions'] }) }} />}
     {error && <Notice tone="error">{error}</Notice>}
     {/* Remounted when a repair is offered, so a failed Preview's error does not repeat the repair notice. */}
@@ -83,12 +85,12 @@ function BuiltinVoice({ view, onChange }: { view: VoiceView; onChange: (view: Vo
     try { onChange(await api<VoiceView>('/voice/builtin/download', {})) } catch (failed) { setError(failure(failed)) }
   }
   if (builtin.repair) return <RepairVoice view={view} onChange={onChange} />
-  if (builtin.ready) return <p className="subtle">The built-in voice is ready. It runs on this PC's processor, so notes take a few seconds to record and nothing leaves the PC.</p>
+  if (builtin.ready) return null
   if (!builtin.available) return <p className="subtle">There is no built-in voice download for this computer. Choose OpenAI, ElevenLabs or Google.</p>
   return <div className="form-stack">
     <div className="form-actions">
       <button type="button" className="button" onClick={() => void download()} disabled={builtin.downloading}><Download size={15} aria-hidden="true" />{builtin.downloading ? 'Downloading…' : `Download the built-in voice (${builtin.download_mb} MB)`}</button>
-      <small>Kokoro and sherpa-onnx from sherpa-onnx's official releases, checked against pinned checksums. Apache 2.0.</small>
+      <InfoTip id="builtin-voice-tip" label="the built-in voice" text="Kokoro and sherpa-onnx from sherpa-onnx's official releases, checked against pinned checksums. Apache 2.0." />
     </div>
     {(error || builtin.error) && <Notice tone="error">{error || builtin.error}</Notice>}
   </div>
@@ -140,10 +142,9 @@ function CompanionVoiceList({ engine, ready }: { engine: Engine; ready: boolean 
     setError('')
     try { await api(`/voice/companions/${companion.id}`, { engine, voice }, 'PUT'); await client.invalidateQueries({ queryKey: ['voice-companions', engine] }) } catch (failed) { setError(failure(failed)) }
   }
+  if (!data.companions.length) return null
   return <div className="form-stack">
-    <h3>Voices</h3>
-    <p className="subtle">The app picks each voice from their pronouns and where they live. Choose another if one does not sound right.</p>
-    {data.companions.map((companion) => <CompanionVoiceRow key={companion.id} companion={companion} engine={engine} voices={data.voices} ready={ready} onChoose={(voice) => void choose(companion, voice)} onError={setError} />)}
+    <RowGroup label="Their voices">{data.companions.map((companion) => <CompanionVoiceRow key={companion.id} companion={companion} engine={engine} voices={data.voices} ready={ready} onChoose={(voice) => void choose(companion, voice)} onError={setError} />)}</RowGroup>
     {error && <Notice tone="error">{error}</Notice>}
   </div>
 }
@@ -158,13 +159,12 @@ function CompanionVoiceRow({ companion, engine, voices, ready, onChoose, onError
     // A failed preview can mean the built-in voice needs repairing, which the voice settings then offer.
     try { await playPreview(companion.id, engine, companion.voice) } catch (failed) { onError(failure(failed)); void client.invalidateQueries({ queryKey: KEY }) } finally { setPlaying(false) }
   }
-  return <div className="form-actions">
-    <Field label={companion.name} hint={companion.chosen_by === 'app' ? 'Picked by the app.' : 'Your choice.'}>{(id, hint) => (
-      <select id={id} aria-describedby={hint} value={companion.chosen_by === 'app' ? '' : companion.voice} onChange={(event) => onChoose(event.target.value)}>
-        <option value="">App's pick: {voices.find((voice) => voice.id === companion.voice)?.label ?? companion.voice}</option>
-        {voices.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
-      </select>
-    )}</Field>
-    <button type="button" className="button" onClick={() => void preview()} disabled={!ready || playing}><Play size={15} aria-hidden="true" />{playing ? 'Recording…' : 'Preview'}</button>
-  </div>
+  const picked = voices.find((voice) => voice.id === companion.voice)?.label ?? companion.voice
+  return <SettingRow label={companion.name} tip={companion.chosen_by === 'app' ? 'Picked from their pronouns and where they live.' : undefined}>{(id) => <>
+    <select id={id} value={companion.chosen_by === 'app' ? '' : companion.voice} onChange={(event) => onChoose(event.target.value)}>
+      <option value="">{companion.chosen_by === 'app' ? picked : "App's pick"}</option>
+      {voices.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
+    </select>
+    <button type="button" className="icon-button" aria-label={`Hear ${companion.name}'s voice`} title={playing ? 'Recording…' : 'Hear it'} aria-busy={playing} onClick={() => void preview()} disabled={!ready || playing}><Play aria-hidden="true" /></button>
+  </>}</SettingRow>
 }

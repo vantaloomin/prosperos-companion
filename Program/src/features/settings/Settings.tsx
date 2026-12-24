@@ -22,8 +22,7 @@ import { OwnWords } from './OwnWords'
 import { GeneralSettings } from './GeneralSettings'
 import { BuiltinRecall } from './models/BuiltinRecall'
 import { VoiceSettings } from './models/VoiceSettings'
-import { HardwareCheck } from './models/HardwareCheck'
-import { LocalPrograms } from './models/LocalPrograms'
+import { ThisComputer } from './models/HardwareCheck'
 import { ModelSettings } from './models/ModelSettings'
 import { usePhoneStatus } from '../phone/phoneAccess'
 import { NextStep } from './NextStep'
@@ -173,7 +172,7 @@ function useLanding() {
 
 /** What runs on the PC shows on the PC only (companion/phone/access.py). */
 function ModelsPage({ remote, onCreate }: { remote: boolean; onCreate?: () => void }) {
-  return <>{!remote && <HardwareCheck />}<ModelSettings onCreate={onCreate} />{!remote && <><LocalPrograms /><BuiltinRecall /></>}<VoiceSettings /></>
+  return <><ModelSettings onCreate={onCreate} builtin={!remote && <BuiltinRecall />} /><VoiceSettings /><ThisComputer remote={remote} /></>
 }
 
 function TabContent({ tab, companion, otherTab, pages, onCreate }: { onCreate?: () => void; tab: SettingsTab; companion: Companion | null; otherTab: boolean; pages: { sub: string | null; open: (sub: string) => void } }) {

@@ -128,7 +128,7 @@ five minutes, and Check connection asks again. Nothing polls in the background.
 
 ### Switching models and the Mix
 
-Profiles work as presets: "Add another model" on a profile card copies it (same key and settings) and
+Profiles work as presets: "Add another like this" on a model's row copies it (same key and settings) and
 opens the copy to change its model. The chat header's More menu has a Model choice once two text profiles
 are finished; picking one makes it the Conversation profile, and the one left keeps its settings. Under a
 failed chat reply, besides Retry, "Try with …" offers up to two other finished profiles (most recently
