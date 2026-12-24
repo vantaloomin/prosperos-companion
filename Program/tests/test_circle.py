@@ -10,7 +10,8 @@ from companion.clock import parse, stamp, zone
 from companion.database import decode
 from companion.life import agenda, body, circle, composer
 from companion.world import catalog, generators, skies
-from companion.world.source import CatalogWorld
+from companion.world.generators import SEASONS
+from companion.world.source import KINDS, CatalogWorld
 
 EVENING_OUT = [{'key': 'day', 'label': 'Day', 'kind': 'leisure', 'start': '09:00', 'end': '17:00'},
                {'key': 'out', 'label': 'Evening out', 'kind': 'social', 'start': '19:00', 'end': '22:00'},
@@ -271,12 +272,15 @@ def test_circle_members_favor_their_haunts(client, baltimore, clock, monkeypatch
     for name, definition in theirs.items():
         assert definition['haunts'] == people[name]['haunts']
         # Whenever a regular spot of theirs would do, it is one of those they go to. Whether a week holds such an
-        # outing is a draw, so the rule is asked for directly.
+        # outing is a draw, so the rule is asked for directly, about one spot anywhere in the city.
         spot = places[definition['haunts'][0]]
+        kinds = [kind for kind, found in KINDS.items() if spot['kind'] in found]
         start = {'morning': '09:00', 'afternoon': '14:00', 'evening': '19:00', 'late': '23:00'}[spot['day_parts'][0]]
-        slot = {'local_date': '2026-10-08', 'block': {'start': start}}
-        found = real(CatalogWorld(), definition, slot, (spot['kind'],))
-        assert found and {place.name for place in found} <= set(definition['haunts']), (name, spot['name'])
+        month = next(month for month, season in SEASONS.items() if not spot['seasons'] or season in spot['seasons'])
+        slot = {'local_date': f'2026-{month:02}-08', 'block': {'start': start}}
+        anywhere = definition | {'home_city': 'baltimore', 'location': '', 'near': None, 'haunts': [spot['name']]}
+        found = real(CatalogWorld(), anywhere, slot, kinds)
+        assert [place.name for place in found] == [spot['name']]
 
 
 def test_a_shared_outing_shows_in_the_friends_diary(client, baltimore, clock):
