@@ -286,7 +286,8 @@ model reads a chapter or a line's time, and the narrator reads the story across 
 
 Someone present in the scene is met once their name comes up, either because the narrator voices them
 giving it or because the user uses it (`companion/story_people.py`, table `story_people`). Each local day
-they come up counts as one meeting. Up to eight sentences of narration that name them are kept as
+they come up counts as one meeting, and an evening that runs past midnight is still the one it began as
+(up to six hours between mentions; evenings counted twice before 1.7.1 are put right at start). Up to eight sentences of narration that name them are kept as
 notes. The next time they are in the scene, the narrator is told the user has met them, how often and
 when, along with the latest notes, so they remember the user however far back the story has been
 trimmed. The screen then shows their given name ("Dana, the barista").
