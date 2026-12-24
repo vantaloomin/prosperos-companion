@@ -119,6 +119,8 @@ def no_model() -> DomainError:
 def city_data(connection, city_id: str) -> dict:
     """The city as the companion's world has it: with the companion's own town, family names and clock when the
     companion lives there, so the story meets the same people the companion does, at the same hour."""
+    if not city_id:  # A companion made by hand with no city (newcomers.city_for's nameless default) is in none.
+        raise DomainError('No city yet.', 404, 'unknown_city')
     companion = current(connection)
     if companion and newcomers.city_for(connection, companion['version']['definition'])['id'] == city_id:
         # On the companion's own clock, as their day is, even where it is not the city's: a tester set Sett, in

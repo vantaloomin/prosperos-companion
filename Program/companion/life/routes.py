@@ -42,6 +42,7 @@ from companion.life import (
     moving_in,
     network,
     onward,
+    out_by_day,
     out_moments,
     outings,
     parenthood,
@@ -242,7 +243,8 @@ def read_routine(request: Request):
         version = companion['version']
         schedule, default = routine.blocks(version['definition'])
         # A day away together is one block (companion/life/away_together.py).
-        day = away_together.day_slots(connection, companion, today_slots(schedule, version['timezone'], now))
+        day = away_together.day_slots(connection, companion, out_by_day.as_written(
+            connection, companion, today_slots(schedule, version['timezone'], now)))
     now_slot, next_slot = routine.current_and_next(schedule, version['timezone'], now)
     return {'timezone': version['timezone'], 'default_schedule': default,
             'blocks': [block.view() for block in schedule], 'today': day,

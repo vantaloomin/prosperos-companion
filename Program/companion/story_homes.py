@@ -20,7 +20,7 @@ Rules decide who is there, never the model:
 from datetime import datetime
 
 from companion.characters import by_id
-from companion.clock import parse, stamp, zone
+from companion.clock import parse, zone
 from companion.database import decode, many, optional
 from companion.world import inside
 
@@ -65,7 +65,7 @@ def place(connection, data: dict, companion: dict | None) -> dict | None:
     """Their home as a place in this city, or None: it is in another city, in no neighbourhood the city has, or it
     is the home they share with the user."""
     item = home_item(connection, companion) if companion else None
-    if not item or item.get('shared') or item.get('city') not in (data['name'], None):
+    if not item or item.get('shared') or item.get('city') not in (data.get('name'), None):
         return None
     hood = next((hood for hood in data['neighborhoods'] if hood['name'] == item.get('neighborhood')), None)
     if hood is None:
@@ -115,12 +115,11 @@ def stayed(connection, companion: dict) -> bool:
 
 
 def elsewhere(connection, companion: dict, now: datetime) -> bool:
-    """Whether their day names somewhere they are right now (an errand, the gym, a friend's)."""
-    row = optional(connection, "SELECT entry FROM life_agenda WHERE timeline_id=? AND subject='companion' AND "
-                   'starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1',
-                   (companion['active_timeline_id'], stamp(now), stamp(now)))
-    entry = decode(row['entry']) if row and row['entry'] else {}
-    return isinstance(entry.get('place'), dict)
+    """Whether their day names somewhere else they are right now: an errand, the gym, a friend's, the family's
+    holiday (companion/life/out_by_day.py)."""
+    from companion.life import out_by_day
+    found = out_by_day.entry_now(connection, companion, now)
+    return bool(found) and out_by_day.is_out(found[0], found[1])
 
 
 def out(connection, companion: dict, block: dict | None, now: datetime) -> bool:
