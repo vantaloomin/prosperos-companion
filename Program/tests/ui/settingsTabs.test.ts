@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SETTINGS_TABS, availableTabs, pickTab, searchElsewhere, searchSettings } from '../../src/features/settings/sections.ts'
+import { SETTINGS_TABS, availableTabs, pickTab, searchElsewhere, searchResults, searchSettings } from '../../src/features/settings/sections.ts'
 import { groupPrompts, placeholderHint } from '../../src/features/settings/prompts.ts'
 import { setupSteps } from '../../src/features/conversation/setup.ts'
 import type { Companion, LifeSettings, WorkspaceSettings } from '../../src/types.ts'
@@ -138,4 +138,10 @@ test('search also leads to what lives on another screen', () => {
   assert.deepEqual(found('delete'), ['Your worlds', 'Memories'])
   assert.deepEqual(found('delete', false), ['Your worlds'])
   assert.deepEqual(found(' '), [])
+})
+
+test('the likeliest meaning of a search comes first', () => {
+  const titles = (query: string) => searchResults(query, true).map((result) => 'elsewhere' in result ? result.elsewhere.title : result.setting.section.title)
+  assert.deepEqual(titles('delete'), ['Your worlds', 'Memories', 'Backups', 'Record model calls'])
+  assert.equal(titles('memory')[0], 'Memory')
 })

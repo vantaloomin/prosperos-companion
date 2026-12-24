@@ -44,7 +44,7 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
   },  {
     id: 'models', label: 'Models', withoutCompanion: true, mainOnly: true, sections: [
       { heading: 'hardware-heading', title: 'This computer', keywords: 'hardware graphics card gpu vram memory ram nvidia fit warning slow local' },
-      { heading: 'models-heading', title: 'Models', keywords: 'model connection provider api key openai anthropic openrouter google local kobold codex profile chat life memory drafting recall temperature password token cost price credits usage spending ai llm claude gpt gemini slow delete' },
+      { heading: 'models-heading', title: 'Models', keywords: 'model connection provider api key openai anthropic openrouter google local kobold codex profile chat life memory drafting recall temperature password token cost price credits usage spending ai llm claude gpt gemini slow' },
       { heading: 'recall-profiles-heading', title: 'Recall', keywords: 'recall embedding embeddings semantic memory search ollama lm studio openai nomic qwen gemma profile' },
       { heading: 'local-programs-heading', title: 'Local programs', keywords: 'launch start open run lm studio ollama kobold koboldcpp comfyui local program auto start boot' },
       { heading: 'recall-heading', title: 'Built-in recall', keywords: 'recall embedding embeddings semantic llama.cpp llama-server gguf gemma embeddinggemma qwen local memory search' },
@@ -146,4 +146,19 @@ export function searchElsewhere(query: string, hasCompanion: boolean): Elsewhere
   if (!words.length) return []
   return ELSEWHERE.filter((item) => (hasCompanion || !item.needsCompanion)
     && words.every((word) => `${item.title} ${item.place} ${item.keywords}`.toLowerCase().includes(word)))
+}
+
+export type SettingsResult = { setting: SettingsMatch } | { elsewhere: ElsewhereMatch }
+
+/** Everything a search finds, likeliest first: what is named like the words typed, then what lives on another screen
+ * (someone typing "delete" means a world or a memory before a log file), then the other settings in page order. */
+export function searchResults(query: string, hasCompanion: boolean, onPhone = false, otherTab = false): SettingsResult[] {
+  const settings = searchSettings(query, hasCompanion, onPhone, otherTab)
+  const typed = query.trim().toLowerCase()
+  const named = (match: SettingsMatch) => match.section.title.toLowerCase().includes(typed)
+  return [
+    ...settings.filter(named).map((setting) => ({ setting })),
+    ...searchElsewhere(query, hasCompanion).map((elsewhere) => ({ elsewhere })),
+    ...settings.filter((match) => !named(match)).map((setting) => ({ setting })),
+  ]
 }

@@ -28,7 +28,7 @@ import { usePhoneStatus } from '../phone/phoneAccess'
 import { NextStep } from './NextStep'
 import { useOtherTab } from '../worlds/useOtherTab'
 import { SETTINGS_LINE } from '../worlds/tabsText'
-import { SETTINGS_TABS, availableTabs, pickTab, searchElsewhere, searchSettings, type ElsewhereMatch, type SettingsMatch, type SettingsTab } from './sections'
+import { SETTINGS_TABS, availableTabs, pickTab, searchResults, type ElsewhereMatch, type SettingsMatch, type SettingsTab } from './sections'
 
 interface Props {
   companion: Companion | null
@@ -224,9 +224,8 @@ function openElsewhere(event: MouseEvent, item: ElsewhereMatch) {
 
 function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompanion: boolean; onPhone: boolean; otherTab: boolean; onPick: (match: SettingsMatch) => void }) {
   const [query, setQuery] = useState('')
-  const matches = searchSettings(query, hasCompanion, onPhone, otherTab)
-  const elsewhere = searchElsewhere(query, hasCompanion)
-  const count = matches.length + elsewhere.length
+  const results = searchResults(query, hasCompanion, onPhone, otherTab)
+  const count = results.length
   const searching = query.trim().length > 0
   return (
     <div className="settings-search">
@@ -237,22 +236,22 @@ function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompan
           onKeyDown={(event) => { if (event.key === 'Escape') setQuery('') }} aria-describedby="settings-search-count" />
       </div>
       <p id="settings-search-count" className="visually-hidden" aria-live="polite">{searching ? `${count} ${count === 1 ? 'setting' : 'settings'} found` : ''}</p>
-      {searching && (count ? (
-        <ul className="settings-results">
-          {matches.map((match) => (
-            <li key={match.section.heading}>
-              <button type="button" className="text-button" onClick={() => { setQuery(''); onPick(match) }}>
-                {match.section.title}{match.section.title !== match.tab.label && <span className="subtle"> in {match.tab.label}</span>}
+      {searching && (count ? <>
+        <p className="settings-results-label" aria-hidden="true">Matches</p>
+        <ul className="settings-results" aria-label="Matches">
+          {results.map((result) => 'elsewhere' in result ? (
+            <li key={result.elsewhere.title}>
+              <a className="text-button" href={`#${result.elsewhere.view}`} onClick={(event) => openElsewhere(event, result.elsewhere)}>{result.elsewhere.title}<span className="subtle"> in {result.elsewhere.place}</span></a>
+            </li>
+          ) : (
+            <li key={result.setting.section.heading}>
+              <button type="button" className="text-button" onClick={() => { setQuery(''); onPick(result.setting) }}>
+                {result.setting.section.title}{result.setting.section.title !== result.setting.tab.label && <span className="subtle"> in {result.setting.tab.label}</span>}
               </button>
             </li>
           ))}
-          {elsewhere.map((item) => (
-            <li key={item.title}>
-              <a className="text-button" href={`#${item.view}`} onClick={(event) => openElsewhere(event, item)}>{item.title}<span className="subtle"> in {item.place}</span></a>
-            </li>
-          ))}
         </ul>
-      ) : <p className="subtle settings-results">No settings match “{query.trim()}”.</p>)}
+      </> : <p className="subtle settings-results">No settings match “{query.trim()}”.</p>)}
     </div>
   )
 }

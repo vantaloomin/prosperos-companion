@@ -577,6 +577,8 @@ a.button { color: inherit; text-decoration: none; }
 .settings-search .search-field svg { width: 16px; height: 16px; color: var(--muted); flex: 0 0 auto; }
 .settings-search input { flex: 1; min-width: 0; }
 .settings-results { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-results-label { margin: 12px 0 0; font-size: 0.8125rem; color: var(--faint); }
+.settings-search:has(.settings-results) { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .settings-results a { text-decoration: none; }
 .settings-panel :is(h2, h3, section, span)[id$='-heading'], #persona-heading { scroll-margin-top: 16px; }
 @media (max-width: 720px) { .settings-results { gap: 0; } .settings-results .text-button { min-height: 44px; width: 100%; justify-content: flex-start; } }
