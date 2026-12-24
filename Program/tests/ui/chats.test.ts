@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { badge, chatLabel, clampWidth, listButtonLabel, matching, newGroupNeeds, newInList, isOpen, othersUnread, preview, readThrough, unreadOf } from '../../src/features/chats/chatText.ts'
+import { badge, chatLabel, clampWidth, listButtonLabel, matching, newGroupNeeds, newInList, onlyOpen, isOpen, othersUnread, preview, readThrough, unreadOf } from '../../src/features/chats/chatText.ts'
 
 test('a chat shows their latest message, or yours with "You:"', () => {
   assert.equal(preview({ name: 'Sally', last: { role: 'companion', text: 'Lunch?', at: '2026-10-08T12:00:00Z' } }), 'Lunch?')
@@ -63,4 +63,11 @@ test('an unread text the open chat has not loaded says when it came', () => {
   assert.equal(newInList(list, 'mira', [{ ...mine, held_until: last.at }]), null)
   assert.equal(newInList(list, 'sam', []), null)
   assert.equal(newInList([{ ...list[0], unread: 0 }], 'mira', []), null)
+})
+
+test("Feed's strip hides only while the one chat is the open one", () => {
+  const mira = { kind: 'companion' as const, id: 'mira', focus: true }
+  assert.equal(onlyOpen([mira], null), true)
+  assert.equal(onlyOpen([mira], { kind: 'group', id: 'g' }), false)
+  assert.equal(onlyOpen([mira, { ...mira, id: 'sam', focus: false }], null), false)
 })

@@ -566,16 +566,14 @@ a.button { color: inherit; text-decoration: none; }
 .back-when-moments .field { margin-top: 6px; }
 @media (max-width: 720px) { .memory { flex-direction: column; } .memory-actions { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; } }
 .message-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px; }
-.message-actions .text-button { opacity: 0; font-size: 0.75rem; }
-.message:hover .message-actions .text-button, .message:focus-within .message-actions .text-button { opacity: 1; }
 .message-tools { display: contents; }
 .message-more { display: none; }
 /* Touch screens: no buttons on every message. Press and hold a message for its sheet (useMessageSheet.tsx); a hidden
    button opens the same sheet for keyboards and screen readers and shows only while it has focus. */
 @media (hover: none) {
-  .message-tools, .reply-sidecar { display: none; }
+  .message-tools { display: none; }
   .message-actions .message-more { display: inline-flex; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .message-actions .message-more:focus-visible { position: static; width: auto; height: auto; overflow: visible; clip: auto; opacity: 1; }
+  .message-actions .message-more:focus-visible { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   /* Holding a message must not select its text or open the browser's own menu; Copy is in the sheet. */
   .message { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .18s ease; }
   .message.pressing { transform: scale(.97); }
@@ -583,26 +581,30 @@ a.button { color: inherit; text-decoration: none; }
 @media (hover: none) and (prefers-reduced-motion: reduce) { :root:not([data-motion='full']) .message { transition: none; } :root:not([data-motion='full']) .message.pressing { transform: none; } }
 @media (hover: none) { :root[data-motion='reduce'] .message { transition: none; } :root[data-motion='reduce'] .message.pressing { transform: none; } }
 /* A narrow window with a mouse: in the flow the hidden buttons would wrap into empty rows between a message and its
-   time, so they float as one row of icons on the message's top edge while it is hovered or focused, as Slack and
-   Discord do, and never move the list or cover the text. The labels stay as tooltips and for screen readers. A wide
+   time, so they float as one row (two icons and a ⋯ menu) on the message's top edge while it is hovered or focused, as
+   Slack and Discord do, and never move the list or cover the text. Hidden, the ⋯ still takes the keyboard. A wide
    window does the same, so the hidden buttons never hold room (Feed's time wrapping, a blank line in Retro). */
 @media (hover: hover) {
   .message { position: relative; }
-  .message .message-tools { display: none; position: absolute; top: 0; right: 8px; z-index: 2; transform: translateY(-50%); gap: 2px;
+  .message .message-tools { display: flex; opacity: 0; pointer-events: none; position: absolute; top: 0; right: 8px; z-index: 2; transform: translateY(-50%); gap: 2px;
     padding: 2px 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 2px 8px var(--shadow); }
   .message:is(:hover, :focus-within) { content-visibility: visible; }
-  .message:is(:hover, :focus-within) .message-tools { display: flex; }
-  .message .message-tools .text-button, .chat-retro .message .message-tools .text-button { min-width: 28px; min-height: 28px; padding: 0; justify-content: center; }
+  /* The tools float, so they take no gap beside a reply's time: every time ends at the same edge. */
+  .reply-tools > .message-actions { margin-left: -10px; }
+  /* Held to the room in the chat (fitOnScreen.ts): a short one scrolls. */
+  .message-tools .menu-pop { overflow-y: auto; }
+  .message:is(:hover, :focus-within) .message-tools { opacity: 1; pointer-events: auto; }
+  .message .message-tools .icon-button { width: 28px; height: 28px; min-width: 0; min-height: 0; padding: 0; }
+  .message .message-tools > .icon-button svg, .message .message-tools > .menu-anchor > .icon-button svg { width: 16px; height: 16px; }
   /* Novel cards clip what pokes out, and Retro lines have no gap between them: the row sits inside their right end. */
   .chat-novel .message .message-tools { top: 8px; transform: none; }
   /* Feed and Novel keep the time at the right end of the name row: the row sits on that line just left of the time
-     (and the pager and sidecar button), so it never covers them, at any window width. */
+     (and the pager), so it never covers them, at any window width. */
   :is(.chat-feed, .chat-novel) .message > header > :is(.reply-tools, .message-actions) { position: relative; }
   :is(.chat-feed, .chat-novel) .message .message-tools { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
   .chat-retro .message .message-tools { top: -6px; right: 4px; transform: none; }
   /* Bubbles put the time under the bubble, so the top edge is the text itself: the row sits just above the bubble. */
   .chat-bubbles .message .message-tools { transform: translateY(-100%); }
-  .message .message-tools .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* The sheet: a dimmed chat, the message lifted above a group of large rows, and Cancel apart, as phone apps do. */
@@ -1057,15 +1059,16 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .wardrobe-star { width: 14px; height: 14px; margin-left: 6px; vertical-align: -2px; }
 
 /* First conversation */
-.getting-started { padding: 24px 0; display: grid; gap: 12px; }
-.getting-started h2 { font-size: 1.2rem; }
-.getting-started ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.getting-started li { display: flex; gap: 12px; align-items: flex-start; }
-.getting-started li > svg { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; color: var(--muted); }
-.getting-started li.done > svg { color: var(--accent); }
-.getting-started li p { margin: 0; }
-.getting-started .step-label { font-weight: 600; }
-.getting-started .text-button { padding-left: 0; margin-top: 4px; }
+.getting-started { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 440px; margin: 0 auto; padding: 32px 0; text-align: center; }
+.chat-community .getting-started { padding-inline: 14px; }
+.getting-started .portrait { width: 96px; height: 96px; margin-bottom: 4px; font-size: 2.25rem; }
+.getting-started h2 { font-size: 1.25rem; }
+/* Visual novel's stage already shows them. */
+.chat-novel .getting-started .portrait { display: none; }
+.getting-started p { margin: 0; overflow-wrap: anywhere; }
+.start-about { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; font-size: 0.9375rem; }
+.start-met, .start-model { font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
+.start-met { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .event-correct { padding-left: 0; align-self: flex-start; }
 .correct-event { display: grid; gap: 10px; margin-top: 6px; }
 
@@ -1466,8 +1469,6 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .sidecar-send .send-button:disabled { opacity: .45; }
 .sidecar-send .send-button svg { width: 18px; height: 18px; }
 .sidecar-send .send-button { margin-left: auto; }
-.reply-sidecar { padding: 2px; opacity: .7; }
-.reply-sidecar svg { width: 14px; height: 14px; }
 @media (max-width: 1100px) { .sidecar { width: 330px; flex-basis: 330px; } }
 @media (max-width: 720px) {
   .sidecar { position: fixed; inset: 0 0 58px 0; z-index: 40; width: auto; border-left: 0; }
@@ -1700,7 +1701,7 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .chat-community .composer, .chat-community .conversation-notice { max-width: none; }
 .chat-community .load-earlier { margin-top: 8px; }
 /* The column is edge to edge so message hover rows span it; everything that isn't a message gets the same inset. */
-.chat-community .reading-column > :is(.getting-started, .notice) { margin-inline: 24px; }
+.chat-community .reading-column > .notice { margin-inline: 24px; }
 
 /* Retro IM: an early-2000s messenger window. Its own light palette keeps everything inside it readable. */
 .chat-retro { --canvas: #ffffff; --surface: #d4d0c8; --raised: #c4c0b8; --border: #808080; --text: #000000; --muted: #3a3a3a; --faint: #555555;
@@ -1814,7 +1815,7 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
   .chat-style-switch { max-width: 104px; }
   .chat-community .message { padding: 8px 14px; }
   .chat-community :is(.turn-actions, .turn-note.delivered) { margin-left: 68px; }
-  .chat-community .reading-column > :is(.getting-started, .notice) { margin-inline: 14px; }
+  .chat-community .reading-column > .notice { margin-inline: 14px; }
   .chat-retro { margin: 4px; }
   .novel-stage { flex-basis: clamp(120px, 28dvh, 300px); }
 }
@@ -2279,17 +2280,17 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 }
 /* Feed: a tray of ringed pictures across the top of the chat. */
 .shell-feed { flex-direction: column; }
-.side-tray { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 12px 24px 10px; border-bottom: 1px solid var(--border); }
-.side-tray ul { display: flex; gap: 18px; }
-.tray-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; padding: 0; color: var(--muted); }
+.side-tray { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px 24px; border-bottom: 1px solid var(--border); }
+.side-tray ul { display: flex; gap: 8px; }
+.tray-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; padding: 0; color: var(--muted); }
 .tray-ring { display: grid; place-items: center; padding: 3px; border-radius: 50%; border: 2px solid var(--border); }
 .tray-item.unread .tray-ring { border-color: transparent; background: conic-gradient(from 210deg, var(--accent), var(--accent-hover), var(--accent), var(--accent)); }
 .tray-item.unread .tray-ring .portrait { border: 2px solid var(--canvas); }
-.tray-ring .portrait { width: 52px; height: 52px; font-size: 1.2rem; object-fit: cover; }
+.tray-ring .portrait { width: 40px; height: 40px; font-size: 1.1rem; object-fit: cover; }
 .tray-item.current .tray-name { color: var(--text); font-weight: 600; }
 .tray-item.unread .tray-name { color: var(--text); }
-.tray-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
-.tray-item .unread-badge { position: absolute; top: 0; right: 2px; border: 2px solid var(--canvas); }
+.tray-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.tray-item .unread-badge { position: absolute; top: 0; right: 20px; border: 2px solid var(--canvas); }
 /* Visual novel: the cast as portrait cards. */
 .side-cast { width: 200px; padding: 14px 12px; border-right: 1px solid var(--border); background: radial-gradient(circle at 50% 0, var(--accent-tint), var(--canvas) 70%); }
 .side-cast .side-title { font-style: italic; font-weight: 400; letter-spacing: .04em; }
@@ -3348,6 +3349,7 @@ p.breakup-line { align-items: center; }
 .menu-item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 12px; border-radius: 8px; text-align: left; font-size: 0.875rem; color: var(--app-text); }
 .menu-item svg { width: 16px; height: 16px; flex: none; color: var(--app-muted); }
 .menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--app-raised); }
+.menu-item.danger, .menu-item.danger svg { color: var(--app-danger, var(--danger)); }
 .menu-item:disabled { color: var(--app-faint); opacity: 1; }
 .menu-label { flex: 1; min-width: 0; white-space: nowrap; }
 .menu-value { margin-left: 12px; color: var(--app-faint); font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }

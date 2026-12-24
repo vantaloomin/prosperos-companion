@@ -7,6 +7,7 @@ import { ChatPhoto } from './ChatPhoto'
 import { usePhotoEdit, type PhotoEdit } from './usePhotoEdit'
 import { VoiceNote } from './VoiceNote'
 import { Stamp } from '../../components/Stamp'
+import { Menu } from '../../components/Menu'
 import { CrisisNote } from '../../components/Safety'
 import { sidecar } from '../sidecar/store'
 import { useMessageSheet, type Act, type Action } from './useMessageSheet'
@@ -176,15 +177,20 @@ function TurnUser({ turn, name, highlight, onRemember, onDecline, onEdit, onBran
   return <UserMessage message={turn.user} name={name} found={highlight === turn.user.id} settled={turn.attempts.map((item) => item.status).join()} onRemember={onRemember} onDecline={onDecline} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} />
 }
 
-/** A message's actions: shown on hover or focus with a mouse. On a touch screen the message is pressed and held
- * instead (MessageSheet.tsx); the hidden button here opens the same sheet for keyboards and screen readers. */
+/** The two used most, as icons beside the ⋯. */
+const QUICK = ['Remember this', 'Edit']
+
+/** A message's actions: with a mouse, two icons and a ⋯ menu with all of them in words, shown on hover or focus. The ⋯
+ * is the keyboard's one stop per message. On a touch screen the message is pressed and held instead (MessageSheet.tsx);
+ * the hidden button here opens the same sheet for keyboards and screen readers. */
 function MessageActions({ message, actions, onSheet, children }: { message: Message; actions: Action[]; onSheet: () => void; children?: ReactNode }) {
   return (
     <span className="message-actions">
       {actions.length > 0 && <>
         <button type="button" className="text-button message-more" onClick={onSheet}><Ellipsis aria-hidden="true" /><span className="visually-hidden">Message actions</span></button>
         <span className="message-tools">
-          {actions.map(([label, icon, action]) => <button key={label} type="button" className="text-button" title={label} onClick={() => action(message)}>{icon}<span className="tool-label">{label}</span></button>)}
+          {actions.filter(([label]) => QUICK.includes(label)).map(([label, icon, action]) => <button key={label} type="button" className="icon-button" tabIndex={-1} title={label} aria-label={label} onClick={() => action(message)}>{icon}</button>)}
+          <Menu label="Message actions" icon={Ellipsis} inScroll items={actions.map(([label, glyph, action, danger]) => ({ label, glyph, danger: !!danger, onSelect: () => action(message) }))} />
         </span>
       </>}
       {children}
@@ -207,7 +213,7 @@ function UserMessage({ message, name, found, settled, onRemember, onDecline, onE
       <header>
         <Stamp value={message.created_at} clock className="stamp-lead" />
         <span className="speaker">You</span>
-        <MessageActions message={message} actions={actions} onSheet={sheet.open}><Stamp value={message.created_at} /></MessageActions>
+        <MessageActions message={message} actions={sheet.actions} onSheet={sheet.open}><Stamp value={message.created_at} /></MessageActions>
       </header>
       <div className="prose">{message.redacted ? <p className="subtle">This message was deleted.</p> : <Paragraphs text={message.text} />}</div>
       {!message.redacted && <SentPictures message={message} name={name} />}
@@ -230,10 +236,8 @@ function Reply({ message, found, name, text, position, onPage, onRemember, onEdi
   const streaming = message.status === 'streaming' && !held
   const own = withVoice(replyActions(message, streaming, { onRemember, onEdit, onBranch, onMoment }), message, useContext(VoiceActions))
   const away = sceneActions(message, streaming, scene)
-  const actions = [...own, ...away]
   const edit = usePhotoEdit(message.id, message.photo)
-  // On a phone the sidecar is one more entry in the sheet rather than a small icon on every reply. New picture comes
-  // first, and Remove picture last, as taking something away does on iOS and Android.
+  // New picture comes first, and Remove picture last, as taking something away does on iOS and Android.
   const [reroll, remove] = photoActions(edit)
   const sheet = useMessageSheet(message, [...reroll, ...(message.status === 'complete' && own.length
     ? [...own, ['Ask the sidecar', <Lightbulb key="icon" aria-hidden="true" />, (item: Message) => sidecar.ask(item)] as Action] : own), ...away, ...remove],
@@ -246,7 +250,7 @@ function Reply({ message, found, name, text, position, onPage, onRemember, onEdi
       <header>
         <Stamp value={shownAt(message)} clock className="stamp-lead" />
         <span className="speaker">{name}</span>
-        <ReplyTools message={message} position={position} onPage={onPage} actions={actions} onSheet={sheet.open} />
+        <ReplyTools message={message} position={position} onPage={onPage} actions={sheet.actions} onSheet={sheet.open} />
       </header>
       {message.voice && !message.redacted ? <VoiceNote note={message.voice} text={message.text} name={name} at={message.completed_at} /> : <ReplyBody text={text} streaming={streaming} bursts={bursts} />}
       <ReplyExtras message={message} name={name} note={note} edit={edit} />
@@ -266,7 +270,6 @@ function ReplyTools({ message, position, onPage, actions, onSheet }: Pick<ReplyP
           <PageButton label="Next version" step={1} disabled={position[0] === position[1] - 1} onPage={onPage}><ChevronRight aria-hidden="true" /></PageButton>
         </span>
       )}
-      {message.status === 'complete' && !message.redacted && <button type="button" className="text-button reply-sidecar" aria-label="Ask the sidecar about this reply" title="Ask the sidecar about this reply" onClick={() => sidecar.ask(message)}><Lightbulb aria-hidden="true" /></button>}
       <MessageActions message={message} actions={actions} onSheet={onSheet} />
     </span>
   )

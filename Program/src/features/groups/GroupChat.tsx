@@ -208,7 +208,7 @@ function GroupHeader({ group, go, onChange }: { group: Group; go: (view: View) =
   return <>
     <header className="conversation-header">
       <button type="button" className="icon-button chat-back phone-only" aria-label="Chats" onClick={() => go('chats')}><ChevronLeft aria-hidden="true" /></button>
-      <ListButton current={current} />
+      <ListButton go={go} current={current} />
       <div className="portrait" aria-hidden="true"><UsersRound /></div>
       <div className="conversation-title">
         {renaming ? <Rename group={group} onDone={() => setRenaming(false)} onChange={onChange} />

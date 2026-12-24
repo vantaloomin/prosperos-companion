@@ -11,7 +11,7 @@ says that nothing has changed until **Apply** is pressed. Enter sends and Shift+
 
 **Sidecar** in the navigation, above Settings, opens and closes the panel; the choice is remembered
 in this browser. On wide screens it is docked on the right; at 720px and narrower it covers the
-page. Each companion reply also has a small sidecar button ("Ask the sidecar about this reply"),
+page. Each finished companion reply also has **Ask the sidecar** in its ⋯ menu (press and hold on a phone),
 which opens the panel pointed at that reply. The sidecar conversation lasts while the app is open;
 the reset button starts a new one.
 

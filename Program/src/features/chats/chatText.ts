@@ -67,6 +67,11 @@ export function isOpen(chat: Pick<Chat, 'kind' | 'id' | 'focus'>, open: OpenChat
   return open ? chat.kind === open.kind && chat.id === open.id : chat.focus
 }
 
+/** Feed's strip has nothing to switch to while the only chat is the open one, so it hides. */
+export function onlyOpen(chats: Pick<Chat, 'kind' | 'id' | 'focus'>[], open: OpenChat): boolean {
+  return chats.length === 1 && isOpen(chats[0], open)
+}
+
 /** Unread messages by kind of chat, for the rail's Chats (companions) and Groups tabs. */
 export function unreadOf(chats: Pick<Chat, 'kind' | 'unread'>[], kind: string): number {
   return chats.reduce((total, chat) => total + (chat.kind === kind ? chat.unread : 0), 0)
