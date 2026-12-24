@@ -921,7 +921,7 @@ export interface FeedPost {
   reaction: Reaction | null
   occurs_at: string
   created_at: string
-  events: { id: string; summary: string; caption: string; mine?: { caption: string; summary: string }; mood: string | null; label: string | null; kind: string; starts_at: string; ends_at: string; revision: number }[]
+  events: { id: string; summary: string; caption: string; place?: string; mine?: { caption: string; summary: string }; mood: string | null; label: string | null; kind: string; starts_at: string; ends_at: string; revision: number }[]
   text?: string
   context?: string
   place?: string
@@ -2147,6 +2147,8 @@ export interface StoryCompanion {
    * (companion/story_partings.py). */
   with_you?: boolean
   place: { id: string; name: string; city_id: string } | null
+  /** Asleep by their day, and nobody has woken them (companion/life/waking.py). */
+  asleep?: boolean
   /** Asking them to where the story is (companion/life/joining.py), when they could come; `working` asks for after. */
   invite?: { place: string; home: boolean; working: boolean } | null
   /** Their plan with the user under way, at `place` (companion/story_plans.py). */

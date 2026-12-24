@@ -8,7 +8,7 @@ import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { PlaceCard } from './PlaceCard'
 import { SketchMap } from './SketchMap'
-import { byHood, isHome, mainPin, PIN_LABELS, type CityMapData, type MapPlace, type Pin } from './mapText'
+import { byHood, listTag, PIN_LABELS, type CityMapData, type MapPlace, type Pin } from './mapText'
 import { pinMarkup } from './pins'
 
 // Leaflet and its street tiles load only for a real city.
@@ -112,12 +112,6 @@ function MapKey() {
   )
 }
 
-/** "cafe · Their usual places"; for someone else's home, who they are ("Sett's friend"). */
-function listTag(item: MapPlace): string {
-  if (item.relation) return item.relation
-  return [isHome(item) ? '' : item.kind, item.pins.length ? PIN_LABELS[mainPin(item)] : ''].filter(Boolean).join(' · ')
-}
-
 /** The same places as a plain list by neighbourhood, for keyboards and screen readers; the picked one opens in its row. */
 function PlaceList({ places, selected, onPick, card }: { places: MapPlace[]; selected: string | null; onPick: (id: string) => void; card: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
@@ -130,7 +124,7 @@ function PlaceList({ places, selected, onPick, card }: { places: MapPlace[]; sel
           <h2>{hood}</h2>
           <ul>{items.map((item) => <li key={item.id} className={item.id === selected ? 'picked' : undefined}>
             <button type="button" className="text-button" aria-expanded={item.id === selected} onClick={() => onPick(item.id)}>{item.name}</button>
-            <span className="subtle"> {listTag(item)}</span>
+            {listTag(item) && <span className="subtle"> · {listTag(item)}</span>}
             {item.id === selected && card}
           </li>)}</ul>
         </section>

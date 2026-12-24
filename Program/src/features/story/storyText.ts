@@ -270,10 +270,11 @@ export function openingAction(companion?: StoryCompanion, plan?: StoryPlan | nul
 }
 
 /** "Here with you", "Working here" for someone on shift where the story is (Iris, 2026-12-09), "Now at Club Charles"
- * (with the city when it is another one), or "Not out right now"; with a plan under way, "Here with you for dinner"
+ * (with the city when it is another one), "Asleep" or "Not out right now"; with a plan under way, "Here with you for dinner"
  * or "At Lupa for dinner with you". */
 export function companionLine(companion: StoryCompanion, city: string): string {
   if (companion.here) return hereLine(companion)
+  if (companion.asleep && !companion.plan) return 'Asleep'
   if (!companion.place) return 'Not out right now'
   if (companion.place.id.startsWith('~companion:') && !companion.plan) return 'At home now'
   if (companion.plan) return `At ${companion.place.name} for ${companion.plan.what} with you`

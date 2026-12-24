@@ -40,7 +40,7 @@ function StylePreviews() {
     <div className="style-previews" role="group" aria-labelledby="chat-style-caption">
       {CHAT_STYLES.map((style) => (
         <button key={style.id} type="button" role="menuitemradio" aria-checked={chat.style === style.id} className="style-preview" onClick={() => void chat.save({ chat_style: style.id })}>
-          <StyleThumb style={style.id} /><span>{style.label === 'Visual novel' ? 'Novel' : style.label}</span>
+          <StyleThumb style={style.id} /><span>{style.label}</span>
         </button>
       ))}
     </div>
