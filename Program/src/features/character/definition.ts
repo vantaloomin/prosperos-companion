@@ -30,9 +30,17 @@ export function completeDefinition(saved: Partial<CharacterDefinition>): Charact
   return { ...emptyDefinition(), ...saved, skills: saved.skills ?? [], flaws: saved.flaws ?? [], interests: saved.interests ?? [], emotional_traits: saved.emotional_traits ?? [], schedule: saved.schedule ?? [], life_themes: saved.life_themes ?? [], money: { ...emptyMoney(), ...saved.money } }
 }
 
+/** Items split at commas, or at semicolons once there is one, so "vinyl, mostly jazz; hiking" is two (`joinItems`). */
 export function parseInterests(text: string): string[] {
   const seen = new Set<string>()
-  return text.split(/[,\n]/).map((item) => item.trim()).filter((item) => item && !seen.has(item.toLowerCase()) && seen.add(item.toLowerCase()))
+  return text.split(text.includes(';') ? /[;\n]/ : /[,\n]/).map((item) => item.trim()).filter((item) => item && !seen.has(item.toLowerCase()) && seen.add(item.toLowerCase()))
+}
+
+/** The items as the form's text, which `parseInterests` reads back as the same items: with commas between them, or
+ * semicolons when an item has a comma of its own. */
+export function joinItems(items: string[]): string {
+  const plain = items.map((item) => item.replace(/\s*;\s*/g, ', '))
+  return plain.some((item) => item.includes(',')) ? `${plain.join('; ')}${plain.length === 1 ? ';' : ''}` : plain.join(', ')
 }
 
 /** One item per line, for lists whose items may contain commas (skills and flaws). */
@@ -45,11 +53,11 @@ export function parseLines(text: string): string[] {
 export interface ListTexts { interests: string; themes: string; skills: string; flaws: string }
 
 export function listTexts(definition: CharacterDefinition): ListTexts {
-  return { interests: definition.interests.join(', '), themes: definition.life_themes.join(', '), skills: definition.skills.join('\n'), flaws: definition.flaws.join('\n') }
+  return { interests: joinItems(definition.interests), themes: joinItems(definition.life_themes), skills: definition.skills.join('\n'), flaws: definition.flaws.join('\n') }
 }
 
 /** What is saved: blank trait rows are dropped rather than rejected. */
-export function cleanDefinition(definition: CharacterDefinition, interestsText: string, themesText = definition.life_themes.join(', '), lines: Partial<Pick<ListTexts, 'skills' | 'flaws'>> = {}): CharacterDefinition {
+export function cleanDefinition(definition: CharacterDefinition, interestsText: string, themesText = joinItems(definition.life_themes), lines: Partial<Pick<ListTexts, 'skills' | 'flaws'>> = {}): CharacterDefinition {
   const traits: EmotionalTrait[] = definition.emotional_traits.map((trait) => ({ ...trait, name: trait.name.trim(), note: trait.note.trim() })).filter((trait) => trait.name)
   return { ...definition, name: definition.name.trim(), interests: parseInterests(interestsText), emotional_traits: traits,
     schedule: cleanSchedule(definition.schedule), life_themes: parseInterests(themesText),

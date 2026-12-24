@@ -217,7 +217,7 @@ def city_named(data: dict, definition: dict, timeline_id: str, person: dict, see
     """Someone named in words (the sheet's, or the user's on the circle list) as a circle member from the city: their
     name, relation, job and age as given, and the rest a seeded resident's."""
     role = person['generator_role']
-    related = role in ('parent', 'sibling', 'cousin')
+    related = role in ('parent', 'sibling', 'cousin', 'aunt-or-uncle')
     family = family_name(definition)
     group, home = family_group(data, family), home_of(data, definition)
     folk = lifespans.sheet_kind(definition, data)

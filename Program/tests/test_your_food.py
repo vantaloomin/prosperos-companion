@@ -159,7 +159,8 @@ def test_a_dinner_planned_before_they_said_so_gets_a_new_menu(client, kim, provi
 
 
 def test_a_companion_can_eat_only_animal_products_too(client, kim):  # noqa: F811
-    client.patch('/api/life/kitchen', json={'diet': 'omnivore', 'favorites': ['pasta e fagioli', 'smoked beef brisket']})
+    # Nothing avoided: about 1 in 17 companions has an allergy, and one off dairy keeps oat milk.
+    client.patch('/api/life/kitchen', json={'diet': 'omnivore', 'avoids': [], 'favorites': ['pasta e fagioli', 'smoked beef brisket']})
     view = client.patch('/api/life/kitchen', json={'diet': 'carnivore'}).json()
     assert 'they only eat animal products' in view['summary']
     assert view['favorites'] == ['smoked beef brisket']

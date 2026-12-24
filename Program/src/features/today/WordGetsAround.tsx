@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api'
 import type { NewsItem } from '../../types'
 import { storyDate } from './storyText'
+import { useFirstNames } from './theirName'
 
 /** News travels (companion/news.py): who has heard the companion's recent news, and from whom. Shown only once
  * someone besides them has. */
 export function WordGetsAround({ name }: { name: string }) {
+  const named = useFirstNames()
   const list = useQuery({ queryKey: ['news'], queryFn: () => api<NewsItem[]>('/life/news') })
   const items = (list.data ?? []).filter((item) => item.heard.length > 0)
   if (!items.length) return null
@@ -16,7 +18,7 @@ export function WordGetsAround({ name }: { name: string }) {
       <ul className="plain-list">
         {items.map((item) => (
           <li key={item.id}>
-            <p><time dateTime={item.happened_on}>{storyDate(item.happened_on)}</time> {item.text}.</p>
+            <p><time dateTime={item.happened_on}>{storyDate(item.happened_on)}</time> {named(item.text)}.</p>
             <p className="subtle">{item.heard.map((person) => `${person.name} (${storyDate(person.heard_on)}${person.from ? `, from ${person.from}` : ''})`).join(', ')}</p>
           </li>
         ))}

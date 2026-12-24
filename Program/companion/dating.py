@@ -273,6 +273,8 @@ def person(connection, key: str, town: str) -> tuple[dict, dict]:
     data = city_for(connection, parts[1], town)
     sheet = townsfolk.find(data, key)
     require(sheet is not None, 'No such person.', 404)
+    if optional(connection, 'SELECT 1 FROM dating_swipes WHERE person_key=? AND first_details=1', (key,)):
+        sheet = {**sheet, 'first_details': True}  # Matched before 1.7.1: they keep the face on their card.
     return aged(connection, sheet, data), data
 
 

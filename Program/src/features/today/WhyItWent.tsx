@@ -6,6 +6,7 @@ import type { Consequence, ReasonMove } from '../../types'
 import { storyDate } from './storyText'
 import { LATELY_KEY, markLine, outcomeIntro, outcomeRow } from '../character/turnsText'
 import { todayIso } from '../character/money'
+import { useFirstNames } from './theirName'
 
 /** "Why it went this way": each way a turning could have gone, its odds and what moved them, and a way to make
  * it go another way. Loads only when opened, and shows only with Hidden values > odds turned on. `settled` when it can't
@@ -15,6 +16,7 @@ export function WhyItWent({ id, possibleOnly = false, settled = false, summary =
 }
 
 function Odds({ id, possibleOnly, settled, summary, name }: { id: string; possibleOnly: boolean; settled: boolean; summary: string; name: string }) {
+  const named = useFirstNames()
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState('')
   const client = useQueryClient()
@@ -37,12 +39,12 @@ function Odds({ id, possibleOnly, settled, summary, name }: { id: string; possib
       <summary>{summary}</summary>
       {outcome.data && (
         <>
-          <p className="subtle">{outcomeIntro(outcome.data.choice, outcome.data.label, name)}{outcome.data.picked_by === 'user' ? ': you picked how it went.' : '.'}</p>
+          <p className="subtle">{named(outcomeIntro(outcome.data.choice, outcome.data.label, name))}{outcome.data.picked_by === 'user' ? ': you picked how it went.' : '.'}</p>
           <ul className="plain-list">
             {outcome.data.options.map((item) => (
               <li key={item.option}>
                 <p>
-                  <strong>{Math.round(item.odds * 100)}%</strong> {outcomeRow(outcome.data.choice, item.option, item.label)}
+                  <strong>{Math.round(item.odds * 100)}%</strong> {named(outcomeRow(outcome.data.choice, item.option, item.label))}
                   {item.option === outcome.data.picked && <span className="subtle"> (what happened)</span>}
                 </p>
                 <Reasons reasons={item.reasons} moves={item.moves} />

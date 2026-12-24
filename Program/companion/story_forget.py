@@ -20,7 +20,7 @@ from companion.database import decode, encode, many, one, optional
 from companion.errors import require
 
 PEOPLE = ('city_id', 'name', 'first_met_at', 'last_met_at', 'last_day', 'meetings', 'notes')
-SWIPES = ('person_key', 'city_id', 'town', 'liked', 'matched', 'created_at', 'source')
+SWIPES = ('person_key', 'city_id', 'town', 'liked', 'matched', 'created_at', 'source', 'first_details')
 
 
 def latest(connection) -> str:
@@ -63,8 +63,8 @@ def undo(connection) -> None:
         connection.execute(f"INSERT OR REPLACE INTO story_people (key, {', '.join(PEOPLE)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                            (row['key'], *(person[field] for field in PEOPLE)))
         if swipe:
-            connection.execute(f"INSERT OR IGNORE INTO dating_swipes ({', '.join(SWIPES)}) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                               tuple(swipe[field] for field in SWIPES))
+            connection.execute(f"INSERT OR IGNORE INTO dating_swipes ({', '.join(SWIPES)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                               tuple(swipe.get(field, 0) for field in SWIPES))
         connection.execute('DELETE FROM story_forgotten WHERE key=?', (row['key'],))
 
 
