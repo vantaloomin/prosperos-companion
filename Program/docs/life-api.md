@@ -530,7 +530,7 @@ fitted to their age, maybe a named pet, two tastes and four stories from their p
 street never tell the same story. The companion learns where they are from at the first meeting, their work and a
 taste at the second, family and pets at the third, then one story per meeting, which the diary line mentions.
 These reach the chat context, Around town (`facts`, `stories`), Story mode's people and the profile drafted when
-a townsperson becomes the main character. The bank grows without code changes; `tests/test_life_details.py`
+a townsperson becomes a companion. The bank grows without code changes; `tests/test_life_details.py`
 checks its rules (subject-less lowercase clauses, no final period, no gendered words, a `period` alternative where
 wording is modern). Goals and quirks are data too (`world/data/goals.json`, `world/data/quirks.json`, each with the
 line a dating profile shows), as are the temperaments, flaws and desires in `perception.json` (their `town` part). A goal
@@ -570,10 +570,10 @@ the companions and their ties to each other, each companion's circle and how its
 people met through them, townsfolk met around town (staff at the same place are coworkers), the people the
 user told a companion about, Matchlight matches and, people met in the story. It is read
 from what the app already keeps, with no model and nothing stored; secrets, closeness and moods stay out.
-Dragged bubbles keep their place in this browser.
+Dragged bubbles keep their place in this browser. `start` is the first name of someone whose card offers **Start talking to …**.
 
 ```http
-GET /api/life/web    # {nodes: [{id, name, kind, detail, hood, companion_id?, main?}], links: [{source, target, label, kind}]}
+GET /api/life/web    # {nodes: [{id, name, kind, detail, hood, companion_id?, main?, start?}], links: [{source, target, label, kind}]}
 ```
 
 ### Shared or seeded townsfolk
@@ -589,18 +589,24 @@ companion's meetings are forgotten, since they name people who are no longer the
 POST /api/companion/town {fresh: true}    # new townsfolk of their own; {fresh: false} for the shared ones
 ```
 
-### Switching the main character
+### Starting to talk to someone, and the main companion
 
-The user can make any townsperson the companion has met the main character (`companion/cast.py`). Their
+The user can start talking to any townsperson the companion has met (`companion/cast.py`). Their
 profile is drafted from their sheet with no model (job and shift as the weekly routine, temperament, quirk,
 flaw, desire, goal, and the meetings with the companion), or written out by the text model from the same
-sheet, and the user reviews it before switching. The new main character gets their own companion record,
-character versions and timeline; the one who steps back keeps all of theirs, with no slot
-(`companions.slot` is 1 only for the main character, `stepped_back_at` says when they left it).
+sheet, and saved as it is with one tap, or read and changed first. The new companion gets their own companion
+record, character versions and timeline, and their chat opens; the others keep all of theirs. `companions.slot`
+is 1 for the companion whose chat is open (the one Today, Memories and Character show), and `stepped_back_at`
+says when another chat was last opened instead. Until the user writes to someone new, `cast/undo` takes it back.
 
-Companions who stepped back live in the same city under the key `cast:<companion id>`: their old sheet if they
+Who the **main companion** is is kept apart from that, in `main_companion`, and only `cast/main` ("Make main
+companion") changes it: neither someone new nor opening a chat does. The main companion's daily events and posts are
+the ones the text model may write, automatic pictures are of their life, post notices are about them, and they
+are first in turn for a first text. When the main companion is deleted, the one whose chat opens becomes it.
+
+The other companions live in the same city under the key `cast:<companion id>`: their old sheet if they
 came from town (under their current name), else a resident's sheet in their own neighborhood. Meetings count
-both ways, so the new main character already knows the companion they met, and the townsperson who took over
+both ways, so the new companion already knows the one they met, and the townsperson they were
 never appears in town.
 
 Small world: since every companion lives their own days (Everyone keeps living), another companion is where
@@ -611,16 +617,18 @@ other's agenda doesn't reach yet finds them nowhere, and only a companion who ha
 placed by the townsfolk rules. The meeting goes in both diaries when the other's slot is still to come and
 holds no meeting of its own (`encounters.mirror`), and a day counts once however many diaries tell it. Their
 closeness with each other follows from these meetings (see Group chat, two-way closeness). The first meeting
-is news: each of them may text the user about it (`crossed_paths` in First messages), with the usual holds. Start over and delete then touch only the main
-character's rows (`companion/start_over.py`); deleting brings back whoever stepped back most recently. They
+is news: each of them may text the user about it (`crossed_paths` in First messages), with the usual holds. Start over and delete then touch only the rows
+of the companion whose chat is open (`companion/start_over.py`); deleting opens the main companion's chat, or the one open most recently. All of them
 still text first and keep their chats (see First messages and Chats and unread messages).
 
 ```
-GET  /api/companion/cast                  # every companion: {id, name, main, from_town, stepped_back_at}
-GET  /api/companion/cast/draft?key=<key>  # {definition, person, stepping_back}; 404 unless they have met
+GET  /api/companion/cast                  # every companion: {id, name, main, open, from_town, stepped_back_at}
+GET  /api/companion/cast/draft?key=<key>  # {definition, person, main, met_by}; 404 unless they have met
 POST /api/companion/cast/draft {key}      # the same, written out by the text model
 POST /api/companion/cast/switch {key, definition}
-POST /api/companion/cast/focus {companion_id}   # switch back
+POST /api/companion/cast/focus {companion_id}   # open their chat
+POST /api/companion/cast/main {companion_id}    # make them the main companion
+POST /api/companion/cast/undo {companion_id}    # take back starting; 409 once the user has written to them
 ```
 
 ### The town paper

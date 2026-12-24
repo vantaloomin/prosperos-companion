@@ -3,8 +3,8 @@
 [Back to the README](../../README.md)
 
 **Import a character or lorebook**, under **Bring your characters** in Worlds, brings a character from another app into this
-world. No model is asked: the character arrives, moves into town and becomes the companion the app is about.
-Whoever was the main companion steps back and keeps every chat and memory (as when a townsperson takes over,
+world. No model is asked: the character arrives, moves into town and their chat opens.
+The main companion stays the main one, and everyone keeps every chat and memory (as when you start talking to a townsperson,
 [life-api.md](life-api.md)). Everything can be changed on the Character page afterwards.
 
 ## Choosing what to import
@@ -138,7 +138,7 @@ brings them there straight away, with nothing to pick (`POST /api/export/compani
 - **What stays behind**: queued work (memory jobs, notifications, unread marks, held replies), real-world lookups
   made for the old world's city, the observer's notes, and LoRA training and trained adapters, which run to
   hundreds of megabytes each. A row pointing at something left behind loses that pointer, or stays behind with it.
-- **They become the main character**, as an imported character does; whoever was steps back with everything.
+- **Their chat opens**, as an imported character's does; the main companion stays the main one.
 - **In another city they move there**, as a companion moving to the user's city does (companion/life/moving_in.py):
   a new character version with that city's clock, the same job there or one like it, and a neighborhood; a new
   home from today; coworkers stay at the old job, and friends and family stay in the old city. Who they are

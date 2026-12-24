@@ -810,8 +810,10 @@ export interface BackupEntry {
 export interface StartOverPreview {
   name: string; messages: number; memories: number; timelines: number; images: number
   versions: number; adapters: number; references: number; training: boolean
-  /** Other companions in the workspace, who stay; deleting brings back the first of them. */
+  /** Other companions in the workspace, who stay; deleting this one opens the first of them. */
   others: string[]
+  /** Whether this is the main companion: then the first of the others becomes it. */
+  main: boolean
 }
 export interface StartOverResult { backup: { name: string; path: string } }
 export interface DataFolderStatus {
@@ -1488,7 +1490,9 @@ export interface Chat {
   /** What its read position is kept by: a companion's active timeline. */
   thread_id: string
   name: string
+  /** Whose chat is open; `main`: the user's main companion. Absent for group chats. */
   focus: boolean
+  main?: boolean
   unread: number
   last: { role: 'user' | 'companion'; text: string; at: string } | null
   active_at: string
@@ -2033,14 +2037,16 @@ export interface UntoldPair { a: string; b: string; a_name: string; b_name: stri
 export interface Backstory { a: string; b: string; level: number | null; how: string }
 /** A companion already here, as a new one would start with them (by their meetings around town). */
 export interface NewTie { companion_id: string; name: string; meetings: number; level: number; name_of_level: string; /** What they are to each other, when the app knows. */ how?: string }
-/** A companion in the workspace: the main character, or one who stepped back. */
-export interface CastMember { id: string; name: string; main: boolean; from_town: boolean; stepped_back_at: string | null; created_at: string }
-/** A townsperson's drafted profile, before they become the main character. */
+/** A companion in the workspace. `main`: the user's main companion; `open`: whose chat is open now. */
+export interface CastMember { id: string; name: string; main: boolean; open: boolean; from_town: boolean; stepped_back_at: string | null; created_at: string }
+/** A townsperson's drafted profile, before they become a companion. */
 export interface CastDraft {
   definition: CharacterDefinition
   person: { key: string; name: string; full: string; age: number; role: string; kind: string; place: string; neighborhood: string }
-  /** Who steps back; null when there is no main character yet (a dating match as the first companion). */
-  stepping_back: string | null
+  /** The main companion, who stays it; null when there is no companion yet (a dating match as the first). */
+  main: string | null
+  /** The companion who ran into them around town. */
+  met_by?: string | null
   matched?: boolean
   /** Whose own person they are ("Sett"), for someone from a companion's circle met in Story. */
   family?: string | null
@@ -2503,7 +2509,7 @@ export interface World {
   active: boolean
   /** The first world holds the others, so it cannot be deleted. */
   first: boolean
-  /** Its companions' names, main character first. */
+  /** Its companions' names, whoever's chat is open first. */
   companions: string[]
   /** Whether the user is just watching it (Observer mode, companion/observer.py). */
   watching?: boolean

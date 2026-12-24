@@ -2,7 +2,9 @@
 
 export type WebKind = 'you' | 'companion' | 'circle' | 'acquaintance' | 'townsperson' | 'yours' | 'match'
 export type TieKind = 'you' | 'family' | 'partner' | 'work' | 'neighbor' | 'ex' | 'friend' | 'met'
-export interface WebNode { id: string; name: string; kind: WebKind; detail: string; hood: string; companion_id?: string; main?: boolean }
+export interface WebNode { id: string; name: string; kind: WebKind; detail: string; hood: string; companion_id?: string; main?: boolean
+  /** The first name of someone the user can start talking to (companion/life/web.py). */
+  start?: string }
 export interface WebLink { source: string; target: string; label: string; kind: TieKind }
 export interface WebData { nodes: WebNode[]; links: WebLink[] }
 export type WebFilter = { kind: 'everyone' } | { kind: 'companions' } | { kind: 'hood'; hood: string } | { kind: 'near'; id: string }
@@ -72,6 +74,11 @@ export function search(data: WebData, text: string): WebNode[] {
   return data.nodes.filter((node) => node.name.toLowerCase().includes(query))
     .sort((a, b) => Number(!a.name.toLowerCase().startsWith(query)) - Number(!b.name.toLowerCase().startsWith(query)) || a.name.localeCompare(b.name))
     .slice(0, 8)
+}
+
+/** The main companion's card and row say so, once there is another companion to tell them from. */
+export function showsMain(data: WebData, node: WebNode): boolean {
+  return !!node.main && data.nodes.filter((other) => other.kind === 'companion').length > 1
 }
 
 /** Bubble sizes: you and companions stand out. */

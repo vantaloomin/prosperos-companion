@@ -317,7 +317,7 @@ needs "Story scenes count" on, since that is what keeps a companion's time in th
 The list is the user's alone. It is not the companion's `townsfolk_encounters`, and a townsperson keeps no
 memories of their own. Under "People you've met" each person shows how often the user has met them and
 what their rules have them doing now. "Go to …" moves the story to where they are (refused while they
-are at home, at work elsewhere or on their street). "Make … the main character…" opens the usual switch
+are at home, at work elsewhere or on their street). "Start talking to …" makes them a companion with a chat of their own
 (`companion/cast.py`). `cast.townsperson` accepts anyone met in the story, in any city, and their
 profile says "Has met the user in person …".
 
@@ -354,7 +354,7 @@ user cannot ask them out here. A companion in the scene reads them as theirs ("L
 grown children are left out while the adult side is on, as in a group chat.
 
 **Talking to them privately.** Someone from a companion's circle whom the user has met here can become a companion
-of their own ("Start talking to Lestara…", which opens their profile and says who steps back;
+of their own ("Start talking to Lestara", or "Read their profile first";
 `companion/family_companion.py`), through the same draft and switch as a townsperson. They start one step closer to
 the user than the meetings alone would make them. Who they are, their age, kind, job and hours are what their page in the circle
 says, with the note on it as their personality; only what the page leaves out is drawn. The two of them start as close
@@ -590,7 +590,7 @@ rules answer, the same ones the dating app reads (`companion/world/dating.py`). 
   first" (`#match/<key>`), and Matchlight lists them under Your matches as "Met in your story", with Meet in your
   story and Unmatch. They become a companion as a match does (`companion/cast.py`): a romance, in the town they
   were met in, starting as close as the times the user has met them, with a profile that says they met in person.
-  The companion already there steps back and stays in the same world.
+  The companion already there stays, and stays the main companion.
 - Someone who said yes stays a match when the story's pages are cleared, and when the dating profile is deleted:
   they were never the page's or the app's.
 

@@ -50,7 +50,7 @@ interface Props {
   /** The picks so far, for the form filled in by hand. */
   onManual: (definition: CharacterDefinition) => void
   go: (view: View) => void
-  /** Another companion beside the main character (AnotherCompanion.tsx): they start in the main character's city and
+  /** Another companion beside the ones here (AnotherCompanion.tsx): they start in the open companion's city and
    * time zone, the picks are not kept, and nothing is saved before the form. */
   another?: { name: string; city: string; timezone: string }
 }

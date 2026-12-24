@@ -112,7 +112,8 @@ def test_someone_who_says_yes_is_a_match_who_can_become_a_companion(client, cloc
     assert 'Has met the user in person' in draft['definition']['history_together']
     ok(client.post('/api/companion/cast/switch', json={'key': sheet['key'], 'definition': draft['definition']}))
     members = ok(client.get('/api/companion/cast'))['members']
-    assert [member['main'] for member in members] == [True, False] and members[1]['name'] == 'Mira'
+    assert [(member['main'], member['open']) for member in members] == [(True, False), (False, True)]
+    assert members[0]['name'] == 'Mira'
     # Deleting the dating profile keeps someone the app never matched, and so does clearing the story's pages.
     ok(client.delete('/api/dating/profile'))
     with client.app.state.database.connect() as connection:

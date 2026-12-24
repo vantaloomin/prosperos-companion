@@ -18,8 +18,27 @@ def current(connection) -> dict | None:
     return with_chapters(connection, {**companion, 'version': view(version)})
 
 
+def main_id(connection) -> str | None:
+    """The user's main companion: the one they made it, else whoever's chat is open (`current`). Opening a chat,
+    or starting to talk to someone new, never changes it (Vanta, 2026-12-24). The main one's days are written by the
+    text model, the automatic pictures are theirs, their posts are announced, and they are first in turn to text."""
+    row = optional(connection, 'SELECT c.id FROM main_companion m JOIN companions c ON c.id=m.main_id') or \
+        optional(connection, 'SELECT id FROM companions WHERE slot=1')
+    return row and row['id']
+
+
+def main(connection) -> dict | None:
+    companion_id = main_id(connection)
+    return by_id(connection, companion_id) if companion_id else None
+
+
+def make_main(connection, companion_id: str) -> None:
+    connection.execute('INSERT INTO main_companion (id, main_id) VALUES (1, ?) '
+                       'ON CONFLICT(id) DO UPDATE SET main_id=excluded.main_id', (companion_id,))
+
+
 def by_id(connection, companion_id: str) -> dict | None:
-    """Any companion in the workspace, main or stepped back, with their active version (as `current`)."""
+    """Any companion in the workspace, their chat open or not, with their active version (as `current`)."""
     companion = optional(connection, 'SELECT * FROM companions WHERE id=?', (companion_id,))
     if companion is None or companion['active_version_id'] is None:
         return None

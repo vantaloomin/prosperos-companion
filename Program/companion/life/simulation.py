@@ -14,7 +14,7 @@ the app was closed (T4).
 
 Everyone keeps living: the companions out of focus get the same batches, under the same settings and caps,
 a few of them at a time in turn (`cast_turn`), so switching to one shows the days she had. Their events use
-template wording only, so a long cast costs no model calls; the one in focus is phrased as before.
+template wording only, so a long cast costs no model calls; only the user's main companion's days are phrased by the model (companion/characters.py).
 """
 import asyncio
 import logging
@@ -22,7 +22,7 @@ import random
 from datetime import date, datetime, timedelta
 
 from companion import events, groups, logs, news, notifications, troubleshoot
-from companion.characters import by_id, current, for_timeline
+from companion.characters import by_id, current, for_timeline, main, main_id
 from companion.clock import parse, stamp
 from companion.database import decode, encode, identifier, many, one, optional, settings
 from companion.errors import DomainError, require
@@ -639,9 +639,9 @@ class LifeEngine:
             if status == 'completed':
                 run = one(connection, 'SELECT * FROM life_runs WHERE id=?', (run_id,))
                 posts = feed.publish_run(connection, run, list(results.values()), stamp(self.now()))
-                focus = current(connection)
-                # Posts from a companion out of focus wait on her Feed; desktop notices are for the one in focus.
-                if focus and focus['active_timeline_id'] == run['timeline_id']:
+                companion = main(connection)
+                # Everyone else's posts wait on their Feed; desktop notices are for the main companion's.
+                if companion and companion['active_timeline_id'] == run['timeline_id']:
                     notifications.enqueue_posts(connection, posts, stamp(self.now()))
 
     async def simulate(self, run, slot) -> dict:
@@ -662,8 +662,8 @@ class LifeEngine:
                 return {'result': {'slot': slot['key'], 'outcome': 'skipped',
                                    'reason': 'The companion is no longer in this workspace.'}}
             workspace, life = settings(connection), life_settings(connection)
-            # Only the companion in focus is phrased by the model; the rest of the cast keeps template wording.
-            config = config_for(connection, 'life') if companion['slot'] == 1 else None
+            # Only the main companion is phrased by the model; the rest of the cast keeps template wording.
+            config = config_for(connection, 'life') if companion['id'] == main_id(connection) else None
             existing = optional(connection, 'SELECT * FROM life_events WHERE idempotency_key=?', (key,))
             recent = events.committed(connection, run['timeline_id'])[-5:]
             plan = plan_for(connection, run['timeline_id'], slot['key'])
@@ -862,7 +862,7 @@ class LifeEngine:
 
     def due_for_preparing(self, limit):
         with self.database.connect(write=True) as connection:
-            companion = current(connection)
+            companion = main(connection)
             workspace, life = settings(connection), life_settings(connection)
             if companion is None or not may_extend(workspace, 'return'):
                 return None
@@ -1029,7 +1029,7 @@ class LifeEngine:
             thoughts.save_polish(connection, row, text)
 
     async def quietly_plan_week(self):
-        """The open companion's week in the model's few lines (companion/life/planned_week.py), once a week, when
+        """The main companion's week in the model's few lines (companion/life/planned_week.py), once a week, when
         "Let the model add what's on their mind" is on. Lines that break the week's facts are dropped before they are kept."""
         try:
             due = await asyncio.to_thread(self.due_week)
@@ -1052,7 +1052,7 @@ class LifeEngine:
             config = config_for(connection, 'life')
             if config is None or settings(connection)['paused_at'] is not None:
                 return None
-            found = planned_week.due(connection, current(connection), self.now())
+            found = planned_week.due(connection, main(connection), self.now())
             return (config, found) if found else None
 
     def save_week(self, found, lines, config):

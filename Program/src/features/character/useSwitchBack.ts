@@ -4,8 +4,9 @@ import { api } from '../../api'
 import type { View } from '../../companion'
 import type { CastDraft, Companion } from '../../types'
 import { refocus } from './refocus'
+import { started } from './started'
 
-/** Make a companion who stepped back the main character again, then open the chat with them. */
+/** Open another companion's chat. The main companion stays the main one. */
 export function useSwitchBack(go: (view: View) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
@@ -19,14 +20,13 @@ export function useSwitchBack(go: (view: View) => void) {
       await refocus(client)
       go('conversation')
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'The switch did not happen.')
+      setError(failure instanceof Error ? failure.message : 'That chat did not open.')
     } finally { setBusy(null) }
   }
   return { switchTo, busy, error }
 }
 
-/** Make a townsperson or a match a companion and the main character from the profile the town gives them, then
- * open the chat ("the world exists outside of User"): the Character page changes anything afterwards. */
+/** Make a townsperson or a match a companion from the profile the town gives them, then open their chat ("the world exists outside of User"): the Character page changes anything afterwards. */
 export function useStartWith(go: (view: View) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
@@ -37,6 +37,7 @@ export function useStartWith(go: (view: View) => void) {
     try {
       const draft = await api<CastDraft>(`/companion/cast/draft?key=${encodeURIComponent(key)}`)
       const companion = await api<Companion>('/companion/cast/switch', { key, definition: draft.definition, ties: [] })
+      if (draft.main) started({ id: companion.id, name: draft.person.name })
       await refocus(client, companion)
       go('conversation')
     } catch (failure) {

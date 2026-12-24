@@ -1,5 +1,8 @@
 import type { CharacterDefinition } from '../../types'
+import { givenName } from '../character/castText.ts'
 import { stageNames } from '../character/definition.ts'
+
+const CROSSED = /\bHas crossed paths with (.+?) ((?:once|twice|\d+ times)[^.,]*)(, and has heard about the user through \1)?/
 
 /**
  * How the two of you know each other, for the start of a chat. The text saved for a companion speaks of "the user"
@@ -10,6 +13,8 @@ export function howYouMet(definition: Pick<CharacterDefinition, 'history_togethe
   const told = (definition.history_together ?? '').trim()
   if (!told) return stageNames(definition.relationship)[(definition.starting_closeness ?? 1) - 1] ?? ''
   return told
+    // First names in the app's own line, and each name once (Iris).
+    .replace(CROSSED, (_all, name: string, when: string, heard?: string) => `Has crossed paths with ${givenName(name)} ${when}${heard ? ', and has heard about the user through them' : ''}`)
     .replace(/\byou and the user\b/gi, 'The two of you')
     .replace(/\bnever met the user\b/gi, 'never met')
     .replace(/\bHas met the user\b/g, 'You have met')

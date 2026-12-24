@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { View } from '../../companion'
 import type { Chat, ChatStyle } from '../../types'
-import { Stamp } from '../../components/Stamp'
+import { MainTag } from '../character/MainCompanion'
+import { saysMain } from '../character/mainText'
 import { badge, chatLabel, isOpen, matching, onlyOpen, preview, type OpenChat } from './chatText'
-import { ChatAvatar, ChatSearch, ChatWhere } from './ChatList'
+import { ChatAvatar, ChatRow, ChatSearch } from './ChatList'
 import { useChats, useOpenChat } from './useChats'
 import { useChatListCollapsed, useChatListWidth } from './layout'
 import { CollapseButton, ResizeHandle } from './SideControls'
@@ -38,10 +39,9 @@ export function ChatSidebar({ style, retroDark, go, current = null }: { style: C
 type ListProps = { chats: Chat[]; busy: string | null; here: (chat: Chat) => boolean; current: OpenChat; onOpen: (chat: Chat) => void; go: (view: View) => void }
 
 /** Bubbles: a conversation list, as in a desktop messaging app. */
-function ConversationList({ chats, busy, here, current, style, onOpen, go }: ListProps & { style: ChatStyle }) {
+function ConversationList({ chats, busy, current, style, onOpen, go }: ListProps & { style: ChatStyle }) {
   const [width, setWidth] = useChatListWidth('list')
   const [query, setQuery] = useState('')
-  const choose = onOpen
   return (
     <nav className={`chat-side side-list side-${style}`} aria-label="Chats" style={{ width }}>
       <div className="side-head"><h2 className="side-title">Chats</h2><ChatsMenu go={go} /></div>
@@ -49,16 +49,7 @@ function ConversationList({ chats, busy, here, current, style, onOpen, go }: Lis
       <ul>
         {matching(chats, query).map((chat) => (
           <li key={`${chat.kind}:${chat.id}`}>
-            <button type="button" className={`chat-row${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} aria-label={chatLabel(chat, current)}
-              aria-current={here(chat) ? 'true' : undefined} disabled={busy !== null} onClick={() => choose(chat)}>
-              <ChatAvatar chat={chat} />
-              <span className="chat-row-text">
-                <span className="chat-row-top"><strong>{chat.name}</strong>{chat.last && <Stamp className="chat-row-time" value={chat.last.at} short />}</span>
-                <span className="chat-row-preview">{busy === chat.id ? 'Opening…' : preview(chat)}</span>
-                <ChatWhere chat={chat} />
-              </span>
-              {chat.unread > 0 && <span className="unread-badge" aria-hidden="true">{badge(chat.unread)}</span>}
-            </button>
+            <ChatRow chat={chat} main={saysMain(chat, chats)} current={current} busy={busy} onOpen={onOpen} />
           </li>
         ))}
       </ul>
@@ -75,7 +66,7 @@ function Rail({ chats, busy, here, current, onOpen, go }: ListProps) {
       <ul>
         {chats.map((chat) => (
           <li key={`${chat.kind}:${chat.id}`} className={`${here(chat) ? 'current' : ''}${chat.unread ? ' unread' : ''}`}>
-            <button type="button" className="rail-button" title={chat.name} aria-label={chatLabel(chat, current)} aria-current={here(chat) ? 'true' : undefined}
+            <button type="button" className="rail-button" title={saysMain(chat, chats) ? `${chat.name}, main companion` : chat.name} aria-label={chatLabel(chat, current, saysMain(chat, chats))} aria-current={here(chat) ? 'true' : undefined}
               disabled={busy !== null} onClick={() => onOpen(chat)}>
               <ChatAvatar chat={chat} />
               {chat.unread > 0 && <span className="unread-badge" aria-hidden="true">{badge(chat.unread)}</span>}
@@ -99,10 +90,10 @@ function BuddyList({ chats, busy, here, current, dark, onOpen, go }: ListProps &
       <ul>
         {chats.map((chat) => (
           <li key={`${chat.kind}:${chat.id}`}>
-            <button type="button" className={`buddy${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} aria-label={chatLabel(chat, current)}
+            <button type="button" className={`buddy${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} aria-label={chatLabel(chat, current, saysMain(chat, chats))}
               aria-current={here(chat) ? 'true' : undefined} disabled={busy !== null} onClick={() => onOpen(chat)}>
               <span className="buddy-text">
-                <span className="buddy-top"><span className="buddy-name">{chat.name}</span>
+                <span className="buddy-top"><span className="buddy-name">{chat.name}</span>{saysMain(chat, chats) && <MainTag short />}
                   {chat.unread > 0 && <span className="buddy-count" aria-hidden="true">({badge(chat.unread)})</span>}</span>
                 <StatusText name={chat.name} status={chat.status} className="buddy-status" />
               </span>
@@ -122,11 +113,11 @@ function Tray({ chats, busy, here, current, onOpen, go }: ListProps) {
       <ul>
         {chats.map((chat) => (
           <li key={`${chat.kind}:${chat.id}`}>
-            <button type="button" className={`tray-item${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} title={chat.name} aria-label={chatLabel(chat, current)}
+            <button type="button" className={`tray-item${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} title={saysMain(chat, chats) ? `${chat.name}, main companion` : chat.name} aria-label={chatLabel(chat, current, saysMain(chat, chats))}
               aria-current={here(chat) ? 'true' : undefined} disabled={busy !== null} onClick={() => onOpen(chat)}>
               <span className="tray-ring"><ChatAvatar chat={chat} /></span>
               {chat.unread > 0 && <span className="unread-badge" aria-hidden="true">{badge(chat.unread)}</span>}
-              <span className="tray-name">{chat.name}</span>
+              <span className="tray-name">{chat.name}</span>{saysMain(chat, chats) && <MainTag short />}
             </button>
           </li>
         ))}
@@ -145,10 +136,10 @@ function Cast({ chats, busy, here, current, onOpen, go }: ListProps) {
       <ul>
         {chats.map((chat) => (
           <li key={`${chat.kind}:${chat.id}`}>
-            <button type="button" className={`cast-card${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} aria-label={chatLabel(chat, current)}
+            <button type="button" className={`cast-card${here(chat) ? ' current' : ''}${chat.unread ? ' unread' : ''}`} aria-label={chatLabel(chat, current, saysMain(chat, chats))}
               aria-current={here(chat) ? 'true' : undefined} disabled={busy !== null} onClick={() => onOpen(chat)}>
               <span className="cast-arch"><ChatAvatar chat={chat} /></span>
-              <span className="cast-name">{chat.name}</span>
+              <span className="cast-name">{chat.name}{saysMain(chat, chats) && <MainTag short />}</span>
               {chat.last && <span className="cast-line">{busy === chat.id ? 'Opening…' : preview(chat)}</span>}
               {chat.unread > 0 && <span className="cast-ribbon" aria-hidden="true">{badge(chat.unread)} new</span>}
             </button>

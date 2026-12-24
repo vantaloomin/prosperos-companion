@@ -17,10 +17,11 @@ Every table in the schema is in exactly one group below (tests/test_start_over.p
 - HISTORY is everything that happened: every timeline with its chats, memories, life, feed,
   circle, home, closeness, the people the user mentioned and the real-world lookups made for them. Both remove it.
 
-With one companion in the workspace, a group is cleared whole. When the user has switched main
-characters (companion/cast.py), only the main character's rows go: those on their timelines, or naming
+With one companion in the workspace, a group is cleared whole. When there are other
+companions (companion/cast.py), only the rows of the one whose chat is open go: those on their timelines, or naming
 them, or hanging off those (OWN says how each table finds its rows). Lookups stay then, being about the
-city the companions share. Deleting the main character then brings back whoever stepped back most recently.
+city the companions share. Deleting them then opens the main companion, or, when it was the main one, whoever's
+chat was open most recently, who becomes the main one.
 Starting over gives the companion a fresh active timeline that begins now, as a newly created companion has.
 """
 import shutil
@@ -28,7 +29,7 @@ import sqlite3
 from pathlib import Path
 
 from companion import backup, groups, pictures, secrets
-from companion.characters import require_current
+from companion.characters import main_id, require_current
 from companion.database import identifier, many
 from companion.errors import require
 from companion.voice.notes import files_of as voice_files
@@ -41,7 +42,7 @@ WORKSPACE = (
     'group_moments', 'group_chats', 'group_members', 'group_messages', 'pair_backstories', 'knowledge', 'authors_notes',
     'knowledge_holders', 'moods', 'local_programs', 'persona', 'lore_entries', 'lore_books', 'city_lore_choices', 'library_vectors', 'library_passages', 'library_books', 'observer', 'user_posts', 'world_life',
     'world_image_backends', 'world_model_routes', 'place_spots', 'added_places', 'politics_issues', 'politics_factions', 'politics_views',
-    'politics_relations', 'politics_headlines', 'world_year', 'back_when', 'word_rules', 'token_rates', 'sqlite_sequence',
+    'politics_relations', 'politics_headlines', 'world_year', 'back_when', 'word_rules', 'token_rates', 'main_companion', 'sqlite_sequence',
 )
 # Children before parents, so the order also reads as what depends on what.
 CHARACTER = (
@@ -145,15 +146,16 @@ def preview(database) -> dict:
             'adapters': count('SELECT COUNT(*) FROM lora_adapters WHERE removed_at IS NULL AND companion_id=:companion'),
             'references': count('SELECT COUNT(*) FROM lora_references WHERE companion_id=:companion'),
             'training': count("SELECT COUNT(*) FROM lora_runs WHERE status='running' AND companion_id=:companion") > 0,
-            # Other companions stay; deleting brings back the first of them.
-            'others': [row['name'] for row in others],
+            # Other companions stay; deleting opens the first of them, who becomes the main one when this one was.
+            'others': [row['name'] for row in others], 'main': main_id(connection) == companion['id'],
         }
 
 
 def others_of(connection, companion_id: str) -> list[dict]:
-    """The companions who stepped back, most recently first."""
+    """The other companions: the main one first, then whoever's chat was open most recently."""
     return many(connection, 'SELECT c.id, v.name FROM companions c JOIN character_versions v ON '
-                'v.id=c.active_version_id WHERE c.id!=? ORDER BY c.stepped_back_at DESC', (companion_id,))
+                'v.id=c.active_version_id WHERE c.id!=? ORDER BY c.id=? DESC, c.stepped_back_at DESC',
+                (companion_id, main_id(connection)))
 
 
 def confirmed(database, typed: str) -> dict:
@@ -249,7 +251,7 @@ def wipe(database, keep_character: bool) -> tuple[list[str], list[str], list[str
 
 
 def wipe_own(database, connection, companion: dict, others: list[dict], keep_character: bool):
-    """`wipe` for the main character alone, when other companions share the workspace."""
+    """`wipe` for the companion whose chat is open alone, when other companions share the workspace."""
     streaming = [row['id'] for row in many(
         connection, "SELECT id FROM messages WHERE status='streaming' AND timeline_id IN "
         '(SELECT id FROM timelines WHERE companion_id=?)', (companion['id'],))]

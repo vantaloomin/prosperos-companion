@@ -199,7 +199,7 @@ function isNewMain(view: View) {
   return view.startsWith('cast/') || view === 'another'
 }
 
-/** Someone new becoming the main character: a townsperson, or another companion made from scratch. */
+/** Someone new becoming a companion: a townsperson, or another companion made from scratch. */
 function NewMain({ view, companion, go }: { view: View; companion: Companion; go: (view: View) => void }) {
   return view === 'another' ? <AnotherCompanion companion={companion} go={go} /> : <SwitchTo townKey={decodeURIComponent(view.slice(5))} go={go} />
 }

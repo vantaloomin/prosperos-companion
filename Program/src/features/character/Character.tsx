@@ -42,6 +42,7 @@ import { ImportCharacter } from './ImportCharacter'
 import { SelfFacts } from './SelfFacts'
 import { TakeAlong } from './TakeAlong'
 import { BackWhen } from './BackWhen'
+import { MainRow } from './MainCompanion'
 import { StartOver } from './StartOver'
 import { WhoTheyKnow } from './WhoTheyKnow'
 import { BringChat } from './BringChat'
@@ -88,7 +89,7 @@ export function Character({ companion, go }: { companion: Companion | null; go: 
 interface FormProps {
   companion: Companion | null; start: Start | null; onRestart: () => void; go: (view: View) => void; saved: number | null; onSaved: (version: number) => void
   /** Saving a new character some other way than creating the first companion (a townsperson taking over). */
-  create?: { save: (definition: CharacterDefinition) => Promise<Companion>; label: string; heading: ReactNode; notice: ReactNode }
+  create?: { save: (definition: CharacterDefinition) => Promise<Companion>; label: string; /** A quiet line under the button. */ under?: string; heading: ReactNode; notice: ReactNode }
 }
 
 export function CharacterForm({ companion, start, onRestart, go, saved, onSaved, create }: FormProps) {
@@ -184,7 +185,7 @@ export function CharacterForm({ companion, start, onRestart, go, saved, onSaved,
             placeholder="Left empty, they are relaxed about time apart" tip="Left empty, they never make you feel guilty for time apart." />
         </>}
         {companion && <TextInput label="What changed" value={note} onChange={setNote} maxLength={500} placeholder="A note for the version history" />}
-        <SaveBar creating={!companion} started={begun(definition)} saving={saving} label={chrome.label} problems={problems} ready={nameReady(definition.name, !companion)}>
+        <SaveBar creating={!companion} started={begun(definition)} saving={saving} label={chrome.label} under={create?.under} problems={problems} ready={nameReady(definition.name, !companion)}>
           <SaveFeedback result={result} saved={savedNow(saved, companion)} onReload={() => void client.invalidateQueries({ queryKey: COMPANION_KEY })} />
         </SaveBar>
         <VersionLine companion={companion} />
@@ -200,6 +201,7 @@ function SavedSections({ companion, details, go }: { companion: Companion; detai
   return (<>
     {/* Fold rows in five groups (Iris, 4c): each opens to its detail. What belongs to the whole world is in Worlds. */}
     <RowGroup className="character-folds" label="Their life">
+      <MainRow id={companion.id} />
       <Steps name={name} />
       <Family name={name} />
       <WorkingToward name={name} />
@@ -316,7 +318,7 @@ function PronounsField({ value, onChange }: { value: CharacterDefinition['pronou
 
 /** The save button with whatever stands in its way. Once there is something of a new person it stays at the bottom of the
  * screen, so a long draft never hides it. */
-function SaveBar({ creating, started, saving, label, problems, ready, children }: { creating: boolean; started: boolean; saving: boolean; label: string; problems: string[]; ready: boolean; children: ReactNode }) {
+function SaveBar({ creating, started, saving, label, under, problems, ready, children }: { creating: boolean; started: boolean; saving: boolean; label: string; under?: string; problems: string[]; ready: boolean; children: ReactNode }) {
   return (
     <div className={creating ? `save-bar create-bar${started ? ' started' : ''}` : 'save-bar'}>
       {children}
@@ -324,6 +326,7 @@ function SaveBar({ creating, started, saving, label, problems, ready, children }
       <div className="form-actions">
         <button type="submit" className="button primary" disabled={saving || !ready || problems.length > 0}>{saving && creating ? 'Creating…' : label}</button>
       </div>
+      {under && <p className="subtle save-under">{under}</p>}
     </div>
   )
 }

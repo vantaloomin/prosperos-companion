@@ -66,6 +66,7 @@ def test_the_profile_is_who_their_page_says_they_are(client, clock, provider, mo
 
 def test_they_get_a_chat_of_their_own_and_are_one_person_from_then_on(client, clock, provider, mom):  # noqa: F811
     place = meet(client, clock, provider, mom)
+    assert next(node for node in ok(client.get('/api/life/web'))['nodes'] if node['id'] == mom['key'])['start'] == 'Lestara'
     made = ok(draft(client, mom['key']))
     old, close = mom['host'], as_they_are(client, clock, mom)
     new = ok(client.post('/api/companion/cast/switch', json={'key': mom['key'], 'definition': made['definition']}))
@@ -85,6 +86,9 @@ def test_they_get_a_chat_of_their_own_and_are_one_person_from_then_on(client, cl
         guests = group_guests.candidates(connection, [{'member': pairs.companion_key(old)}], now)
         assert guests and mom['key'] not in {person['key'] for person in guests}
         assert by_id(connection, old)['active_version_id']
+    # On the web they are one person too, met with the user as before.
+    nodes = ok(client.get('/api/life/web'))['nodes']
+    assert [node['kind'] for node in nodes if node['name'].startswith('Lestara')] == ['companion']
     # Their chat and life open like anyone's.
     for path in ('/api/life/circle', '/api/life/today', '/api/companion/cast', '/api/chats'):
         assert client.get(path).status_code in (200, 404), path

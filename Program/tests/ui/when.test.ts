@@ -73,10 +73,10 @@ test('the chat list shows the clock today, the day this year and the year before
 
 test('every chat list, the desktop sidebar and the phone list, uses the short list time', async () => {
   const { readFile } = await import('node:fs/promises')
-  for (const file of ['features/chats/ChatSidebar.tsx', 'features/chats/ChatList.tsx']) {
-    const text = await readFile(new URL(`../../src/${file}`, import.meta.url), 'utf8')
-    assert.match(text, /<Stamp className="chat-row-time" value=\{chat\.last\.at\} short \/>/, file)
-  }
+  const read = (file: string) => readFile(new URL(`../../src/features/chats/${file}`, import.meta.url), 'utf8')
+  assert.match(await read('ChatList.tsx'), /<Stamp className="chat-row-time" value=\{chat\.last\.at\} short \/>/)
+  // Both draw their rows with ChatList's ChatRow.
+  for (const file of ['ChatSidebar.tsx', 'ChatList.tsx']) assert.match(await read(file), /<ChatRow /, file)
 })
 
 test('dates read in English whatever the browser speaks, so a French one never gives "jeu. 19 nov.."', () => {

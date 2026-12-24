@@ -163,7 +163,7 @@ def create_companion(request: Request, body: CharacterDefinition):
 
 @router.post('/companion/another')
 def another_companion(request: Request, body: CharacterDefinition):
-    """A companion made from scratch beside the ones here; the current one steps back with their history."""
+    """A companion made from scratch beside the ones here; their chat opens."""
     made = cast.add(db(request), body)
     with db(request).connect(write=True) as connection:  # Their birth date from the age written today.
         ages.sync(connection, db(request).clock.now())
@@ -323,13 +323,13 @@ def voice_pins(request: Request):
 
 @router.get('/companion/cast')
 def companion_cast(request: Request):
-    """Every companion in the workspace: the main character and those who stepped back."""
+    """Every companion in the workspace: the main one, and the one whose chat is open."""
     return {'members': cast.members(db(request))}
 
 
 @router.get('/companion/cast/draft')
 def cast_draft(request: Request, key: str):
-    """A profile for a townsperson the main character has met, from their sheet; nothing is saved."""
+    """A profile for a townsperson the companion has met, from their sheet; nothing is saved."""
     return cast.draft(db(request), key)
 
 
@@ -341,7 +341,7 @@ async def cast_fleshed(request: Request, body: CastDraftRequest):
 
 @router.post('/companion/cast/switch')
 def cast_switch(request: Request, body: CastSwitch):
-    """The townsperson becomes the main character; the current one steps back with their history."""
+    """The townsperson becomes a companion and their chat opens; the main companion stays the main one."""
     return cast.switch(db(request), body.key, body.definition, body.ties)
 
 
@@ -387,8 +387,22 @@ def companion_town(request: Request, body: TownSeed):
 
 @router.post('/companion/cast/focus')
 def cast_focus(request: Request, body: CastFocus):
-    """Switch back to a companion who stepped back."""
+    """Open another companion's chat; the main companion stays the main one."""
     return cast.focus_on(db(request), body.companion_id)
+
+
+@router.post('/companion/cast/undo')
+def cast_undo(request: Request, body: CastFocus):
+    """Take back starting to talk to someone, before the user has written to them."""
+    streaming, files, folders = cast.undo_start(db(request), body.companion_id)
+    start_over.remove_files(db(request).path.parent, files, folders)
+    return stopped(request, {'stopped_reply_ids': streaming})
+
+
+@router.post('/companion/cast/main')
+def cast_main(request: Request, body: CastFocus):
+    """Make a companion the main one."""
+    return {'members': cast.make_main(db(request), body.companion_id)}
 
 
 @router.get('/chats')

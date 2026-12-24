@@ -5,7 +5,7 @@ through `KINDS` and keep their read position in the same table, keyed by their o
 messages someone else sent after the last one the user saw or wrote; a held reply (companion/life/pacing.py) counts
 once its time has come. Nothing here says whether anyone is around: no presence, no read receipts.
 """
-from companion.characters import current
+from companion.characters import current, main_id
 from companion.clock import stamp
 from companion.database import many, one, optional
 from companion.life import status
@@ -55,7 +55,7 @@ def latest(connection, timeline_id: str, now) -> dict | None:
 
 
 def companion_chats(connection, now) -> list[dict]:
-    focus = current(connection)
+    focus, main = current(connection), main_id(connection)
     rows = many(connection, 'SELECT c.id, c.active_timeline_id, c.created_at, c.portrait_reference_id, v.name '
                 'FROM companions c '
                 'JOIN character_versions v ON v.id=c.active_version_id')
@@ -64,7 +64,7 @@ def companion_chats(connection, now) -> list[dict]:
     for row in rows:
         last = latest(connection, row['active_timeline_id'], now)
         chats.append({'kind': 'companion', 'id': row['id'], 'thread_id': row['active_timeline_id'],
-                      'name': row['name'], 'focus': bool(focus and focus['id'] == row['id']),
+                      'name': row['name'], 'focus': bool(focus and focus['id'] == row['id']), 'main': row['id'] == main,
                       'status': statuses.get(row['id']), 'portrait_reference_id': row['portrait_reference_id'],
                       'unread': unread(connection, row['active_timeline_id'], now), 'last': last,
                       'active_at': last['at'] if last else row['created_at']})

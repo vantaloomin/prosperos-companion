@@ -1,4 +1,4 @@
-"""Switching the main character to a townsperson the companion has met, and back (companion/cast.py)."""
+"""Starting to talk to a townsperson the companion has met, and who the main companion is (companion/cast.py)."""
 import json
 from datetime import timedelta
 
@@ -50,7 +50,7 @@ def test_a_townsperson_gets_a_full_profile_from_their_sheet(client, clock, chatt
     drafted = ok(client.get('/api/companion/cast/draft', params={'key': person['key']}))
     definition = CharacterDefinition.model_validate(drafted['definition'])
     assert definition.name == person['full'] and definition.home_city == 'baltimore'
-    assert definition.relationship == 'friendship' and drafted['stepping_back'] == 'Mira'
+    assert definition.relationship == 'friendship' and drafted['main'] == drafted['met_by'] == 'Mira'
     assert definition.identity.startswith(str(person['age'])) and definition.personality and definition.voice
     assert definition.flaws and 'Mira' in definition.history_together and definition.routine
     assert {day for block in definition.schedule if block.kind == 'sleep' for day in block.days} == set(range(7))
@@ -75,11 +75,12 @@ def test_switching_keeps_both_histories_and_they_meet_in_town(client, clock, cha
     assert new['version']['name'] == person['full'] and new['id'] != mira['id']
     assert ok(client.get('/api/companion'))['companion']['id'] == new['id']
     members = ok(client.get('/api/companion/cast'))['members']
-    assert [(member['name'], member['main'], member['from_town']) for member in members] == \
-        [(person['full'], True, True), ('Mira', False, False)]
+    # Mira stays the main companion while the new one's chat is open.
+    assert [(member['name'], member['main'], member['open'], member['from_town']) for member in members] == \
+        [('Mira', True, False, False), (person['full'], False, True, True)]
     assert ok(client.get('/api/conversation'))['messages'] == []
 
-    # The new main character already knows Mira from those meetings, and never meets themself.
+    # The new companion already knows Mira from those meetings, and never meets themself.
     known = ok(client.get('/api/life/townsfolk'))
     mira_now = next(item for item in known if item['key'] == f"cast:{mira['id']}")
     assert mira_now['full'] == 'Mira' and mira_now['cast'] == mira['id'] and mira_now['times'] == person['times']
@@ -103,6 +104,57 @@ def test_switching_keeps_both_histories_and_they_meet_in_town(client, clock, cha
     assert client.post('/api/companion/cast/focus', json={'companion_id': 'missing'}).status_code == 404
 
 
+def test_only_the_user_changes_who_the_main_companion_is(client, clock, chatty):
+    mira, person = met_someone(client, clock)
+    _drafted, new = switch(client, person['key'])
+    focus = {'companion_id': mira['id']}
+    ok(client.post('/api/companion/cast/focus', json=focus))
+    made = ok(client.post('/api/companion/cast/main', json={'companion_id': new['id']}))['members']
+    # Mira's chat stays the open one.
+    assert [(member['id'], member['main'], member['open']) for member in made] == \
+        [(new['id'], True, False), (mira['id'], False, True)]
+    assert {chat['id']: chat['main'] for chat in ok(client.get('/api/chats'))['chats']} == \
+        {new['id']: True, mira['id']: False}
+    ok(client.post('/api/companion/cast/focus', json={'companion_id': new['id']}))
+    ok(client.post('/api/companion/cast/focus', json=focus))
+    assert ok(client.get('/api/companion/cast'))['members'] == [
+        member | {'stepped_back_at': now['stepped_back_at']} for member, now in
+        zip(made, ok(client.get('/api/companion/cast'))['members'], strict=True)]
+    assert client.post('/api/companion/cast/main', json={'companion_id': 'missing'}).status_code == 404
+
+
+def test_deleting_the_main_companion_leaves_the_other_as_the_main_one(client, clock, chatty):
+    mira, person = met_someone(client, clock)
+    _drafted, new = switch(client, person['key'])
+    assert ok(client.get('/api/companion/start-over'))['main'] is False
+    ok(client.post('/api/companion/cast/focus', json={'companion_id': mira['id']}))
+    assert ok(client.get('/api/companion/start-over'))['main'] is True
+    ok(client.post('/api/companion/delete', json={'name': 'Mira'}))
+    assert [(member['id'], member['main'], member['open']) for member in ok(client.get('/api/companion/cast'))['members']] == \
+        [(new['id'], True, True)]
+
+
+def test_starting_to_talk_can_be_undone_until_the_user_writes(client, clock, chatty):
+    mira, person = met_someone(client, clock)
+    assert client.post('/api/companion/cast/undo', json={'companion_id': mira['id']}).status_code == 409
+    send(client, 'Morning, Mira!', 'client-0001')
+    starts = {node['id']: node.get('start') for node in ok(client.get('/api/life/web'))['nodes']}
+    assert starts[person['key']] == person['name'] and starts[f"companion:{mira['id']}"] is None
+    _drafted, new = switch(client, person['key'])
+    ok(client.post('/api/companion/cast/undo', json={'companion_id': new['id']}))
+    assert [(member['id'], member['main'], member['open']) for member in ok(client.get('/api/companion/cast'))['members']] == \
+        [(mira['id'], True, True)]
+    assert [message['text'] for message in ok(client.get('/api/conversation'))['messages']
+            if message['role'] == 'user'] == ['Morning, Mira!']
+    # They are around town as before, and can be started with again.
+    again = next(item for item in ok(client.get('/api/life/townsfolk')) if item['key'] == person['key'])
+    assert again['times'] == person['times']
+    _drafted, new = switch(client, person['key'])
+    send(client, 'Hello there!', 'client-0002')
+    refused = client.post('/api/companion/cast/undo', json={'companion_id': new['id']})
+    assert refused.status_code == 409 and 'already talked' in refused.text
+
+
 def test_another_companion_can_be_made_from_scratch_beside_the_first(client, clock):
     mira = make(client, 'Warm and curious.')
     send(client, 'Morning, Mira!', 'client-0001')
@@ -112,7 +164,7 @@ def test_another_companion_can_be_made_from_scratch_beside_the_first(client, clo
     assert ok(client.get('/api/companion'))['companion']['id'] == made['id']
     assert made['town_seed'] == mira['town_seed']
     members = ok(client.get('/api/companion/cast'))['members']
-    assert [(member['name'], member['main']) for member in members] == [('Theo', True), ('Mira', False)]
+    assert [(member['name'], member['main'], member['open']) for member in members] == [('Mira', True, False), ('Theo', False, True)]
     assert ok(client.get('/api/conversation'))['messages'] == []
     back = ok(client.post('/api/companion/cast/focus', json={'companion_id': mira['id']}))
     assert back['active_timeline_id'] == mira['active_timeline_id']

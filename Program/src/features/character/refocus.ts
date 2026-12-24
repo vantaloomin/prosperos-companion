@@ -9,7 +9,7 @@ import { PHONE_STATUS_KEY } from '../phone/phoneAccess'
 // becomes a companion, rather than opening again under the button just pressed.
 const KEPT = new Set([PHONE_STATUS_KEY[0], 'cast-draft', 'chats', 'dating'])
 
-/** After the main character changes or starts over, every view reloads for the one now in focus. Given the new
+/** After another companion's chat opens, or one starts over, every view reloads for the one now in focus. Given the new
  * `companion`, the page the user is on stays up meanwhile, so its button can go on saying it is working. */
 export async function refocus(client: QueryClient, companion?: Companion) {
   if (companion) client.setQueryData(COMPANION_KEY, companion)

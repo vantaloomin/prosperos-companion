@@ -78,7 +78,7 @@ export function broughtText(result: Brought): string {
   if (result.book) parts.push(theirBook(result.book, name))
   if (result.picture) parts.push(result.portrait ? 'Their picture is their profile picture.' : 'Their picture is with their reference pictures.')
   else if (result.picture_note) parts.push(result.picture_note)
-  if (result.stepped_back) parts.push(`${result.stepped_back} stepped back and keeps everything.`)
+  if (result.stepped_back) parts.push(`${result.stepped_back} is still here, with everything you two shared.`)
   return parts.join(' ')
 }
 
@@ -102,7 +102,7 @@ export function carriedText(result: Carried): string {
   const history = [counted(result.counts.messages, 'message'), counted(result.counts.memories, 'memory').replace('memorys', 'memories')].filter(Boolean)
   const parts = [`${name} is here with everything that happened between you${history.length ? `, including ${history.join(' and ')}` : ''}.`]
   if (result.moved_to) parts.push(`They moved to ${result.moved_to}, with a home and the same kind of work there. Their friends and family stayed where they were.`)
-  if (result.stepped_back) parts.push(`${result.stepped_back} stepped back and keeps everything.`)
+  if (result.stepped_back) parts.push(`${result.stepped_back} is still here, with everything you two shared.`)
   return parts.join(' ')
 }
 

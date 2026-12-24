@@ -9,9 +9,9 @@ import type { SettingsTab } from './features/settings/sections'
 export type View = 'conversation' | 'chats' | 'dating' | 'story' | 'today' | 'feed' | 'posts' | 'memories' | 'character' | 'appearance' | 'portraits' | 'settings' | `settings/${SettingsTab}`
   /** A dating match becoming a companion: #match/<their key>. */
   | `match/${string}`
-  /** Making a townsperson the main character: #cast/<their key>. */
+  /** Making a townsperson a companion: #cast/<their key>. */
   | `cast/${string}`
-  /** Making another companion from scratch beside the main character. */
+  /** Making another companion from scratch beside the ones here. */
   | 'another'
   /** The first run's "Choose who writes for them" (src/features/setup). */
   | 'setup'
