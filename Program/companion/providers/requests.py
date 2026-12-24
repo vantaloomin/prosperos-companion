@@ -4,9 +4,11 @@ Adapted from prosperos-study server/providers/requests.py at bbcbde4. Changes: r
 Companion's conversation (a system text and alternating messages) instead of one prompt and one
 input, and the LM Studio native protocol is not offered.
 """
+import re
 from urllib.parse import quote
 
 from companion.errors import require
+from companion.prompt_pieces import pieces
 from companion.providers.capabilities import SAMPLING, request_reasoning
 from companion.providers.config import NEEDS_KEY
 
@@ -49,11 +51,22 @@ def content_for(api: str, content):
 # Anthropic caches only what a request marks: the system prompt, and the conversation up to the message being
 # answered, which the next reply starts with too (the app sends what changes per reply with that message).
 CACHED = {'type': 'ephemeral'}
+# A companion's own prompt is kept for an hour instead of five minutes, since people leave a chat and come back. It
+# costs more to write, which pays only together with the cut in pieces (a tester's 235 replies, 2026-12-24).
+KEPT = {'type': 'ephemeral', 'ttl': '1h'}
 
 
 def marked(content, api: str) -> list:
     parts = [PARTS[api]({'type': 'text', 'text': content})] if isinstance(content, str) else list(content)
     return [*parts[:-1], {**parts[-1], 'cache_control': CACHED}] if parts else parts
+
+
+def marked_system(system: str, api: str) -> list:
+    """The system prompt with a mark at the end of each of its pieces (companion/prompt_pieces.py)."""
+    cut = pieces(system)
+    if len(cut) == 1:
+        return marked(system, api)
+    return [{**PARTS[api]({'type': 'text', 'text': piece}), 'cache_control': KEPT} for piece in cut]
 
 
 def cache_marks(turns: list[dict], api: str) -> list[dict]:
@@ -93,10 +106,41 @@ def transcript(system: str, messages: list[dict]) -> str:
     return '\n\n'.join([system, *turns, 'Assistant:'])
 
 
+# From GPT-5.6 on, OpenAI keeps the instructions and everything up to the newest message, or up to the marks a request
+# sets, and charges for what it writes. The newest message carries notes that change every time, so without marks the
+# conversation was written again for every reply and never read back. Marks go on parts of messages, never in
+# `instructions`; older models refuse them.
+OPENAI_MARKS_FROM = (5, 6)
+OPENAI_MODEL = re.compile(r'gpt-(\d+)(?:\.(\d+))?(?![\d.])')
+BREAKPOINT = {'prompt_cache_breakpoint': {'mode': 'explicit'}}
+# How many of the user's turns before the latest one are marked: the one the last request wrote up to, and the next.
+MARKED_TURNS = 2
+
+
+def openai_marks(model: str) -> bool:
+    found = OPENAI_MODEL.match(model)
+    return bool(found) and (int(found[1]), int(found[2] or 0)) >= OPENAI_MARKS_FROM
+
+
+def openai_marked(system: str, turns: list[dict]) -> dict:
+    """The prompt as a developer message, marked at the end of each of its pieces, and the conversation marked at the
+    user's turns before the latest one."""
+    text = PARTS['openai']
+    opening = {'role': 'developer', 'content': [{**text({'type': 'text', 'text': piece}), **BREAKPOINT}
+                                                for piece in pieces(system)]}
+    said = [index for index, turn in enumerate(turns[:-1]) if turn['role'] == 'user'][-MARKED_TURNS:]
+    turns = list(turns)
+    for index in said:
+        content = turns[index]['content']
+        parts = [text({'type': 'text', 'text': content})] if isinstance(content, str) else content
+        turns[index] = {**turns[index], 'content': [*parts[:-1], {**parts[-1], **BREAKPOINT}]}
+    return {'input': [opening, *turns], 'prompt_cache_options': {'mode': 'explicit'}}
+
+
 def openai_request(config: dict, system: str, messages: list[dict]) -> tuple[str, dict]:
-    body = {'model': config['model'], 'instructions': system,
-            'input': [{'role': message['role'], 'content': content_for('openai', message['content'])}
-                      for message in messages],
+    turns = [{'role': message['role'], 'content': content_for('openai', message['content'])} for message in messages]
+    prompt = openai_marked(system, turns) if openai_marks(config['model']) else {'instructions': system, 'input': turns}
+    body = {'model': config['model'], **prompt,
             'max_output_tokens': config['max_output_tokens'], 'store': False, 'stream': True, **sampling(config)}
     if config.get('reasoning_effort'):
         body['reasoning'] = {'effort': config['reasoning_effort']}
@@ -107,7 +151,7 @@ def openai_request(config: dict, system: str, messages: list[dict]) -> tuple[str
 
 def anthropic_request(config: dict, system: str, messages: list[dict]) -> tuple[str, dict]:
     turns = [{**turn, 'content': content_for('anthropic', turn['content'])} for turn in alternating(messages)]
-    body = {'model': config['model'], 'system': marked(system, 'anthropic'),
+    body = {'model': config['model'], 'system': marked_system(system, 'anthropic'),
             'messages': cache_marks(turns, 'anthropic'),
             'max_tokens': config['max_output_tokens'], 'stream': True, **sampling(config)}
     mode = config.get('thinking_mode')
@@ -124,7 +168,7 @@ def chat_request(config: dict, system: str, messages: list[dict]) -> tuple[str, 
     turns = [{**message, 'content': content_for('chat', message['content'])} for message in messages]
     opening = {'role': 'system', 'content': system}
     if explicit_cache(config):
-        turns, opening = cache_marks(turns, 'chat'), {**opening, 'content': marked(system, 'chat')}
+        turns, opening = cache_marks(turns, 'chat'), {**opening, 'content': marked_system(system, 'chat')}
     body = {'model': config['model'], 'messages': [opening, *turns],
             config.get('output_token_parameter', 'max_tokens'): config['max_output_tokens'],
             'stream': True, **sampling(config)}
