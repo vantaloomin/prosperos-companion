@@ -15,14 +15,14 @@ type TakeBack = (key: string) => Promise<boolean>
 /** Answers the card; the app's new state once it took it, with `matched` set when the like was returned. */
 type Swipe = (key: string, like: boolean) => Promise<DatingData | null>
 
-interface DeckProps { data: DatingData; onSwipe: Swipe; onUndo: TakeBack; onPassedAgain: () => void }
+interface DeckProps { data: DatingData; onSwipe: Swipe; onUndo: TakeBack; onPassedAgain: () => void; /** A match just made, in the deck's place. */ moment?: ReactNode }
 
 /** The answer just given; `missed` when it was a like that was not returned. */
 interface Said { key: string; name: string; way: SwipeWay; missed: boolean }
 
 /** The deck: on a dating app a stack of cards to drag left or right; older eras show one notice at a time.
  * Pass and Like stay under it, and the arrow keys answer too. */
-export function Deck({ data, onSwipe, onUndo, onPassedAgain }: DeckProps) {
+export function Deck({ data, onSwipe, onUndo, onPassedAgain, moment }: DeckProps) {
   const [said, setSaid] = useState<Said | null>(null)
   const [back, setBack] = useState('')
   const card = data.deck[0]
@@ -31,7 +31,7 @@ export function Deck({ data, onSwipe, onUndo, onPassedAgain }: DeckProps) {
     // The card's buttons go with it, so a keyboard user's focus moves to the next card's same button.
     const kept = document.activeElement?.closest('.dating-actions') ? (like ? '.button.primary' : '.button:not(.primary)') : null
     const next = await onSwipe(key, like)
-    if (next) { setSaid({ key, name, way: like ? 'like' : 'pass', missed: like && !next.matched }); setBack(''); if (kept) refocus(kept) }
+    if (next) { setSaid({ key, name, way: like ? 'like' : 'pass', missed: like && !next.matched }); setBack(''); if (kept && !next.matched) refocus(kept) }
     return next !== null
   }
   // Every like is answered at once, so a like that was not returned says so rather than looking like a wait.
@@ -39,16 +39,19 @@ export function Deck({ data, onSwipe, onUndo, onPassedAgain }: DeckProps) {
   const undo = said && (() => void onUndo(said.key).then((done) => { if (done) { refocus(); setBack(`${said.name.charAt(0).toUpperCase()}${said.name.slice(1)} is back.`); setSaid(null) } }))
   const heard = <p className="visually-hidden" role="status">{back || (said ? answeredText(said.name, said.way, nextHeard(data.surface, card ? cardLabel(card) : null), missed) : '')}</p>
   const takeBack = (busy: boolean) => said && undo && undoShown(said.key, data.undo, busy) ? <UndoButton said={said} onUndo={undo} /> : null
+  if (moment) return moment
   if (!card) {
     return <div className="dating-empty">{heard}<p className="subtle">{missed && <>{missed} </>}{data.words.empty} {takeBack(false)}</p>
       <button type="button" className="text-button dating-again" onClick={onPassedAgain}><RotateCcw aria-hidden="true" />See people you passed on again</button></div>
   }
   return <>
     {heard}
-    {data.surface === 'app'
-      ? <Stack key={card.key} data={data} card={card} onSwipe={answered} takeBack={takeBack} missed={missed} />
-      : <Notice key={card.key} data={data} card={card} onSwipe={answered} takeBack={takeBack} missed={missed} />}
+    <Card key={card.key} data={data} card={card} onSwipe={answered} takeBack={takeBack} missed={missed} />
   </>
+}
+
+function Card(props: CardProps) {
+  return props.data.surface === 'app' ? <Stack {...props} /> : <Notice {...props} />
 }
 
 /** Who was answered, as the status line names them. A personal-column notice gives initials only, so it is never named. */

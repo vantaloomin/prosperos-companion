@@ -34,6 +34,7 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
     id: 'general', label: 'General', sections: [
       { heading: 'time-heading', title: 'Your time', keywords: 'timezone time zone clock date quiet hours pc temperature celsius fahrenheit degrees units' },
       { heading: 'appearance-heading', title: 'Chat style', keywords: 'appearance layout chat style look feed bubbles texting community avatars retro im messenger visual novel portrait sounds sound volume mute weather rain snow fog wind thunder period words era letters telephone old-fashioned' },
+      { heading: 'story-style-heading', title: 'Story style', keywords: 'story style look page book script play screenplay text adventure typewriter narrator' },
       { heading: 'colors-heading', title: 'Colors', keywords: 'color colors colour colours dark mode light mode night black white theme themes appearance scheme palette contrast background ink slate umber moss wine ash paper custom accent' },
       { heading: 'device-look-heading', title: 'On this device', keywords: 'font fonts text size letters bigger larger smaller zoom scale reading readable typeface dyslexia dyslexic opendyslexic atkinson accessibility appearance motion animation animations' },
       { heading: 'activity-heading', title: 'Pause', keywords: 'pause paused resume stop freeze turn off break' },
@@ -91,7 +92,7 @@ export const SETTINGS_TABS: SettingsTabInfo[] = [
       { heading: 'debug-heading', title: 'Debug time', keywords: 'debug test testing time travel jump skip ahead days fast forward speed accelerate spoof date clock' },
       { heading: 'model-calls-heading', title: 'Record model calls', keywords: 'log logs logging record recording full conversation conversations chats requests responses raw sent strange reply support troubleshoot delete look back second look recall' },
       { heading: 'townsfolk-mix-heading', title: 'Townsfolk mix', keywords: 'townsfolk mix ratio ratios shares population generation generate new world reseed gender women men nonbinary height build weight beard facial hair orientation sexuality gay lesbian bisexual straight adult side adventurous drive sliders' },
-      { heading: 'debug-matches-heading', title: 'Matchlight', keywords: 'matchlight dating app match matches 100% always like back every swipe test' },
+      { heading: 'debug-matches-heading', title: '100% Matchlight matches', keywords: 'matchlight dating app match matches 100% always like back every swipe test' },
     ],
   },
   {

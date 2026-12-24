@@ -532,6 +532,9 @@ ADDED_COLUMNS = (
     ('persona', 'avoids', "TEXT NOT NULL DEFAULT ''"),
     # Whether the user and this companion only see each other (companion/life/steps.py): NULL while the app decides.
     ('step_settings', 'only_us', 'INTEGER CHECK (only_us IN (0, 1))'),
+    # Story style (Settings > General, and the Story's own menu): how its page looks.
+    ('workspace_settings', 'story_style',
+     "TEXT NOT NULL DEFAULT 'page' CHECK (story_style IN ('page', 'script', 'adventure'))"),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

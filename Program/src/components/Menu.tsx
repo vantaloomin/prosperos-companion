@@ -41,9 +41,11 @@ interface MenuProps {
   keepFocus?: boolean
   /** The button sits in something that scrolls (a message in its chat): the list opens upward where there is more room. */
   inScroll?: boolean
+  /** Called as the list opens, to close whatever else is open. */
+  onOpen?: () => void
 }
 
-export function Menu({ label, icon: Icon, trigger, items, align = 'end', up, footer, className, dot, keepFocus, inScroll }: MenuProps) {
+export function Menu({ label, icon: Icon, trigger, items, align = 'end', up, footer, className, dot, keepFocus, inScroll, onOpen }: MenuProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -63,7 +65,7 @@ export function Menu({ label, icon: Icon, trigger, items, align = 'end', up, foo
   }
   return (
     <span className={className ? `menu-anchor ${className}` : 'menu-anchor'} onKeyDown={onKey}>
-      <button ref={button} type="button" className={trigger ? 'text-button' : 'icon-button'} aria-label={label} title={trigger ? undefined : label} aria-haspopup="menu" aria-expanded={open} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" className={trigger ? 'text-button' : 'icon-button'} aria-label={label} title={trigger ? undefined : label} aria-haspopup="menu" aria-expanded={open} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={() => { if (!open) onOpen?.(); setOpen(!open) }}>
         {trigger ?? <Icon aria-hidden="true" />}{dot && <span className="nav-dot" aria-hidden="true" />}
       </button>
       {open && <div ref={panel} className={popClass(align, up || flipped)} role="menu" aria-label={label} onClick={(event) => { if ((event.target as HTMLElement).closest('button')) close() }}>

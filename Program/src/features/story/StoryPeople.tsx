@@ -16,11 +16,13 @@ interface Props {
   onSay: (line: string) => void; busy: boolean
   /** Parts ways with a companion who is here, staying put (companion/story_partings.py). */
   onPart: (companionId: string) => void
+  /** Unfolded from the start, when the people are what was asked for. */
+  open?: boolean
 }
 
 /** The people the user can go to in the story: their companions, by where their day has them now, then everyone
  * they have met in it (theirs alone, not the companion's). */
-export function StoryPeople({ people, companions, city, canSwitch, go, onFind, onSay, busy, onPart }: Props) {
+export function StoryPeople({ people, companions, city, canSwitch, go, onFind, onSay, busy, onPart, open }: Props) {
   const starting = useStartWith(go)
   const words = useEraWords()
   if (!people.length && !companions.length) return null
@@ -32,7 +34,7 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
     window.setTimeout(() => document.getElementById('composer-text')?.focus(), 0)
   }
   return (
-    <details className="story-people">
+    <details className="story-people" open={open}>
       <summary>{companions.length ? 'People you know' : "People you've met"} ({people.length + companions.length})</summary>
       {starting.error && <Notice tone="error">{starting.error}</Notice>}
       <ul>

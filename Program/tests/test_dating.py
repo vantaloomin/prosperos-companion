@@ -137,6 +137,28 @@ def match_someone(client, profile=PROFILE) -> dict:
     raise AssertionError('Nobody liked the user back.')
 
 
+def test_a_search_shows_those_who_want_the_same_first_and_no_detail_twice_in_a_row(client, clock):
+    ok(client.get('/api/dating/around'))
+    for aim in ('serious', 'casual'):
+        ok(client.put('/api/dating/profile', json=PROFILE | {'looking_for': aim}))
+        with client.app.state.database.connect() as connection:
+            mine = app.profile(connection)
+            data = app.looking_in(connection, mine)
+            shown, left = app.deck(connection, data, mine)
+            suited = [found for sheet, found in app.people(connection, data) if dating.suits(sheet, found, mine)]
+        assert {found['looking'] for _sheet, found in shown} == {aim}
+        assert left == sum(found['looking'] == aim for found in suited) < len(suited)
+        assert len({found['looks']['detail'] for _sheet, found in shown}) == app.DECK_SIZE
+
+
+def test_when_nobody_wants_the_same_the_others_still_show(client, clock, monkeypatch):
+    ok(client.put('/api/dating/profile', json=PROFILE))
+    people = app.people
+    monkeypatch.setattr(app, 'people', lambda connection, data: [
+        item for item in people(connection, data) if item[1]['looking'] != 'serious'])
+    assert ok(client.get('/api/dating'))['remaining'] > 0
+
+
 def test_after_a_dry_spell_the_deck_shows_someone_who_would_say_yes_next(client, clock, monkeypatch):
     """Each person still answers by their own rules; after app.DRY_SPELL likes in a row that were not returned, the
     app puts a yes first. Passes neither count nor end the spell."""
