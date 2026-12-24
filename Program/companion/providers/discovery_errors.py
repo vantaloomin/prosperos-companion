@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from companion.errors import DomainError
+from companion.providers.config import NEEDS_KEY
 
 
 def model_endpoint(config):
@@ -31,11 +32,24 @@ def response_problem(config, response, explanation, action):
                        f'{response.status_code}. {action}', 502)
 
 
+def key_problem(config):
+    """Said beside the key box, so it needs no address, status code or place to go."""
+    text = "That key wasn’t accepted." if config['provider'] in NEEDS_KEY else \
+        "The server didn't accept the key. Check it, or the login set up on your server."
+    return DomainError(text, 502, 'key')
+
+
+def key_refused(response):
+    """Google answers a bad key with a 400 that names it; the others with a 401."""
+    return response.status_code == 401 or (response.status_code == 400 and 'API_KEY_INVALID' in response.text)
+
+
 def check_discovery_status(config, response):
     if response.is_success:
         return
+    if key_refused(response):
+        raise key_problem(config)
     hints = {
-        401: ('Authentication failed.', 'Check the API key, including any authentication enabled in your local server.'),
         403: ('Access denied.', 'Check the API key permissions and whether this account can list models.'),
         404: ('Model-list endpoint not found.', address_hint(config)),
         405: ('The server does not allow GET on this model-list endpoint.', address_hint(config)),

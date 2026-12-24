@@ -64,17 +64,3 @@ test('the conversation sent back is the latest turns, cut to length', () => {
   assert.equal(sent.filter((turn) => turn.role === 'assistant').length, 4)
   assert.equal(sent.at(-2)?.content.length, 4000)
 })
-
-test('connecting a model is the first step, and creating waits on it', async () => {
-  const { welcomeSteps } = await import('../../src/features/character/welcomeSteps.ts')
-  const [model, create] = welcomeSteps(null)
-  assert.equal(model.action, 'Set up a model')
-  assert.equal(model.primary, true)
-  assert.equal(create.primary, false)
-  assert.equal(create.action, 'Create without a model for now')
-  const connected = welcomeSteps({ model: 'gemma', provider_name: 'OpenRouter' } as never)
-  assert.equal(connected[0].done, true)
-  assert.equal(connected[1].action, 'Create your companion')
-  assert.equal(connected[1].primary, true)
-  assert.equal(welcomeSteps(undefined)[0].action, '')
-})

@@ -113,22 +113,20 @@ a.button { color: inherit; text-decoration: none; }
 .placeholder-text { max-width: 560px; font-size: 0.9375rem; }
 .welcome { margin: auto; max-width: 520px; padding: 40px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .welcome h1 { font-size: 2.25rem; }
-.welcome-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 14px; width: 100%; text-align: left; }
-.welcome-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-.welcome-steps li > svg { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; color: var(--muted); }
-.welcome-steps li.done > svg { color: var(--accent); }
-.welcome-steps li p { margin: 0 0 4px; }
-.welcome-steps .step-label { font-weight: 600; }
-.welcome-steps .button, .welcome-steps .text-button { margin-top: 8px; }
-.welcome-steps .text-button { padding-left: 0; }
-.welcome-hardware { text-align: left; width: 100%; }
+.welcome .lede { text-wrap: balance; }
+.welcome-name { width: 100%; max-width: 320px; text-align: left; }
+.welcome-writer { margin: 0; }
+.welcome-next { min-width: 220px; min-height: 44px; }
+/* Optional things to do, as text: one line on a wide window, wrapping on a phone. */
+.welcome-optional { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
+.welcome-optional .text-button { min-height: 44px; }
+.welcome .download-progress { width: 100%; max-width: 400px; text-align: left; }
 /* The other tab once its world has stopped (TabResting): one line that breaks evenly, and the way back. */
 .tab-resting p { margin: 0; max-width: 36em; text-wrap: balance; }
 .welcome-back, .welcome-feels { margin: 0; }
 /* Tappable on a new world's welcome: accent, underlined on hover, 44px tall without moving the line. */
 .text-button.welcome-link { color: var(--accent); min-height: 44px; padding-top: 0; padding-bottom: 0; }
 .text-button.welcome-link:hover { text-decoration: underline; }
-.welcome-hardware p { margin: 0 0 6px; }
 .settings > .notice:first-of-type { margin-bottom: 16px; }
 .lede { color: var(--muted); line-height: 1.8; }
 
@@ -1536,6 +1534,26 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .connection-success { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
 .advanced-settings > summary { cursor: pointer; color: var(--muted); }
 .advanced-settings > .form-stack { margin-top: 14px; }
+/* A key: its eye inside the box, what is wrong with it right under. */
+.key-input { width: 100%; }
+.key-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.key-box input { flex: 1; min-width: 0; }
+.key-error { flex-basis: 100%; margin-top: 6px; color: var(--danger); font-size: 0.875rem; }
+.key-page { margin-left: auto; }
+.model-cost { margin: 6px 0 0; }
+/* The first run's model step (src/features/setup): one choice open at a time, its fields inside its row. */
+.choose-writer { width: 100%; max-width: 640px; margin-inline: auto; }
+.writer-body { padding: 4px 16px 16px; }
+.writer-body p { margin: 0; }
+.choose-writer .row-list > div + div { border-top: 1px solid var(--border); }
+.choose-writer .form-actions { gap: 8px 16px; flex-wrap: wrap; }
+.choose-writer .form-actions .text-button { min-height: 44px; }
+.ready-line { margin: 0; padding: 16px 40px 0; }
+@media (max-width: 720px) {
+  .ready-line { padding: 12px 16px 0; }
+  .choose-writer .segmented { width: 100%; }
+  .choose-writer .form-actions, .choose-writer .form-actions .button { width: 100%; }
+}
 .model-combobox { position: relative; }
 .model-combobox label small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .model-search-input { display: flex; gap: 6px; align-items: center; }
@@ -2986,7 +3004,6 @@ p.breakup-line { align-items: center; }
 .watch-numbers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px !important; }
 .watch-thought .watch-line-body > p:first-child, .watch-dream .watch-line-body > p:first-child, .watch-private .watch-line-body > p:first-child { color: var(--muted); font-style: italic; }
 .watch-empty { max-width: 600px; }
-.welcome-watch { margin-top: 4px; }
 @media (max-width: 720px) {
   .watch-banner { margin: 10px auto 0; }
   .watch-banner .text-button { min-height: 44px; }

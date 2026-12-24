@@ -49,7 +49,7 @@ from companion.database import Database, identifier, optional
 from companion.errors import require
 from companion.life import ages, kitchen, narrator, pets, where, your_food
 from companion.memory import own_words
-from companion.models import PERSONA_AGES, CharacterDefinition
+from companion.models import PERSONA_AGES, CharacterDefinition, PersonaInput
 from companion.world import catalog, changes, custom, generators, lifespans, mix, townsfolk
 
 REGISTRY = 'worlds.json'
@@ -879,6 +879,20 @@ def update_persona(database: Database, persona_id: str, body) -> dict:
         with database.connect(write=True) as connection:
             write_persona(connection, persona, database.now(), active.get('home'))
     return view(database)
+
+
+def fill_persona(database: Database, profile: dict):
+    """What the user tells Matchlight about themselves also fills what is still blank in You here, so nothing is asked
+    twice. What they wrote there stays, and a world in a past year keeps its younger age to itself."""
+    with database.connect() as connection:
+        past = optional(connection, 'SELECT persona_years FROM back_when WHERE id=1')
+    said = {'name': profile['name'].strip(), 'gender': profile['gender'], 'about': profile['bio'].strip(),
+            'age': None if past and past['persona_years'] else profile['age']}
+    data = registry(database)
+    persona = found(data['personas'], current(database, data)['persona_id'], 'persona')
+    blank = {key: value for key, value in said.items() if value and not persona.get(key)}
+    if blank:
+        update_persona(database, persona['id'], PersonaInput(**blank))
 
 
 def update_world(database: Database, world_id: str, body) -> dict:

@@ -4,7 +4,8 @@ import { Check, Copy, Pencil, PlugZap, Trash2 } from 'lucide-react'
 import { api } from '../../../api'
 import { Notice } from '../../../components/Feedback'
 import { useReturnFocus } from '../../../components/returnFocus'
-import { HARDWARE_KEY } from './hardware'
+import { modelIsReady } from '../../setup/justReady'
+import { HARDWARE_KEY, useHardware } from './hardware'
 import { LaunchFor } from './LocalPrograms'
 import { ModelUsage } from './ModelUsage'
 import { useModelUsage } from './usage'
@@ -25,8 +26,9 @@ const failure = (error: unknown, fallback: string) => error instanceof Error ? e
 type Editing = string | 'new' | 'new-recall' | null
 interface Shared { overview: ModelsOverview; editing: Editing; setEditing: (value: Editing) => void; refresh: (data?: ModelsOverview) => void; result: Result; setResult: (result: Result) => void }
 
-/** Settings > Models (ported from Prospero's Study): text profiles and which does each job, then recall profiles. */
-export function ModelSettings() {
+/** Settings > Models (ported from Prospero's Study): text profiles and which does each job, then recall profiles.
+ * `onCreate` is there while there is no companion: the first model saved leads on to creating them. */
+export function ModelSettings({ onCreate }: { onCreate?: () => void }) {
   const client = useQueryClient()
   const query = useQuery({ queryKey: KEY, queryFn: () => api<ModelsOverview>('/models') })
   const [editing, setEditing] = useState<Editing>(null)
@@ -39,28 +41,27 @@ export function ModelSettings() {
   }
   if (!query.data) return null
   const shared: Shared = { overview: query.data, editing, setEditing, refresh, result, setResult }
-  return <><TextProfiles {...shared} /><RecallProfiles {...shared} /></>
+  return <><TextProfiles {...shared} onCreate={onCreate} /><RecallProfiles {...shared} /></>
 }
 
-function TextProfiles({ overview, editing, setEditing, refresh, result, setResult }: Shared) {
+function TextProfiles({ overview, editing, setEditing, refresh, result, setResult, onCreate }: Shared & { onCreate?: () => void }) {
   const addButton = useReturnFocus<HTMLButtonElement>(editing === 'new')
   const profiles = overview.profiles.filter(profile => !isRecall(profile.config))
-  const done = finish(setEditing, setResult, refresh)
-  // While "Set it up for me" downloads, its card stands in for the "No model yet" line.
-  const ready = useReady().data
-  const builtinComing = isActive(ready) || ready?.status === 'ready'
+  const canWrite = profiles.some(profile => profile.ready)
+  const done = finish(setEditing, setResult, refresh, canWrite ? undefined : onCreate)
+  const start = useStartingProvider()
   return <section className="settings-section form-stack" aria-labelledby="models-heading">
     <div>
       <h2 id="models-heading">Models</h2>
       <p className="subtle">A profile is one provider, model and key: hosted services, your Codex login, or a model running on this computer. The conversation profile does every job until you give a job its own. Saving never contacts the service.</p>
     </div>
     <ReadyCard hasProfiles={profiles.length > 0} />
-    {profiles.length === 0 && editing !== 'new' && !builtinComing && <p className="subtle">No model yet. Until you add one, your messages are saved and replies wait.</p>}
+    <NoModelYet show={profiles.length === 0 && editing !== 'new'} />
     <ProfileList profiles={profiles} overview={overview} editing={editing} setEditing={setEditing} done={done} refresh={refresh} setResult={setResult} />
-    {editing === 'new' ? <ProfileEditor others={overview.profiles} onDone={done} />
+    {editing === 'new' ? <ProfileEditor start={start} others={overview.profiles} onDone={done} />
       : <div className="form-actions"><button ref={addButton} type="button" className="button" onClick={() => { setResult(null); setEditing('new') }}>Add a model profile</button></div>}
     <CliLookRow />
-    {profiles.some(profile => profile.ready) && <JobAssignments overview={overview} onChanged={refresh} setResult={setResult} />}
+    {canWrite && <JobAssignments overview={overview} onChanged={refresh} setResult={setResult} />}
     {result && editing !== 'new-recall' && <Notice tone={result.tone}>{result.text}</Notice>}
   </section>
 }
@@ -82,8 +83,19 @@ function RecallProfiles({ overview, editing, setEditing, refresh, setResult }: S
   </section>
 }
 
-function finish(setEditing: (value: Editing) => void, setResult: (result: Result) => void, refresh: () => void) {
-  return (saved?: ModelProfile) => { setEditing(null); if (saved) { setResult({ tone: 'info', text: `${saved.name} saved. New requests use it.` }); refresh() } }
+/** While "Set it up for me" downloads, its card stands in for this line. */
+function NoModelYet({ show }: { show: boolean }) {
+  const ready = useReady().data
+  if (!show || isActive(ready) || ready?.status === 'ready') return null
+  return <p className="subtle">No model yet. Until you add one, your messages are saved and replies wait.</p>
+}
+
+/** Where most people start: their own graphics card when they have one, else Claude. */
+const useStartingProvider = () => useHardware().data?.computer.gpus.length ? 'local' as const : 'anthropic' as const
+
+/** `onward` follows the first model that can write, once it is saved. */
+function finish(setEditing: (value: Editing) => void, setResult: (result: Result) => void, refresh: () => void, onward?: () => void) {
+  return (saved?: ModelProfile) => { setEditing(null); if (saved) { setResult({ tone: 'info', text: `${saved.name} saved. New requests use it.` }); refresh(); if (saved.ready && onward) { modelIsReady(saved.name); onward() } } }
 }
 
 function ProfileList({ profiles, overview, editing, setEditing, done, refresh, setResult }: { profiles: ModelProfile[]; overview: ModelsOverview; editing: Editing; setEditing: (value: Editing) => void; done: (saved?: ModelProfile) => void; refresh: (data?: ModelsOverview) => void; setResult: (result: Result) => void }) {

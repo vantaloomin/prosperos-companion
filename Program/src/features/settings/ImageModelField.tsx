@@ -45,7 +45,7 @@ export function ImageModelField({ value, placeholder, onChange, ...connection }:
       <span className="subtle">{needsAddress ? 'Enter the API base URL first.' : 'Asks the provider which image models it has. Nothing is made.'}</span>
     </div>
     <ListStatus error={error || current?.error || ''} empty={Boolean(current?.ok) && models.length === 0} />
-    {models.length > 0 && <ModelCombobox models={models} value={models.some((model) => model.id === value) ? value : ''} onChange={onChange} />}
+    {models.length > 0 && <ModelCombobox label="Available models" placeholder="Type to filter models…" models={models} value={models.some((model) => model.id === value) ? value : ''} onChange={onChange} />}
     <TextInput label="Image model" value={value} required onChange={onChange} placeholder={placeholder}
       hint="Choose from the list, or type the model's exact name from the provider's documentation." />
   </>

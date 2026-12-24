@@ -13,9 +13,9 @@ export function inChats(view: string): boolean {
   return view === 'chats' || view === 'posts' || view === 'conversation' || view === 'secrets' || view.startsWith('group/') || underProfile(view)
 }
 
-/** A profile tab, or Create another companion, opened from the Character page outside the tabs. */
+/** A profile tab, or Create another companion, opened from the Character page outside the tabs, or the first run's model step. */
 function underProfile(view: string): boolean {
-  return profileTab(view) !== null || view === 'another'
+  return profileTab(view) !== null || view === 'another' || view === 'setup'
 }
 
 /**

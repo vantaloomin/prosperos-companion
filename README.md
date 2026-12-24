@@ -107,7 +107,7 @@ To run from the source instead:
 1. Install [Git](https://git-scm.com/download/win) and clone this repository, or download the source code ZIP from the latest release and unzip it.
 2. Open the `Windows` folder and double-click **`install.bat`**. It finds or installs Python 3.12+ and Node.js 22.13+, installs the locked dependencies and builds the interface.
 3. Double-click **`launch.bat`**. The Companion opens in your browser at http://127.0.0.1:8775. Keep its window open while you use it.
-4. Add a model in **Settings > Models** (or let **Set it up for me** download one), then make your first world and companion.
+4. Press **Get started** and choose who writes for them (Claude, another service, or a model on this computer, which **Set it up for me** can download), then make your first companion.
 
 Later, `update.bat` gets the newest version (it pulls in a Git clone and downloads the ZIP otherwise) and `create-shortcut.bat` puts a shortcut on your desktop.
 

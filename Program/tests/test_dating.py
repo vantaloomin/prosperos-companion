@@ -332,3 +332,14 @@ def test_show_photo_makes_one_saved_portrait_from_their_looks(tmp_path, clock, p
         asyncio.run(client.app.state.dating_photos.drain())
         assert client.get(ok(client.get(f'/api/dating/photos/{key}'))['url']).content == png()
         assert len(adapters['comfyui'].requests) == 2
+
+
+def test_setting_up_matchlight_fills_what_you_here_leaves_blank(client):
+    def persona():
+        return ok(client.get('/api/worlds'))['persona']
+    ok(client.put('/api/dating/profile', json=PROFILE | {'bio': 'Coffee snob.'}))
+    assert {key: persona()[key] for key in ('name', 'gender', 'age', 'about')} == \
+        {'name': 'Sam', 'gender': 'man', 'age': 30, 'about': 'Coffee snob.'}
+    # What they already say there stays.
+    ok(client.put('/api/dating/profile', json=PROFILE | {'name': 'Sammy', 'age': 31}))
+    assert persona()['name'] == 'Sam' and persona()['age'] == 30
