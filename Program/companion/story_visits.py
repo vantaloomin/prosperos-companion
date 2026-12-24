@@ -21,7 +21,7 @@ from the companion's life again, as it was before 1.5.
 import re
 from datetime import datetime, timedelta
 
-from companion import in_character, story_cast, story_private, story_said
+from companion import in_character, story_cast, story_partings, story_private, story_said
 from companion.characters import by_id
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, identifier, many, optional
@@ -71,6 +71,9 @@ NOW_CAME = {'user': 'They came by while you were {doing}.', 'them': 'You came by
 # The two of them went there together (companion/story_partings.py), in place of who came to whom.
 CAME_ALONG = 'you and the user went to {place} together'
 NOW_ALONG = 'The two of you came here together.'
+# They came to the user there, by the story's own lines (companion/story_arrivals.py).
+CAME_JOINED = 'you came to {place} to be with the user'
+NOW_JOINED = 'They were there first, and you came to be with them.'
 
 
 def counts(connection) -> bool:
@@ -116,7 +119,7 @@ def start(connection, item: dict, user: dict, view: dict, now: datetime) -> dict
     companion, visit_id = item['companion'], identifier()
     stay = optional(connection, 'SELECT since_seq FROM story_cast WHERE companion_id=?', (item['id'],))
     came = 'user' if story_cast.here_first(connection, stay['since_seq'] if stay else 0) else 'them'
-    along = int(bool(item.get('along')))  # They came here with the user (companion/story_partings.py).
+    along = int(item.get('along') or 0)  # They came here with the user, or to them (companion/story_partings.py).
     day = now.astimezone(zone(companion['version']['timezone'])).date().isoformat()
     connection.execute(
         'INSERT INTO story_visits (id, companion_id, timeline_id, city_id, place_id, place_name, doing, came, '
@@ -357,7 +360,7 @@ def told_text(visit: dict, lines: list[dict], now: datetime, timezone, apart: bo
 def came_text(visit: dict) -> str:
     """Who came to whom at a place in town, or that the two went there together."""
     if visit.get('along'):
-        return CAME_ALONG.format(place=visit['place_name'])
+        return (CAME_JOINED if visit['along'] == story_partings.JOINED else CAME_ALONG).format(place=visit['place_name'])
     return CAME[visit['came']].format(place=visit['place_name'], doing=DOING.get(visit['doing'], 'there on your own time'))
 
 
@@ -370,7 +373,7 @@ def now_text(visit: dict, lines: list[dict]) -> str:
     elif visit['place_name'] == AT_YOURS:
         text = NOW_HOME.format(talk=IN_PERSON)
     else:
-        came = NOW_ALONG if visit.get('along') else \
+        came = NOW_JOINED if visit.get('along') == story_partings.JOINED else NOW_ALONG if visit.get('along') else \
             NOW_CAME[visit['came']].format(doing=DOING.get(visit['doing'], 'there on your own time'))
         text = NOW.format(place=visit['place_name'], came=came, talk=IN_PERSON)
     if not lines:

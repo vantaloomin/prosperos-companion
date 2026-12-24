@@ -536,6 +536,16 @@ The Story's time runs ahead of the clock, so someone at most 45 minutes away wal
 "Invite Mira here" on the map (the place the story is at) and on their card in People you know puts the invitation in
 their composer, worded for after their shift while they work; it is "Invite Mira over" with the story at home.
 
+### Writing a companion in
+
+The user can also just write that a companion comes, with nothing agreed in the chat (`companion/story_arrivals.py`,
+rules only): "Mira shows up", "in walks Mira", "I hug Mira", "I text Mira. They come over". Mira is in the scene from
+that line on, whatever their own day says: "Mira joins you." They speak for themself, remember it, and stay as someone
+who came along does. Someone the user's last 8 lines have named and the narrator then brings in is in the scene from
+the user's next line. Being thought of, waited for, phoned, planned with, or somewhere else is not being there, and
+nobody comes who is away on a trip or lives in another city. Change the line, and whoever only the old words brought in
+was never there.
+
 ## Asking someone out
 
 Someone in the scene can be pursued (`companion/story_pursuit.py`). When the user's line asks them out, their own
