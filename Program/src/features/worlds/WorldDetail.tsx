@@ -9,7 +9,7 @@ import { InfoTip } from '../../components/InfoTip'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { RowGroup, SwitchRow } from '../../components/Rows'
-import { PersonaForm } from './PersonaForm'
+import { PersonaHere } from './PersonaForm'
 import { WhoLivesHere } from './WhoLivesHere'
 import { companionsLine, copyLabel, pausedNote, personaName, personaRef, yearBadge } from './worldsText'
 import { elsewhereLine, openLabel, SHOW_LABEL } from './tabsText'
@@ -50,7 +50,7 @@ export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy
         <button type="button" className="button primary" onClick={onSwitch}>{goLabel(persona)}</button>
         <InfoTip id={`go-there-${world.id}`} label={goLabel(persona)} text={`You are ${personaRef(persona)} there. Who you are is set from inside the world.`} />
       </span><OpenInTab data={data} onOpenTab={onOpenTab} /></div>}
-      {world.active && <div id="persona-edit"><PersonaForm key={`${data.persona.id}:${data.world.id}`} persona={data.persona} world={data.world} cityId={data.world.city_id} onSaved={(saved) => { if (saved) store(saved) }} /></div>}
+      {world.active && <div id="persona-edit"><PersonaHere key={`${data.persona.id}:${data.world.id}`} persona={data.persona} world={data.world} onSaved={store} /></div>}
       {asking === 'world' && <ConfirmDialog title={`Delete ${world.name}?`} onClose={() => setAsking('')} actions={<>
         <button type="button" className="button" onClick={() => setAsking('')}>Keep it</button>
         <button type="button" className="button danger" onClick={() => void remove(`/worlds/${world.id}`)}>Delete</button>

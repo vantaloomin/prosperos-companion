@@ -48,15 +48,15 @@ export function TextArea({ label, labelHidden, hint, tip, action, value, onChang
   return <Field label={label} labelHidden={labelHidden} hint={hint} tip={tip} action={action}>{(id, describedBy) => <textarea ref={box} id={id} rows={grows ? 2 : rows} className={grows ? 'grows' : fits ? 'fits' : undefined} style={fits ? { minHeight: `calc(${rows}lh + 22px)` } : undefined} value={value} maxLength={maxLength} placeholder={placeholder} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />}</Field>
 }
 
-interface TextInputProps extends Help { label: string; value: string; onChange: (value: string) => void; required?: boolean; maxLength?: number; suggestions?: string[]; type?: string; placeholder?: string; min?: number; max?: number; step?: number }
+interface TextInputProps extends Help { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void; required?: boolean; maxLength?: number; suggestions?: string[]; type?: string; inputMode?: 'numeric'; placeholder?: string; min?: number; max?: number; step?: number }
 
 /** With `min` or `max`, a number box keeps what is typed inside that range. Text boxes keep the browser's memory of
  * past entries out: a page's ids repeat across screens, so it offers words typed for someone else. `suggestions`
- * are the app's own, offered in its own list. */
-export function TextInput({ label, hint, tip, action, value, onChange, required, maxLength, suggestions, type = 'text', placeholder, min, max, step }: TextInputProps) {
-  const leave = () => { const fixed = bounded(value, min, max, true); if (fixed !== value) onChange(fixed) }
+ * are the app's own, offered in its own list. `onBlur` runs on leaving the box and on Enter, where that saves it. */
+export function TextInput({ label, hint, tip, action, value, onChange, onBlur, required, maxLength, suggestions, type = 'text', inputMode, placeholder, min, max, step }: TextInputProps) {
+  const leave = () => { const fixed = bounded(value, min, max, true); if (fixed !== value) onChange(fixed); onBlur?.() }
   if (suggestions) return <Field label={label} hint={hint} tip={tip} action={action}>{(id, describedBy) => <SuggestInput id={id} value={value} options={suggestions} required={required} maxLength={maxLength} placeholder={placeholder} describedBy={describedBy} onChange={onChange} />}</Field>
-  return <Field label={label} hint={hint} tip={tip} action={action}>{(id, describedBy) => <input id={id} type={type} value={value} required={required} maxLength={maxLength} placeholder={placeholder} autoComplete={type === 'password' ? undefined : 'off'} min={min} max={max} step={step} aria-describedby={describedBy} onChange={(event) => onChange(bounded(event.target.value, min, max))} onBlur={leave} />}</Field>
+  return <Field label={label} hint={hint} tip={tip} action={action}>{(id, describedBy) => <input id={id} type={type} inputMode={inputMode} value={value} required={required} maxLength={maxLength} placeholder={placeholder} autoComplete={type === 'password' ? undefined : 'off'} min={min} max={max} step={step} aria-describedby={describedBy} onChange={(event) => onChange(bounded(event.target.value, min, max))} onBlur={leave} onKeyDown={onBlur && ((event) => { if (event.key === 'Enter') onBlur() })} />}</Field>
 }
 
 interface ToggleProps extends Help { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children?: ReactNode }

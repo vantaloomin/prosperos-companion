@@ -124,26 +124,45 @@ export function initial(persona: Pick<Persona, 'name'> | null | undefined): stri
   return personaName(persona).slice(0, 1).toUpperCase()
 }
 
-/** A persona's age: 18 to 120, and for a long-lived kind (an elf, a dwarf) on up to 5,000 in steps that get wider
- * (5s to 500, 10s to 1,000, 50s after). A saved age off the list stays listed, so nothing changes by itself. Never
- * free text. */
-export function personaAges(longLived: boolean, current: number | null): number[] {
-  const ages = Array.from({ length: 103 }, (_, index) => 18 + index)
-  if (longLived) {
-    for (let age = 125; age <= 500; age += 5) ages.push(age)
-    for (let age = 510; age <= 1000; age += 10) ages.push(age)
-    for (let age = 1050; age <= 5000; age += 50) ages.push(age)
-  }
-  return current !== null && !ages.includes(current) ? [...ages, current].sort((a, b) => a - b) : ages
+/** The ages a persona can be: 18 to 120, and up to 5,000 for a long-lived kind (an elf, a dwarf). */
+const YOUNGEST = 18
+const OLDEST = 120
+const OLDEST_LONG_LIVED = 5000
+
+/** A typed age brought inside its range, with a line that says so when it moved. Blank stays blank: not said. */
+export function fitAge(typed: string, longLived: boolean): { age: string; note: string } {
+  const digits = typed.replace(/\D/g, '')
+  if (!digits) return { age: '', note: '' }
+  const oldest = longLived ? OLDEST_LONG_LIVED : OLDEST
+  if (Number(digits) < YOUNGEST) return { age: String(YOUNGEST), note: `Set to ${YOUNGEST}, the youngest allowed.` }
+  if (Number(digits) > oldest) return { age: String(oldest), note: longLived ? 'Set to 5,000, the oldest allowed.' : `Set to ${oldest}, the oldest unless you pick a long-lived kind.` }
+  return { age: String(Number(digits)), note: '' }
 }
 
-/** "312" or "1,050": an age in the picker. */
-export function ageText(age: number): string {
-  return age.toLocaleString('en-US')
+/** The age to save: null for not said, undefined while what is typed is no age yet. */
+export function ageToSave(typed: string): number | null | undefined {
+  if (!typed) return null
+  const age = Number(typed)
+  return age >= YOUNGEST && age <= OLDEST_LONG_LIVED ? age : undefined
 }
 
-/** Under the age, when it is past what their kind allows: why it can't be saved. */
-export function ageHint(age: number | null, longLived: boolean): string | undefined {
-  if (age !== null && age > 120 && !longLived) return 'An age past 120 is only for a long-lived kind: pick one under Kind.'
-  return undefined
+const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** The month and day of a birthday, "04-23"; the day is 0 until one is picked, and both are before there is one. */
+export function birthdayParts(birthday: string): { month: number; day: number } {
+  const [month, day] = birthday.split('-').map(Number)
+  return { month: month || 0, day: day || 0 }
 }
+
+/** The days a month can have; February's 29th counts. */
+export const daysIn = (month: number) => DAYS_IN[month - 1] ?? 0
+
+/** The birthday from what is picked: '' with no month, "04-" while the day is still to pick. A day past the month's
+ * end becomes its last. */
+export function birthdayOf(month: number, day: number): string {
+  if (!month) return ''
+  return `${twoDigits(month)}-${day ? twoDigits(Math.min(day, daysIn(month))) : ''}`
+}
+
+const twoDigits = (value: number) => String(value).padStart(2, '0')

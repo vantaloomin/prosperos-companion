@@ -6,7 +6,7 @@ import type { View } from '../../companion'
 import type { Persona, World, Worlds as WorldsData } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { PersonaForm } from './PersonaForm'
+import { NewPersonaForm } from './PersonaForm'
 import { CopyPersona, NewWorld, type Run } from './WorldForms'
 import { WorldDetail } from './WorldDetail'
 import { enter, useWorlds, WORLDS_KEY } from './useWorlds'
@@ -96,7 +96,7 @@ function Detail({ pane, data, run, store, switchTo, openTab, show, onPane, onCop
   const client = useQueryClient()
   const back = () => onPane(null)
   if (pane.kind === 'persona') {
-    return <PersonaForm cityId={data.world.city_id} kinds={data.persona.kind_shown} onCancel={back} onSaved={() => { back(); void client.invalidateQueries({ queryKey: WORLDS_KEY }) }} />
+    return <NewPersonaForm cityId={data.world.city_id} kinds={data.persona.kind_shown} onCancel={back} onMade={() => { back(); void client.invalidateQueries({ queryKey: WORLDS_KEY }) }} />
   }
   const found = findWorld(data, pane.kind === 'world' ? pane.id : '')
   const persona = pane.kind === 'world' ? found?.persona : data.personas.find((item) => item.id === pane.persona)
