@@ -107,7 +107,10 @@ def described(definition: dict) -> str:
 
 
 def pronouns_of(definition: dict) -> str:
-    """She, he or they, as the description speaks of them (companion/characters.named reads it the same way)."""
+    """She, he or they: as the user chose, else as the description speaks of them (companion/characters.named reads it
+    the same way)."""
+    if definition.get('pronouns'):
+        return definition['pronouns']
     words = re.findall(r'[a-z]+', described(definition).lower())
     she = sum(word in ('she', 'her', 'hers', 'woman', 'girl') for word in words)
     he = sum(word in ('he', 'him', 'his', 'man', 'guy') for word in words)

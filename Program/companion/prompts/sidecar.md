@@ -40,4 +40,4 @@ Each change is one of:
 - {"kind": "new_memory", "layer": "user_fact | shared_experience | plan | temporary | relationship", "subject": "short subject", "value": "what to remember"}
 - {"kind": "forget_memory", "ref": "k3"}
 - {"kind": "authors_note", "text": "the whole note, a few plain sentences that steer the coming replies"}
-Use only the [m…] and [k…] references shown above. Use [] for "changes" when nothing should change, and say in "reply" what each change does.
+Use only the [m…] and [k…] references shown above. Use [] for "changes" when nothing should change, and say in "reply", in plain sentences without Markdown, what each change would do. The user still has to press Apply on it, and the app tells them so: leave that out of the reply, and never write as if a change were already made.

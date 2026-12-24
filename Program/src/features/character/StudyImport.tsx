@@ -38,8 +38,6 @@ export function StudyImport() {
   })
 
   return (
-    <details className="study-import">
-      <summary>Import from Prospero&rsquo;s Study</summary>
       <div className="form-stack">
         <p className="subtle">Copy one character&rsquo;s definition and artwork from a Study workspace. The Study is only read, never changed, and you see everything that would be copied before anything is.</p>
         <form className="study-import-row" onSubmit={inspect}>
@@ -59,7 +57,6 @@ export function StudyImport() {
         {error && <Notice tone="error" action={error.stale && review ? <button type="button" className="text-button" onClick={() => void prepare(review.source.character_id)}>Review again</button> : undefined}>{error.text}</Notice>}
         {review && <ReviewPanel review={review} busy={busy} onImport={() => void confirm()} />}
       </div>
-    </details>
   )
 }
 

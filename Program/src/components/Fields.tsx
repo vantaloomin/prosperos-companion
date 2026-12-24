@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { InfoTip } from './InfoTip'
 import { bounded } from './numberBounds'
 import { SuggestInput } from './SuggestInput'
@@ -27,11 +27,25 @@ export function Field({ label, labelHidden, hint, tip, action, children }: Field
   )
 }
 
-interface TextAreaProps extends Help { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void; rows?: number; maxLength?: number; placeholder?: string; grows?: boolean; labelHidden?: boolean }
+/** Browsers without `field-sizing` (styles.css) get the height of the text set by hand. */
+function useFit(on: boolean, value: string) {
+  const box = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!on || !element || CSS.supports('field-sizing', 'content')) return
+    element.style.height = 'auto'
+    element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`
+  }, [on, value])
+  return box
+}
 
-/** `grows` makes it two lines tall, growing with its text (or placeholder) to about five. */
-export function TextArea({ label, labelHidden, hint, tip, action, value, onChange, onBlur, rows = 3, maxLength, placeholder, grows }: TextAreaProps) {
-  return <Field label={label} labelHidden={labelHidden} hint={hint} tip={tip} action={action}>{(id, describedBy) => <textarea id={id} rows={grows ? 2 : rows} className={grows ? 'grows' : undefined} value={value} maxLength={maxLength} placeholder={placeholder} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />}</Field>
+interface TextAreaProps extends Help { label: string; value: string; onChange: (value: string) => void; onBlur?: () => void; rows?: number; maxLength?: number; placeholder?: string; grows?: boolean; fits?: boolean; labelHidden?: boolean }
+
+/** `grows` makes it two lines tall, growing with its text (or placeholder) to about five.
+ * `fits` starts `rows` tall and shows all of its text, however long. */
+export function TextArea({ label, labelHidden, hint, tip, action, value, onChange, onBlur, rows = 3, maxLength, placeholder, grows, fits }: TextAreaProps) {
+  const box = useFit(!!fits, value)
+  return <Field label={label} labelHidden={labelHidden} hint={hint} tip={tip} action={action}>{(id, describedBy) => <textarea ref={box} id={id} rows={grows ? 2 : rows} className={grows ? 'grows' : fits ? 'fits' : undefined} style={fits ? { minHeight: `calc(${rows}lh + 22px)` } : undefined} value={value} maxLength={maxLength} placeholder={placeholder} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />}</Field>
 }
 
 interface TextInputProps extends Help { label: string; value: string; onChange: (value: string) => void; required?: boolean; maxLength?: number; suggestions?: string[]; type?: string; placeholder?: string; min?: number; max?: number; step?: number }

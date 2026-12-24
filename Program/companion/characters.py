@@ -134,7 +134,7 @@ def named(connection, definition):
     from companion.world import generators, newcomers
     words = re.findall(r"[a-z]+", f'{definition.identity} {definition.personality} {definition.background}'.lower())
     she, he = sum(word in ('she', 'her', 'hers') for word in words), sum(word in ('he', 'him', 'his') for word in words)
-    pronouns = 'she' if she > he else 'he' if he > she else None
+    pronouns = definition.pronouns.split('/')[0] or None if definition.pronouns else 'she' if she > he else 'he' if he > she else None
     found = generators.name(newcomers.city_for(connection, definition.model_dump()), seed=identifier(), pronouns=pronouns)
     return definition.model_copy(update={'name': found['full']})
 
