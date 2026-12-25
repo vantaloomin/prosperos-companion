@@ -78,7 +78,8 @@ The app decides the scene, the same way the life sim decides the companion's day
 - **Who is there:** the townsfolk rules at that moment (`encounters.present`): people seeded at the
   place and residents whose routines bring them there. These are the same people the companion's
   world has. When the story is in the companion's city, it uses the companion's own town seed and
-  family names, so a name means the same person in both. The city's well-known people (its `notables`) and
+  family names, so a name means the same person in both. Someone met keeps the full name they were met by, whichever
+  companion's chat is open (`network.called`). The city's well-known people (its `notables`) and
   anyone the user has met are there wherever their day takes them, not only at their usual place. A companion's own
   people are there too ([A companion's people](#a-companions-people)).
 - **Which companions are there:** each companion's own day (`companion/story_cast.py`, below). They are

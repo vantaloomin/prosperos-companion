@@ -79,3 +79,12 @@ test('ticking a companion who is already here rewrites them, and their lore is o
   assert.match(characterLines(already, already.character!, picks).hint, /^Rewrites who Mira is/)
   assert.match(broughtText({ format: 'Card', picture: false, book: null, companion: null, updated: { id: 'm', name: 'Mira' } }), /^Mira now matches the card/)
 })
+
+test('someone here whom the user has not met says how they are known, and only their life in town stays', () => {
+  const known = { key: 'town:grandport:docks:2', name: 'Freydis', given: 'Freydis', how: 'known' as const, by: 'Grandport' }
+  const found: CharacterFile = { ...spock, met: [known] }
+  assert.deepEqual(identities(found).map((item) => item.label), ['Freydis, well known in Grandport', 'Someone new'])
+  assert.match(characterLines(found, found.character!, startingPicks(found)).hint, /Their life in town stays\.$/)
+  const mom: CharacterFile = { ...spock, met: [{ ...known, name: 'Lestara Lee', given: 'Lestara', how: 'circle', by: "Sett's mom" }] }
+  assert.equal(identities(mom)[0].label, "Lestara, Sett's mom")
+})

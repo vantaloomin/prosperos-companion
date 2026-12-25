@@ -131,7 +131,8 @@ def city_data(connection, city_id: str) -> dict:
     if data is None:
         raise DomainError(f'No world data for city {city_id!r}.', 404, 'unknown_city')
     town = companion.get('town_seed') or '' if companion else ''
-    return data | {'kin': [], 'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town)}
+    return data | {'kin': [], 'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town),
+                   'called': network.called(connection, town)}
 
 
 def city_or_none(connection, city_id: str) -> dict | None:
@@ -531,9 +532,8 @@ def people(connection, view: dict) -> list[dict]:
                        'usual': townsfolk.usual(sheet),
                        # Whether they said yes to the user, and the ask while they are here (story_pursuit.py).
                        **story_pursuit.for_person(connection, data, sheet, bool(here)),
-                       # A companion made apart from them who may be them (companion/same_person.py), by the name they
-                       # were met with: the town gives no stranger the open companion's family name.
-                       'same_as': same_person.offered(data, {**sheet, 'full': row['name']}, apart),
+                       # A companion made apart from them who may be them (companion/same_person.py).
+                       'same_as': same_person.offered(data, sheet, apart),
                        'city': data['name'], 'meetings': row['meetings'], 'last_met_at': row['last_met_at'],
                        # The chapter they were last met in, for choosing who to forget when it ends.
                        'chapter': story_forget.chapter(began, row['last_met_at']),
