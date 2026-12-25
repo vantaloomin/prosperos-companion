@@ -5,7 +5,7 @@ import { HISTORY_KEY } from '../../companion'
 import type { Companion, FirstWord, TextCheck } from '../../types'
 import { givenName } from '../character/castText.ts'
 import { CHATS_KEY } from '../chats/useChats'
-import { firstText } from './firstText'
+import { firstText } from './whoTexts'
 
 /** Before the first message: whose it is, as the app decided from how you know each other, and one tap to change it. */
 export function FirstText({ companion }: { companion: Companion }) {

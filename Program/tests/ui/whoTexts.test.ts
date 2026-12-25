@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { firstText } from '../../src/features/conversation/firstText.ts'
+import { firstText } from '../../src/features/conversation/whoTexts.ts'
 
 test('the start of a chat says whose the first text is and offers the other', () => {
   const say = (who: 'you' | 'them', chosen = false, no_number = false) => firstText({ who, chosen, no_number }, 'Yasuo')
