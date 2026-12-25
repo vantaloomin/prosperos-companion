@@ -39,6 +39,7 @@ from companion import (
     story_plans,
     story_private,
     story_pursuit,
+    story_recall,
     story_secrets,
     story_visits,
     story_walk,
@@ -697,6 +698,7 @@ def clear(database) -> dict:
         story_visits.close_all(connection, database.clock.now())
         city_id, place = place_now(connection)  # Where the lines had walked to, which goes with them otherwise.
         story_walk.settle(connection, city_id, place['id'], database.now())
+        story_recall.keep(connection)  # What was said stays remembered (companion/story_recall.py).
         connection.execute('DELETE FROM story_messages')
         connection.execute('DELETE FROM story_chapters')
         connection.execute('DELETE FROM story_parted')
@@ -944,6 +946,7 @@ async def answer(state, user: dict) -> list[dict]:
                 continue
             if item['id'] not in done and (await speak(state, user, item))['status'] != 'complete':
                 break
+    state.conversation.after_turn()  # What was said is read for memory in the background, as a chat turn is.
     with state.database.connect() as connection:
         return many(connection, 'SELECT * FROM story_messages WHERE reply_to=? ORDER BY seq', (user['id'],))
 

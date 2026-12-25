@@ -374,6 +374,10 @@ def copy_recall(connection, parent_id, new_id, ids, cutoff_date):
         {**row, 'id': identifier(), 'timeline_id': new_id, 'memory_id': None}
         for row in many(connection, 'SELECT * FROM story_visits WHERE timeline_id=? AND ended_at IS NOT NULL AND '
                         'local_date<=?', (parent_id, cutoff_date))])
+    # And what was said there, where the pages were cleared since (companion/story_recall.py).
+    insert(connection, 'story_passages', [
+        {**row, 'timeline_id': new_id} for row in many(connection, 'SELECT * FROM story_passages WHERE timeline_id=? AND '
+                                                       'substr(at, 1, 10)<=?', (parent_id, cutoff_date))])
     # What they said about themselves in a Story scene by the fork (companion/story_said.py) is still true of them.
     insert(connection, 'self_facts', [
         {**row, 'id': identifier(), 'timeline_id': new_id}

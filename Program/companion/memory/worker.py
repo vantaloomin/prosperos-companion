@@ -7,11 +7,11 @@ proposals. Every step yields to the conversation.
 import asyncio
 import time
 
-from companion import library
+from companion import library, story_recall
 from companion.characters import require_current
 from companion.database import settings
 from companion.life import storylines
-from companion.memory import consolidation, self_suggest, vectors
+from companion.memory import consolidation, self_suggest, story_suggest, vectors
 from companion.memory import suggest as model_suggestions
 from companion.memory.formation import run_pending
 from companion.providers.embeddings import EmbeddingProvider, as_documents, vector_model
@@ -56,6 +56,7 @@ class MemoryWorker:
                 indexed = await self.index()
                 suggested = await self.meanwhile(self.suggest())
                 read = await self.meanwhile(self.read_self_facts())
+                read += await self.meanwhile(self.read_story())
                 if not formed and not indexed and not suggested and not read:
                     await self.consolidate()
                     return
@@ -88,6 +89,12 @@ class MemoryWorker:
         return await self_suggest.suggest(self.database, self.provider, self.scheduler,
                                           lambda config: key_for(self.vault, config))
 
+    async def read_story(self) -> int:
+        if self.provider is None:
+            return 0
+        return await story_suggest.suggest(self.database, self.provider, self.scheduler,
+                                           lambda config: key_for(self.vault, config))
+
     async def consolidate(self):
         """At most once per CONSOLIDATE_SECONDS: strays from earlier memory prompts go, then, only while automatic memory
         is on, summaries and merges (M11)."""
@@ -108,7 +115,8 @@ class MemoryWorker:
             if not config or not config.get('embedding_model'):
                 return 0
             companion = require_current(connection)
-            stories = storylines.recall_items(connection, companion, self.database.clock.now())
+            stories = [*storylines.recall_items(connection, companion, self.database.clock.now()),
+                       *story_recall.passages(connection, companion)]
             items = vectors.missing(connection, vector_model(config), companion['active_timeline_id'], stories=stories)
             # Then passages of their reference library (companion/library.py), once the rest have vectors.
             shelf = library.unindexed(connection, vector_model(config), companion, vectors.INDEX_BATCH - len(items))
