@@ -11,7 +11,7 @@ export interface OutingPerson { id: string; name: string; role: string }
 /** A big day in their circle (companion/life/big_days.py): `title` names it ("Leo's wedding"), `gift` is what they bring, `own` marks their own day (their wedding, graduation or retirement party), and `standing_up` their own wedding, where the user stands up with them. */
 export interface OutingPlace { id: string; name: string; kind: string; neighborhood: string; summary: string; cost: string; cuisine: string; city: string; hobby?: OutingHobby | null; people?: OutingPerson[]; kids?: Pick<OutingPerson, 'name' | 'role'>[]; first?: boolean; label?: string; big_day?: string; title?: string; event?: string; gift?: string | null; standing_up?: boolean; own?: boolean; quiet?: boolean
   /** The storyline the user is part of that this plan came from (companion/life/shared_storylines.py). */
-  storyline?: string | null }
+  storyline?: string }
 export interface Outing {
   id: string; local_date: string; at_time: string; until_time: string; activity: string; asked_date: string | null
   place: OutingPlace; named: boolean; cost: number; cost_text: string; state: OutingState; rolls: number

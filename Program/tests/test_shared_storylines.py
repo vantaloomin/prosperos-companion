@@ -780,7 +780,7 @@ def test_today_says_the_users_part_in_each_beat(client, clock, only, monkeypatch
 def points_to(client, outing):
     """The storyline the plan's card on Today points to, if any."""
     listed = client.get('/api/life/outings').json()['outings']
-    return next(item for item in listed if item['id'] == outing['id'])['place']['storyline']
+    return next(item for item in listed if item['id'] == outing['id'])['place'].get('storyline')
 
 
 def test_a_plan_points_to_its_storyline_after_an_edit(client, clock, only, monkeypatch):

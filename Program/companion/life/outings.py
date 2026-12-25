@@ -1554,7 +1554,8 @@ def listing(connection, companion: dict, now: datetime) -> list[dict]:
               **choices(connection, companion, outing, now)} for outing in found]
     came_from = shared_storylines.outings_on_today(connection, companion, now)
     return [{**item, 'story': story_plans.playable(connection, companion, item),
-             'place': {**item['place'], 'storyline': came_from.get(item['id'])}} for item in shown]
+             'place': {key: value for key, value in item['place'].items() if key != 'storyline'}
+             | ({'storyline': came_from[item['id']]} if item['id'] in came_from else {})} for item in shown]
 
 
 def where_now(connection, companion: dict, outing: dict, now: datetime) -> dict:
