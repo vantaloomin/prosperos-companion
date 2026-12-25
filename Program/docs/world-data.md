@@ -156,7 +156,7 @@ Only family shares a family name. Someone drawn without one (`family` unset) nev
 `avoid` or in the city data's `kin`: only the family name is drawn again, from the same seed, so their given
 name and everyone else's name stay as they were. The life simulation's city (`companion/life/network.py`)
 sets `kin` to the companion's family names and their relatives', so townsfolk, residents, newcomers and
-friends of friends never share them; a circle's friends, coworkers and neighbors never share its `family`.
+friends of friends never share them, except someone the user met before under that name, who keeps it (`called`); a circle's friends, coworkers and neighbors never share its `family`.
 The world API's own city views (`/api/world/cities/...`) have no companion and show the plain draw.
 The United States lists for 1880–2008 are the Social Security Administration's top 100 per year and sex
 (`scripts/world/fetch_us_names.py`); 2009 onwards and every other culture (Black American and Hispanic

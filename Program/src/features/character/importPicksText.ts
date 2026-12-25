@@ -16,11 +16,12 @@ export interface CharacterFile {
   unused: string[]
   companions: Member[]
   already: Member | null
-  /** People by this name the user has met who are not companions yet, the likeliest first (companion/imports/known.py). */
+  /** People here by this name who are not companions yet, those the user has met first (companion/imports/known.py). */
   met: Met[]
 }
-/** How the user knows them: their own story, a match, or `by`, a companion who has run into them around town. */
-export interface Met { key: string; name: string; given: string; how: 'story' | 'match' | 'town'; by: string | null }
+/** How they are known: the user's own story, a match, `by` a companion who has run into them around town, or not met
+ * yet: well known in the city `by`, or in a companion's circle, where `by` is who they are to them ("Sett's mom"). */
+export interface Met { key: string; name: string; given: string; how: 'story' | 'match' | 'town' | 'known' | 'circle'; by: string | null }
 /** A Marinara world map. `already` names the city it came in as before. */
 export interface MapFile {
   kind: 'map'
@@ -60,6 +61,8 @@ export function identities(found: CharacterFile): { value: string; label: string
 
 function metHow({ how, by }: Met): string {
   if (how === 'story') return 'met in Story'
+  if (how === 'known') return `well known in ${by}`
+  if (how === 'circle' && by) return by
   return how === 'match' ? 'your match' : `met by ${by ?? 'a companion'}`
 }
 
@@ -121,7 +124,7 @@ function whoHint(found: CharacterFile, { main, who }: Pick<Picks, 'main' | 'who'
   if (found.already && who === found.already.id) return `Rewrites who ${givenName(found.already.name)} is from this card. Your chats and memories stay.`
   const person = found.met.find((item) => item.key === who)
   if (!person) return 'Moves into town with a job, a home and a routine of their own.'
-  return `Becomes one of your companions, as this card describes them. Their life in town${person.how === 'town' ? ' stays' : ' and your times together stay'}.`
+  return `Becomes one of your companions, as this card describes them. Their life in town${person.how !== 'story' && person.how !== 'match' ? ' stays' : ' and your times together stay'}.`
 }
 
 export function pictureHint(picture: NonNullable<CharacterFile['picture']>): string {

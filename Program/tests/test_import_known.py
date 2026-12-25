@@ -5,6 +5,7 @@ import pytest
 from test_bring_characters import CARD, as_json
 from test_cast import chatty, met_someone, ok  # noqa: F401 - `chatty` is a fixture
 from test_import_picks import MARINARA, books, bring, inspect
+from test_story_family import mom  # noqa: F401 - `mom` is a fixture
 
 from companion import story_people
 from companion.imports import known
@@ -119,3 +120,64 @@ def test_a_card_for_a_companion_updates_them_and_keeps_the_rest(client, companio
     for key in ('name', 'identity', 'schedule', 'relationship', 'history_together', 'timezone'):
         assert after[key] == before[key], key
     assert len(ok(client.get('/api/companion/cast'))['members']) == 1
+
+
+# Someone who lives here, whom the user has not met ------------------------------------------------------
+
+def in_grandport(client):
+    return ok(client.post('/api/companion', json={'name': 'Mira', 'timezone': 'UTC', 'home_city': 'grandport',
+                                                  'personality': 'Warm and curious.'}))
+
+
+@pytest.mark.parametrize('alone', [False, True])
+def test_a_card_for_a_well_known_person_not_met_yet_is_them(client, alone):
+    """A pack's Yasuo and the card's stood side by side until the two had met (found building #768)."""
+    if alone:
+        with client.app.state.database.connect(write=True) as connection:
+            connection.execute("UPDATE persona SET home_city_id='grandport' WHERE id=1")
+    else:
+        in_grandport(client)
+    file = named('Freydis', description='{{char}} is a clerk who counts everything twice.', personality='Wry.')
+    found = inspect(client, 'card.json', file)['met']
+    assert [(item['name'], item['how'], item['by']) for item in found] == [('Freydis', 'known', 'Grandport')]
+    made = bring(client, 'card.json', file)
+    after = made['companion']['version']['definition']
+    assert made['companion']['townsfolk_key'] == found[0]['key'] and made['met']['name'] == 'Freydis'
+    # Their life here, the card's words, and nothing shared with the user yet.
+    assert after['home_city'] == 'grandport' and 'guild clerk' in after['identity'] and after['personality'] == 'Wry.'
+    assert after['history_together'] == '' and after['starting_closeness'] == 1
+    with client.app.state.database.connect() as connection:
+        from companion import story, story_family
+        from companion.characters import current
+        from companion.life import network
+        assert current(connection)['id'] == made['companion']['id']
+        data = network.city(connection, current(connection))
+        assert found[0]['key'] in story.town_cast(connection, data)['own']
+        assert found[0]['key'] in {sheet['key'] for sheet in story_family.notables(data)}
+    if not alone:
+        assert client.post('/api/companion/cast/undo', json={'companion_id': made['companion']['id']}).status_code == 200
+        assert inspect(client, 'card.json', file)['met'] == found
+        assert bring(client, 'card.json', file, {'who': 'new'})['companion']['townsfolk_key'] is None
+
+
+def test_a_card_for_someone_in_a_companions_circle_is_them_by_their_full_name(client, mom):  # noqa: F811
+    assert inspect(client, 'card.json', named('Lestara'))['met'] == []  # A first name alone could be anyone's.
+    file = named('Lestara Lee')
+    found = inspect(client, 'card.json', file)['met']
+    assert [(item['key'], item['how'], item['by']) for item in found] == [(mom['key'], 'circle', "Mira's mom")]
+    made = bring(client, 'card.json', file, {'who': mom['key']})
+    after = made['companion']['version']['definition']
+    assert made['companion']['townsfolk_key'] == mom['key'] and after['starting_closeness'] == 1
+    assert after['history_together'] == "You have not met in person yet. Lestara is Mira's mom."
+
+
+def test_a_card_for_someone_only_another_companion_has_met(client, clock):
+    mira, someone = met_someone(client, clock)
+    other = ok(client.post('/api/companion/another', json={'name': 'Tove Brandt', 'timezone': 'America/New_York',
+                                                            'home_city': 'baltimore'}))
+    assert other['id'] != mira['id']
+    file = named(someone['full'])
+    found = inspect(client, 'card.json', file)['met']
+    assert (found[0]['key'], found[0]['how'], found[0]['by']) == (someone['key'], 'town', 'Mira')
+    made = bring(client, 'card.json', file)['companion']
+    assert made['townsfolk_key'] == someone['key'] and 'Mira' in made['version']['definition']['history_together']

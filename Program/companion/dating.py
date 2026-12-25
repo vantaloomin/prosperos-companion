@@ -264,7 +264,8 @@ def city_for(connection, city_id: str, town: str) -> dict:
     from companion.life import network
     data = story.city_data(connection, city_id)
     return data if data.get('town', '') == town else \
-        data | {'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town)}
+        data | {'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town),
+                'called': network.called(connection, town)}
 
 
 def person(connection, key: str, town: str) -> tuple[dict, dict]:
