@@ -1074,8 +1074,17 @@ earlier batch). It is refused (409) while paused or for a pause that has not end
 ## First messages
 
 ```http
-POST /api/life/texts/check   → {state, kind?, message: Message | null, companion_id?, focus?}
+POST /api/life/texts/check?companion_id=   → {state, kind?, message: Message | null, companion_id?, focus?}
+GET  /api/companion/first-word?companion_id=   → {who: 'you' | 'them', chosen, no_number}
+PUT  /api/companion/first-word   {companion_id, who}
 ```
+
+Whose the very first text of a chat is (`companion/first_word.py`) is decided by rules. Someone met in the Story or around
+town has no way to text the user (`state` is `your_turn`) unless they matched on the dating app, said yes to seeing the
+user, swapped numbers in the Story, are a couple with them or share a group chat. A companion made or brought in by the user may write first.
+Until the first message the start of the chat says which it is, and the user can change it. Told to write first, a
+companion sends a hello before any news or invitation, at the first check outside quiet hours that finds them awake,
+even with `texts_first` off. `companion_id` on the check asks only that companion.
 
 With `texts_first` on (the default), every companion can start a conversation
 (`companion/life/openers.py`), the one in focus and the ones you switched away from alike. Each check

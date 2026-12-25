@@ -806,6 +806,8 @@ def recall_text(kind, owner, hit, notes=None, timezone=None) -> str:
     if kind == 'memory':
         return memory_text(owner, timezone=timezone)
     if kind == 'storyline':
+        if 'line' in owner:  # An exchange in the Story (companion/story_recall.py).
+            return owner['line']
         return f"- Something that happened in your life, settled on {owner['day']}: {owner['text']}"
     if kind == 'earlier':
         return f"- Earlier in this talk ({stated_text(owner['created_at'], timezone)}): {owner['text']}"
@@ -1296,7 +1298,7 @@ def fill(packet, connection, companion, now: datetime, turns: tuple, extra: dict
     known = earlier.known_names(connection, companion) if group is None else None
     spare = offer_earlier(packet, extra['talk'], known, groups, version['timezone'])
     offer_recalled(packet, connection, companion, now, groups['recallable'], (messages, older, spare, known), query,
-                   semantic)
+                   semantic, in_scene=(group or {}).get('section') == 'story')
     conversation = repacked(packet, conversation, recent, groups['profile'], query, version['timezone'])
     if group is None:  # A moment while they were out, after the user's words it followed (companion/life/out_moments.py).
         conversation = out_moments.woven(connection, timeline_id, conversation)
@@ -1376,11 +1378,15 @@ def first_or_last(connection, companion, now, query: str, pool: tuple, loose=Fal
     return first_last.lines(question, found, now, companion['version']['timezone'])
 
 
-def offer_recalled(packet, connection, companion, now, recallable, turns, query, semantic):
+def offer_recalled(packet, connection, companion, now, recallable, turns, query, semantic, in_scene=False):
     """Memories, older turns, summaries and settled storylines that fit the message being answered.
     `turns` is the timeline's transcript and the part of it (or a group's) left out of the recent turns."""
     timeline_id, (messages, older, spare, known) = companion['active_timeline_id'], turns
-    stories = storylines.recall_items(connection, companion, now)
+    from companion import story_recall  # Imported here: the Story reads this module.
+    happened = storylines.recall_items(connection, companion, now)
+    scenes = story_recall.unsaid(story_recall.passages(connection, companion, in_scene),
+                                 [*packet.sections.get('where', ()), *packet.sections.get('story', ())])
+    stories = [*happened, *scenes]
     ranking = semantic_ranking(connection, semantic, recallable, older, stories)
     summaries = usable_summaries(connection, timeline_id, excluded_sources(connection, companion['id']))
     surfaced = recently_surfaced(connection, timeline_id)
@@ -1390,7 +1396,7 @@ def offer_recalled(packet, connection, companion, now, recallable, turns, query,
     notes = marked | corrected.summary_notes(summaries, marked)
     own = companion['version']['timezone']
     dated = first_or_last(connection, companion, now, query, (recallable, {
-        message['id']: message for message in (*older, *messages)}, stories))
+        message['id']: message for message in (*older, *messages)}, happened))
     found = recalled(recallable, older, query, ranking, summaries, surfaced, (span, timezone) if span else None,
                      stories, notes, own, spare, dated)
     if thin(found, recallable) and look_back.points_back(query, known):
@@ -1400,6 +1406,8 @@ def offer_recalled(packet, connection, companion, now, recallable, turns, query,
                                             (span, timezone) if span else None, stories, notes, own, spare)
                   if item[0] not in {identity for identity, _text in found}]
         packet.widened = True
+    known_now = {identity for identity, _text in found}
+    found += [item for item in story_recall.opening(scenes, messages) if item[0] not in known_now]
     for identity, text in found:
         packet.offer('recalled', identity, text)
     packet.semantic = bool(semantic)
@@ -1428,11 +1436,13 @@ def looked_back(connection, companion, now: datetime, query: str, until_seq: int
     summaries = usable_summaries(connection, timeline_id, excluded_sources(connection, companion['id']))
     timezone = settings(connection)['user_timezone']
     span = time_recall.query_span(query, now, timezone)
-    stories = storylines.recall_items(connection, companion, now)
+    from companion import story_recall  # Imported here: the Story reads this module.
+    happened = storylines.recall_items(connection, companion, now)
     dated = first_or_last(connection, companion, now, query, (recallable, {
-        message['id']: message for message in messages}, stories), loose=True)
+        message['id']: message for message in messages}, happened), loose=True)
     found = recalled([memory for memory in recallable if not memory['pinned']], older, query, (), summaries,
-                     frozenset(), (span, timezone) if span else None, stories,
+                     frozenset(), (span, timezone) if span else None,
+                     [*happened, *story_recall.passages(connection, companion)],
                      timezone=companion['version']['timezone'], dated=dated)
     hidden = sides.hidden(connection, timeline_id, family)
     return [text for identity, text in found if identity not in skip and not (hidden and hidden.search(text))

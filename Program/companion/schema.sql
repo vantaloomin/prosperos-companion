@@ -3268,3 +3268,31 @@ CREATE TABLE IF NOT EXISTS known_people (
   created_at TEXT NOT NULL,
   UNIQUE (person_key, companion_id)
 );
+
+-- What was said in the Story, kept when its pages are cleared (companion/story_recall.py): an exchange for each row,
+-- the user's line (`source_id`) and the reply. `owner` is who remembers it: 'companion:<id>', on one of their
+-- timelines, or the person key of someone met, who may yet become a companion (timeline_id '').
+CREATE TABLE IF NOT EXISTS story_passages (
+  owner TEXT NOT NULL,
+  timeline_id TEXT NOT NULL DEFAULT '',
+  source_id TEXT NOT NULL,
+  place TEXT NOT NULL DEFAULT '',
+  at TEXT NOT NULL,
+  said TEXT NOT NULL,
+  reply TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (owner, timeline_id, source_id)
+);
+
+-- The user's lines to a companion in the Story, waiting for the memory model (companion/memory/story_suggest.py).
+-- `saved` is what the rules already kept from the line (JSON); `status` NULL is one not read yet.
+CREATE TABLE IF NOT EXISTS story_reads (
+  story_message_id TEXT NOT NULL,
+  companion_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  said TEXT NOT NULL,
+  saved TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  permission_revision INTEGER NOT NULL,
+  status TEXT,
+  PRIMARY KEY (story_message_id, companion_id)
+);

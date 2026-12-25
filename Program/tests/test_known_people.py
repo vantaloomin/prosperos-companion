@@ -20,9 +20,12 @@ def companion(client):
 def yone(client, companion):
     """A townsperson the user has met in the Story and no companion has."""
     database = client.app.state.database
+    # Not a namesake of someone in the companion's own circle (a mom called Kelly), whom the chat names as well.
+    taken = {person['name'].split()[0] for person in ok(client.get('/api/life/circle'))}
     with database.connect(write=True) as connection:
         data = network.city(connection, current(connection))
-        sheet = townsfolk.at_place(data, data['places'][0]['id'])[0]
+        sheet = next(sheet for place in data['places'] for sheet in townsfolk.at_place(data, place['id'])
+                     if sheet['name'] not in taken)
         now = database.clock.now()
         story_people.meet(connection, sheet, data['id'], now.isoformat(), now.date())
     return sheet
@@ -60,7 +63,8 @@ def test_someone_met_in_the_story_becomes_a_brother(client, companion, yone):
 
 
 def test_only_someone_met_can_be_added(client, companion, yone):
-    data = {'person_id': yone['key'].rsplit(':', 1)[0] + ':1', 'role': 'friend'}
+    place, slot = yone['key'].rsplit(':', 1)
+    data = {'person_id': f"{place}:{'0' if slot == '1' else '1'}", 'role': 'friend'}
     assert client.post('/api/life/circle/shared', json=data).status_code == 404
 
 

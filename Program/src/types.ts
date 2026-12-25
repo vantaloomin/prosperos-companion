@@ -1491,6 +1491,10 @@ export interface DesktopNotification { id: string; kind: 'post' | 'digest' | 'me
 
 export interface TextCheck { state: string; kind?: string; message: Message | null; companion_id?: string; focus?: boolean }
 
+/** Whose the first text of a chat is (companion/first_word.py). `no_number`: the user's, because the two only know each
+ * other in person. `chosen`: the user picked it. */
+export interface FirstWord { who: 'you' | 'them'; chosen: boolean; no_number: boolean }
+
 /** One chat in the chat list (companion/chats.py): a companion's, and later group chats. Never says who is online; a
  * companion's status may carry an away message, as a hint only. */
 export interface Chat {

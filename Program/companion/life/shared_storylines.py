@@ -771,6 +771,15 @@ def on_today(connection, companion: dict, items: list[dict], now: datetime) -> l
     return found
 
 
+def outings_on_today(connection, companion: dict, now: datetime) -> dict[str, str]:
+    """{outing id: the storyline on Today that booked it}, for the plan card's "See it". Read from the beats, never
+    from the outing: an outing is one row for every timeline it is on, and keeps the id of the storyline that booked
+    it, while an edited message starts a timeline with its own copy of the storyline under a new id."""
+    listed = {item['id'] for item in storylines.on_screen(connection, companion, now)}
+    return {stage['outing']: row['id'] for row in rows(connection, companion['active_timeline_id'], running=True)
+            if row['id'] in listed for stage in decode(row['stages']) if stage.get('outing')}
+
+
 def first_name(text: str, name: str) -> str:
     """A beat as these screens tell it: the companion by first name (Iris, 2026-11-18)."""
     return text.replace(name, their_people.first(name)) if name else text

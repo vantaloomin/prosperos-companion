@@ -777,8 +777,12 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .plain-list li { line-height: 1.6; }
 /* Things that involve you: the user's part sits under its beat, and "See it" marks what it scrolled to for a moment. */
 .involves-you .your-part { margin: 0 0 4px; }
+/* The mark reaches 8px past the text all round and stays inside the column (Iris, PR 778). */
+.involves-you > li { margin-left: -8px; padding: 0 8px; }
 .today-found { animation: today-found 2.4s ease-out; border-radius: 8px; }
+.involves-you > .today-found { animation-name: today-found-inside; }
 @keyframes today-found { 0%, 40% { background: var(--accent-tint); box-shadow: 0 0 0 8px var(--accent-tint); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
+@keyframes today-found-inside { 0%, 40% { background: var(--accent-tint); box-shadow: 0 -8px 0 var(--accent-tint), 0 8px 0 var(--accent-tint); } 100% { background: transparent; box-shadow: 0 -8px 0 transparent, 0 8px 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .today-found { animation-duration: 0.01s; } }
 .event { padding: 14px 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
 .event-when { font-size: 0.75rem; color: var(--faint); }
@@ -1064,7 +1068,7 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .chat-novel .getting-started .portrait { display: none; }
 .getting-started p { margin: 0; overflow-wrap: anywhere; }
 .start-about { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; font-size: 0.9375rem; }
-.start-met, .start-model { font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
+.start-met, .start-first, .start-model { font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
 .start-met { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .event-correct { padding-left: 0; align-self: flex-start; }
 .correct-event { display: grid; gap: 10px; margin-top: 6px; }

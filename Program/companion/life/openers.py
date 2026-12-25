@@ -25,7 +25,7 @@ import re
 from dataclasses import dataclass
 from datetime import time, timedelta
 
-from companion import away, in_character, notifications, observer, prompt_library, self_facts, texting
+from companion import away, first_word, in_character, notifications, observer, prompt_library, self_facts, texting
 from companion import news as word
 from companion.characters import by_id, current, main_id
 from companion.clock import parse, stamp, zone
@@ -534,6 +534,9 @@ def apart_allows(held_back: str | None, trigger: Trigger) -> bool:
 
 def candidates(connection, companion, now) -> list[Trigger]:
     timeline_id = companion['active_timeline_id']
+    if first_word.asked(connection, companion):  # Told to write first: a hello, before any news or invitation.
+        return [Trigger(f'{first_word.KIND}:{timeline_id}', first_word.KIND, first_word.reason(connection, companion),
+                        first_word.template(companion))]
     fired = {row['trigger_key'] for row in many(connection, 'SELECT trigger_key FROM openers WHERE timeline_id=?',
                                                  (timeline_id,))}
     cool = rough_patches.cool(connection, companion, now)
@@ -558,9 +561,7 @@ def held(connection, companion, life, now, occasion: bool = False) -> str | None
     """Why the companion should not text right now, or None. An unanswered first message holds back the next
     one, except on an occasion: a friend still says happy birthday when the last text went unanswered."""
     workspace, timeline_id = settings(connection), companion['active_timeline_id']
-    if not life['texts_first']:
-        return 'off'
-    if off := sitting_out(connection, workspace):
+    if off := first_word.held(connection, companion, life) or sitting_out(connection, workspace):
         return off
     quiet = notifications.notification_settings(connection)
     if notifications.in_quiet_hours(now.astimezone(notifications.zone(workspace['user_timezone'])),
@@ -612,10 +613,13 @@ class Openers:
         # When the model last wrote an unusable first text, by (companion id, trigger key).
         self.unusable: dict[tuple[str, str], object] = {}
 
-    async def check(self) -> dict:
+    async def check(self, only: str | None = None) -> dict:
         """At most one first message per check, from whichever companion has a reason and is free to send it.
-        The state reported when nobody texts is the focus companion's."""
+        The state reported when nobody texts is the focus companion's. `only`: just this companion, right after the
+        user told them to write first (companion/first_word.py)."""
         now = self.database.clock.now()
+        if only:
+            return await self.check_one(only, now)
         with self.database.connect() as connection:
             order = turns(connection)
         if not order:

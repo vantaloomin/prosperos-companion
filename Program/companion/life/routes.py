@@ -201,9 +201,9 @@ def drop_recommendation(request: Request, rec_id: str):
 
 
 @router.post('/texts/check')
-async def check_texts(request: Request):
+async def check_texts(request: Request, companion_id: str | None = None):
     """Asked by the open app about once a minute: the companion may send a first message now."""
-    return await request.app.state.openers.check()
+    return await request.app.state.openers.check(companion_id)
 
 
 @router.post('/prepare')

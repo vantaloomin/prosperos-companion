@@ -416,6 +416,10 @@ model call:
   line has any, so "I take off my jacket" is not a fact). Every companion the line is said to hears it. This follows
   automatic memory; a sensitive fact is kept only while sensitive memory is on. The card on Memories says "Said in
   Story:" with the words said, or the whole line when nothing is quoted (`story_line` on `GET /api/memories`, table `story_memories`).
+  What the rules miss, the background model reads a couple of minutes later, as it does with texts: the same prompt and
+  the same checks, and only while model memory is on (`companion/memory/story_suggest.py`, table `story_reads`). It is
+  sent the words said, never what is done, and a line said differently is read as it now stands. A scene has no message
+  to offer a suggestion from, so what a text would only suggest is not kept.
 - **How they feel:** the user's words move the mood and rough patches of the companion the line is meant for, as a
   text does: words that sting, an apology, kindness, a gesture (read from the whole line, "I hand Mira the
   flowers"), with a grin or a nudge making it teasing. A promise said in person stays with chat. Their own line can
@@ -426,8 +430,19 @@ model call:
   (`story_visits.context_lines`). Every visit of that day and a half is told, oldest first: the latest whole and
   up to two before it by their last four lines, so a short second scene does not put the first out of mind. A
   line over 300 characters is told by what was said out loud in it, so a paragraph of what someone did no longer
-  cuts off the words that mattered (`story_visits.clipped`). After that it is the memory. While the visit is still going on the chat is face
+  cuts off the words that mattered (`story_visits.clipped`). After that it is the memory and recall (below). While the visit is still going on the chat is face
   to face instead ([Between the Story and the chat](#between-the-story-and-the-chat)).
+- **Recall, however long ago:** what was said in a scene is found again when the talk touches on it, as an old chat
+  message is, by its words and by meaning (`companion/story_recall.py`; [memory.md](memory.md#recall-finding-the-right-older-memories)).
+  One line of the user's and the companion's own answer to it is one passage: "In person at Club Charles (when), what
+  was really said: The user: … You: …". It is told in their chat and in later scenes, where the visits of the last day
+  and a half that were over before they came in are also in their notes (`story_visits.scene_lines`). A line out of the
+  story, or said privately to someone else, is not theirs to remember, and leaving out the memory that came from a line
+  leaves the line out too. Asked about an evening five days back, they had it right in every reply of the wording test (in none before).
+- **Someone met in the Story who becomes a companion** brings the real scenes with them: the user's lines while they
+  were there and what the narrator told of them, for those the reply had them in (`met` on `story_messages`, found by
+  name for replies older than 1.7.2). Until the chat is ten messages old the last three are told whatever is said, so
+  "remember me?" is answered; after that they come back by recall. "Start over with" someone starts this over too.
 - **Keeping a line:** a reply in the Story has "Keep as a shared moment" beside Edit (on a touch screen, in the
   sheet a press and hold opens), as a chat message has. It opens Memories with the line in the form ("From Mira's line in Story:
   “…”", or "From Story:" for the narrator's), on Shared moments, for the user to put in their own words. The form
@@ -446,7 +461,9 @@ model call:
   stored: no model reads it, and it is in no export.
 
 A line to someone else in the scene, or one out of the story (OOC: or ((...))), counts for nothing. Clearing the
-pages clears the lines but not the time spent: visits are settled before the lines go.
+pages clears the lines but not the time spent: visits are settled before the lines go. Nor does it make anyone forget:
+what each companion and each person met could recall is copied to `story_passages` first (`story_recall.keep`). Pages
+cleared before 1.7.2 are gone.
 
 Settings > Realism > "Story scenes count" (`life_settings.story_counts`, on by default) turns all of it off. The
 story is then apart from the companion's life, as it was before 1.5.

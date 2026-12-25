@@ -235,7 +235,7 @@ def lines_of(connection, visit: dict) -> list[dict]:
     answered it."""
     theirs = story_private.kept({'who': {'kind': 'companion', 'id': visit['companion_id']}})
     own = (story_cast.ROLE, visit['companion_id'])
-    return many(connection, "SELECT role, text FROM story_messages line WHERE seq>=? AND seq<=? AND status='complete' AND "
+    return many(connection, "SELECT id, role, text, created_at FROM story_messages line WHERE seq>=? AND seq<=? AND status='complete' AND "
                 "hidden=0 AND ((role=? AND speaker=?) OR (role='user' AND (private_for IS NULL OR private_for=? OR "
                 "(private_for=? AND EXISTS (SELECT 1 FROM story_messages answer WHERE answer.reply_to=line.id AND "
                 "answer.role=? AND answer.speaker=? AND answer.status='complete'))))) ORDER BY seq",
@@ -247,16 +247,16 @@ def excerpt(lines: list[dict]) -> list[dict]:
     return [{'who': 'user' if line['role'] == 'user' else 'you', 'text': clipped(line['text'])} for line in kept]
 
 
-def clipped(text: str, spoken: bool = True) -> str:
+def clipped(text: str, spoken: bool = True, length: int = LINE_CHARS) -> str:
     """A line short enough to tell. One too long keeps what was said out loud: a paragraph of what someone did used
     to be cut before the words that mattered ("you know it is hard for me to meet strangers"). A text is not a
     scene's line (spoken False): a word in quotes there is no more what was said than the rest."""
     text = ' '.join(text.split())
-    if len(text) <= LINE_CHARS:
+    if len(text) <= length:
         return text
     if spoken:
         text = ' … '.join(found.group(0) for found in SPOKEN.finditer(text)) or text
-    return text if len(text) <= LINE_CHARS else text[:LINE_CHARS - 1].rstrip() + '…'
+    return text if len(text) <= length else text[:length - 1].rstrip() + '…'
 
 
 def close(connection, visit: dict, now: datetime) -> None:
@@ -403,6 +403,21 @@ def context_lines(connection, companion: dict, now: datetime) -> list[tuple[str,
             break
         told += told_line(connection, visit, now, timezone, latest=not told and not current)
     return told[::-1] + current
+
+
+def scene_lines(connection, companion: dict, now: datetime) -> list[tuple[str, str]]:
+    """For their own line in a scene: the visits of the last day or so that were over before they came into it. A later
+    scene used to be told nothing of the one before."""
+    stay = optional(connection, 'SELECT joined_at FROM story_cast WHERE companion_id=?', (companion['id'],))
+    if not counts(connection) or stay is None:
+        return []
+    visits = many(connection, 'SELECT * FROM story_visits WHERE companion_id=? AND timeline_id=? AND said>0 AND ended_at '
+                  'IS NOT NULL AND last_at<? AND last_at>=? ORDER BY last_at DESC LIMIT ?',
+                  (companion['id'], companion['active_timeline_id'], stay['joined_at'], stamp(now - TOLD_FOR), EARLIER))
+    timezone, told = zone(companion['version']['timezone']), []
+    for visit in visits:
+        told += told_line(connection, visit, now, timezone, latest=not told)
+    return [(identity, text.replace(APART, '').removeprefix('- ')) for identity, text in told[::-1]]
 
 
 def told_line(connection, visit: dict, now: datetime, timezone, latest: bool) -> list[tuple[str, str]]:
