@@ -4,13 +4,11 @@ import { BookOpen, Pencil, UserMinus, UsersRound } from 'lucide-react'
 import { api } from '../../api'
 import type { CirclePerson, ShareablePerson } from '../../types'
 import { Notice } from '../../components/Feedback'
-import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { refocus } from '../character/refocus'
 import { SuggestInput } from '../../components/SuggestInput'
+import { firstName } from '../character/panelText'
 import { RELATION_WORDS, personFacts, personWork } from './circleText'
-import type { Act } from './PersonForm'
-
-type Feedback = { tone: 'info' | 'error'; text: string }
+import type { Act, ActFeedback as Feedback } from './PersonForm'
 
 /** Another companion's name, opening their page: they become the one in focus, and this page shows their life. */
 export function CompanionLink({ id, name }: { id: string; name: string }) {
@@ -27,15 +25,12 @@ export function CompanionLink({ id, name }: { id: string; name: string }) {
  * out of this companion's life. */
 export function SharedCard({ person, companion, act, diary }: { person: CirclePerson; companion: string; act: Act; diary: () => ReactNode }) {
   const [editing, setEditing] = useState(false)
-  const [removing, setRemoving] = useState(false)
   const [showDiary, setShowDiary] = useState(false)
   const [notice, setNotice] = useState<Feedback | null>(null)
   const shared = person.shared
-  const owner = shared?.owner ?? ''
-  const remove = async () => {
-    setRemoving(false)
-    await act(() => api(`/life/circle/shared/${person.id}/remove`, {}), `${person.name} is no longer part of ${companion}'s life.${shared ? ` They stay in ${owner}'s.` : ''}`)
-  }
+  // At once, with Undo rather than a question first (Iris, known people).
+  const remove = () => act(() => api(`/life/circle/shared/${person.id}/remove`, {}), `Removed ${person.name} from ${companion}'s life.`, undefined,
+    () => api('/life/circle/shared', { person_id: shared ? person.id : person.key, role: person.role }))
   return (
     <div className="person-card">
       <header>
@@ -49,10 +44,9 @@ export function SharedCard({ person, companion, act, diary }: { person: CirclePe
       {!editing && <div className="person-actions">
         <button type="button" className="text-button" aria-label={`Edit who ${person.name} is to ${companion}`} onClick={() => { setNotice(null); setEditing(true) }}><Pencil aria-hidden="true" />Edit</button>
         {shared && <button type="button" className="text-button" aria-expanded={showDiary} onClick={() => setShowDiary((open) => !open)}><BookOpen aria-hidden="true" />{showDiary ? 'Hide diary' : 'Diary'}</button>}
-        <button type="button" className="text-button" onClick={() => setRemoving(true)}><UserMinus aria-hidden="true" />Remove</button>
+        <button type="button" className="text-button" onClick={() => void remove()}><UserMinus aria-hidden="true" />Remove</button>
       </div>}
       {showDiary && diary()}
-      {removing && <RemoveShared person={person} companion={companion} onClose={() => setRemoving(false)} onConfirm={() => void remove()} />}
     </div>
   )
 }
@@ -62,17 +56,6 @@ function KnownFrom({ person }: { person: CirclePerson }) {
   const { shared, known } = person
   return <p className="subtle person-from"><UsersRound aria-hidden="true" />
     <span>{shared ? <><CompanionLink id={shared.owner_id} name={shared.owner} />'s {shared.role}</> : known?.how}</span></p>
-}
-
-function RemoveShared({ person, companion, onClose, onConfirm }: { person: CirclePerson; companion: string; onClose: () => void; onConfirm: () => void }) {
-  return (
-    <ConfirmDialog title={`Remove ${person.name} from ${companion}'s life?`} onClose={onClose} actions={<>
-      <button type="button" className="button" onClick={onClose}>Cancel</button>
-      <button type="button" className="button primary" onClick={onConfirm}>Remove</button>
-    </>}>
-      <p>{companion} stops knowing {person.name}. {person.shared ? `${person.name} stays in ${person.shared.owner}'s life as they are.` : 'Nothing else about them changes.'} You can add them again later.</p>
-    </ConfirmDialog>
-  )
 }
 
 function SharedDetails({ person }: { person: CirclePerson }) {
@@ -135,13 +118,14 @@ export function SharedForm({ people, companion, act, local, onDone }: { people: 
     const person = people.find((item) => item.id === picked)
     if (!person) return
     const as = role.trim() || 'friend'
-    let room: Room[] = []
-    const add = async () => { room = (await api<{ made_room: Room[] }>('/life/circle/shared', { person_id: person.id, role: as })).made_room }
-    if (await act(add, '', (feedback) => local(feedback.tone === 'error' ? feedback : { tone: 'info', text: addedText(person, companion, as, room) }))) onDone()
+    let added: { id: string; made_room: Room[] } = { id: '', made_room: [] }
+    const add = async () => { added = await api('/life/circle/shared', { person_id: person.id, role: as }) }
+    if (await act(add, '', (feedback) => local(feedback.tone === 'error' ? feedback : { tone: 'info', text: addedText(person, companion, as, added.made_room),
+      undo: () => api(`/life/circle/shared/${added.id}/remove`, {}) }))) onDone()
   }
   return (
-    <form className="circle-form" onSubmit={(event) => void submit(event)} aria-label={`Add someone from your world to ${companion}'s life`}>
-      <p className="subtle">The same person, not a copy: everything about them stays as it is.</p>
+    <form className="circle-form" onSubmit={(event) => void submit(event)} aria-label={`Add someone already in your world to ${companion}'s life`}>
+      <p className="subtle">The same person, not a copy. Nothing about them changes.</p>
       <div className="circle-field">
         <label htmlFor="shared-person">Who</label>
         <select id="shared-person" value={picked} required autoFocus onChange={(event) => setPicked(event.target.value)}>
@@ -163,7 +147,7 @@ export function SharedForm({ people, companion, act, local, onDone }: { people: 
 }
 
 /** The heading someone is under in the list: "Sett's life", or "People you've met". */
-const groupOf = (person: ShareablePerson) => person.group ?? `${person.owner}'s life`
+const groupOf = (person: ShareablePerson) => person.group ?? `${firstName(person.owner ?? '')}'s life`
 
 /** "Lestara (Sett's mother)", or "Yone (Wandering swordsman)" for someone met. */
 function optionText(person: ShareablePerson): string {
@@ -188,4 +172,13 @@ function roomText(room: Room[], as: string): string {
 /** "her" for she/her: the second word of the pronouns. */
 function objectPronoun(pronouns: string | undefined): string {
   return pronouns?.split('/')[1] || 'them'
+}
+
+/** What came of a change: with Undo a quiet line (Iris, known people), else a notice. */
+export function Told({ said, act, tell }: { said: Feedback | null; act: Act; tell: (feedback: Feedback | null) => void }) {
+  const undo = said?.undo
+  if (!said) return null
+  if (!undo) return <Notice tone={said.tone}>{said.text}</Notice>
+  const back = () => act(undo, '', (next) => tell(next.tone === 'error' ? next : null))
+  return <p className="subtle">{said.text} <button type="button" className="text-button inline" onClick={() => void back()}>Undo</button></p>
 }

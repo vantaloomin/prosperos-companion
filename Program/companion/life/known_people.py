@@ -183,7 +183,7 @@ def yours(connection) -> list[tuple[str, str, str, str]]:
             continue  # Someone in a companion's circle is offered from there.
         if row['city_id'] not in towns:
             towns[row['city_id']] = (story.city_or_none(connection, row['city_id']) or {}).get('town') or ''
-        found.append((key, towns[row['city_id']], 'You met in your story', row['name']))
+        found.append((key, towns[row['city_id']], 'You met in Story', row['name']))
     return found + [(row['person_key'], row['town'], 'Your match', '') for row in many(
         connection, 'SELECT person_key, town FROM dating_swipes WHERE matched=1')]
 

@@ -993,7 +993,7 @@ export interface ShareablePerson {
   role: string
   owner_id?: string
   owner?: string
-  /** Someone met (companion/life/known_people.py): how, "You met in your story", and the heading they are under. */
+  /** Someone met (companion/life/known_people.py): how, "You met in Story", and the heading they are under. */
   how?: string
   group?: string
 }

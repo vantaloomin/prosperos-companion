@@ -44,10 +44,10 @@ def web_link(client, a, b):
 def test_someone_met_in_the_story_becomes_a_brother(client, companion, yone):
     offered = ok(client.get('/api/life/circle/shareable'))
     mine = next(person for person in offered if person['id'] == yone['key'])
-    assert (mine['full_name'], mine['how'], mine['group']) == (yone['full'], 'You met in your story', "People you've met")
+    assert (mine['full_name'], mine['how'], mine['group']) == (yone['full'], 'You met in Story', "People you've met")
 
     added = add(client, yone['key'], 'Brother')
-    assert (added['name'], added['role'], added['known']['how']) == (yone['name'], 'brother', 'You met in your story')
+    assert (added['name'], added['role'], added['known']['how']) == (yone['name'], 'brother', 'You met in Story')
     assert [person['key'] for person in known(client)] == [yone['key']]
     assert yone['key'] not in {person['id'] for person in ok(client.get('/api/life/circle/shareable'))}
     assert f"- {yone['name']} (brother)" in system(client)
