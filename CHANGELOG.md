@@ -106,6 +106,8 @@
 - **A world that agrees with itself (#753):** `life/out_by_day.py`, `life/said_hours.py` and `life/elders.py`. Existing
   companions keep their hours and home.
 - **A new companion's first day (#769):** what they start with follows them to an earlier time zone (`life/first_day.py`).
+- **Sunrise in made-up cities (#774):** the chat's Daylight line follows the clock the companion keeps, and is left out
+  aboard ships. A/B-tested.
 - **Small fixes (#766):** no repeated takeout within a week, aunts and uncles older than the companion, commas inside an
   interest, 151 Matchlight standout details.
 - **Prompt caching (#749, #757, #761):** the companion's prompt is marked in pieces, stays the same on calls and in
