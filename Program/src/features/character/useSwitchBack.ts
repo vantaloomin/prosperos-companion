@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api'
 import type { View } from '../../companion'
-import type { CastDraft, Companion } from '../../types'
+import type { CastDraft, Companion, SameAs } from '../../types'
 import { refocus } from './refocus'
 import { started } from './started'
 
@@ -45,4 +45,25 @@ export function useStartWith(go: (view: View) => void) {
     } finally { setBusy(null) }
   }
   return { startWith, busy, error }
+}
+
+/** Someone met and a companion made apart from them are one person (companion/same_person.py): nothing either has is lost,
+ * and the companion's chat opens with a line that takes it back. */
+export function useJoin(go: (view: View) => void) {
+  const client = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const join = async (key: string, companion: SameAs, name: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      const joined = await api<Companion>('/companion/cast/join', { key, companion_id: companion.id })
+      started({ id: joined.id, name, joined: true })
+      await refocus(client, joined)
+      go('conversation')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'They could not be joined. Try again.')
+    } finally { setBusy(false) }
+  }
+  return { join, busy, error }
 }

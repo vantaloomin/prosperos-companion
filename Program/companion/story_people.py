@@ -34,6 +34,13 @@ def known(connection) -> dict[str, dict]:
         connection, 'SELECT * FROM story_people ORDER BY last_met_at DESC')}
 
 
+def became(connection) -> set[str]:
+    """The keys of everyone who is a companion now: the Story has them as one (companion/story_cast.py), never as a
+    townsperson beside themself. The primary tester's Yasuo was listed twice (2026-12-24)."""
+    return {row['townsfolk_key'] for row in many(connection, 'SELECT townsfolk_key FROM companions '
+                                                 "WHERE COALESCE(townsfolk_key, '')!=''")}
+
+
 def named(sheet: dict, text: str) -> bool:
     """Their given name (or full name) as a word in the text, capitalized as a name is."""
     return any(name and re.search(rf'(?<![\w-]){re.escape(name)}(?![\w-])', text)

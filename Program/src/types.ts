@@ -327,6 +327,8 @@ export interface Companion {
   portrait_reference_id?: string | null
   /** Set once the user seeds townsfolk of their own; empty means the city's shared townsfolk. */
   town_seed?: string
+  /** The person around town they are too, for one who came from there (companion/cast.py, companion/same_person.py). */
+  townsfolk_key?: string | null
   /** Their status line, or away line while they sleep, work or are out (companion/life/status.py). */
   status?: CompanionStatus | null
 }
@@ -1967,6 +1969,7 @@ export interface PetsView {
 export interface TownLeft { why: 'moved' | 'new job' | 'retired' | 'passed'; day: string; text: string }
 
 export interface Townsperson {
+  same_as?: SameAs | null
   key: string
   name: string
   full: string
@@ -2176,6 +2179,8 @@ export interface StoryToFind {
   place: { id: string; name: string; city_id: string } | null
 }
 /** Someone the user has met in their story (companion/story_people.py), with where their rules put them now. */
+/** A companion made apart from someone met, who may be the same person (companion/same_person.py). */
+export interface SameAs { id: string; name: string }
 export interface StoryPerson {
   key: string; name: string; first: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
   /** They are in the scene now. */
@@ -2189,8 +2194,7 @@ export interface StoryPerson {
   story_yes?: boolean
   /** The chapter they were last met in, or null when that was before the pages there are now. */
   chapter?: number | null
-  /** Set once they became a companion. */
-  companion_id?: string | null
+  same_as?: SameAs | null
   /** While they are in the scene and have not said yes: the button that asks for the user, and the line it says. */
   ask?: { label: string; line: string } | null
 }
@@ -2228,6 +2232,7 @@ export interface DatingMatch extends DatingCard {
   city: { id: string; name: string }
   /** Set once the match became a companion. */
   companion_id: string | null
+  same_as?: SameAs | null
   /** They said yes in the user's own story, not on the app (companion/story_pursuit.py). */
   in_story?: boolean
   places: DatingPlace[]

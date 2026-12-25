@@ -143,7 +143,7 @@ function Matches({ matches, go, onUnmatch, onDate }: MatchesProps) {
           </div> : <div className="form-actions">
             {match.companion_id
               ? <button type="button" className="button primary" disabled={busy !== null} onClick={() => void switchTo(match.companion_id!)}>Talk to {match.name}</button>
-              : <StartTalking name={match.name} townKey={match.key} page="match" go={go} />}
+              : <StartTalking name={match.name} townKey={match.key} page="match" go={go} sameAs={match.same_as} />}
             <MeetInStory match={match} onDate={onDate} />
             {!match.companion_id && <button type="button" className="text-button" onClick={() => onUnmatch(match.key)}>Unmatch</button>}
           </div>}

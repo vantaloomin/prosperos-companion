@@ -135,8 +135,8 @@ function TownSwitch({ person, go }: { person: Townsperson; go: (view: View) => v
   if (person.left) return null  // Nobody can start talking to someone who has left town (companion/cast.py still_here).
   if (!companionId) {
     return (<>
-      <div className="form-actions">
-        <StartTalking townKey={person.key} name={person.name} go={go} quiet />
+      <div className="form-actions wrap">
+        <StartTalking townKey={person.key} name={person.name} go={go} sameAs={person.same_as} quiet />
       </div>
       <BecomeThem person={person} />
     </>)

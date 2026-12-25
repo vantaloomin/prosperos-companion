@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from companion import consequences, conversation, news
+from companion import consequences, conversation, news, same_person
 from companion.characters import require_current
 from companion.clock import parse, stamp, zone
 from companion.database import settings
@@ -882,7 +882,10 @@ def read_townsfolk(request: Request):
     database = db(request)
     with database.connect() as connection:
         companion, now = require_current(connection), database.clock.now()
-        return [{**person, 'stage': pairs.for_townsperson(connection, companion, person, now)}
+        data, apart = network.city(connection, companion), same_person.apart(connection)
+        return [{**person, 'stage': pairs.for_townsperson(connection, companion, person, now),
+                 # A companion made apart from them who may be them (companion/same_person.py).
+                 'same_as': None if person['cast'] else same_person.offered(data, person, apart)}
                 for person in encounters.known(connection, companion, now)]
 
 

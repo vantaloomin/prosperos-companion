@@ -9,6 +9,8 @@ import { splitStart } from './helper'
 import { QuickStart } from './QuickStart'
 import { ImportCharacter } from './ImportCharacter'
 import { refocus } from './refocus'
+import { givenName } from './castText'
+import { started } from './started'
 import { useCast } from '../groups/groupState'
 import { mainOf, ownChatText } from './mainText'
 import { SectionFold } from './SectionFold'
@@ -55,6 +57,8 @@ export function AnotherCompanion({ companion, go }: { companion: Companion; go: 
   }
   const save = async (definition: CharacterDefinition) => {
     const saved = await api<Companion>('/companion/another', definition)
+    // Written with the name of someone already met, they are that person: their chat says so, with Undo.
+    if (saved.townsfolk_key) started({ id: saved.id, name: givenName(saved.version.name), joined: true })
     await refocus(client)
     return saved
   }

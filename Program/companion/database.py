@@ -200,6 +200,8 @@ ADDED_COLUMNS = (
     # Switching the main character (companion/cast.py): the townsperson a companion was made from, and
     # when they last stepped back from slot 1.
     ('companions', 'townsfolk_key', 'TEXT'),
+    # Someone the user had already met and a companion made apart from them are one person (companion/same_person.py).
+    ('companions', 'joined', 'TEXT'),
     ('companions', 'stepped_back_at', 'TEXT'),
     # Townsfolk of the companion's own, once the user seeds new ones (companion/cast.py); empty keeps the
     # city's shared townsfolk.

@@ -309,7 +309,7 @@ def settle(connection, database, companion_id: str, focus: dict | None, timestam
     here = worlds.city_of(connection)
     if definition.get('home_city') in (None, '', here['id'], here['name']):  # No city of their own: wherever the world is.
         return None
-    connection.execute('UPDATE companions SET townsfolk_key=NULL WHERE id=?', (companion_id,))  # Nobody's sheet here.
+    connection.execute('UPDATE companions SET townsfolk_key=NULL, joined=NULL WHERE id=?', (companion_id,))  # Nobody's sheet here.
     card = {'name': companion['version']['name'], 'description': definition.get('background') or '',
             'personality': definition.get('personality') or ''}
     hood = imported.life(connection, database, card, focus).get('location')  # A neighborhood their sort live in.

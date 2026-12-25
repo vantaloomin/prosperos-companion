@@ -15,8 +15,18 @@ companion here already, and starts as a romance unless the match was for friends
 """
 from datetime import date
 
-from companion import dating, drafting, family_companion, start_over, story, story_family
-from companion.characters import by_id, create_in, current, insert_version, main, main_id, named, require_current
+from companion import dating, drafting, family_companion, same_person, start_over, story, story_family
+from companion.characters import (
+    by_id,
+    create_in,
+    current,
+    insert_version,
+    made_from,
+    main,
+    main_id,
+    named,
+    require_current,
+)
 from companion.characters import make_main as keep_main
 from companion.clock import zone
 from companion.database import identifier, many, optional
@@ -405,7 +415,10 @@ def add(database, definition) -> dict:
         focus = current(connection)
         if focus is None:
             return create_in(connection, timestamp, definition)
-        add_in(connection, timestamp, named(connection, definition), 'Made on the Character page.', focus)
+        # Written with the name of someone already met, they are that person (companion/same_person.py).
+        met_as = same_person.recognise(connection, definition.name, database.clock.now())
+        made = add_in(connection, timestamp, named(connection, definition), 'Made on the Character page.', focus)
+        same_person.attach_new(connection, timestamp, met_as, made)
         return current(connection)
 
 
@@ -441,7 +454,8 @@ def undo_start(database, companion_id: str) -> tuple[list[str], list[str], tuple
     with database.connect(write=True) as connection:
         found = by_id(connection, companion_id)
         others = many(connection, 'SELECT id FROM companions WHERE id!=? ORDER BY stepped_back_at DESC', (companion_id,))
-        require(found is not None and found['townsfolk_key'] and others, 'There is nothing to undo.', 409)
+        # A companion joined with someone met was here before that: only the joining is undone (same_person.part).
+        require(found is not None and made_from(found) and others, 'There is nothing to undo.', 409)
         written = optional(connection, "SELECT 1 FROM messages JOIN timelines ON timelines.id=messages.timeline_id "
                            "WHERE timelines.companion_id=? AND role='user' LIMIT 1", (companion_id,))
         grouped = optional(connection, 'SELECT 1 FROM group_members WHERE member=? LIMIT 1',

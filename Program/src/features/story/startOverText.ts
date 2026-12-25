@@ -6,11 +6,6 @@ type Person = Pick<StoryPerson, 'role' | 'city' | 'meetings' | 'story_yes' | 'ch
 
 export const START_OVER_INTRO = "You'll be strangers again. They won't know your name or remember meeting you. They still live in town, and you can meet them again."
 
-/** Everyone the user can start over with: the people met, apart from anyone who is a companion now. */
-export function startOverChoices<T extends Pick<StoryPerson, 'companion_id'>>(people: T[]): T[] {
-  return people.filter((person) => !person.companion_id)
-}
-
 /** The chapter that has just ended, for "Met in chapter 2": the one before the chapter waiting for its first line.
  * Null while chapters have no numbers on the page. */
 export function endedChapter(next: { number: number } | null): number | null {

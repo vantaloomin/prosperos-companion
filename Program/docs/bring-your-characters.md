@@ -40,6 +40,10 @@ is not Dana Reyes.
   out stays. Their chats, memories, job, home, week and Closeness are not touched, and personality sliders you set
   stay as set.
 
+A companion you write yourself follows the same idea: with the full name of someone you have met in the same town, they are
+that person, with Undo. A pair made earlier can be joined from the card of the person you met: "Same person as
+your companion Yasuo" ([life-api.md](life-api.md)).
+
 ## What it reads
 
 The same range as Prospero's Study's library import (`prosperos-study` at `bbcbde4`,
