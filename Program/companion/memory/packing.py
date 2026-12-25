@@ -90,10 +90,13 @@ def memory_rank(section: str, memory: dict, now: str) -> tuple:
 
 def tiered(offers: list[Offer], *tiers: tuple) -> list[Offer]:
     """The offers of the named sections, tier by tier and section by section, each section's best first; a last empty
-    tier stands for every section not named."""
+    tier stands for every section not named, in the order they were first offered. Ranks are only ever compared within
+    one section: each kind of line ranks by its own measure (a date, a score), and they don't compare."""
     place = {section: (tier, spot) for tier, sections in enumerate(tiers) for spot, section in enumerate(sections)}
-    rest = (len(tiers) - 1, 0) if tiers and not tiers[-1] else None
-    found = [(place.get(offer.section, rest), offer) for offer in offers]
+    if tiers and not tiers[-1]:
+        for offer in sorted(offers, key=lambda offer: offer.index):
+            place.setdefault(offer.section, (len(tiers) - 1, offer.index))
+    found = [(place.get(offer.section), offer) for offer in offers]
     return [offer for spot, offer in sorted(((spot, offer) for spot, offer in found if spot is not None),
                                             key=lambda item: (item[0], item[1].order, item[1].index))]
 
