@@ -141,3 +141,22 @@ def test_what_is_known_about_the_user_comes_back_when_the_message_asks_about_it(
     built = render(packet, kept)
     assert 'fact3' in packet.omitted['profile'] and 'stars' not in built['system']
     assert 'fact3' in packet.included['recalled'] and 'Bedroom: the bed stands where the stars show' in built['note']
+
+
+def test_lore_that_came_up_and_a_plan_just_made_are_packed_together():
+    """Both are this reply's notes, one ranked by a score and the other by a date (1.7.1: every reply failed with
+    "'<' not supported between instances of 'float' and 'str'" once the context was too small for everything)."""
+    packet, now = filled(900), '2026-12-25T18:00:00+00:00'
+    packet.offer('commitments+', 'new-plan', '- Plan: Skating: skating on Saturday',
+                 packing.memory_rank('commitments', {'applies_from': '2026-12-26'}, now))
+    packet.offer('profile+', 'new-fact', '- User fact: Skates: owns a pair of skates',
+                 packing.memory_rank('profile', {'pinned': True, 'stated_at': '2026-12-25'}, now))
+    packet.offer('lore_now', 'second', '- The rink: open until ten.', (0, -0.5, 1))
+    packet.offer('lore_now', 'best', '- The lake: frozen since Monday.', (0, -1.5, 0))
+    packet.offer('lore_now', 'moment', '- Midwinter: lanterns on the ice.', (1, 0, 0))
+    recent = [turn(1, 'Shall we go skating by the lake?')]
+    packing.repack(packet, recent, SYSTEM, WINDOW)
+    assert packet.used <= packet.budget
+    assert 'new-plan' in packet.included['commitments'] and 'best' in packet.included['lore_now']
+    order = [offer.identity for offer in packing.tiered(packet.offers, ()) if offer.section == 'lore_now']
+    assert order == ['best', 'second', 'moment']
