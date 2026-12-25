@@ -1542,6 +1542,7 @@ def listing(connection, companion: dict, now: datetime) -> list[dict]:
     from companion.life import (
         our_child,  # An evening out with a child at home: who watches them (screen only).
         out_moments,  # The small moments the world dropped in while they were out.
+        shared_storylines,  # The storyline a plan came from, while Today still lists it.
     )
     odds = bool(settings(connection)['show_odds'])
     shown = [{**where_now(connection, companion, outing, now), 'state': state(outing, version['timezone'], now),
@@ -1551,7 +1552,9 @@ def listing(connection, companion: dict, now: datetime) -> list[dict]:
               'cost_text': money_text(companion, outing).strip(),
               'sitter': our_child.sitter_view(connection, companion, outing),
               **choices(connection, companion, outing, now)} for outing in found]
-    return [{**item, 'story': story_plans.playable(connection, companion, item)} for item in shown]
+    came_from = shared_storylines.outings_on_today(connection, companion, now)
+    return [{**item, 'story': story_plans.playable(connection, companion, item),
+             'place': {**item['place'], 'storyline': came_from.get(item['id'])}} for item in shown]
 
 
 def where_now(connection, companion: dict, outing: dict, now: datetime) -> dict:

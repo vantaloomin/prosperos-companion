@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { api } from '../../api'
 import type { Storyline } from '../../types'
 import { STORYLINES_KEY, storyDate, storylineAnchor, withYou, yourPart } from './storyText'
-import { outingAnchor } from './outingText'
+import { TOGETHER_KEY, outingAnchor } from './outingText'
 import { useTogether } from './useTogether'
 import { WhyItWent } from './WhyItWent'
 import { showOnToday } from './showOnToday'
@@ -19,6 +19,7 @@ export function InvolvesYou({ name }: { name: string }) {
   const found = withYou(list.data ?? [], true)
   const end = async (item: Storyline) => {
     client.setQueryData(STORYLINES_KEY, await api<Storyline[]>(`/life/storylines/${item.id}/end`, {}))
+    void client.invalidateQueries({ queryKey: TOGETHER_KEY })  // Its plan no longer points here.
   }
   if (!found.length) return null
   return (
