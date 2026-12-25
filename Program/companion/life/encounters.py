@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from companion.characters import for_timeline
 from companion.clock import stamp, zone
 from companion.database import decode, encode, many, optional, settings
-from companion.life import ages, moment_marks, money, network, town_personality
+from companion.life import ages, known_people, moment_marks, money, network, town_personality
 from companion.world import couples, generators, intimacy, life_details, newcomers, perception, townsfolk, turnover
 
 ACTIVE = True
@@ -164,6 +164,8 @@ def met(connection, companion: dict, data: dict, cast: dict, history: dict, entr
     """Save the meeting and add its line to the entry."""
     (place, _times, opens), (key, moment, here, plans) = spot, found
     sheet, times = resolve(data, key, cast), len(history.get(key, ()))
+    if key in known_people.keys_of(connection, companion['id']):
+        times = max(times, KNOWS_HEART)  # Part of their life (companion/life/known_people.py), never a stranger.
     home = home_hood(data, companion['version']['definition'])
     last = date.fromisoformat(history[key][-1]['local_date']) if times else None
     told = line(sheet, data, times, place, moment.date(), home, here[key].get('doing', ''), last)
@@ -448,7 +450,9 @@ def news_of(person: dict) -> list[str]:
 def context_lines(connection, companion: dict, now) -> list[tuple[str, str]]:
     if not ACTIVE:
         return []
-    found = known(connection, companion, now)
+    # Someone who is part of their life is among their people (companion/life/known_people.py).
+    theirs = known_people.keys_of(connection, companion['id'])
+    found = [person for person in known(connection, companion, now) if person['key'] not in theirs]
     today = now.astimezone(zone(companion['version']['timezone'])).date()
     since = (today - LEFT_REMEMBERED).isoformat()
     lately = [person for person in found[CONTEXT_LIMIT:] if person['times'] >= KNOWS_HEART and person.get('left')

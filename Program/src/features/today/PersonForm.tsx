@@ -10,7 +10,9 @@ import { NOTE_MAX, RELATION_WORDS, appKnowing, knowingChoices, knowingHint, know
 import { useCircleHome } from './useCircleHome'
 import { PAIR_STAGES } from '../memories/pairText'
 
-export type Act = (action: () => Promise<unknown>, done: string, local?: (feedback: { tone: 'info' | 'error'; text: string }) => void) => Promise<boolean>
+/** What came of a change; `undo` takes it back, and makes the line a quiet one (Iris). */
+export type ActFeedback = { tone: 'info' | 'error'; text: string; undo?: () => Promise<unknown> }
+export type Act = (action: () => Promise<unknown>, done: string, local?: (feedback: ActFeedback) => void, undo?: () => Promise<unknown>) => Promise<boolean>
 
 interface Props {
   person?: CirclePerson

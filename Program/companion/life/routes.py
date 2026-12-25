@@ -32,6 +32,7 @@ from companion.life import (
     feed,
     home,
     kids,
+    known_people,
     knows_you,
     long_distance,
     loss,
@@ -298,7 +299,7 @@ def read_circle(request: Request, include_removed: bool = False):
         # People from the other companions' circles this one knows too (companion/life/shared_people.py).
         own = shared_people.made_room(connection, companion, own, now)
         return own + with_pets(connection, companion, engine.world, shared_people.shared_with(connection, companion, now),
-                               now)
+                               now) + known_people.in_life(connection, companion, now)
 
 
 def pet_world(connection, companion: dict, world, now) -> tuple[dict, date]:
@@ -529,8 +530,9 @@ def undo_said(request: Request, fact_id: str):
 
 
 class SharedPerson(Input):
-    """Someone from another companion's circle, and how the open companion knows them."""
-    person_id: str = Field(min_length=1, max_length=64)
+    """Someone from another companion's circle, or anyone met (by their person key), and how the open companion knows
+    them."""
+    person_id: str = Field(min_length=1, max_length=200)
     role: str = Field(default='friend', min_length=1, max_length=40, pattern=r'\S')
 
 
@@ -540,9 +542,12 @@ class SharedRole(Input):
 
 @router.get('/circle/shareable')
 def shareable_people(request: Request):
-    """People in the other companions' circles the open companion could know too."""
-    with db(request).connect() as connection:
-        return shared_people.candidates(connection, require_current(connection))
+    """People the open companion could know too: those in the other companions' circles, then everyone met."""
+    database = db(request)
+    with database.connect() as connection:
+        companion = require_current(connection)
+        return shared_people.candidates(connection, companion) + \
+            known_people.candidates(connection, companion, database.clock.now())
 
 
 def shared_change(request: Request, person_id: str, change) -> dict:
@@ -553,20 +558,24 @@ def shared_change(request: Request, person_id: str, change) -> dict:
         companion = require_current(connection)
         names = change(connection, companion, now)
         return next(person for person in shared_people.shared_with(connection, companion, now)
-                    if person['id'] == person_id) | {'made_room': names}
+                    + known_people.in_life(connection, companion, now)
+                    if person_id in (person['id'], person['key'])) | {'made_room': names}
 
 
 @router.post('/circle/shared')
 def share_person(request: Request, body: SharedPerson):
-    """Add someone from another companion's circle to the open companion's life: the same person, in both."""
-    return shared_change(request, body.person_id, lambda connection, companion, now: shared_people.share(
+    """Add someone from another companion's circle, or someone met, to the open companion's life: the same person."""
+    add = known_people.add if known_people.is_key(body.person_id) else shared_people.share
+    return shared_change(request, body.person_id, lambda connection, companion, now: add(
         connection, companion, body.person_id, body.role, now))
 
 
 @router.put('/circle/shared/{person_id}')
 def change_shared(request: Request, person_id: str, body: SharedRole):
-    """How the open companion knows someone from another circle."""
+    """How the open companion knows someone from another circle, or someone met."""
     def change(connection, companion, now):
+        if known_people.row_of(connection, companion, person_id):
+            return known_people.add(connection, companion, person_id, body.role, now)
         require(shared_people.is_shared(connection, companion, person_id), 'That person is not in their life.', 404)
         return shared_people.share(connection, companion, person_id, body.role, now)
     return shared_change(request, person_id, change)
@@ -574,9 +583,11 @@ def change_shared(request: Request, person_id: str, body: SharedRole):
 
 @router.post('/circle/shared/{person_id}/remove')
 def unshare_person(request: Request, person_id: str):
-    """The open companion no longer knows them; their own companion's circle keeps them."""
+    """The open companion no longer knows them; their own companion's circle, or the town, keeps them."""
     with db(request).connect(write=True) as connection:
-        shared_people.unshare(connection, require_current(connection), person_id, db(request).clock.now())
+        companion, now = require_current(connection), db(request).clock.now()
+        if not known_people.remove(connection, companion, person_id, now):
+            shared_people.unshare(connection, companion, person_id, now)
         return {'removed': person_id}
 
 

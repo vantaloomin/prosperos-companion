@@ -47,7 +47,7 @@ from companion.characters import current
 from companion.clock import zone
 from companion.database import identifier, many, one, optional
 from companion.errors import DomainError, require
-from companion.life import agenda, ages, encounters, joining, network, sky, waking, where
+from companion.life import agenda, ages, encounters, joining, known_people, network, sky, waking, where
 from companion.memory.budget import counting, token_estimate
 from companion.memory.context import NOTE_CLOSE, NOTE_OPEN
 from companion.providers.chat import INCOMPLETE
@@ -240,7 +240,9 @@ def around(connection, data: dict, place_id: str, now: datetime) -> list[dict]:
     """Everyone in the scene but the companions: the townsfolk there, a companion's own people whose day has them
     there, and whoever the user wrote in (companion/story_family.py)."""
     people = present(connection, data, place_id, local_moment(data, now))
-    return people + story_family.here(connection, data, place_id, now, people)
+    people += story_family.here(connection, data, place_id, now, people)
+    # Whose life they are part of (companion/life/known_people.py): "Yasuo's brother".
+    return [{**person, 'in_life': known_people.who_knows(connection, person['sheet']['key'])} for person in people]
 
 
 def conditions(connection, data: dict, day: date) -> dict | None:
@@ -322,7 +324,7 @@ def person_line(person: dict, place: dict, data: dict, known: dict | None = None
     folk = f', {folk}' if folk else ''
     return (f"- {seen[0].upper()}{seen[1:]}: {sheet['full']}{pronouns}, {sheet['age']}{folk}, {person['doing']}{job}. "
             f"{townsfolk.first_impression(sheet).capitalize()}; "
-            f"{sheet['quirk']}.{life_text(data, sheet)} Mood: {person['mood']}.{story_people.remembered(known)}"
+            f"{sheet['quirk']}.{known_people.narrator_text(person.get('in_life') or [])}{life_text(data, sheet)} Mood: {person['mood']}.{story_people.remembered(known)}"
             f"{person.get('note', '')}")
 
 
@@ -416,6 +418,8 @@ def seen(person: dict, view: dict, reader: str | None = None) -> str:
     sheet = person['sheet']
     if story_family.is_theirs(sheet['key']):
         return story_family.seen(sheet, reader)
+    if mine := next((item for item in person.get('in_life') or () if item['companion_id'] == reader), None):
+        return f"{sheet['name']}, your {mine['role']}"
     who = encounters.who(sheet, {'id': view['place']['id']}, view['data'], None, person['doing']).removesuffix(' there')
     return f"{sheet['name']}, {who}" if sheet['key'] in view['known'] or sheet.get('notable') else who
 

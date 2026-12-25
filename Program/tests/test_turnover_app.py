@@ -186,6 +186,7 @@ def test_someone_known_well_who_left_lately_stays_in_the_context_for_four_weeks(
     monkeypatch.setattr(encounters, 'ACTIVE', True)
     monkeypatch.setattr(encounters, 'known', lambda *_args: seen + older)
     monkeypatch.setattr(encounters, 'text', lambda found: found['key'])
-    companion = {'version': {'timezone': 'UTC'}}
+    monkeypatch.setattr(encounters.known_people, 'keys_of', lambda *_args: set())  # Nobody met is part of their life.
+    companion = {'id': 'mira', 'version': {'timezone': 'UTC'}}
     keys = [key for key, _line in encounters.context_lines(None, companion, now)]
     assert keys == [*(found['key'] for found in seen), 'well:left-lately']

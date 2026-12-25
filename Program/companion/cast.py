@@ -31,7 +31,7 @@ from companion.characters import make_main as keep_main
 from companion.clock import zone
 from companion.database import identifier, many, optional
 from companion.errors import DomainError, require
-from companion.life import ages, encounters, network, town_personality
+from companion.life import ages, encounters, known_people, network, town_personality
 from companion.memory import pairs
 from companion.models import CharacterDefinition, CharacterDraftRequest
 from companion.world import catalog, generators, life_details, lifespans, looks, perception, profile_bank, townsfolk
@@ -492,7 +492,11 @@ def reseed_town(database, fresh: bool) -> dict:
         town = identifier()[:16] if fresh else ''
         data = network.city(connection, companion)
         connection.execute('UPDATE companions SET town_seed=? WHERE id=?', (town, companion['id']))
-        keep_notables(connection, companion['id'], data, {**data, 'town': town})
+        after = {**data, 'town': town}
+        keep_notables(connection, companion['id'], data, after)
+        before, new = townsfolk.notable_keys(data), townsfolk.notable_keys(after)
+        known_people.reseeded(connection, companion['id'], {before[name]: new[name] for name in before}, town,
+                              database.clock.now())
         return current(connection)
 
 

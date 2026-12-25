@@ -991,9 +991,13 @@ export interface ShareablePerson {
   id: string
   name: string
   full_name: string
+  /** Who they are to the companion whose circle they are in, or what they do for someone met. */
   role: string
-  owner_id: string
-  owner: string
+  owner_id?: string
+  owner?: string
+  /** Someone met (companion/life/known_people.py): how, "You met in Story", and the heading they are under. */
+  how?: string
+  group?: string
 }
 
 /** A circle person's love life for Edit person (GET /life/circle/{id}/love, companion/life/love_pick.py): as the app
@@ -1036,6 +1040,9 @@ export interface CirclePerson {
   /** Someone from another companion's circle this one knows too (companion/life/shared_people.py): whose circle
    * they live in and who they are there; `role` above is who they are to this companion. */
   shared?: { owner_id: string; owner: string; role: string }
+  /** Someone met around town, in the Story or through others who is part of this companion's life
+   * (companion/life/known_people.py): how they are known. */
+  known?: { how: string }
   /** Someone the app made who stepped aside when a shared person took their place (a second mom): who that is. */
   made_room_for?: string | null
   /** The other companions who know someone in this circle, and who they are to each. */

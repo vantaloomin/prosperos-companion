@@ -3253,3 +3253,18 @@ CREATE TABLE IF NOT EXISTS main_companion (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   main_id TEXT NOT NULL
 );
+
+-- Someone met who is part of a companion's life (companion/life/known_people.py): a townsperson, a match or a friend of
+-- a friend, by their person key and the town they were met in. `role` is who they are to the companion ("brother"),
+-- `how` where they are known from, `name` the full name they were met by.
+CREATE TABLE IF NOT EXISTS known_people (
+  id TEXT PRIMARY KEY,
+  person_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  companion_id TEXT NOT NULL REFERENCES companions(id),
+  town TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL,
+  how TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE (person_key, companion_id)
+);

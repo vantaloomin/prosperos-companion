@@ -10,7 +10,7 @@ owner's active timeline each time, so going back in time on either side keeps it
 from companion.clock import stamp
 from companion.database import decode, encode, many, optional
 from companion.errors import require
-from companion.life import agenda, ages, circle
+from companion.life import agenda, ages, circle, known_people
 
 ROLE_MAX = 40
 # Places in someone's life only one person holds: someone shared in as mom takes the place of the mom the app made.
@@ -178,9 +178,9 @@ def made_room(connection, companion: dict, people: list[dict], now) -> list[dict
     """The circle list's people, each who stepped aside with `made_room_for`: the name of who took their place."""
     if not any(person.get('stepped_aside') for person in people):
         return people
-    # Someone shared in, or someone the user added to this circle by hand (circle_edit.add).
+    # Someone shared in, someone met elsewhere, or someone the user added to this circle by hand (circle_edit.add).
     names = {person['key']: person.get('full_name') or person['name'] for person in [
-        *shared_with(connection, companion, now), *people]}
+        *shared_with(connection, companion, now), *known_people.in_life(connection, companion, now), *people]}
     return [{**person, 'made_room_for': names.get(person.get('stepped_aside'))} if person.get('stepped_aside') else
             person for person in people]
 
