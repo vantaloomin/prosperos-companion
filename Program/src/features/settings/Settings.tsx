@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { Companion } from '../../types'
 import { ModelCalls } from './ModelCalls'
@@ -12,6 +12,7 @@ import { RealismPage } from './RealismPage'
 import { SUB_PAGES, subFor, type RealismSub, type WorldSub } from './subPages'
 import { WorldPage } from './WorldPage'
 import { InfoTip } from '../../components/InfoTip'
+import { TitledRows } from '../../components/Rows'
 import { NotificationSettings } from './NotificationSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { PromptSettings } from './PromptSettings'
@@ -21,14 +22,13 @@ import { OwnWords } from './OwnWords'
 import { GeneralSettings } from './GeneralSettings'
 import { BuiltinRecall } from './models/BuiltinRecall'
 import { VoiceSettings } from './models/VoiceSettings'
-import { HardwareCheck } from './models/HardwareCheck'
-import { LocalPrograms } from './models/LocalPrograms'
+import { ThisComputer } from './models/HardwareCheck'
 import { ModelSettings } from './models/ModelSettings'
 import { usePhoneStatus } from '../phone/phoneAccess'
 import { NextStep } from './NextStep'
 import { useOtherTab } from '../worlds/useOtherTab'
 import { SETTINGS_LINE } from '../worlds/tabsText'
-import { SETTINGS_TABS, availableTabs, pickTab, searchSettings, type SettingsMatch, type SettingsTab } from './sections'
+import { SETTINGS_TABS, availableTabs, pickTab, searchResults, type ElsewhereMatch, type SettingsMatch, type SettingsTab } from './sections'
 
 interface Props {
   companion: Companion | null
@@ -72,17 +72,17 @@ export function Settings({ companion, tab, onTab, onHome, onCreate }: Props) {
     )
   }
   const current = pickTab(tab, !!companion, onPhone, otherTab)
-  return <SettingsPanel {...{ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onHome }} onTab={openTab}
+  return <SettingsPanel {...{ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onHome, onCreate }} onTab={openTab}
     onReviewed={() => { onTab('memory'); landing('memory-heading') }} />
 }
 
 interface PanelProps {
   companion: Companion | null; current: SettingsTab; small: boolean; onPhone: boolean; otherTab: boolean; next: ReactNode; search: ReactNode
-  sub: string | null; setSub: (sub: string | null) => void; onTab: (tab: SettingsTab) => void; onHome?: () => void; onReviewed: () => void
+  sub: string | null; setSub: (sub: string | null) => void; onTab: (tab: SettingsTab) => void; onHome?: () => void; onCreate?: () => void; onReviewed: () => void
 }
 
 /** An open group: its title and way back, the groups beside it on a wide window, and its settings. */
-function SettingsPanel({ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onTab, onHome, onReviewed }: PanelProps) {
+function SettingsPanel({ companion, current, small, onPhone, otherTab, next, search, sub, setSub, onTab, onHome, onCreate, onReviewed }: PanelProps) {
   const page = openPage(current, sub)
   const head = <PanelHead small={small} label={tabLabel(current)} page={page} onBack={page ? () => setSub(null) : onHome} />
   const labelledBy = small ? (page?.heading ?? 'settings-tab-phone') : `settings-tab-${current}`
@@ -98,7 +98,7 @@ function SettingsPanel({ companion, current, small, onPhone, otherTab, next, sea
         </nav>}
         <div className="settings-panel" role="tabpanel" id={`settings-panel-${current}`} aria-labelledby={labelledBy}>
           {!small && head}
-          <TabContent tab={current} companion={companion} otherTab={otherTab} pages={{ sub, open: setSub }} />
+          <TabContent tab={current} companion={companion} otherTab={otherTab} pages={{ sub, open: setSub }} onCreate={onCreate} />
         </div>
       </div>
     </section>
@@ -148,7 +148,7 @@ function SettingsList({ hasCompanion, onPhone, otherTab, onTab }: { hasCompanion
 }
 
 /**
- * Moves focus to a section heading, for a search result or a finished review. The heading only
+ * Moves focus to a section heading and brings it to the top, for a search result or a finished review. The heading only
  * exists once its tab and that section's data have rendered, so it keeps looking for a moment.
  */
 function useLanding() {
@@ -160,26 +160,35 @@ function useLanding() {
     const attempt = () => {
       const heading = document.getElementById(id)
       if (!heading) { if (performance.now() < until) frame.current = requestAnimationFrame(attempt); return }
+      // A folded row opens, so the search doesn't end at a closed door.
+      heading.closest<HTMLElement>('.fold-summary[aria-expanded="false"]')?.click()
       if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
-      heading.focus()
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: 'start' })
     }
     frame.current = requestAnimationFrame(attempt)
   }
 }
 
-function TabContent({ tab, companion, otherTab, pages }: { tab: SettingsTab; companion: Companion | null; otherTab: boolean; pages: { sub: string | null; open: (sub: string) => void } }) {
+/** What runs on the PC shows on the PC only (companion/phone/access.py). */
+function ModelsPage({ remote, onCreate }: { remote: boolean; onCreate?: () => void }) {
+  return <><ModelSettings onCreate={onCreate} builtin={!remote && <BuiltinRecall />} /><VoiceSettings /><ThisComputer remote={remote} /></>
+}
+
+function TabContent({ tab, companion, otherTab, pages, onCreate }: { onCreate?: () => void; tab: SettingsTab; companion: Companion | null; otherTab: boolean; pages: { sub: string | null; open: (sub: string) => void } }) {
   const name = companion?.version.name ?? ''
   // Built-in recall reads and runs files on the PC, so a phone does not show it (companion/phone/access.py).
   const remote = !!usePhoneStatus().data?.remote
   const content: Record<SettingsTab, ReactNode> = {
     general: <GeneralSettings otherTab={otherTab} />,
-    models: <>{!remote && <HardwareCheck />}<ModelSettings />{!remote && <LocalPrograms />}{!remote && <BuiltinRecall />}<VoiceSettings /></>,
+    models: <ModelsPage remote={remote} onCreate={companion ? undefined : onCreate} />,
     world: <WorldPage name={name} sub={pages.sub as WorldSub | null} open={pages.open} />,
     realism: <RealismPage name={name} sub={pages.sub as RealismSub | null} open={pages.open} />,
     memory: <><MemorySettings /><OwnWords name={name} /></>,
     pictures: <ImageSettings />,
     devices: <><NotificationSettings />{!otherTab && <PhoneSettings />}</>,
-    data: <>{!remote && <DataFolder />}<Backups /><DebugSettings name={name} />{!remote && <><ModelCalls /><TownsfolkMix /><DebugMatches /></>}</>,
+    data: <>{!remote && <DataFolder />}<Backups />
+      <TitledRows id="testing-heading" title="Testing"><DebugSettings name={name} />{!remote && <><ModelCalls /><DebugMatches /><TownsfolkMix /></>}</TitledRows></>,
     advanced: <PromptSettings />,
   }
   return content[tab]
@@ -213,9 +222,18 @@ function SettingsTabs({ current, hasCompanion, onPhone, otherTab, onTab }: { cur
   )
 }
 
+/** Opens a result on another screen, at the part it is about (Worlds.tsx reads `focus`). */
+function openElsewhere(event: MouseEvent, item: ElsewhereMatch) {
+  if (!item.focus) return
+  event.preventDefault()
+  window.history.pushState({ focus: item.focus }, '', `#${item.view}`)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
 function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompanion: boolean; onPhone: boolean; otherTab: boolean; onPick: (match: SettingsMatch) => void }) {
   const [query, setQuery] = useState('')
-  const matches = searchSettings(query, hasCompanion, onPhone, otherTab)
+  const results = searchResults(query, hasCompanion, onPhone, otherTab)
+  const count = results.length
   const searching = query.trim().length > 0
   return (
     <div className="settings-search">
@@ -225,18 +243,23 @@ function SettingsSearch({ hasCompanion, onPhone, otherTab, onPick }: { hasCompan
         <input autoComplete="off" id="settings-search" type="search" placeholder="Find a setting" value={query} onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Escape') setQuery('') }} aria-describedby="settings-search-count" />
       </div>
-      <p id="settings-search-count" className="visually-hidden" aria-live="polite">{searching ? `${matches.length} ${matches.length === 1 ? 'setting' : 'settings'} found` : ''}</p>
-      {searching && (matches.length ? (
-        <ul className="settings-results">
-          {matches.map((match) => (
-            <li key={match.section.heading}>
-              <button type="button" className="text-button" onClick={() => { setQuery(''); onPick(match) }}>
-                {match.section.title}{match.section.title !== match.tab.label && <span className="subtle"> in {match.tab.label}</span>}
+      <p id="settings-search-count" className="visually-hidden" aria-live="polite">{searching ? `${count} ${count === 1 ? 'setting' : 'settings'} found` : ''}</p>
+      {searching && (count ? <>
+        <p className="settings-results-label" aria-hidden="true">Matches</p>
+        <ul className="settings-results" aria-label="Matches">
+          {results.map((result) => 'elsewhere' in result ? (
+            <li key={result.elsewhere.title}>
+              <a className="text-button" href={`#${result.elsewhere.view}`} onClick={(event) => openElsewhere(event, result.elsewhere)}>{result.elsewhere.title}<span className="subtle"> in {result.elsewhere.place}</span></a>
+            </li>
+          ) : (
+            <li key={result.setting.section.heading}>
+              <button type="button" className="text-button" onClick={() => { setQuery(''); onPick(result.setting) }}>
+                {result.setting.section.title}{result.setting.section.title !== result.setting.tab.label && <span className="subtle"> in {result.setting.tab.label}</span>}
               </button>
             </li>
           ))}
         </ul>
-      ) : <p className="subtle settings-results">No settings match “{query.trim()}”.</p>)}
+      </> : <p className="subtle settings-results">No settings match “{query.trim()}”.</p>)}
     </div>
   )
 }

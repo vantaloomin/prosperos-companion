@@ -142,7 +142,9 @@ def stated_ages(definition: dict) -> list[int]:
 
 
 def who(definition: dict) -> str:
-    """She, he or they as their appearance and identity speak of them, as a dating gender."""
+    """She, he or they as the user chose or their appearance and identity speak of them, as a dating gender."""
+    if definition.get('pronouns'):
+        return WHO[definition['pronouns'].split('/')[0]]
     words = re.findall(r'[a-z]+', f"{definition.get('appearance', '')} {definition.get('identity', '')}".lower())
     counts = {'she': sum(word in ('she', 'her', 'hers', 'woman') for word in words),
               'he': sum(word in ('he', 'him', 'his', 'man') for word in words)}
@@ -200,9 +202,10 @@ def turned_on(connection) -> bool:
 
 
 def for_companion(connection, companion_id: str, definition: dict) -> dict | None:
-    row = optional(connection, 'SELECT townsfolk_key FROM companions WHERE id=?', (companion_id,)) \
+    from companion.characters import made_from
+    row = optional(connection, 'SELECT townsfolk_key, joined FROM companions WHERE id=?', (companion_id,)) \
         if connection is not None else None
-    rolled = rolled_for_companion(connection, companion_id, (row or {}).get('townsfolk_key'), definition)
+    rolled = rolled_for_companion(connection, companion_id, made_from(row or {}), definition)
     return merged(rolled, definition.get('intimacy'))
 
 

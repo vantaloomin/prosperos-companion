@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Loading, Notice } from '../../components/Feedback'
 import { Field } from '../../components/Fields'
+import { FoldRow } from '../../components/Rows'
 import { enter } from '../worlds/useWorlds'
 import { heightLabel } from '../character/looksText'
 import {
@@ -22,17 +23,18 @@ type Change = (key: keyof MixValues, value: number) => void
 /** Settings > Data: the shares the townsfolk are drawn from, what this world's town is made of, and a new world made
  * with changed shares (companion/townsfolk_mix.py). Nothing changes here until a new world is made. */
 export function TownsfolkMix() {
-  const query = useQuery({ queryKey: KEY, queryFn: () => api<MixData>('/townsfolk-mix') })
+  const [open, setOpen] = useState(false)
+  // Counting the town takes a moment, so it waits until someone looks.
+  const query = useQuery({ queryKey: KEY, queryFn: () => api<MixData>('/townsfolk-mix'), enabled: open })
   return (
-    <section className="settings-section form-stack townsfolk-mix" aria-labelledby="townsfolk-mix-heading">
-      <div>
-        <h2 id="townsfolk-mix-heading">Townsfolk mix</h2>
+    <FoldRow summary={<span id="townsfolk-mix-heading">Townsfolk mix</span>} open={open} onToggle={setOpen}>
+      <div className="form-stack row-detail townsfolk-mix">
         <p className="subtle">The shares the townsfolk are drawn from: how they look and who they're drawn to. Change them to make a new world with them. This world and everyone in it stay as they are.</p>
-      </div>
       {query.isPending && <Loading label="Counting the townsfolk" />}
       {query.isError && <ErrorNotice error={query.error} />}
       {query.data && <MixForm data={query.data} />}
-    </section>
+      </div>
+    </FoldRow>
   )
 }
 

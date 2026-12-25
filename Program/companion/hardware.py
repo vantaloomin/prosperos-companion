@@ -285,8 +285,7 @@ def can_run(computer: dict) -> list[str]:
     gpus = sorted(computer['gpus'], key=lambda gpu: gpu['usable_gb'], reverse=True)
     lines = []
     if not gpus:
-        lines.append('Local models would run on the processor, so replies would be slow. A hosted service '
-                     '(OpenAI, Anthropic, OpenRouter, NanoGPT) or your Codex login is the comfortable choice.')
+        lines.append('Replies would be slow on this computer. Claude or another service will be quicker.')
         lines.append('Pictures: use a hosted image service.')
         return lines
     best = gpus[0]

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api'
 import { Notice } from '../../components/Feedback'
-import { Toggle } from '../../components/Fields'
+import { RowNote, SwitchRow } from '../../components/Rows'
 import { keyBytes, pushHint } from '../phone/pairing'
 
 const KEY = ['phone-push']
@@ -43,10 +43,10 @@ export function PhonePush({ enabled, onEnable }: { enabled: boolean; onEnable: (
   if (!state.data) return null
   return (
     <>
-      <Toggle label="Notify this phone" checked={state.data.subscribed && enabled} disabled={!!hint && !state.data.subscribed} onChange={(on) => void change(on)}
-        hint="Even while the app is closed. Notifications are encrypted on your PC, so Apple or Google pass them on without being able to read them. Your PC has to be on." />
-      {hint && <Notice>{hint}</Notice>}
-      {error && <Notice tone="error">{error}</Notice>}
+      <SwitchRow label="Notify this phone" checked={state.data.subscribed && enabled} disabled={!!hint && !state.data.subscribed} onChange={(on) => void change(on)}
+        tip="Even while the app is closed. Notifications are encrypted on your PC, so Apple or Google pass them on without being able to read them. Your PC has to be on." />
+      {hint && <RowNote>{hint}</RowNote>}
+      {error && <RowNote><Notice tone="error">{error}</Notice></RowNote>}
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { FileUp } from 'lucide-react'
 import { api, upload } from '../../api'
@@ -11,14 +11,17 @@ import { ImportPicks } from './ImportPicks'
 import { pickBody, type CharacterFile, type FileContents, type MapFile, type Picks } from './importPicksText'
 import { isWorldMap, readWorldMap } from '../world/worldMap'
 import { refocus } from './refocus'
+import { started } from './started'
+import { SectionFold } from './SectionFold'
 
 type Result = { tone: 'info' | 'error'; text: string }
 /** A file read and listed, waiting for Import: what is sent again with the picks. */
 type Opened = { filename: string; found: FileContents; body: { filename: string; data: string } | { map: unknown } }
-/** The last import's outcome, kept outside the section: the new companion remounts the whole Character page, which
- * would otherwise lose the "is here" notice the moment it is set. */
+/** The last import's outcome, kept outside the section: the new companion remounts the page, which would
+ * otherwise lose the "is here" notice the moment it is set. */
 let latest: (Result & { at: number }) | null = null
 const KEEP_MS = 30_000
+const ABOUT = 'A character from SillyTavern, Chub, Agnai, RisuAI, NovelAI, Backyard or Marinara Engine moves into town with a job, a home and a routine of their own, and their lorebook comes along. A lorebook on its own becomes part of this world. You see what a file holds before anything is imported. A companion saved from another world arrives straight away, with all their history.'
 
 /** Read a file and list what it holds; nothing is saved. A world map is read without its pictures. */
 async function open(file: File): Promise<Opened> {
@@ -42,8 +45,8 @@ function mapText(city: { name: string | null; book: BroughtBook | null }): strin
 
 /** A character card, CHARX, Backyard file, lorebook or world map from another app. The page lists what the file
  * holds, all of it ticked, and imports what stays ticked. The world gives a character a job, a home and a routine;
- * everything can be changed on this page afterwards. */
-export function BringCharacter() {
+ * everything can be changed on the Character page afterwards. `bare` is the same inside the create page's Import. */
+export function BringCharacter({ bare = false }: { bare?: boolean }) {
   const client = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -88,23 +91,36 @@ export function BringCharacter() {
     const made = await api<Brought & { companion: Companion | null }>('/import/character', { ...opened.body, pick })
     setOpened(null)
     setResult({ tone: 'info', text: broughtText(made) })  // Before the page remounts for the new companion.
+    if (made.met && made.companion) {
+      if (made.stepped_back) started(made.met)  // Their chat opens with a line that takes it back.
+      await refocus(client, made.companion)
+      return
+    }
     if (made.companion) client.setQueryData(COMPANION_KEY, made.companion)
+    if (made.updated) await client.invalidateQueries({ queryKey: COMPANION_KEY })
     await Promise.all(['cast', 'lore', 'versions'].map((key) => client.invalidateQueries({ queryKey: [key] })))
   }, 'That file could not be imported.')
   return (
-    <section className="settings-section form-stack" aria-labelledby="bring-heading">
-      <div>
-        <h2 id="bring-heading">Bring your characters</h2>
-        <p className="subtle">A character from SillyTavern, Chub, Agnai, RisuAI, NovelAI, Backyard or Marinara Engine moves into town with a job, a home and a routine of their own, and their lorebook comes along. A lorebook on its own becomes part of this world. You see what a file holds before anything is imported. A companion saved from another world arrives straight away, with all their history.</p>
-      </div>
+    <BringFrame bare={bare} startOpen={!!result}>
       <input ref={input} type="file" accept={IMPORT_TYPES} hidden onChange={(event) => choose(event.target.files?.[0])} />
       {!opened && <div className="form-actions">
         <button type="button" className="button" disabled={busy} onClick={() => input.current?.click()}>
-          <FileUp aria-hidden="true" />{busy ? 'Reading…' : 'Import a character or lorebook'}
+          <FileUp aria-hidden="true" />{busy ? 'Reading…' : bare ? 'Choose a file' : 'Import a character or lorebook'}
         </button>
       </div>}
       {opened && <ImportPicks key={opened.filename} filename={opened.filename} found={opened.found} busy={busy} onImport={bring} onCancel={() => setOpened(null)} />}
-      {result && <Notice tone={result.tone}>{result.text}</Notice>}
-    </section>
+      {result?.tone === 'error' && <Notice tone="error">{result.text}</Notice>}
+      {result?.tone === 'info' && <p className="subtle" role="status">{result.text}</p>}
+    </BringFrame>
   )
+}
+
+function BringFrame({ bare, startOpen, children }: { bare: boolean; startOpen: boolean; children: ReactNode }) {
+  if (bare) return (
+    <div className="form-stack">
+      <p className="subtle">A character card or lorebook from SillyTavern, Chub, Backyard and others, or a companion saved from another world. You see what a card holds before it is imported.</p>
+      {children}
+    </div>
+  )
+  return <SectionFold title="Bring your characters" className="form-stack" about={ABOUT} startOpen={startOpen}>{children}</SectionFold>
 }

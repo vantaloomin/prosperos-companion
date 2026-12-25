@@ -20,6 +20,6 @@ export const HARDWARE_KEY = ['hardware']
 export const gb = (value: number) => value >= 10 ? `${Math.round(value)} GB` : `${value.toFixed(1)} GB`
 
 /** The server scans this computer (companion/hardware.py) and checks the models set up against it. */
-export function useHardware() {
-  return useQuery({ queryKey: HARDWARE_KEY, queryFn: () => api<HardwareReport>('/hardware') })
+export function useHardware(enabled = true) {
+  return useQuery({ enabled, queryKey: HARDWARE_KEY, queryFn: () => api<HardwareReport>('/hardware') })
 }

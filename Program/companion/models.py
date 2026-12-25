@@ -140,10 +140,15 @@ class PersonalitySlider(Input):
 PersonalityTrait = Literal['social', 'warmth', 'order', 'curiosity', 'stress']
 
 
+Pronouns = Literal['', 'she/her', 'he/him', 'they/them']
+
+
 class CharacterDefinition(Input):
     # Empty when creating gives them a name that fits (companion/characters.py); a revision needs one.
     name: str = Field(default='', max_length=120)
     identity: str = Field(default='', max_length=4000)
+    # She, he or they as the user chose; empty reads them from the description (companion/world/looks.pronouns_of).
+    pronouns: Pronouns = ''
     personality: str = Field(default='', max_length=8000)
     voice: str = Field(default='', max_length=4000)
     # What they are good at and what costs them, so the character reads as a person (both optional).
@@ -199,6 +204,9 @@ class CharacterDefinition(Input):
     # The weeks of shifts or gigs the app adds when it reads the companion (companion/life/shifts.py). Accepted so a
     # form can send back what it was given, and never saved.
     rota: dict | None = Field(default=None, exclude=True)
+    # Whether they already have children was settled before the user saw the draft (companion/dealt.py `with_family`),
+    # so nobody the description leaves out is added once they are saved.
+    family_told: bool = False
     # What their life chapters add to the definition the app reads (companion/characters.py `apply_changes`): the
     # neighbourhood a move cleared, their own business and a long-term condition. Accepted back from the form the
     # same way, and never saved: the chapters keep them.
@@ -224,6 +232,7 @@ class CharacterDraftRequest(Input):
     name: str = Field(default='', max_length=120)
     relationship: Relationship = 'friendship'
     age: str = Field(default='', max_length=40)
+    pronouns: Pronouns = ''
     vibe: str = Field(default='', max_length=300)
     home_city: str = Field(default='', max_length=60)
     timezone: str = Field(default='UTC', max_length=64)
@@ -270,8 +279,10 @@ class ImportPick(Input):
     """Which parts of a character or lorebook file to import (companion/imports/characters.py); everything by default.
     `entries` are positions in the file's lorebook as the preview listed them, all of them when None. `lore_for` is
     whose the lorebook becomes: '' for the app's choice, 'new' (the character being imported), 'world' or a
-    companion's id."""
+    companion's id. `who` is who the character is: '' for the app's choice (someone the user already knows by that
+    name, else someone new), 'new', the key of someone they have met, or a companion's id."""
     character: bool = True
+    who: str = Field(default='', max_length=200)
     picture: bool = True
     book: bool = True
     entries: list[int] | None = Field(default=None, max_length=5000)
@@ -363,7 +374,7 @@ class CharacterRevision(Input):
 
 
 class CastDraftRequest(Input):
-    """A townsperson the main character has met (companion/cast.py)."""
+    """A townsperson the companion has met (companion/cast.py)."""
     key: str = Field(min_length=1, max_length=200)
 
 
@@ -375,7 +386,7 @@ class Tie(Input):
 
 
 class CastSwitch(Input):
-    """Make that townsperson the main character, with the definition the user reviewed."""
+    """Make that townsperson a companion, with the definition the user reviewed."""
     key: str = Field(min_length=1, max_length=200)
     definition: CharacterDefinition
     ties: list[Tie] = Field(default_factory=list, max_length=200)
@@ -387,6 +398,12 @@ class TownSeed(Input):
 
 
 class CastFocus(Input):
+    companion_id: str = Field(min_length=1, max_length=64)
+
+
+class CastJoin(Input):
+    """Someone met (`key`) who is the same person as this companion (companion/same_person.py)."""
+    key: str = Field(min_length=1, max_length=200)
     companion_id: str = Field(min_length=1, max_length=64)
 
 
@@ -426,6 +443,7 @@ class SettingsUpdate(Input):
     background_activity: bool | None = None
     model_memory_suggestions: bool | None = None
     chat_style: Literal['feed', 'bubbles', 'community', 'retro', 'novel'] | None = None
+    story_style: Literal['page', 'script', 'adventure'] | None = None
     chat_sounds: bool | None = None
     chat_retro_dark: bool | None = None
     # Period words in period cities (companion/world/era_words.py).
@@ -744,6 +762,8 @@ class PersonaPet(Input):
     looks: str = Field(default='', max_length=160)
     # Years old, when the user says; otherwise the pet keeps the birth date it was given.
     age: int | None = Field(default=None, ge=0, le=90)
+    # The name it was saved under, when this renames it, so it stays the same pet with the same birth date.
+    was: str | None = Field(default=None, max_length=40)
 
 
 class PictureMake(Input):

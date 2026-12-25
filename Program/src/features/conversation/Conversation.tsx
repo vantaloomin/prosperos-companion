@@ -43,9 +43,10 @@ import { WHERE_KEY, notTexting } from './whereText'
 import { TOGETHER_KEY } from '../today/outingText'
 import { ChatSidebar } from '../chats/ChatSidebar'
 import { openNewGroup } from '../chats/newGroupStore'
-import { readThrough } from '../chats/chatText'
-import { useMarkRead } from '../chats/useChats'
+import { newInList, readThrough } from '../chats/chatText'
+import { useChats, useMarkRead } from '../chats/useChats'
 import { takeArrival, takeNote } from '../worlds/arrival'
+import { StartedNote } from '../character/StartedNote'
 import { pinnedIn, useSetVoicePin, useVoicePins, VoiceActions } from './voicePins'
 import { useChatLook } from './useTheirLook'
 import { notesBefore, notesAfter } from './lookNotes'
@@ -90,6 +91,19 @@ function ReplyFollower({ id, onText, onPhase, onDone, onLost }: { id: string; on
   return null
 }
 
+/** A text the chat list has and this chat does not, such as one another device's check brought in (useTexts.ts): the
+ * chat reads itself again, once for each such text. */
+function useNewInList(companionId: string, messages: Message[], loaded: boolean) {
+  const client = useQueryClient()
+  const asked = useRef<string | null>(null)
+  const at = newInList(useChats().data?.chats ?? [], companionId, messages)
+  useEffect(() => {
+    if (!loaded || !at || asked.current === at) return
+    asked.current = at
+    void client.invalidateQueries({ queryKey: HISTORY_KEY })
+  }, [loaded, at, client])
+}
+
 export function Conversation({ companion, go }: { companion: Companion; go: (view: View) => void }) {
   const client = useQueryClient()
   const history = useQuery({ queryKey: HISTORY_KEY, queryFn: () => api<History>(`/conversation?limit=${PAGE}`) })
@@ -116,6 +130,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
 
   const timeline = useCurrentTimeline(draft, () => setNotice(null))
   useMarkRead(companion.active_timeline_id, readThrough(messages, appNow()))
+  useNewInList(companion.id, messages, history.isSuccess)
   const update = useCallback((change: (messages: Message[]) => Message[]) => {
     client.setQueryData<History>(HISTORY_KEY, (current) => current && { ...current, messages: change(current.messages) })
   }, [client])
@@ -287,12 +302,11 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
   }
 
   // Stable handlers and turns, so a streaming reply re-renders its own turn rather than the whole transcript.
-  const handlers = useRef({ retry, choose, stop, remember, moment, toggleVoice, removeScene })
-  useEffect(() => { handlers.current = { retry, choose, stop, remember, moment, toggleVoice, removeScene } })
+  const handlers = useRef({ retry, choose, remember, moment, toggleVoice, removeScene })
+  useEffect(() => { handlers.current = { retry, choose, remember, moment, toggleVoice, removeScene } })
   const turnActions = useMemo(() => ({
     retry: (id: string, profileId?: string) => void handlers.current.retry(id, profileId),
     choose: (version: Message) => void handlers.current.choose(version),
-    stop: (id: string) => void handlers.current.stop(id),
     remember: (message: Message) => void handlers.current.remember(message),
     moment: (message: Message) => handlers.current.moment(message),
     removeScene: (message: Message) => void handlers.current.removeScene(message),
@@ -325,7 +339,7 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
       <section ref={section} className={`conversation chat-${chat.style}${chat.retroDark ? ' retro-dark' : ''}${look.className}`} style={look.style}
         data-their-font={look.font} aria-label={`Conversation with ${name}`}>
         <ConversationTop companion={companion} go={go} onJump={jumpTo} timeline={timeline} stage={chat.style === 'novel'} photoId={latestPhotoId(messages)} scene={newestScene(turns)} weather={weather} />
-        <WeatherBand weather={weather} at="top" />
+        <WeatherBand weather={weather} />
         {following.map((id) => <ReplyFollower key={id} id={id} onText={onText} onPhase={onPhase} onDone={onDone} onLost={onLost} />)}
         <div className="transcript" ref={transcript} onScroll={scroll.onScroll} data-start={starting ? '' : undefined} role="log" aria-label="Messages" aria-live="off" tabIndex={0}>
           <div className="reading-column">
@@ -339,13 +353,14 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
               <Fragment key={turnKey(turn)}>
                 <LookNotes notes={notesBefore(look.changes, turns, index)} />
                 <StoryVisitNotes visits={notesBefore(visits, turns, index)} go={go} />
-                <TurnView turn={turn} name={name} live={liveFor(turn, live)} isLatest={turnKey(turn) === latestUserId} busy={turnKey(turn) === latestUserId && streaming} onRetry={turnActions.retry} onChoose={turnActions.choose} onStop={turnActions.stop} onRemember={turnActions.remember} onDecline={turnActions.decline} onEdit={turnActions.edit} onBranch={turnActions.branch} onMoment={turnActions.moment} onRemoveScene={turnActions.removeScene} bursts={!!companion.version.definition.texting?.bursts && !together} highlight={found?.id} newest={!turn.user && turn === turns.at(-1)} followUp={turnKey(turn) === latestUserId ? followUp : undefined} />
+                <TurnView turn={turn} name={name} live={liveFor(turn, live)} isLatest={turnKey(turn) === latestUserId} busy={turnKey(turn) === latestUserId && streaming} onRetry={turnActions.retry} onChoose={turnActions.choose} onRemember={turnActions.remember} onDecline={turnActions.decline} onEdit={turnActions.edit} onBranch={turnActions.branch} onMoment={turnActions.moment} onRemoveScene={turnActions.removeScene} bursts={!!companion.version.definition.texting?.bursts && !together} highlight={found?.id} newest={turn === turns.at(-1)} followUp={turnKey(turn) === latestUserId ? followUp : undefined} />
                 {endsOlderHistory(turns, index) && <p className="history-end subtle">Older history from an old chat ends here</p>}
               </Fragment>
             ))}
             <LookNotes notes={notesAfter(look.changes, turns)} />
             <StoryVisitNotes visits={notesAfter(visits, turns)} go={go} />
             <MovedNote />
+            <StartedNote key={companion.id} companionId={companion.id} messages={messages} />
             </VoiceActions.Provider>
           </div>
           {scroll.away && <div className="jump-latest"><button type="button" className="icon-button" aria-label="Jump to the newest messages" onClick={scroll.toLatest}><ArrowDown aria-hidden="true" /></button></div>}
@@ -364,7 +379,6 @@ export function Conversation({ companion, go }: { companion: Companion; go: (vie
             if (was && was.status !== 'complete') void client.invalidateQueries({ queryKey: HISTORY_KEY })
           }} />
         {declining && <DeclineDialog name={name} onCancel={() => setDeclining(null)} onConfirm={() => void decline(declining)} />}
-        <WeatherBand weather={weather} at="bottom" />
         <Composer name={name} chat={`companion:${companion.id}`} talking={together} draft={draft} streaming={streaming} compact={scroll.away} onSend={send} onStop={() => writing.forEach((id) => void stop(id))} />
       </section>
     </div>
@@ -378,7 +392,7 @@ function ConversationTop({ companion, go, onJump, timeline, stage, photoId, scen
   const toggle = (panel: 'search' | 'timelines') => setOpen((current) => current === panel ? null : panel)
   return <>
     <ConversationHeader companion={companion} searching={open === 'search'} searchButton={searchButton} onSearch={() => toggle('search')}
-      timeline={timeline} onTimelines={() => toggle('timelines')} onGroups={() => openNewGroup([companion.id])} onBack={() => go('chats')} onProfile={() => go('feed')} />
+      timeline={timeline} onTimelines={() => toggle('timelines')} onGroups={() => openNewGroup([companion.id])} onBack={() => go('chats')} go={go} onProfile={() => go('feed')} />
     {open === 'search' && <ConversationSearch name={companion.version.name} onPick={(result) => void pick(result)} onClose={() => setOpen(null)} />}
     {open === 'timelines' && <TimelinePanel name={companion.version.name} onClose={() => setOpen(null)} />}
     {stage && <NovelStage name={companion.version.name} photoId={photoId} scene={scene} weather={weather} />}

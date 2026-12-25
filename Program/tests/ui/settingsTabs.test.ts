@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SETTINGS_TABS, availableTabs, pickTab, searchSettings } from '../../src/features/settings/sections.ts'
+import { SETTINGS_TABS, availableTabs, pickTab, searchElsewhere, searchResults, searchSettings } from '../../src/features/settings/sections.ts'
 import { groupPrompts, placeholderHint } from '../../src/features/settings/prompts.ts'
-import { setupSteps } from '../../src/features/conversation/setup.ts'
-import type { Companion, LifeSettings, WorkspaceSettings } from '../../src/types.ts'
+import type { LifeSettings, WorkspaceSettings } from '../../src/types.ts'
 
 test('a deep link opens its tab, and an unknown or unavailable one opens the first', () => {
   assert.equal(pickTab('pictures', true), 'pictures')
@@ -41,11 +40,6 @@ test('search finds sections by title, tab name or keyword, needing every word', 
 test('every section heading is listed once', () => {
   const headings = SETTINGS_TABS.flatMap((tab) => tab.sections.map((section) => section.heading))
   assert.equal(new Set(headings).size, headings.length)
-})
-
-test('the setup checklist sends you straight to the Models tab', () => {
-  const companion = { version: { name: 'Mira', definition: { home_city: '', schedule: [] } } } as unknown as Companion
-  assert.equal(setupSteps(companion, null).find((step) => step.id === 'connection')?.view, 'settings/models')
 })
 
 test('Advanced is always listed, last, and search finds it', () => {
@@ -118,4 +112,30 @@ test('the People can pass away hint says who grieves and that a partner never di
   const { PASS_AWAY_HINT } = await import('../../src/features/character/lossText.ts')
   assert.match(PASS_AWAY_HINT, /The companion grieves for weeks/)
   assert.match(PASS_AWAY_HINT, /never a partner/)
+})
+
+test('search finds the everyday words people type', () => {
+  const found = (query: string) => searchSettings(query, true).map((match) => match.section.heading)
+  assert.deepEqual(found('dark'), ['colors-heading'])
+  assert.deepEqual(found('dark mode'), ['colors-heading'])
+  assert.deepEqual(found('font'), ['device-look-heading'])
+  assert.deepEqual(found('text size'), ['device-look-heading'])
+  assert.ok(found('typing').includes('pace-heading'))
+  assert.ok(found('delete').includes('backup-heading'))
+  assert.ok(found('data folder').includes('data-folder-heading'))
+  assert.ok(found('ooc').includes('ooc-heading'))
+})
+
+test('search also leads to what lives on another screen', () => {
+  const found = (query: string, hasCompanion = true) => searchElsewhere(query, hasCompanion).map((item) => item.title)
+  assert.deepEqual(found('my name'), ['You here'])
+  assert.deepEqual(found('delete'), ['Your worlds', 'Memories'])
+  assert.deepEqual(found('delete', false), ['Your worlds'])
+  assert.deepEqual(found(' '), [])
+})
+
+test('the likeliest meaning of a search comes first', () => {
+  const titles = (query: string) => searchResults(query, true).map((result) => 'elsewhere' in result ? result.elsewhere.title : result.setting.section.title)
+  assert.deepEqual(titles('delete'), ['Your worlds', 'Memories', 'Backups', 'Record model calls'])
+  assert.equal(titles('memory')[0], 'Memory')
 })

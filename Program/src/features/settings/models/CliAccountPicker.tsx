@@ -3,28 +3,24 @@
 // starts on a signed-in account by itself. Whether the app looks at all is one switch on the Models page
 // (CliLookRow), since it applies to every profile.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { api } from '../../../api'
 import { SETTINGS_KEY, useWorkspaceSettings } from '../../../companion'
 import { Notice } from '../../../components/Feedback'
-import { FoldRow, RowGroup, SwitchRow } from '../../../components/Rows'
+import { FoldRow, SwitchRow } from '../../../components/Rows'
 import { shownPath } from '../../../paths'
 import type { WorkspaceSettings } from '../../../types'
 import { type FolderShown, WINDOWS, accountName, accountValue, isUsual, folderShown, sameAccount, signInStep, startingAccount, type CliAccount } from './cliAccounts'
 import type { Provider } from './types'
+import { CLI_ACCOUNTS_KEY, useCliAccounts, type FoundAccounts } from './useCliAccounts'
 
-const KEY = ['cli-accounts']
-interface Found { enabled: boolean; accounts: CliAccount[] }
 interface PickerProps { provider: Provider; value?: string; fresh: boolean; onPick: (folder: string) => void; children: ReactNode }
-
-// Each account's sign-in is asked of its CLI, which takes a moment, so the list is kept while Settings is open.
-const useFound = () => useQuery({ queryKey: KEY, queryFn: () => api<Found>('/models/cli-accounts'), staleTime: 5 * 60_000 })
 
 /** `fresh` is a new profile: it moves to a signed-in account by itself when the usual one is not signed in.
  * `children` is the typed account folder, kept behind "Type an account folder instead" while a found account is picked. */
 export function CliAccountPicker({ provider, value, fresh, onPick, children }: PickerProps) {
-  const query = useFound()
+  const query = useCliAccounts()
   const mine = accountsFor(query.data, provider)
   useStartingAccount(fresh && !value?.trim(), mine, onPick)
   if (!query.data && !query.isError) return <p className="subtle">Looking for accounts on this computer…</p>
@@ -39,7 +35,7 @@ export function CliAccountPicker({ provider, value, fresh, onPick, children }: P
   </div>
 }
 
-function picked(found: Found | undefined, mine: CliAccount[] | null, value?: string) {
+function picked(found: FoundAccounts | undefined, mine: CliAccount[] | null, value?: string) {
   const enabled = found?.enabled ?? true
   const chosen = mine?.find(account => sameAccount(account, value))
   return { enabled, chosen, shown: folderShown(enabled, mine?.length ?? 0, !!chosen) }
@@ -50,7 +46,7 @@ function SignInNote({ chosen }: { chosen?: CliAccount }) {
   return <Notice>This account is not signed in. Run <code>{signInStep(chosen, WINDOWS)}</code> in a terminal and sign in, then look again.</Notice>
 }
 
-const accountsFor = (found: Found | undefined, provider: Provider) => found ? found.accounts.filter(account => account.provider === provider) : null
+const accountsFor = (found: FoundAccounts | undefined, provider: Provider) => found ? found.accounts.filter(account => account.provider === provider) : null
 
 function useStartingAccount(open: boolean, accounts: CliAccount[] | null, onPick: (folder: string) => void) {
   const done = useRef(false)
@@ -105,14 +101,12 @@ export function CliLookRow() {
     setError('')
     try {
       client.setQueryData(SETTINGS_KEY, await api<WorkspaceSettings>('/settings', { find_cli_accounts }, 'PUT'))
-      await client.invalidateQueries({ queryKey: KEY })
+      await client.invalidateQueries({ queryKey: CLI_ACCOUNTS_KEY })
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'That setting was not saved.') }
   }
   return <>
-    <RowGroup>
-      <SwitchRow label="Look for Claude Code and Codex accounts" checked={settings?.find_cli_accounts ?? true} onChange={checked => void save(checked)}
-        tip="Finds your accounts on this computer from their commands (such as claude2), your PowerShell profile and folder names, for every Claude Code and Codex profile. Sign-ins are never opened." />
-    </RowGroup>
+    <SwitchRow label="Sign-ins found on this computer" checked={settings?.find_cli_accounts ?? true} onChange={checked => void save(checked)}
+        tip="Looks for your Claude Code and Codex accounts by their commands (such as claude2), your PowerShell profile and folder names, so a model can use one. Sign-ins are never opened." />
     {error && <Notice tone="error">{error}</Notice>}
   </>
 }

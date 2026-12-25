@@ -200,6 +200,8 @@ ADDED_COLUMNS = (
     # Switching the main character (companion/cast.py): the townsperson a companion was made from, and
     # when they last stepped back from slot 1.
     ('companions', 'townsfolk_key', 'TEXT'),
+    # Someone the user had already met and a companion made apart from them are one person (companion/same_person.py).
+    ('companions', 'joined', 'TEXT'),
     ('companions', 'stepped_back_at', 'TEXT'),
     # Townsfolk of the companion's own, once the user seeds new ones (companion/cast.py); empty keeps the
     # city's shared townsfolk.
@@ -494,6 +496,9 @@ ADDED_COLUMNS = (
     # Where a match was made: 'app' on the dating app, 'story' when someone said yes to the user in their own story
     # (companion/story_pursuit.py).
     ('dating_swipes', 'source', "TEXT NOT NULL DEFAULT 'app' CHECK (source IN ('app', 'story'))"),
+    # Someone the user answered before the bank of standout details grew (companion/world/dating.py FIRST_DETAILS):
+    # set once at the upgrade.
+    ('dating_swipes', 'first_details', 'INTEGER NOT NULL DEFAULT 0'),
     # A trip or visit the user took off Today as never planned (companion/life/long_distance.py `remove`): status
     # 'cancelled' with no cancelled_at, so nobody in the story calls it off; this says when, for Undo.
     ('trips', 'removed_at', 'TEXT'),
@@ -532,6 +537,9 @@ ADDED_COLUMNS = (
     ('persona', 'avoids', "TEXT NOT NULL DEFAULT ''"),
     # Whether the user and this companion only see each other (companion/life/steps.py): NULL while the app decides.
     ('step_settings', 'only_us', 'INTEGER CHECK (only_us IN (0, 1))'),
+    # Story style (Settings > General, and the Story's own menu): how its page looks.
+    ('workspace_settings', 'story_style',
+     "TEXT NOT NULL DEFAULT 'page' CHECK (story_style IN ('page', 'script', 'adventure'))"),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition
@@ -599,6 +607,8 @@ def initialize(connection, timestamp: str):
                        'model_memory_suggestions=1, memory_on_by_default=1 WHERE memory_on_by_default=0')
     from companion.life.outings import reword_memories
     reword_memories(connection, timestamp)
+    from companion.story_people import mend_evenings
+    mend_evenings(connection)
     connection.executemany('INSERT OR REPLACE INTO app_identity (key, value) VALUES (?, ?)',
                            (('schema_version', str(SCHEMA_VERSION)), ('schema_digest', schema_digest()),
                             ('app_version', VERSION)))
@@ -676,6 +686,8 @@ def add_columns(connection):
                            ('moments_out', UPGRADE_MOMENTS)):
         if ('life_settings', column) in added:
             preset_upgrade(connection, upgrade)
+    if ('dating_swipes', 'first_details') in added:
+        connection.execute('UPDATE dating_swipes SET first_details=1')
     if ('life_settings', 'inner_voice') in added:
         preset_upgrade(connection, STRINGS_VOICE, 'paced_replies=0 AND day_shifts=1')
     if ('life_settings', 'read_pace') in added:

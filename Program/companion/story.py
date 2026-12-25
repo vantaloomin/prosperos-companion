@@ -22,6 +22,7 @@ from companion import (
     in_character,
     prompt_library,
     safety,
+    same_person,
     secrets,
     story_again,
     story_arrivals,
@@ -46,7 +47,7 @@ from companion.characters import current
 from companion.clock import zone
 from companion.database import identifier, many, one, optional
 from companion.errors import DomainError, require
-from companion.life import agenda, ages, encounters, joining, network, sky, where
+from companion.life import agenda, ages, encounters, joining, known_people, network, sky, waking, where
 from companion.memory.budget import counting, token_estimate
 from companion.memory.context import NOTE_CLOSE, NOTE_OPEN
 from companion.providers.chat import INCOMPLETE
@@ -119,6 +120,8 @@ def no_model() -> DomainError:
 def city_data(connection, city_id: str) -> dict:
     """The city as the companion's world has it: with the companion's own town, family names and clock when the
     companion lives there, so the story meets the same people the companion does, at the same hour."""
+    if not city_id:  # A companion made by hand with no city (newcomers.city_for's nameless default) is in none.
+        raise DomainError('No city yet.', 404, 'unknown_city')
     companion = current(connection)
     if companion and newcomers.city_for(connection, companion['version']['definition'])['id'] == city_id:
         # On the companion's own clock, as their day is, even where it is not the city's: a tester set Sett, in
@@ -128,7 +131,8 @@ def city_data(connection, city_id: str) -> dict:
     if data is None:
         raise DomainError(f'No world data for city {city_id!r}.', 404, 'unknown_city')
     town = companion.get('town_seed') or '' if companion else ''
-    return data | {'kin': [], 'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town)}
+    return data | {'kin': [], 'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town),
+                   'called': network.called(connection, town)}
 
 
 def city_or_none(connection, city_id: str) -> dict | None:
@@ -201,9 +205,11 @@ def local_moment(data: dict, now: datetime) -> datetime:
 
 
 def town_cast(connection, data: dict) -> dict:
-    """The companions as the town sees them, so that none of them is met as a townsperson."""
+    """The companions as the town sees them, so that none of them is met as a townsperson, also one who has since moved
+    to another city."""
     companion = current(connection)
-    return encounters.town_cast(connection, companion, data) if companion else encounters.NO_CAST
+    cast = encounters.town_cast(connection, companion, data) if companion else encounters.NO_CAST
+    return cast | {'own': cast['own'] | story_people.became(connection)}
 
 
 def wanted(data: dict, known: dict) -> dict:
@@ -235,7 +241,9 @@ def around(connection, data: dict, place_id: str, now: datetime) -> list[dict]:
     """Everyone in the scene but the companions: the townsfolk there, a companion's own people whose day has them
     there, and whoever the user wrote in (companion/story_family.py)."""
     people = present(connection, data, place_id, local_moment(data, now))
-    return people + story_family.here(connection, data, place_id, now, people)
+    people += story_family.here(connection, data, place_id, now, people)
+    # Whose life they are part of (companion/life/known_people.py): "Yasuo's brother".
+    return [{**person, 'in_life': known_people.who_knows(connection, person['sheet']['key'])} for person in people]
 
 
 def conditions(connection, data: dict, day: date) -> dict | None:
@@ -270,6 +278,7 @@ def scene(connection, now: datetime) -> dict:
     place = inside.with_edits(place, inside.edited(connection, data['id']))
     moment = local_moment(data, now)
     weather = conditions(connection, data, moment.date())
+    unit = temperature.chosen(connection)
     hood = townsfolk.neighborhood_name(data, place['neighborhood'])
     home = home_spot(connection)
     # Their own home has only the rooms they named on the map; anywhere else gets its kind's spots.
@@ -285,7 +294,8 @@ def scene(connection, now: datetime) -> dict:
             'homes': story_homes.everyones(connection, data),
             # Where "Go home" goes, in whichever city that is; `here` once the story is there.
             'home': home and home | {'here': place['id'] == HOME and home['city_id'] == data['id']},
-            'local_time': moment.isoformat(timespec='minutes'), 'weather': agenda.weather_text(weather, temperature.chosen(connection)) if weather else '',
+            'local_time': moment.isoformat(timespec='minutes'), 'weather': agenda.weather_text(weather, unit) if weather else '',
+            'weather_brief': agenda.weather_brief(weather, unit) if weather else '',
             # The same weather as the screen's edges draw it, by the kind of place (companion/life/sky.py).
             'sky': drawn(weather, data, place, now),
             # Anyone who has said yes to the user is glad to see them (companion/story_pursuit.py).
@@ -315,7 +325,7 @@ def person_line(person: dict, place: dict, data: dict, known: dict | None = None
     folk = f', {folk}' if folk else ''
     return (f"- {seen[0].upper()}{seen[1:]}: {sheet['full']}{pronouns}, {sheet['age']}{folk}, {person['doing']}{job}. "
             f"{townsfolk.first_impression(sheet).capitalize()}; "
-            f"{sheet['quirk']}.{life_text(data, sheet)} Mood: {person['mood']}.{story_people.remembered(known)}"
+            f"{sheet['quirk']}.{known_people.narrator_text(person.get('in_life') or [])}{life_text(data, sheet)} Mood: {person['mood']}.{story_people.remembered(known)}"
             f"{person.get('note', '')}")
 
 
@@ -383,7 +393,7 @@ def nobody(view: dict) -> str:
 def scene_view(view: dict) -> dict:
     """The scene for the screen: what the user can see, never the names of people they have not met."""
     data = view['data']
-    return {key: view[key] for key in ('city', 'place', 'local_time', 'weather', 'sky', 'home')} | {
+    return {key: view[key] for key in ('city', 'place', 'local_time', 'weather', 'weather_brief', 'sky', 'home')} | {
         'places': [{'id': item['id'], 'name': item['name'], 'kind': item['kind'],
                     'neighborhood': townsfolk.neighborhood_name(data, item['neighborhood'])} for item in data['places']],
         # The homes of the companions who live in this city (companion/story_homes.py), for "Go somewhere else".
@@ -409,6 +419,8 @@ def seen(person: dict, view: dict, reader: str | None = None) -> str:
     sheet = person['sheet']
     if story_family.is_theirs(sheet['key']):
         return story_family.seen(sheet, reader)
+    if mine := next((item for item in person.get('in_life') or () if item['companion_id'] == reader), None):
+        return f"{sheet['name']}, your {mine['role']}"
     who = encounters.who(sheet, {'id': view['place']['id']}, view['data'], None, person['doing']).removesuffix(' there')
     return f"{sheet['name']}, {who}" if sheet['key'] in view['known'] or sheet.get('notable') else who
 
@@ -471,6 +483,7 @@ def companions(connection, view: dict) -> list[dict]:
     here = {item['id'] for item in view['companions']}
     return [{'key': f"companion:{item['id']}", 'id': item['id'], 'name': item['name'], 'main': item['main'],
              'here': item['id'] in here, 'doing': item['doing'], 'city': item['city'] and item['city']['name'],
+             'asleep': waking.sound_asleep(connection, item['companion'], view['now']),
              # Asking them to where the story is (companion/life/joining.py).
              'invite': None if item['id'] in here else joining.invite(connection, item['companion'], view['now']),
              # Their plan with the user under way, when the story can go to it (companion/story_plans.py).
@@ -496,10 +509,13 @@ def met(connection, view: dict) -> list[tuple[dict, dict, dict]]:
 
 
 def people(connection, view: dict) -> list[dict]:
-    """Everyone the user has met in the story, most recent first, with where their rules put them now."""
-    result = []
+    """Everyone the user has met in the story and who is not a companion now (`companions` has those), most recent
+    first, with where their rules put them now."""
+    result, became, apart = [], story_people.became(connection), same_person.apart(connection)
     began = story_forget.chapters(connection, story_chapters.marks(connection, view['now'])[0])
     for row, sheet, data in met(connection, view):
+        if row['key'] in became:
+            continue
         now = story_family.whereabouts(connection, sheet, data, view['now']) if story_family.is_theirs(row['key']) else \
             townsfolk.whereabouts(sheet, data, local_moment(data, view['now']))
         here = next((person for person in view['people'] if person['sheet']['key'] == row['key']), None)
@@ -516,6 +532,8 @@ def people(connection, view: dict) -> list[dict]:
                        'usual': townsfolk.usual(sheet),
                        # Whether they said yes to the user, and the ask while they are here (story_pursuit.py).
                        **story_pursuit.for_person(connection, data, sheet, bool(here)),
+                       # A companion made apart from them who may be them (companion/same_person.py).
+                       'same_as': same_person.offered(data, sheet, apart),
                        'city': data['name'], 'meetings': row['meetings'], 'last_met_at': row['last_met_at'],
                        # The chapter they were last met in, for choosing who to forget when it ends.
                        'chapter': story_forget.chapter(began, row['last_met_at']),

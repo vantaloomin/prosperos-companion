@@ -13,9 +13,9 @@ export function inChats(view: string): boolean {
   return view === 'chats' || view === 'posts' || view === 'conversation' || view === 'secrets' || view.startsWith('group/') || underProfile(view)
 }
 
-/** A profile tab, or Create another companion, opened from the Character page outside the tabs. */
+/** A profile tab, or Create another companion, opened from the Character page outside the tabs, or the first run's model step. */
 function underProfile(view: string): boolean {
-  return profileTab(view) !== null || view === 'another'
+  return profileTab(view) !== null || view === 'another' || view === 'setup'
 }
 
 /**
@@ -26,9 +26,9 @@ export function chatsTarget(view: string, last: string): string {
   return inChats(view) ? 'chats' : last
 }
 
-/** The map and Who knows who open from Today, so its tab stays lit on them. */
+/** The map, Who knows who and Secrets from its header open from Today, so its tab stays lit on them. */
 export function fromToday(view: string): boolean {
-  return view === 'people' || view === 'map' || view.startsWith('map/')
+  return view === 'people' || view === 'secrets/today' || view === 'map' || view.startsWith('map/')
 }
 
 /** Whether a side rail button is lit. The phone's Chats tab uses inChats instead. */

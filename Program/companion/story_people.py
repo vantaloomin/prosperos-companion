@@ -1,7 +1,8 @@
 """The people the user has met in their own story (Story mode, docs/story.md), kept apart from every companion.
 
 Someone present in the scene is met once their name comes up: the narrator voices them giving it, or the
-user uses it. Each local day they come up counts as one meeting. A few sentences of the story about them
+user uses it. Each local day they come up counts as one meeting, and an evening that runs past midnight is still the
+one it began as (`same_evening`). A few sentences of the story about them
 are kept as notes, so the narrator remembers them the next time they are in the scene, however far back
 the story has been trimmed. Townsfolk keep no memories of their own; this is the user's side only.
 
@@ -13,11 +14,14 @@ too (`along`): read from when the meetings and the companion's time in the scene
 so nothing more is kept.
 """
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from companion import story_forget
+from companion.clock import parse
 from companion.database import decode, encode, many, optional
 
+# Midnight does not end an evening: someone who came up this recently the day before is still being met.
+EVENING_GAP = timedelta(hours=6)
 NOTES = 8
 NOTE_CHARS = 240
 SENTENCE = re.compile(r'[^.!?\n]+[.!?]["”’)]?')
@@ -28,6 +32,13 @@ SPEECH = re.compile('["“”‘«»„「」『』]')
 def known(connection) -> dict[str, dict]:
     return {row['key']: row | {'notes': decode(row['notes'])} for row in many(
         connection, 'SELECT * FROM story_people ORDER BY last_met_at DESC')}
+
+
+def became(connection) -> set[str]:
+    """The keys of everyone who is a companion now: the Story has them as one (companion/story_cast.py), never as a
+    townsperson beside themself. The primary tester's Yasuo was listed twice (2026-12-24)."""
+    return {row['townsfolk_key'] for row in many(connection, 'SELECT townsfolk_key FROM companions '
+                                                 "WHERE COALESCE(townsfolk_key, '')!=''")}
 
 
 def named(sheet: dict, text: str) -> bool:
@@ -43,8 +54,26 @@ def about(sheet: dict, text: str, limit: int = 2) -> list[str]:
             for sentence in found[:limit]]
 
 
+def same_evening(row: dict, now: str, day: date) -> bool:
+    """Whether this is still the meeting that began the day before (tester, 2026-12-24: together from 22:00 to 1:00
+    read "Met twice")."""
+    return day - date.fromisoformat(row['last_day']) == timedelta(days=1) and \
+        timedelta(0) <= parse(now) - parse(row['last_met_at']) <= EVENING_GAP
+
+
+def mend_evenings(connection) -> None:
+    """Evenings counted twice before 1.7.1 count once. Only the certain ones: two meetings in all, with no more than
+    EVENING_GAP from the first to the last of it, which `meet` no longer counts as two. So it can run at
+    every start and changes nothing it should not."""
+    connection.execute(
+        "UPDATE story_people SET meetings=1, last_day=date(last_day, '-1 day') WHERE meetings=2 AND "
+        '(julianday(last_met_at) - julianday(first_met_at)) * 24 BETWEEN 0 AND ?',
+        (EVENING_GAP / timedelta(hours=1),))
+
+
 def meet(connection, sheet: dict, city_id: str, now: str, day: date, notes=()):
-    """Record that the user met this person (again): one meeting per local day, the newest notes kept.
+    """Record that the user met this person (again): one meeting per local day, or per evening past
+    midnight, the newest notes kept.
     Other features that put the user with someone in the story (a date, say) call this too."""
     row = optional(connection, 'SELECT * FROM story_people WHERE key=?', (sheet['key'],))
     if row is None:
@@ -56,6 +85,8 @@ def meet(connection, sheet: dict, city_id: str, now: str, day: date, notes=()):
         return
     kept = decode(row['notes'])
     kept += [note for note in notes if note not in kept]
+    if same_evening(row, now, day):
+        day = date.fromisoformat(row['last_day'])  # So that the day after midnight can still have its own meeting.
     connection.execute('UPDATE story_people SET last_met_at=?, last_day=?, meetings=meetings+?, notes=? WHERE key=?',
                        (now, day.isoformat(), int(row['last_day'] != day.isoformat()), encode(kept[-NOTES:]),
                         sheet['key']))

@@ -6,6 +6,7 @@ import { storyDate } from './storyText'
 import { WhyItWent } from './WhyItWent'
 import { LATELY_KEY, outcomeSummary } from '../character/turnsText'
 import { FAMILY_KEY, OURS_KEY } from '../character/familyText'
+import { useFirstNames } from './theirName'
 
 const FAMILY_TURNS_KEY = ['family-turns']
 
@@ -13,6 +14,7 @@ const FAMILY_TURNS_KEY = ['family-turns']
  * way and an undo, and a pregnancy's hard turn (bed rest, an early arrival; companion/life/expecting.py) with its
  * undo the same way (why it went that way is on the Family panel). Shown only when there is one. */
 export function Chapters({ name }: { name: string }) {
+  const named = useFirstNames()
   const client = useQueryClient()
   const list = useQuery({ queryKey: ['chapters'], queryFn: () => api<LifeChapter[]>('/life/chapters') })
   const turns = useQuery({ queryKey: FAMILY_TURNS_KEY, queryFn: () => api<FamilyTurn[]>('/life/steps/family/turns') })
@@ -40,7 +42,7 @@ export function Chapters({ name }: { name: string }) {
         {turns.data?.map((item) => (
           <li key={`turn-${item.id}`}>
             <p>
-              <time dateTime={item.on}>{storyDate(item.on)}</time> {item.title}.{' '}
+              <time dateTime={item.on}>{storyDate(item.on)}</time> {named(item.title)}.{' '}
               <button type="button" className="text-button" disabled={busy} onClick={() => undoTurn.mutate(item.id)}>Undo</button>
             </p>
           </li>
@@ -48,7 +50,7 @@ export function Chapters({ name }: { name: string }) {
         {list.data?.map((item) => (
           <li key={item.id}>
             <p>
-              <time dateTime={item.on}>{storyDate(item.on)}</time> {item.title}.{' '}
+              <time dateTime={item.on}>{storyDate(item.on)}</time> {named(item.title)}.{' '}
               <button type="button" className="text-button" disabled={busy}
                 onClick={() => undo.mutate(item.id)}>Undo</button>
             </p>

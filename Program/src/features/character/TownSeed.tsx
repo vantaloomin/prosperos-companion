@@ -6,6 +6,7 @@ import type { CastMember, Companion } from '../../types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Notice } from '../../components/Feedback'
 import { townSeedText } from './castText'
+import { SectionFold } from './SectionFold'
 
 /** The city's shared townsfolk, or new ones seeded for this companion alone. */
 export function TownSeed({ companion }: { companion: Companion }) {
@@ -31,17 +32,13 @@ export function TownSeed({ companion }: { companion: Companion }) {
     } finally { setBusy(false) }
   }
   return (
-    <section className="settings-section form-stack" aria-labelledby="town-seed-heading">
-      <div>
-        <h2 id="town-seed-heading">Townsfolk</h2>
-        <p className="subtle">{shared ? `Your companions share one town, so its townsfolk stay as they are while there is more than one.` : text.about}</p>
-      </div>
+    <SectionFold title="Townsfolk" className="form-stack" about={shared ? `Your companions share one town, so its townsfolk stay as they are while there is more than one.` : text.about}>
       {!shared && <div className="form-actions">
         <button type="button" className="button" onClick={() => setAsking(true)}>{own ? 'Seed new townsfolk again…' : 'Seed new townsfolk…'}</button>
         {own && <button type="button" className="text-button" onClick={() => setAsking(false)}>Use the city&apos;s shared townsfolk…</button>}
       </div>}
       {asking !== null && <ConfirmTown fresh={asking} busy={busy} error={error} warning={text.warning} onClose={() => setAsking(null)} onConfirm={() => void change(asking)} />}
-    </section>
+    </SectionFold>
   )
 }
 

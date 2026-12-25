@@ -18,7 +18,7 @@ from companion.providers import balance, efforts
 from companion.providers.builtin_chat import RESOURCE_GROUP as BUILTIN_CHAT
 from companion.providers.claude_code import ClaudeCodeProvider
 from companion.providers.codex import CodexProvider
-from companion.providers.discovery import discover_models
+from companion.providers.discovery import check_open_list_key, discover_models, require_test_key
 from companion.providers.discovery_errors import check_with_deadline
 from companion.providers.events import Chunk, anthropic_event, chat_event, google_event, openai_event
 from companion.providers.prompt_cache import PromptCache
@@ -313,9 +313,10 @@ class ChatProvider:
         if config['provider'] == 'claude_code':
             return await self.claude_code.check(config, key)
         config = await self.builtin_address(config)
-        validate_key(config['provider'], key)
+        require_test_key(config, key)
         async with httpx.AsyncClient(transport=self.transport, timeout=15, follow_redirects=False,
                                      **network(config['base_url'])) as client:
+            await check_open_list_key(client, config, key)
             return await check_with_deadline(discover_models, client, config, key)
 
     async def usage(self, profile_key: tuple, config: dict, key: str | None, fresh: bool = False) -> dict | None:

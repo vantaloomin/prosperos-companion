@@ -21,7 +21,7 @@ from datetime import date, datetime, timedelta
 
 from companion.clock import parse, stamp, zone
 from companion.database import encode, identifier, many, optional, settings
-from companion.life import coming_over, onward, outings, own_plans, pacing, routine, trips, waking, where
+from companion.life import coming_over, onward, out_by_day, outings, own_plans, pacing, routine, trips, waking, where
 
 ACTIVE = True
 # Knocks and suggestions to meet up (first texts); off in most tests (tests/conftest.py).
@@ -268,6 +268,8 @@ def why_not(connection, companion: dict, now: datetime, hours: float = VISIT_HOU
         return {'why': kind, 'label': (block.get('label') or block['kind']).lower(), 'until': until}
     if together_now(connection, companion, now) or outing_today(connection, companion, local.date(), now):
         return {'why': 'plans'}
+    if visiting := out_by_day.visit_now(connection, companion, now):  # At the family's holiday, or a friend's evening.
+        return visiting
     end = visit_end(definition, local, hours)
     return {'why': 'late'} if too_short(local, end) else None
 

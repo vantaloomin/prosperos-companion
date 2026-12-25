@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api'
 import type { Backstory, CastMember, Group } from '../../types'
+import { MainTag } from '../character/MainCompanion'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Backstories } from './Backstories'
 import { toldOnly } from './groupText'
 import { GROUPS_KEY } from './groupState'
 
-/** Two or more companions, main or stepped back (everyone unless given), and optionally a name for the group. */
+/** Two or more companions, any of them (everyone unless given), and optionally a name for the group. */
 export function NewGroup({ companions, chosen, onClose, onMade }: { companions: CastMember[]; chosen?: string[]; onClose: () => void; onMade: (group: Group) => void }) {
   const client = useQueryClient()
   const [picked, setPicked] = useState<string[]>(() => chosen ?? companions.map((member) => member.id))
@@ -36,7 +37,7 @@ export function NewGroup({ companions, chosen, onClose, onMade }: { companions: 
         {companions.map((member) => (
           <label key={member.id} className="check-row">
             <input type="checkbox" checked={picked.includes(member.id)} onChange={() => toggle(member.id)} />
-            {member.name}{member.main && <span className="subtle"> · main character</span>}
+            {member.name}{member.main && <MainTag short />}
           </label>
         ))}
       </fieldset>

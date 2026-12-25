@@ -27,7 +27,7 @@ from datetime import time, timedelta
 
 from companion import away, in_character, notifications, observer, prompt_library, self_facts, texting
 from companion import news as word
-from companion.characters import by_id, current
+from companion.characters import by_id, current, main_id
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, identifier, many, one, optional, settings
 from companion.errors import DomainError
@@ -590,12 +590,12 @@ def held(connection, companion, life, now, occasion: bool = False) -> str | None
 
 
 def turns(connection) -> list[str]:
-    """Whose turn it is to be considered: the companion in focus, then whoever texted first least recently,
+    """Whose turn it is to be considered: the main companion, then whoever texted first least recently,
     so a long list of companions shares the allowance instead of the first few using it up."""
-    rows = many(connection, 'SELECT c.id FROM companions c ORDER BY c.slot IS NULL, (SELECT MAX(o.created_at) '
+    rows = many(connection, 'SELECT c.id FROM companions c ORDER BY c.id=? DESC, (SELECT MAX(o.created_at) '
                 'FROM openers o JOIN timelines t ON t.id=o.timeline_id WHERE t.companion_id=c.id) IS NOT NULL, '
                 '(SELECT MAX(o.created_at) FROM openers o JOIN timelines t ON t.id=o.timeline_id '
-                'WHERE t.companion_id=c.id), c.created_at')
+                'WHERE t.companion_id=c.id), c.created_at', (main_id(connection),))
     return [row['id'] for row in rows]
 
 

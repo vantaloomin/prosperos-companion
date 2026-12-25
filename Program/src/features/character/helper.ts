@@ -80,3 +80,8 @@ export async function fileData(file: Blob): Promise<string> {
 
 export const CARD_TYPES = '.json,.png,.txt,.md'
 export const isTextFile = (name: string) => /\.(txt|md|markdown)$/i.test(name)
+
+/** A pasted character split into the form's fields, as a start for the form (Character.tsx `Start`). */
+export function splitStart(result: SplitResult) {
+  return { drafted: true, split: { filledIn: result.filled_in, homeCity: result.home_city } }
+}

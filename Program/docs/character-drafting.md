@@ -2,29 +2,35 @@
 
 [Back to the README](../../README.md)
 
-A long empty form is a poor first screen, so the welcome screen asks for a text model first, then
-creating a companion starts with three picks and the user's own text model writes the first draft. The full form then opens with the
+A long empty form is a poor first screen, so the first run asks who writes for them first, then
+creating a companion starts with a few picks and the user's own text model writes the first draft. The full form then opens with the
 draft filled in for review. Nothing is saved until the user creates the companion.
 
 ## Quick start
 
-The quick start shows three picks: a name (optional; left empty, the draft suggests one), a rough
-age, and **Where and when**, a home city from the world catalogue: the release's Featured cities first, then the shelves Real / Modern,
+The quick start shows four picks, none of them needed: a name (left empty, the draft suggests one), a rough
+age, **Pronouns** (left alone, they are picked too), and **Where and when**, a home city from the world catalogue: the release's Featured cities first, then the shelves Real / Modern,
 Other Eras, Fictional and Custom ("Anywhere, today" for none). **More
 options**, folded by default, holds an idea in a line or two, the relationship (friendship unless
 picked otherwise), a few vibe words, and whether the character may have emotional edges.
-**Create my companion** sends this to
-`POST /api/companion/draft`; **Fill in the form myself** skips drafting entirely. Drafting uses the
+**Write my companion** sends this to
+`POST /api/companion/draft`; **Fill in the form myself** skips drafting and opens the form with the picks so far.
+While the model writes, the page shows how long it has been and **Cancel**. Cancelling, or leaving the page,
+stops the model call on the server too. Drafting uses the
 profile assigned to Character drafting in Settings > Models, or the conversation profile. Without
-one the quick start says so, links to Settings, and the form still works. When the service turns the request
+one the quick start says so and links to Settings, and the same button calls `POST /api/companion/draft/deal`: the app
+makes the whole person up from its own lists (`companion/dealt.py`), around whatever was picked. A form filled in by
+hand goes through `POST /api/companion/draft/rest` when it is saved, which deals a job and a week if they were left
+empty, and the whole person if everything was; nothing the user wrote is changed. When the service turns the request
 down, the error links to Settings too. The picks, and the drafted form once there is one, stay put while the user
 is away (in Settings, say) and through a reload, for that tab and world, until the companion is created
 (`src/features/character/keptDraft.ts`).
 
 The draft fills every part of the definition the app uses, including the weekly routine and the
 themes the life simulation draws on, so a drafted companion has a working life without
-hand-editing. On screens wider than 720px the sidecar opens beside the drafted form, for changes in
-plain words.
+hand-editing. Children are settled before the draft is shown, so the user reads about them here first. The
+form's boxes grow to show all of their text, **Create companion** stays at the bottom of the screen, and **Ask the
+Sidecar** opens the panel for changes in plain words; it never opens by itself.
 
 ## Life details
 
@@ -68,8 +74,9 @@ there** restores the previous text. This works when creating and when editing a 
 
 ## Pasting a character you already have
 
-Under the quick start, **Or import a character you already have** (folded) takes a whole character at once: notes, a
-bio, a scene, or a character card. **Open a character card** reads a SillyTavern-style card (JSON,
+Under the quick start, **Import** opens one place for a character the user already has: **File** (cards, lorebooks,
+companions from another world), **Text**, or, for the first companion, **Prospero's Study**. Pasted text takes a
+whole character at once: notes, a bio, a scene, or a character card. **Sort a card file into the form** reads a SillyTavern-style card (JSON,
 or a PNG with the card embedded; V1, V2 and V3) or a `.txt`/`.md` file into the box, so the user
 sees exactly what will be sent before anything is. The card reader (`companion/imports/cards.py`,
 copied from Prospero's Study) keeps the name, description, personality, scenario, greeting, example

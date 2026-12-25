@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BookOpen, ChevronLeft, GitBranch, Lightbulb, Phone, Search, Sparkles, UsersRound } from 'lucide-react'
 import { api } from '../../api'
+import type { View } from '../../companion'
 import type { Companion } from '../../types'
 import type { MenuEntry, MenuItem } from '../../components/Menu'
 import { usePhone } from '../../components/usePhone'
@@ -22,14 +23,14 @@ import { WHERE_KEY, canCall, type WhereState } from './whereText'
 import { ChatMenu } from './ChatMenu'
 import { firstName } from '../watch/watchText'
 
-type Props = { companion: Companion; searching: boolean; searchButton: RefObject<HTMLButtonElement | null>; onSearch: () => void; timeline: string | null; onTimelines: () => void; onGroups?: () => void; onBack?: () => void; onProfile: () => void }
+type Props = { companion: Companion; searching: boolean; searchButton: RefObject<HTMLButtonElement | null>; onSearch: () => void; timeline: string | null; onTimelines: () => void; onGroups?: () => void; onBack?: () => void; go: (view: View) => void; onProfile: () => void }
 
 /**
  * The chat's header (style guide: Chat header): the panel button, their picture and name, one status line, then at
  * most four buttons: Call, Search, Sidecar and ⋯. Timelines, Start a group, Export and the chat style live under ⋯,
  * and on a phone Call and Search move there too. Their name (or picture) opens their profile: Posts, Memories, Character.
  */
-export function ConversationHeader({ companion, searching, searchButton, onSearch, timeline, onTimelines, onGroups, onBack, onProfile }: Props) {
+export function ConversationHeader({ companion, searching, searchButton, onSearch, timeline, onTimelines, onGroups, onBack, go, onProfile }: Props) {
   const name = companion.version.name
   const portrait = usePortrait()
   const phone = usePhone()
@@ -45,7 +46,7 @@ export function ConversationHeader({ companion, searching, searchButton, onSearc
     <header className="conversation-header">
       {/* On a phone the way back to the Chats list, as every messaging app has; the side list does it on a wide screen. */}
       {onBack && <button type="button" className="icon-button chat-back phone-only" aria-label="Chats" onClick={onBack}><ChevronLeft aria-hidden="true" /></button>}
-      <ListButton />
+      <ListButton go={go} />
       {/* The picture is a mouse shortcut to the same profile the name opens, so keyboards and screen readers meet it once. */}
       <button type="button" className="portrait-button" tabIndex={-1} aria-hidden="true" onClick={onProfile}>
         {portrait ? <img className="portrait" src={portrait} alt="" /> : <span className="portrait">{name.slice(0, 1).toUpperCase()}</span>}

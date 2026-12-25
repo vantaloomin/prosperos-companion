@@ -326,6 +326,8 @@ def test_the_seeded_pick_chooses_the_kind_first_and_leans_to_what_is_theirs(clie
     reconcile(client)
     with connect(client, write=False) as connection:
         who = aims.who_of(connection, require_current(connection), TODAY)
+    # Only the two from their card, as above: one they took up by themselves would change which aims compete.
+    who = aims.Who(**{**who.__dict__, 'pastimes': [row for row in who.pastimes if row['hobby'] in ('cello', 'running')]})
     picks = [aims.seeded(who, f'seed-{index}', TODAY, set()) for index in range(600)]
     assert all(found and aims.fits(found, who) and found['source'] == 'seeded' for found in picks)
     kinds = {kind: sum(found['kind'] == kind for found in picks) for kind in aims.KINDS}
@@ -336,9 +338,10 @@ def test_the_seeded_pick_chooses_the_kind_first_and_leans_to_what_is_theirs(clie
     work_picks = [found['id'] for found in picks if found['kind'] == 'work']
     assert work_picks.count('charge-nurse') > work_picks.count('sent-the-new-starters')
     # A pastime of her own by name over one that only names its kind.
-    named = sum(found['id'] in ('marathon', 'ten-without-walking', 'year-of-morning-runs', 'trail-race')
-                for found in picks) / 4
-    assert named > sum(found['id'] in ('wind-for-the-whole-session', 'first-competition') for found in picks) / 2
+    by_id = {entry['id']: entry for entry in aims.entries()}
+    assert min(aims.weight(by_id[name], who) for name in ('marathon', 'year-of-morning-runs')) > \
+        max(aims.weight(by_id[name], who) for name in ('wind-for-the-whole-session', 'first-competition'))
+    assert any(found['id'] in ('marathon', 'year-of-morning-runs', 'trail-race') for found in picks)
 
 
 # --- Stages move only when something happens ---

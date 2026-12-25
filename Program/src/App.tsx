@@ -15,6 +15,7 @@ import { ReadyNotice } from './features/ready/ReadyNotice'
 import { Profile } from './features/profile/Profile'
 import { profileTab } from './features/profile/profileText'
 import { Welcome } from './features/character/Welcome'
+import { ReadyLine } from './features/setup/ReadyLine'
 import { AiNotice } from './features/character/AiNotice'
 import { useSidecarMode, useSidecarOpen } from './features/sidecar/store'
 import { useChats } from './features/chats/useChats'
@@ -52,11 +53,12 @@ const WhoKnowsWho = lazy(() => import('./features/web/WhoKnowsWho').then((m) => 
 const CityMap = lazy(() => import('./features/map/CityMap').then((m) => ({ default: m.CityMap })))
 const Feed = lazy(() => import('./features/feed/Feed').then((m) => ({ default: m.Feed })))
 const ChatsHome = lazy(() => import('./features/chats/ChatsHome').then((m) => ({ default: m.ChatsHome })))
+const ChooseWriter = lazy(() => import('./features/setup/ChooseWriter').then((m) => ({ default: m.ChooseWriter })))
 const Watch = lazy(() => import('./features/watch/Watch').then((m) => ({ default: m.Watch })))
 
 // Views outside the side rail: the phone's Chats list, worlds, the map and Who knows who opened from Today, and
-// another companion made from the Character page.
-const OTHER_VIEWS = new Set(['chats', 'secrets', 'worlds', 'people', 'map', 'watch', 'another'])
+// another companion made from the Character page, and the first run's model step.
+const OTHER_VIEWS = new Set(['chats', 'secrets', 'secrets/today', 'worlds', 'people', 'map', 'watch', 'another', 'setup'])
 const LINKED = ['settings/', 'match/', 'chat/', 'group/', 'map/']
 
 function viewFromHash(): View {
@@ -152,6 +154,12 @@ function useFocusOnViewChange(view: View) {
   }, [view])
 }
 
+/** No companion yet: the welcome, then the model step, then creating them. */
+function FirstRun({ view, go }: { view: View; go: (view: View) => void }) {
+  if (view === 'setup') return <ChooseWriter go={go} />
+  return view === 'character' ? <><ReadyLine /><Character companion={null} go={go} /></> : <Welcome go={go} />
+}
+
 interface CurrentViewProps { view: View; companion: Companion | null; go: (view: View) => void; openTab: (tab: SettingsTab) => void }
 
 function CurrentView({ view, companion, go, openTab }: CurrentViewProps) {
@@ -160,19 +168,22 @@ function CurrentView({ view, companion, go, openTab }: CurrentViewProps) {
   if (inWorkspace(view)) return <WorkspaceView view={view} companion={companion} go={go} openTab={openTab} />
   // With the LoRA creator switched off (the default), an old #appearance link opens the Character page.
   const shown = view === 'appearance' && !loraMaker ? 'character' : view
-  if (!companion) return shown === 'character' ? <Character companion={null} go={go} /> : <Welcome go={go} />
+  if (!companion) return <FirstRun view={shown} go={go} />
   const page = shown === 'character' ? <Character companion={companion} go={go} /> : <CompanionView view={shown} companion={companion} go={go} />
   return profileTab(shown) ? <Profile companion={companion} view={shown} go={go}>{page}</Profile> : page
 }
 
+const WORKSPACE = new Set(['chats', 'worlds', 'watch', 'settings', 'story', 'dating', 'secrets', 'secrets/today'])
+
 function inWorkspace(view: View) {
-  return view === 'chats' || view === 'worlds' || view === 'watch' || view === 'settings' || view.startsWith('settings/') || view === 'story' || view === 'dating' || view.startsWith('match/')
-    || view === 'secrets' || view.startsWith('group/')
+  return WORKSPACE.has(view) || ['settings/', 'match/', 'group/'].some((prefix) => view.startsWith(prefix))
 }
 
 function WorkspaceView({ view, companion, go, openTab }: CurrentViewProps) {
-  const page = { story: <Story go={go} />, chats: <ChatsHome go={go} />, worlds: <Worlds />, watch: <Watch go={go} />, dating: <Dating go={go} />,
-    secrets: <SecretsPage /> }[view as string]
+  // Back to where the user came from, or, opened from a link, to the page it belongs under.
+  const back = (home: View) => () => { if (window.history.length > 1) window.history.back(); else go(home) }
+  const page = { story: <Story go={go} />, chats: <ChatsHome go={go} />, worlds: <Worlds go={go} />, watch: <Watch go={go} />, dating: <Dating go={go} />,
+    secrets: <SecretsPage onBack={back('chats')} />, 'secrets/today': <SecretsPage onBack={back('today')} /> }[view as string]
   if (page) return page
   if (view.startsWith('group/')) return <GroupChat key={view} id={decodeURIComponent(view.slice(6))} go={go} />
   if (view.startsWith('match/')) return <SwitchTo townKey={decodeURIComponent(view.slice(6))} go={go} />
@@ -188,7 +199,7 @@ function isNewMain(view: View) {
   return view.startsWith('cast/') || view === 'another'
 }
 
-/** Someone new becoming the main character: a townsperson, or another companion made from scratch. */
+/** Someone new becoming a companion: a townsperson, or another companion made from scratch. */
 function NewMain({ view, companion, go }: { view: View; companion: Companion; go: (view: View) => void }) {
   return view === 'another' ? <AnotherCompanion companion={companion} go={go} /> : <SwitchTo townKey={decodeURIComponent(view.slice(5))} go={go} />
 }

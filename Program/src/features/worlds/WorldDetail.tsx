@@ -2,13 +2,15 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Copy, History, MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
 import { api } from '../../api'
+import type { View } from '../../companion'
 import type { Persona, World, Worlds as WorldsData } from '../../types'
 import { Notice } from '../../components/Feedback'
 import { InfoTip } from '../../components/InfoTip'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { RowGroup, SwitchRow } from '../../components/Rows'
-import { PersonaForm } from './PersonaForm'
+import { PersonaHere } from './PersonaForm'
+import { WhoLivesHere } from './WhoLivesHere'
 import { companionsLine, copyLabel, pausedNote, personaName, personaRef, yearBadge } from './worldsText'
 import { elsewhereLine, openLabel, SHOW_LABEL } from './tabsText'
 import { usePhoneStatus } from '../phone/phoneAccess'
@@ -20,12 +22,13 @@ interface WorldDetailProps {
   onSwitch: () => void; onCopy: () => void; onGone: () => void
   /** Open it in the user's other tab, and bring that tab forward when it is already there (companion/tabs.py). */
   onOpenTab: () => void; onShow: () => void
+  go: (view: View) => void
 }
 
 type Asking = '' | 'world' | 'persona'
 
 /** The world picked in the list: its name with ⋯, how it stands, Go there or Just watch, and who you are there. */
-export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy, onGone, onOpenTab, onShow }: WorldDetailProps) {
+export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy, onGone, onOpenTab, onShow, go }: WorldDetailProps) {
   const [renaming, setRenaming] = useState(false)
   const head = useRef<HTMLDivElement>(null)
   // Saving or cancelling a rename puts focus back on ⋯, where Rename was (Iris).
@@ -43,11 +46,11 @@ export function WorldDetail({ world, persona, data, run, store, onSwitch, onCopy
       </div>
       <WorldLines world={world} tabs={data.tabs} />
       {world.paused && <Notice action={<button type="button" className="text-button" onClick={() => void pause(false).then(toMenu)}><Play aria-hidden="true" />Resume</button>}>{pausedNote(world, new Date())}</Notice>}
-      {world.active ? <ActiveWorld world={world} run={run} /> : world.elsewhere ? <Elsewhere world={world} onShow={onShow} /> : <div className="form-actions"><span className="label-row">
+      {world.active ? <><ActiveWorld world={world} run={run} /><WhoLivesHere go={go} /></> : world.elsewhere ? <Elsewhere world={world} onShow={onShow} /> : <div className="form-actions"><span className="label-row">
         <button type="button" className="button primary" onClick={onSwitch}>{goLabel(persona)}</button>
         <InfoTip id={`go-there-${world.id}`} label={goLabel(persona)} text={`You are ${personaRef(persona)} there. Who you are is set from inside the world.`} />
       </span><OpenInTab data={data} onOpenTab={onOpenTab} /></div>}
-      {world.active && <div id="persona-edit"><PersonaForm key={`${data.persona.id}:${data.world.id}`} persona={data.persona} world={data.world} cityId={data.world.city_id} onSaved={(saved) => { if (saved) store(saved) }} /></div>}
+      {world.active && <div id="persona-edit"><PersonaHere key={`${data.persona.id}:${data.world.id}`} persona={data.persona} world={data.world} onSaved={store} /></div>}
       {asking === 'world' && <ConfirmDialog title={`Delete ${world.name}?`} onClose={() => setAsking('')} actions={<>
         <button type="button" className="button" onClick={() => setAsking('')}>Keep it</button>
         <button type="button" className="button danger" onClick={() => void remove(`/worlds/${world.id}`)}>Delete</button>

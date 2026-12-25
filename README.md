@@ -25,7 +25,7 @@ It comes from the maker of [Prospero's Study](https://github.com/vantaloomin/pro
 
 ## Where it's at
 
-**Version 1.7, "Calm Seas, Auspicious Gales", came out on December 24, 2026.** When you're together, the edges of the chat take on the weather you're both in, and Story takes on the weather of its scene. Your companion can tell you when something first or last happened, and a big lorebook sends the entries that fit the talk best. The [release notes](Program/docs/releases/v1.7.0.md) have the details, and the [changelog](CHANGELOG.md) has every release before it.
+**Version 1.7, "Calm Seas, Auspicious Gales", came out on December 24, 2026.** When you're together, the edges of the chat take on the weather you're both in, and Story takes on the weather of its scene. Your companion can tell you when something first or last happened, and a big lorebook sends the entries that fit the talk best. Version 1.7.1 followed with an easier first run, a tidier chat and a simple way to start talking to anyone you've met. The [release notes](Program/docs/releases/v1.7.1.md) have the details, and the [changelog](CHANGELOG.md) has every release before it.
 
 Releases come often, usually a few a week, and each one is a full release with a Windows installer. Windows is the main platform. On a Mac it runs from the source scripts; there's no Mac app yet. See [Known issues](#known-issues) for what hasn't been tried on real setups.
 
@@ -40,7 +40,7 @@ Releases come often, usually a few a week, and each one is a full release with a
   </tr>
 </table>
 
-**People around them.** Family, friends, coworkers, friends of friends and ordinary townsfolk they meet on their street. Storylines play out with a drama slider from realistic to soap opera, set per world. Their profile has a private feed of their posts and their friends', with likes, comments and reactions that follow who gets along with whom. Word gets around: their sister hears big news first, and sometimes a friend texts you about it before they do. They have moods too, and in group chats they can give someone the cold shoulder. Moods and who has heard what stay hidden unless you turn them on. You can even make someone they met the main character.
+**People around them.** Family, friends, coworkers, friends of friends and ordinary townsfolk they meet on their street. Storylines play out with a drama slider from realistic to soap opera, set per world. Their profile has a private feed of their posts and their friends', with likes, comments and reactions that follow who gets along with whom. Word gets around: their sister hears big news first, and sometimes a friend texts you about it before they do. They have moods too, and in group chats they can give someone the cold shoulder. Moods and who has heard what stay hidden unless you turn them on. You can start talking to anyone you meet.
 
 **Time together.** Make plans and they happen: meet up in person, call, or ask them away for a long weekend or a week somewhere that fits their world. A date can move on to a second place nearby, like drinks after dinner. They suggest trips and outings of their own once you're close, somewhere they can afford. Closeness grows in stages you can see, and romance, moving in together and the rest are there if you build toward them.
 
@@ -107,7 +107,7 @@ To run from the source instead:
 1. Install [Git](https://git-scm.com/download/win) and clone this repository, or download the source code ZIP from the latest release and unzip it.
 2. Open the `Windows` folder and double-click **`install.bat`**. It finds or installs Python 3.12+ and Node.js 22.13+, installs the locked dependencies and builds the interface.
 3. Double-click **`launch.bat`**. The Companion opens in your browser at http://127.0.0.1:8775. Keep its window open while you use it.
-4. Add a model in **Settings > Models** (or let **Set it up for me** download one), then make your first world and companion.
+4. Press **Get started** and choose who writes for them (Claude, another service, or a model on this computer, which **Set it up for me** can download), then make your first companion.
 
 Later, `update.bat` gets the newest version (it pulls in a Git clone and downloads the ZIP otherwise) and `create-shortcut.bat` puts a shortcut on your desktop.
 

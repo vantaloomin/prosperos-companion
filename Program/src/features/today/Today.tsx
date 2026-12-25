@@ -36,6 +36,8 @@ import { bodyText, moodText, pauseToFill } from './todayText'
 import { SCRAPBOOKS_KEY, featuredCard } from '../year/yearText'
 import { askForNew } from '../feed/feedState'
 import { firstName } from '../character/panelText'
+import { TheirName } from './theirName'
+import { useEraWords } from '../world/useEraWords'
 
 const TODAY_KEY = ['today']
 
@@ -45,7 +47,8 @@ export function Today({ companion, go }: { companion: Companion; go: (view: View
   const away = useAwayTrips()
   const [feedback, setFeedback] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
   const seen = useRef(false)
-  const name = companion.version.name
+  const name = firstName(companion.version.name)
+  const words = useEraWords()
 
   // The user has looked at Today once it has loaded; the next visit's changes start from here.
   useEffect(() => {
@@ -80,14 +83,15 @@ export function Today({ companion, go }: { companion: Companion; go: (view: View
   if (today.isError) return <section className="page"><ErrorNotice error={today.error} /></section>
   const data = today.data
   return (
+    <TheirName value={companion.version.name}>
     <section className="page today">
       <header className="today-head">
         <h1>Today</h1>
-        {data.feed_unread > 0 && <button type="button" className="button" onClick={() => { askForNew(); go('posts') }}><Newspaper aria-hidden="true" />{data.feed_unread} new in Feed</button>}
+        {data.feed_unread > 0 && <button type="button" className="button" onClick={() => { askForNew(); go('posts') }}><Newspaper aria-hidden="true" />{data.feed_unread} new in {words.posts_tab}</button>}
         <span className="today-tools">
-          <button type="button" className="icon-button" aria-label="Map" title="Map" onClick={() => go('map')}><MapIcon aria-hidden="true" /></button>
-          <button type="button" className="icon-button" aria-label="Who knows who" title="Who knows who" onClick={() => go('people')}><Network aria-hidden="true" /></button>
-          <button type="button" className="icon-button" aria-label="Secrets" title="Secrets" onClick={() => go('secrets')}><Lock aria-hidden="true" /></button>
+          <button type="button" className="text-button" onClick={() => go('map')}><MapIcon aria-hidden="true" />Map</button>
+          <button type="button" className="text-button" onClick={() => go('people')}><Network aria-hidden="true" />Who knows who</button>
+          <button type="button" className="text-button" onClick={() => go('secrets/today')}><Lock aria-hidden="true" />Secrets</button>
         </span>
       </header>
       <NowCard data={data} name={name} go={go} status={awayNowLine(away.now)}>
@@ -141,6 +145,7 @@ export function Today({ companion, go }: { companion: Companion; go: (view: View
       <TalkOfTheTown name={name} />
       <Townsfolk name={name} go={go} />
     </section>
+    </TheirName>
   )
 }
 

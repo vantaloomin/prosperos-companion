@@ -11,7 +11,7 @@ from test_social_circle import make
 from companion import backup
 from companion import dating as app
 from companion.images import storage
-from companion.world import changes, dating, townsfolk
+from companion.world import changes, dating, looks, townsfolk
 
 PROFILE = {'name': 'Sam', 'age': 30, 'gender': 'man', 'interested_in': ['woman'], 'looking_for': 'serious',
            'age_min': 22, 'age_max': 40, 'bio': ''}
@@ -137,6 +137,71 @@ def match_someone(client, profile=PROFILE) -> dict:
     raise AssertionError('Nobody liked the user back.')
 
 
+def test_a_search_shows_those_who_want_the_same_first_and_no_detail_twice_in_a_row(client, clock):
+    ok(client.get('/api/dating/around'))
+    for aim in ('serious', 'casual'):
+        ok(client.put('/api/dating/profile', json=PROFILE | {'looking_for': aim}))
+        with client.app.state.database.connect() as connection:
+            mine = app.profile(connection)
+            data = app.looking_in(connection, mine)
+            shown, left = app.deck(connection, data, mine)
+            suited = [found for sheet, found in app.people(connection, data) if dating.suits(sheet, found, mine)]
+        assert {found['looking'] for _sheet, found in shown} == {aim}
+        assert left == sum(found['looking'] == aim for found in suited) < len(suited)
+        assert len({found['looks']['detail'] for _sheet, found in shown}) == app.DECK_SIZE
+
+
+def test_standout_details_are_many_and_nobody_you_know_changes(client, clock, tmp_path):
+    assert len(set(dating.DETAILS)) == len(dating.DETAILS) >= 100
+    assert not set(dating.DETAILS) & set(dating.MODERN_DETAILS)
+    data, people = everyone('baltimore')
+    drawn = Counter(dating.looks(sheet, data)['detail'] for sheet in people)
+    assert len(drawn) >= 100 and max(drawn.values()) < len(people) / 25
+    # A companion's face is drawn each time it is read, so it keeps to the bank it always had.
+    first = {*dating.FIRST_DETAILS['any'], *dating.FIRST_DETAILS['modern']}
+    assert {looks.for_companion(f'c{n}', {'identity': 'She is a nurse.'})['feature'] for n in range(200)} <= first
+    assert looks.for_companion('c1', {'identity': 'She is a nurse.'})['nose']
+    # So does a match made before the bank grew.
+    key = match_someone(client)['key']
+
+    def detail():
+        with client.app.state.database.connect() as connection:
+            found = app.match(connection, key)
+            return found['details']['looks']['detail'], looks.for_sheet(found['sheet'], found['data'])['feature']
+    before = detail()
+    with client.app.state.database.connect(write=True) as connection:
+        sheet = app.match(connection, key)['sheet']
+        assert 'first_details' not in sheet
+        connection.execute('UPDATE dating_swipes SET first_details=1')
+        old = dating.looks({**sheet, 'first_details': True}, app.match(connection, key)['data'])['detail']
+    assert before[0] == before[1] and detail() == (old, old) and old in first
+
+
+def test_answers_from_before_the_details_grew_are_marked_once(tmp_path):
+    import sqlite3
+
+    from companion.database import add_columns, initialize
+    connection = sqlite3.connect(tmp_path / 'old.sqlite3')
+    initialize(connection, '2026-10-01T00:00:00Z')
+    connection.execute('ALTER TABLE dating_swipes DROP COLUMN first_details')
+    add = 'INSERT INTO dating_swipes (person_key, city_id, liked, matched, created_at) VALUES (?, ?, 1, 1, ?)'
+    connection.execute(add, ('old', 'baltimore', '2026-10-01T00:00:00Z'))
+    add_columns(connection)
+    connection.execute(add, ('new', 'baltimore', '2026-10-02T00:00:00Z'))
+    add_columns(connection)
+    assert connection.execute('SELECT person_key, first_details FROM dating_swipes ORDER BY person_key').fetchall() == \
+        [('new', 0), ('old', 1)]
+    connection.close()
+
+
+def test_when_nobody_wants_the_same_the_others_still_show(client, clock, monkeypatch):
+    ok(client.put('/api/dating/profile', json=PROFILE))
+    people = app.people
+    monkeypatch.setattr(app, 'people', lambda connection, data: [
+        item for item in people(connection, data) if item[1]['looking'] != 'serious'])
+    assert ok(client.get('/api/dating'))['remaining'] > 0
+
+
 def test_after_a_dry_spell_the_deck_shows_someone_who_would_say_yes_next(client, clock, monkeypatch):
     """Each person still answers by their own rules; after app.DRY_SPELL likes in a row that were not returned, the
     app puts a yes first. Passes neither count nor end the spell."""
@@ -206,7 +271,7 @@ def test_undo_takes_back_only_the_answer_just_given_and_only_once(client, clock)
 def test_a_match_becomes_a_companion_even_as_the_first_one(client, clock, provider):
     match = match_someone(client)
     draft = ok(client.get('/api/companion/cast/draft', params={'key': match['key']}))
-    assert draft['matched'] is True and draft['stepping_back'] is None
+    assert draft['matched'] is True and draft['main'] is None
     definition = draft['definition']
     assert definition['relationship'] == 'romance' and definition['history_together'] == 'Matched on Matchlight.'
     assert definition['home_city'] == 'baltimore'
@@ -223,14 +288,15 @@ def test_a_match_becomes_a_companion_even_as_the_first_one(client, clock, provid
     assert 'swipe' not in provider.requests[-1]['system'].lower()
 
 
-def test_a_friends_match_stays_a_friend_and_a_new_match_steps_the_main_character_back(client, clock):
+def test_a_friends_match_stays_a_friend_and_the_main_companion_stays(client, clock):
     make(client, 'Warm and curious.')
     match = match_someone(client, PROFILE | {'looking_for': 'friends', 'interested_in': ['woman', 'man', 'nonbinary']})
     draft = ok(client.get('/api/companion/cast/draft', params={'key': match['key']}))
-    assert draft['definition']['relationship'] == 'friendship' and draft['stepping_back'] == 'Mira'
+    assert draft['definition']['relationship'] == 'friendship' and draft['main'] == 'Mira'
     ok(client.post('/api/companion/cast/switch', json={'key': match['key'], 'definition': draft['definition']}))
     members = ok(client.get('/api/companion/cast'))['members']
-    assert [member['main'] for member in members] == [True, False] and members[1]['name'] == 'Mira'
+    assert [(member['main'], member['open']) for member in members] == [(True, False), (False, True)]
+    assert members[0]['name'] == 'Mira'
 
 
 def test_a_match_can_be_met_on_a_date_in_story_mode(client, clock, provider):
@@ -310,3 +376,14 @@ def test_show_photo_makes_one_saved_portrait_from_their_looks(tmp_path, clock, p
         asyncio.run(client.app.state.dating_photos.drain())
         assert client.get(ok(client.get(f'/api/dating/photos/{key}'))['url']).content == png()
         assert len(adapters['comfyui'].requests) == 2
+
+
+def test_setting_up_matchlight_fills_what_you_here_leaves_blank(client):
+    def persona():
+        return ok(client.get('/api/worlds'))['persona']
+    ok(client.put('/api/dating/profile', json=PROFILE | {'bio': 'Coffee snob.'}))
+    assert {key: persona()[key] for key in ('name', 'gender', 'age', 'about')} == \
+        {'name': 'Sam', 'gender': 'man', 'age': 30, 'about': 'Coffee snob.'}
+    # What they already say there stays.
+    ok(client.put('/api/dating/profile', json=PROFILE | {'name': 'Sammy', 'age': 31}))
+    assert persona()['name'] == 'Sam' and persona()['age'] == 30

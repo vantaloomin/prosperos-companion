@@ -6,6 +6,7 @@ import { useWorkspaceSettings, type View } from '../../companion'
 import type { Backstory, CastMember, Group, GroupChat as GroupChatData, GroupMember, GroupMessage, GroupMood, GuestOption } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { MainTag } from '../character/MainCompanion'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Stamp } from '../../components/Stamp'
 import { AiNoticeLine, CrisisNote } from '../../components/Safety'
@@ -208,7 +209,7 @@ function GroupHeader({ group, go, onChange }: { group: Group; go: (view: View) =
   return <>
     <header className="conversation-header">
       <button type="button" className="icon-button chat-back phone-only" aria-label="Chats" onClick={() => go('chats')}><ChevronLeft aria-hidden="true" /></button>
-      <ListButton current={current} />
+      <ListButton go={go} current={current} />
       <div className="portrait" aria-hidden="true"><UsersRound /></div>
       <div className="conversation-title">
         {renaming ? <Rename group={group} onDone={() => setRenaming(false)} onChange={onChange} />
@@ -250,7 +251,7 @@ function GroupPeople({ group, go, onChange, onClose }: { group: Group; go: (view
         {group.members.map((member) => (
           <li key={member.key}>
             <span className="group-person">
-              <span>{member.name}{member.main && <span className="subtle"> · main character</span>}{member.guest && <span className="subtle"> · {guestLine(member)}</span>}<MoodLine mood={member.mood} /></span>
+              <span>{member.name}{member.main && <MainTag short />}{member.guest && <span className="subtle"> · {guestLine(member)}</span>}<MoodLine mood={member.mood} /></span>
               {member.guest && <GuestMeters member={member} />}
             </span>
             <span className="group-person-actions">

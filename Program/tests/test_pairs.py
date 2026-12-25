@@ -283,9 +283,11 @@ def test_a_mask_never_leaves_their_own_mom_at_just_met(client, monkeypatch):
     monkeypatch.setattr(pairs, 'masked', lambda _me, _them: True)
     # A mom nudged a step down from the usual, then a step further by a mask, used to read "Just met".
     monkeypatch.setattr(pairs, 'role_default', lambda _role, _seed, _note='': {'level': 2, 'default': 3, 'nudge': -1})
-    ok(client.post('/api/companion', json={'name': 'Mira', 'timezone': 'America/New_York',
-                                           'location': 'Fells Point, Baltimore'}))
+    # Their mom by name: now and then a seeded family has nobody left to be close to.
+    ok(client.post('/api/companion', json={'name': 'Mira', 'timezone': 'America/New_York', 'location':
+                                           'Fells Point, Baltimore', 'identity': 'Mira calls her mom Denise a lot.'}))
     people = ok(client.get('/api/life/circle'))
+    assert 'mom' in [person['role'] for person in people]
     family = [person for person in people if person['role'] in ('mom', 'dad', 'sister', 'brother')]
     assert family and all(person['stage']['level'] >= 2 for person in family)
 

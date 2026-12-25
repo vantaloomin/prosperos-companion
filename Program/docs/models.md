@@ -34,6 +34,15 @@ same provider at its usual address (an "other" image API: a compatible text prof
 | Codex / ChatGPT | none | the Codex CLI's own login | `codex exec` in an empty read-only folder |
 | Claude Code / Claude plan | none | the Claude Code CLI's own login (your Claude plan) | `claude -p` in an empty folder, every tool off |
 
+The first run asks for this in one step, "Choose who writes for them" (`src/features/setup/`): Claude, another
+service, or this computer, with one already picked. It checks the key, starts on the service's newest everyday model
+(`recommended.ts`: the newest Claude Sonnet, GPT Sol or Gemini Flash the service lists, or the first text model a local
+server has loaded), saves the profile and goes on to creating the companion. The model form starts on the same pick,
+and shows about what a reply costs: from the price the service lists for it, or that file's short table of exact models; without either it shows none.
+
+A key the service turns down says so under the key box (error code `key`). OpenRouter and NanoGPT list their models to
+anyone, so their key is checked on its own (`check_open_list_key`).
+
 **Test connection** lists the service's models (`GET /models`) without generating text. A newly
 chosen model starts at a 32K context, or at the limit the service reports when that is smaller; larger
 sizes stay in the list, and testing again keeps the size the profile has. The longest reply never rises
@@ -115,11 +124,11 @@ five minutes, and Check connection asks again. Nothing polls in the background.
 | Character drafting | Quick start and Help me write. |
 | Seeing pictures | Describes each picture you send in chat, once, before the reply (OpenAI, Anthropic, Google, OpenRouter, NanoGPT, local or compatible profiles with a vision model; Kobold and Codex cannot look at pictures here). |
 | Story narrator | Replies in the Story tab ([story.md](story.md)). |
-| Semantic recall | Embeddings, from a recall profile, or from built-in recall when it is on ([architecture](architecture.md#built-in-recall)). Recall profiles (`purpose: recall`) have their own section, Settings > Models > Recall: an OpenAI, NanoGPT, local or compatible service and an `embedding_model`, with no text model. They do this job and no other, text profiles never do it, and the first one saved takes the job when recall has none. Without one, recall matches keywords only. |
+| Semantic recall | Embeddings, from a recall profile, or from built-in recall when it is on ([architecture](architecture.md#built-in-recall)). Recall profiles (`purpose: recall`) have their own section, Settings > Models > Finding memories: an OpenAI, NanoGPT, local or compatible service and an `embedding_model`, with no text model. They do this job and no other, text profiles never do it, and the first one saved takes the job when recall has none. Without one, recall matches keywords only. |
 
 ### Switching models and the Mix
 
-Profiles work as presets: "Add another model" on a profile card copies it (same key and settings) and
+Profiles work as presets: "Add another like this" on a model's row copies it (same key and settings) and
 opens the copy to change its model. The chat header's More menu has a Model choice once two text profiles
 are finished; picking one makes it the Conversation profile, and the one left keeps its settings. Under a
 failed chat reply, besides Retry, "Try with …" offers up to two other finished profiles (most recently

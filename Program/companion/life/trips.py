@@ -600,12 +600,12 @@ def postcard_inputs(connection, companion: dict, trip: dict, settings: dict) -> 
 def picture_postcards(database) -> None:
     """With pictures in chat on, the postcard's picture on the postcard text. Called by the image runner each
     tick; a postcard whose picture cannot be made anywhere stays a text."""
-    from companion.characters import current
+    from companion.characters import main
     from companion.images import jobs
     from companion.life import feed
     now = database.clock.now()
     with database.connect(write=True) as connection:
-        companion = current(connection)
+        companion = main(connection)
         settings = jobs.image_settings(connection)
         found = [row for row in unpictured(connection, now) if companion
                  and row['timeline_id'] == companion['active_timeline_id']]

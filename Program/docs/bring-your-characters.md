@@ -2,9 +2,9 @@
 
 [Back to the README](../../README.md)
 
-**Import a character or lorebook** on the Character page brings a character from another app into this
-world. No model is asked: the character arrives, moves into town and becomes the companion the app is about.
-Whoever was the main companion steps back and keeps every chat and memory (as when a townsperson takes over,
+**Import a character or lorebook**, under **Bring your characters** in Worlds, brings a character from another app into this
+world. No model is asked: the character arrives, moves into town and their chat opens.
+The main companion stays the main one, and everyone keeps every chat and memory (as when you start talking to a townsperson,
 [life-api.md](life-api.md)). Everything can be changed on the Character page afterwards.
 
 ## Choosing what to import
@@ -21,9 +21,32 @@ character, their picture, their lorebook entry by entry, and the parts left out.
   companion instead. What did not fit their background (below) stays theirs either way.
 
 A character who is already one of your companions (by name) starts unticked, and their lorebook goes to them,
-so importing the same file again adds lore rather than a second copy. A Marinara world map picked here lists its
+so importing the same file again adds lore rather than a second copy. Ticked, the card updates them: see below. A Marinara world map picked here lists its
 city and its places' notes the same way (`/api/world/import/marinara/inspect` and `/picked`); notes brought
 without their city are lore for the whole world, and a map that already came in has its city unticked.
+
+## A character you already know
+
+A card that names someone you have met is about them, not a second person with their name
+(`companion/imports/known.py`). It covers people met in your story, people the companion whose chat is open has met
+around town, and matches. People who live here and have not been met yet count too: one of the city's well-known
+people, someone another companion has run into, and, by their full name only, someone in a companion's circle who lives
+in this city. **Who this is** has them picked; "Someone new" is the other choice. The names
+have to be the same, or a single name has to be the start of the other: "Yasuo the Unforgiven" is Yasuo, "Dana Kim"
+is not Dana Reyes.
+
+- **Someone met** becomes a companion as in "Start talking to ..." ([life-api.md](life-api.md)), with Undo until you write
+  to them. The card gives their background, personality, voice, appearance and picture. Their name, job, home, week,
+  looks and the times you met stay. An age in the card replaces the one drawn for them in town.
+- **Someone not met yet** becomes a companion the same way, with the life they have here. You are strangers, unless the
+  card itself says what you are to each other (a Prospero's Dramatis card does).
+- **A companion you already have** gets a new version, with what the card says over what it replaces; what the card leaves
+  out stays. Their chats, memories, job, home, week and Closeness are not touched, and personality sliders you set
+  stay as set.
+
+A companion you write yourself follows the same idea: with the full name of someone you have met in the same town, they are
+that person, with Undo. A pair made earlier can be joined from the card of the person you met: "Same person as
+your companion Yasuo" ([life-api.md](life-api.md)).
 
 ## What it reads
 
@@ -138,7 +161,7 @@ brings them there straight away, with nothing to pick (`POST /api/export/compani
 - **What stays behind**: queued work (memory jobs, notifications, unread marks, held replies), real-world lookups
   made for the old world's city, the observer's notes, and LoRA training and trained adapters, which run to
   hundreds of megabytes each. A row pointing at something left behind loses that pointer, or stays behind with it.
-- **They become the main character**, as an imported character does; whoever was steps back with everything.
+- **Their chat opens**, as an imported character's does; the main companion stays the main one.
 - **In another city they move there**, as a companion moving to the user's city does (companion/life/moving_in.py):
   a new character version with that city's clock, the same job there or one like it, and a neighborhood; a new
   home from today; coworkers stay at the old job, and friends and family stay in the old city. Who they are
@@ -153,7 +176,7 @@ cities, it updates that city in place ([making-a-city.md](making-a-city.md)).
 
 | Request | Purpose |
 | --- | --- |
-| `POST /api/import/character {filename, data}` | Imports one file (`data` is base64, up to 10 MiB). Returns `format`, `companion` (or null for a lorebook), `book` (`name`, `world`, `entries`, `off`), `picture`, `stepped_back` |
+| `POST /api/import/character {filename, data, pick}` | Imports one file (`data` is base64, up to 10 MiB). `pick.who`: '' for the app's choice, `new`, the key of someone met or a companion's id. Returns `format`, `companion` (null for a lorebook or an updated companion), `met`, `updated`, `book` (`name`, `world`, `entries`, `off`), `picture`, `stepped_back` |
 | `GET /api/export/companion/{id}` | A companion saved with their history, as a `.companion` zip (`manifest.json`, `rows.json`, `files/`) |
 | `POST /api/export/companion` | Opens a saved companion in this world (the file as the body, up to 4 GiB). Returns `companion`, `name`, `moved_to`, `stepped_back`, `counts`, `left_out` |
 | `GET /api/lore` | The open companion's lorebooks and the world's, with entries |

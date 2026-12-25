@@ -16,8 +16,8 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const view = event.notification.data?.view === 'feed' ? 'feed' : 'conversation'
-  // A message opens the chat of the companion who wrote it.
-  const companion = view === 'conversation' ? event.notification.data?.companion_id : undefined
+  // A message opens the chat of the companion who wrote it; a post, their Feed.
+  const companion = event.notification.data?.companion_id
   event.waitUntil((async () => {
     const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     if (open) {
@@ -25,6 +25,6 @@ self.addEventListener('notificationclick', (event) => {
       open.postMessage({ type: 'open-view', view, companion_id: companion })
       return
     }
-    await self.clients.openWindow(companion ? `/#chat/${encodeURIComponent(companion)}` : `/#${view}`)
+    await self.clients.openWindow(companion && view === 'conversation' ? `/#chat/${encodeURIComponent(companion)}` : `/#${view}`)
   })())
 })

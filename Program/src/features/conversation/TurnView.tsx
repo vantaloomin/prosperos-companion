@@ -1,12 +1,13 @@
 import { appNow, realDelay } from '../../appTime.ts'
 import { actionParts } from './actionText'
 import { memo, useContext, useEffect, useState, type ContextType, type ReactNode } from 'react'
-import { AlertCircle, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Ellipsis, GitBranch, HeartHandshake, Info, Lightbulb, Pencil, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, Square, Trash2 } from 'lucide-react'
+import { AlertCircle, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Ellipsis, GitBranch, HeartHandshake, Info, Lightbulb, Pencil, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, Trash2 } from 'lucide-react'
 import type { Message } from '../../types'
 import { ChatPhoto } from './ChatPhoto'
 import { usePhotoEdit, type PhotoEdit } from './usePhotoEdit'
 import { VoiceNote } from './VoiceNote'
 import { Stamp } from '../../components/Stamp'
+import { Menu } from '../../components/Menu'
 import { CrisisNote } from '../../components/Safety'
 import { sidecar } from '../sidecar/store'
 import { useMessageSheet, type Act, type Action } from './useMessageSheet'
@@ -29,7 +30,6 @@ interface Props {
   onRetry: (messageId: string, profileId?: string) => void
   /** Paged to an earlier finished version: the conversation goes on from it (companion/reply_versions.py). */
   onChoose: (message: Message) => void
-  onStop: (replyId: string) => void
   onRemember: (message: Message) => void
   onDecline: (message: Message) => void
   /** Your message: Edit from here (a new timeline). Their reply: new wording in place. */
@@ -44,8 +44,8 @@ interface Props {
   bursts: boolean
   /** A message found by search: shown even when it is not the default attempt, and marked. */
   highlight?: string | null
-  /** The newest turn, holding only the companion's messages: their last one takes Another reply when it can have
-   * versions (`rerollable` in turns.ts). */
+  /** The last turn of the chat. When it holds only the companion's messages, their last one takes Another reply if it
+   * can have versions (`rerollable` in turns.ts); when it is the user's, it says Delivered while the reply waits. */
   newest?: boolean
   /** On the newest message of the user's: the full reply sent after the holding text, once there is one. Another reply
    * moves onto it when it shows. */
@@ -62,26 +62,28 @@ function Actions({ text }: { text: string }) {
 }
 
 /** Memoized: while a reply streams, only the turn it belongs to re-renders, however long the transcript. */
-export const TurnView = memo(function TurnView({ turn, name, live, isLatest, busy, onRetry, onChoose, onStop, onRemember, onDecline, onEdit, onBranch, onMoment, onRemoveScene, bursts, highlight, newest, followUp }: Props) {
+export const TurnView = memo(function TurnView({ turn, name, live, isLatest, busy, onRetry, onChoose, onRemember, onDecline, onEdit, onBranch, onMoment, onRemoveScene, bursts, highlight, newest, followUp }: Props) {
   const [chosen, setChosen] = useState<string | null>(null)
   const [switched, setSwitched] = useState<string | null>(null)
   const shown = shownAttempt(turn, isLatest, chosen, highlight)
   const index = shown ? turn.attempts.indexOf(shown) : -1
-  const tools = { onStop, onRemember, onEdit, onBranch, onMoment }
+  const again = (at: number) => !!newest && !turn.user && at === turn.leads.length - 1 && rerollable(turn.leads[at])
+  const tools = { onRemember, onEdit, onBranch, onMoment }
   return (
     <>
       {turn.leads.map((lead, at) => (
         <LeadView key={lead.id} versions={leadVersions(turn, lead)} name={name} live={live} highlight={highlight} tools={tools} bursts={bursts} onChoose={onChoose}
-          again={newest && at === turn.leads.length - 1 && rerollable(lead) ? { onRetry, onSwitched: setSwitched } : undefined} />
+          again={again(at) ? { onRetry, onSwitched: setSwitched } : undefined} />
       ))}
       <TurnUser turn={turn} name={name} highlight={highlight} onRemember={onRemember} onDecline={onDecline} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} />
       {turn.user?.crisis_help && <CrisisNote />}
       <SceneLine message={turn.user} />
       {shown && (
         <Reply message={shown} found={highlight === shown.id} name={name} text={live[shown.id] ?? shown.text} position={turn.attempts.length > 1 ? [index, turn.attempts.length] : null}
-          onPage={(step) => setChosen(choose(turn.attempts[index + step], onChoose))} onStop={onStop} onRemember={onRemember} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} bursts={bursts}
+          onPage={(step) => setChosen(choose(turn.attempts[index + step], onChoose))} onRemember={onRemember} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} bursts={bursts}
           scene={sceneRemover(turn, busy, onRemoveScene)} />
       )}
+      <Delivered reply={shown} last={newest} />
       {!busy && <TurnRetry turn={turn} isLatest={isLatest} shown={shown} followUp={followUp} onSwitched={setSwitched} onRetry={(id, profileId) => { setChosen(null); onRetry(id, profileId) }} />}
       <SwitchedNote name={switched} show={isLatest && shown?.status !== 'complete'} />
     </>
@@ -109,8 +111,15 @@ function choose(version: Message | undefined, onChoose: (message: Message) => vo
   return version?.id ?? null
 }
 
+/** Under your newest message while their reply waits to be read or shown, and nothing of it has shown: it got there, as
+ * a phone says of any text. Never that they are away, why, or when they answer. */
+function Delivered({ reply, last }: { reply: Message | null; last?: boolean }) {
+  const unseen = useHeld(reply ?? undefined)
+  return last && unseen ? <p className="turn-note delivered">Delivered</p> : null
+}
+
 /** Another reply or Retry under the newest message. Nothing while their reply waits to be read or shown: nothing went
- * wrong, they just haven't got back to you yet. Once the full reply after a holding text shows, it moves onto that. */
+ * wrong, they just haven't got back to you yet (Delivered says so). Once the full reply after a holding text shows, it moves onto that. */
 function TurnRetry({ turn, isLatest, shown, followUp, onRetry, onSwitched }: { turn: Turn; isLatest: boolean; shown: Message | null; followUp?: Message; onRetry: (userId: string, profileId?: string) => void; onSwitched: (name: string) => void }) {
   const waiting = useHeld(lastHeld(turn.attempts))
   const followUpWaiting = useHeld(followUp)
@@ -121,7 +130,7 @@ function TurnRetry({ turn, isLatest, shown, followUp, onRetry, onSwitched }: { t
 
 function RetryAction({ label, failed = false, onRetry, onSwitched }: { label: string; failed?: boolean; onRetry: (profileId?: string) => void; onSwitched?: (name: string) => void }) {
   return (
-    <div className="turn-actions">
+    <div className="turn-actions" onMouseDown={(event) => event.preventDefault()}>
       <button type="button" className="text-button" onClick={() => onRetry()}><RotateCcw aria-hidden="true" />{label}</button>
       {failed && onSwitched && <TryAnotherModel onRetry={onRetry} onSwitched={onSwitched} />}
     </div>
@@ -139,7 +148,7 @@ function TryAnotherModel({ onRetry, onSwitched }: { onRetry: (profileId?: string
   return <>{alternatives(models.others).map((profile) => <button key={profile.id} type="button" className="text-button" onClick={() => void tryWith(profile)}><Shuffle aria-hidden="true" />Try with {profile.name}</button>)}</>
 }
 
-type LeadTools = Pick<ReplyProps, 'onStop' | 'onRemember' | 'onEdit' | 'onBranch' | 'onMoment'>
+type LeadTools = Pick<ReplyProps, 'onRemember' | 'onEdit' | 'onBranch' | 'onMoment'>
 
 /** A message the companion sent without a message of the user's to answer: one they sent first, or the full reply
  * after a holding text. Either pages through its versions like a reply, and while it is the newest message it
@@ -168,15 +177,20 @@ function TurnUser({ turn, name, highlight, onRemember, onDecline, onEdit, onBran
   return <UserMessage message={turn.user} name={name} found={highlight === turn.user.id} settled={turn.attempts.map((item) => item.status).join()} onRemember={onRemember} onDecline={onDecline} onEdit={onEdit} onBranch={onBranch} onMoment={onMoment} />
 }
 
-/** A message's actions: shown on hover or focus with a mouse. On a touch screen the message is pressed and held
- * instead (MessageSheet.tsx); the hidden button here opens the same sheet for keyboards and screen readers. */
+/** The two used most, as icons beside the ⋯. */
+const QUICK = ['Remember this', 'Edit']
+
+/** A message's actions: with a mouse, two icons and a ⋯ menu with all of them in words, shown on hover or focus. The ⋯
+ * is the keyboard's one stop per message. On a touch screen the message is pressed and held instead (MessageSheet.tsx);
+ * the hidden button here opens the same sheet for keyboards and screen readers. */
 function MessageActions({ message, actions, onSheet, children }: { message: Message; actions: Action[]; onSheet: () => void; children?: ReactNode }) {
   return (
     <span className="message-actions">
       {actions.length > 0 && <>
         <button type="button" className="text-button message-more" onClick={onSheet}><Ellipsis aria-hidden="true" /><span className="visually-hidden">Message actions</span></button>
         <span className="message-tools">
-          {actions.map(([label, icon, action]) => <button key={label} type="button" className="text-button" title={label} onClick={() => action(message)}>{icon}<span className="tool-label">{label}</span></button>)}
+          {actions.filter(([label]) => QUICK.includes(label)).map(([label, icon, action]) => <button key={label} type="button" className="icon-button" tabIndex={-1} title={label} aria-label={label} onClick={() => action(message)}>{icon}</button>)}
+          <Menu label="Message actions" icon={Ellipsis} inScroll items={actions.map(([label, glyph, action, danger]) => ({ label, glyph, danger: !!danger, onSelect: () => action(message) }))} />
         </span>
       </>}
       {children}
@@ -199,7 +213,7 @@ function UserMessage({ message, name, found, settled, onRemember, onDecline, onE
       <header>
         <Stamp value={message.created_at} clock className="stamp-lead" />
         <span className="speaker">You</span>
-        <MessageActions message={message} actions={actions} onSheet={sheet.open}><Stamp value={message.created_at} /></MessageActions>
+        <MessageActions message={message} actions={sheet.actions} onSheet={sheet.open}><Stamp value={message.created_at} /></MessageActions>
       </header>
       <div className="prose">{message.redacted ? <p className="subtle">This message was deleted.</p> : <Paragraphs text={message.text} />}</div>
       {!message.redacted && <SentPictures message={message} name={name} />}
@@ -210,22 +224,20 @@ function UserMessage({ message, name, found, settled, onRemember, onDecline, onE
 }
 
 interface ReplyProps {
-  message: Message; found: boolean; name: string; text: string; position: [number, number] | null; onPage: (step: number) => void; onStop: (id: string) => void; onRemember: Act; onEdit: Act; onBranch: Act; onMoment: Act; bursts: boolean
+  message: Message; found: boolean; name: string; text: string; position: [number, number] | null; onPage: (step: number) => void; onRemember: Act; onEdit: Act; onBranch: Act; onMoment: Act; bursts: boolean
   /** The reply answers a message a moment followed: takes the moment out, from the reply's menu. */
   scene?: () => void
 }
 
-function Reply({ message, found, name, text, position, onPage, onStop, onRemember, onEdit, onBranch, onMoment, bursts, scene }: ReplyProps) {
+function Reply({ message, found, name, text, position, onPage, onRemember, onEdit, onBranch, onMoment, bursts, scene }: ReplyProps) {
   const note = statusDetail(message)
   const held = useHeld(message)
-  // A reply being written while they are away stays out of sight: no typing dots, no Stop.
+  // A reply being written while they are away stays out of sight: no typing dots.
   const streaming = message.status === 'streaming' && !held
   const own = withVoice(replyActions(message, streaming, { onRemember, onEdit, onBranch, onMoment }), message, useContext(VoiceActions))
   const away = sceneActions(message, streaming, scene)
-  const actions = [...own, ...away]
   const edit = usePhotoEdit(message.id, message.photo)
-  // On a phone the sidecar is one more entry in the sheet rather than a small icon on every reply. New picture comes
-  // first, and Remove picture last, as taking something away does on iOS and Android.
+  // New picture comes first, and Remove picture last, as taking something away does on iOS and Android.
   const [reroll, remove] = photoActions(edit)
   const sheet = useMessageSheet(message, [...reroll, ...(message.status === 'complete' && own.length
     ? [...own, ['Ask the sidecar', <Lightbulb key="icon" aria-hidden="true" />, (item: Message) => sidecar.ask(item)] as Action] : own), ...away, ...remove],
@@ -238,7 +250,7 @@ function Reply({ message, found, name, text, position, onPage, onStop, onRemembe
       <header>
         <Stamp value={shownAt(message)} clock className="stamp-lead" />
         <span className="speaker">{name}</span>
-        <ReplyTools message={message} position={position} streaming={streaming} onPage={onPage} onStop={onStop} actions={actions} onSheet={sheet.open} />
+        <ReplyTools message={message} position={position} onPage={onPage} actions={sheet.actions} onSheet={sheet.open} />
       </header>
       {message.voice && !message.redacted ? <VoiceNote note={message.voice} text={message.text} name={name} at={message.completed_at} /> : <ReplyBody text={text} streaming={streaming} bursts={bursts} />}
       <ReplyExtras message={message} name={name} note={note} edit={edit} />
@@ -247,7 +259,7 @@ function Reply({ message, found, name, text, position, onPage, onStop, onRemembe
   )
 }
 
-function ReplyTools({ message, position, streaming, onPage, onStop, actions, onSheet }: Pick<ReplyProps, 'message' | 'position' | 'onPage' | 'onStop'> & { streaming: boolean; actions: Action[]; onSheet: () => void }) {
+function ReplyTools({ message, position, onPage, actions, onSheet }: Pick<ReplyProps, 'message' | 'position' | 'onPage'> & { actions: Action[]; onSheet: () => void }) {
   return (
     <span className="reply-tools">
       <Stamp value={shownAt(message)} />
@@ -258,8 +270,6 @@ function ReplyTools({ message, position, streaming, onPage, onStop, actions, onS
           <PageButton label="Next version" step={1} disabled={position[0] === position[1] - 1} onPage={onPage}><ChevronRight aria-hidden="true" /></PageButton>
         </span>
       )}
-      {streaming && <button type="button" className="text-button" onClick={() => onStop(message.id)}><Square aria-hidden="true" />Stop</button>}
-      {message.status === 'complete' && !message.redacted && <button type="button" className="text-button reply-sidecar" aria-label="Ask the sidecar about this reply" title="Ask the sidecar about this reply" onClick={() => sidecar.ask(message)}><Lightbulb aria-hidden="true" /></button>}
       <MessageActions message={message} actions={actions} onSheet={onSheet} />
     </span>
   )

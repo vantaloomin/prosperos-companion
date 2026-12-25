@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Globe, Plus, UserRoundPlus } from 'lucide-react'
 import { api } from '../../api'
+import type { View } from '../../companion'
 import type { Persona, World, Worlds as WorldsData } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { PersonaForm } from './PersonaForm'
+import { NewPersonaForm } from './PersonaForm'
 import { CopyPersona, NewWorld, type Run } from './WorldForms'
 import { WorldDetail } from './WorldDetail'
 import { enter, useWorlds, WORLDS_KEY } from './useWorlds'
@@ -21,7 +22,7 @@ type Pane = { kind: 'world'; id: string } | { kind: 'persona' } | { kind: 'new-w
  * beside the world you picked, like Notes folders; on a phone the list, then the world. The check marks the world you
  * are in. Rename, copy and pause wait under the world's ⋯; who you are there is the form under it.
  */
-export function Worlds() {
+export function Worlds({ go }: { go: (view: View) => void }) {
   const worlds = useWorlds()
   const client = useQueryClient()
   const [busy, setBusy] = useState('')
@@ -46,7 +47,11 @@ export function Worlds() {
   const show = (world: World) => { if (world.elsewhere?.address) reached(world.name, showTab(world.elsewhere.address, !!worlds.data?.tabs?.other)) }
   const store = (data: WorldsData) => client.setQueryData(WORLDS_KEY, data)
   const loaded = !!worlds.data
-  useEffect(() => { if (loaded && window.history.state?.focus === 'persona-home') toHomeCity() }, [loaded])
+  useEffect(() => {
+    if (!loaded) return
+    if (window.history.state?.focus === 'persona-home') toHomeCity()
+    if (window.history.state?.focus === 'persona') toPersona()
+  }, [loaded])
   if (worlds.isPending) return <Loading label="Loading your worlds" />
   if (worlds.isError) return <ErrorNotice error={worlds.error} />
   const data = worlds.data
@@ -73,7 +78,7 @@ export function Worlds() {
         {busy && <Notice>Opening {busy}…</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
         {blocked && <Notice action={<a className="text-button" href={blocked.address} target="_blank" rel="noreferrer" onClick={() => setBlocked(null)}>Open {blocked.name}<span className="visually-hidden"> (opens in a new tab)</span></a>}>{blockedLine(blocked.name)}</Notice>}
-        <Detail pane={shown} data={data} run={run} store={store} switchTo={switchTo} openTab={openTab} show={show} onPane={setPane} onCopied={copied} />
+        <Detail pane={shown} data={data} run={run} store={store} switchTo={switchTo} openTab={openTab} show={show} onPane={setPane} onCopied={copied} go={go} />
       </div>
     </section>
   )
@@ -83,14 +88,15 @@ interface DetailProps {
   pane: Pane; data: WorldsData; run: Run; store: (data: WorldsData) => void
   switchTo: (path: string, label: string) => Promise<void>; onPane: (pane: Pane | null) => void; onCopied: (id: string) => void
   openTab: (world: World) => Promise<void>; show: (world: World) => void
+  go: (view: View) => void
 }
 
 /** The right side: the picked world with who you are there, or the form for something new. */
-function Detail({ pane, data, run, store, switchTo, openTab, show, onPane, onCopied }: DetailProps) {
+function Detail({ pane, data, run, store, switchTo, openTab, show, onPane, onCopied, go }: DetailProps) {
   const client = useQueryClient()
   const back = () => onPane(null)
   if (pane.kind === 'persona') {
-    return <PersonaForm cityId={data.world.city_id} kinds={data.persona.kind_shown} onCancel={back} onSaved={() => { back(); void client.invalidateQueries({ queryKey: WORLDS_KEY }) }} />
+    return <NewPersonaForm cityId={data.world.city_id} kinds={data.persona.kind_shown} onCancel={back} onMade={() => { back(); void client.invalidateQueries({ queryKey: WORLDS_KEY }) }} />
   }
   const found = findWorld(data, pane.kind === 'world' ? pane.id : '')
   const persona = pane.kind === 'world' ? found?.persona : data.personas.find((item) => item.id === pane.persona)
@@ -101,7 +107,7 @@ function Detail({ pane, data, run, store, switchTo, openTab, show, onPane, onCop
   return <WorldDetail key={world.id} world={world} persona={persona} data={data} run={run} store={store}
     onSwitch={() => void switchTo(`/worlds/${world.id}/switch`, world.name)}
     onOpenTab={() => void openTab(world)} onShow={() => show(world)}
-    onCopy={() => onPane({ kind: 'copy', persona: persona.id })} onGone={back} />
+    onCopy={() => onPane({ kind: 'copy', persona: persona.id })} onGone={back} go={go} />
 }
 
 function NewWorldPane({ title, children }: { title: string; children: React.ReactNode }) {
@@ -148,6 +154,13 @@ function PersonaGroup({ persona, tabs, tag, pane, arrived, onPick, onNewWorld }:
 /** A persona's name in the list, or "You" for the one you are now while it has none (Iris). */
 function groupName(persona: Persona): string {
   return personaName(persona) || (persona.active ? 'You' : personaTitle(persona))
+}
+
+/** Who you are here, from a search in Settings. */
+function toPersona() {
+  const heading = document.getElementById('persona-heading')
+  heading?.scrollIntoView({ block: 'start' })
+  heading?.focus({ preventScroll: true })
 }
 
 /** Where you live, on the persona form (opened from "Change your home city" on the Character page). */

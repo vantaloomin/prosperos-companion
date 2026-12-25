@@ -6,13 +6,15 @@ import type { CirclePerson, CircleRoom, DiaryEntry, SaidNews } from '../../types
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Toggle } from '../../components/Fields'
+import { FoldRow } from '../../components/Rows'
+import { InfoTip } from '../../components/InfoTip'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { stageText } from '../memories/pairText'
-import { displayName, knowingText, metText, personFacts, personNow, personTies, personWork } from './circleText'
+import { displayName, knowingText, metText, personFacts, personTies, personWork, rowNow } from './circleText'
 import { WhyItWent } from './WhyItWent'
-import { PersonForm, type Act } from './PersonForm'
+import { PersonForm, type Act, type ActFeedback as Feedback } from './PersonForm'
 import { useCircleHome } from './useCircleHome'
-import { CompanionLink, SharedCard, SharedForm } from './SharedPeople'
+import { CompanionLink, SharedCard, SharedForm, Told } from './SharedPeople'
 import { useShareable } from './useShareable'
 import { eventWhen, saidText } from './todayText'
 import { Acquaintances, TheirPeople } from './Network'
@@ -31,8 +33,6 @@ import { firstName } from '../character/panelText'
 const CIRCLE_KEY = ['circle']
 const DIARY_PAGE = 20
 
-type Feedback = { tone: 'info' | 'error'; text: string }
-
 /** The companion's supporting people (PRD T8): fictional, never the user, changed, added or removed from here. */
 export function Circle({ name }: { name: string }) {
   const client = useQueryClient()
@@ -40,11 +40,11 @@ export function Circle({ name }: { name: string }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const circle = useQuery({ queryKey: [...CIRCLE_KEY, removed], queryFn: () => api<CirclePerson[]>(`/life/circle?include_removed=${removed}`) })
   // `local` shows the outcome by the change (Iris R8) rather than at the top of the list.
-  const act: Act = async (action, done, local) => {
+  const act: Act = async (action, done, local, undo) => {
     const tell = local ?? setFeedback
     try {
       await action()
-      tell({ tone: 'info', text: done })
+      tell({ tone: 'info', text: done, undo })
       return true
     } catch (error) {
       tell({ tone: 'error', text: error instanceof Error ? error.message : 'That change was not saved.' })
@@ -56,15 +56,16 @@ export function Circle({ name }: { name: string }) {
   }
   return (
     <section className="today-section" aria-labelledby="circle-heading">
-      <h2 id="circle-heading">People in {firstName(name)}'s life</h2>
-      <p className="subtle">Fictional people in {name}'s world. They are never you, and nothing about them is treated as a fact about you.</p>
-      <Toggle label="Show people you removed" checked={removed} onChange={setRemoved} />
-      <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>
+      <div className="today-section-title"><h2 id="circle-heading">People in {firstName(name)}'s life</h2>
+        <InfoTip id="circle-about" label={`People in ${firstName(name)}'s life`} text={`Fictional people in ${name}'s world. They are never you, and nothing about them is treated as a fact about you.`} /></div>
       {circle.isPending && <Loading label="Loading the people in their life" />}
       {circle.isError && <ErrorNotice error={circle.error} />}
       {circle.isSuccess && circle.data.length === 0 && <p className="subtle">No one yet. People join {name}'s life as their days begin.</p>}
       {circle.isSuccess && circle.data.length > 0 && <People people={circle.data} name={name} act={act} />}
-      {circle.isSuccess && <CircleFooter name={name} act={act} />}
+      {/* Under the list, where someone taken out was, not above it out of sight. */}
+      <div aria-live="polite"><Told said={feedback} act={act} tell={setFeedback} /></div>
+      <Toggle label="Show people you removed" checked={removed} onChange={setRemoved} />
+      {circle.isSuccess && <CircleFooter name={name} act={act} tell={setFeedback} />}
     </section>
   )
 }
@@ -86,23 +87,23 @@ function Group({ title, people, name, act, quiet }: { title: string | null; peop
   if (people.length === 0) return null
   return <>
     {title && <h3 className={quiet ? 'subtle' : undefined}>{title}</h3>}
-    <ul className="person-list">{people.map((person) => <PersonCard key={person.id} person={person} companion={name} act={act} />)}</ul>
+    <ul className="row-list person-rows">{people.map((person) => <PersonRow key={person.id} person={person} companion={name} act={act} />)}</ul>
   </>
 }
 
 /** Under the list: adding someone, room for more after removals, and the people they've met through them. */
-function CircleFooter({ name, act }: { name: string; act: Act }) {
+function CircleFooter({ name, act, tell }: { name: string; act: Act; tell: (feedback: Feedback) => void }) {
   return <>
-    <AddSomeone name={name} act={act} />
+    <AddSomeone name={name} act={act} tell={tell} />
     <MorePeople name={name} act={act} />
     <Acquaintances name={name} />
   </>
 }
 
 /** Someone the user adds by hand, as little as a name: the app fills in the rest. Beside it, quieter, adding someone
- * another companion knows (Iris, shared people 1). Either form is a card of its own; focus goes to its first field,
+ * another companion knows or anyone met (Iris, shared people 1). Either form is a card of its own; focus goes to its first field,
  * and back to its button after (Iris R7). */
-function AddSomeone({ name, act }: { name: string; act: Act }) {
+function AddSomeone({ name, act, tell }: { name: string; act: Act; tell: (feedback: Feedback) => void }) {
   const [adding, setAdding] = useState<'new' | 'shared' | null>(null)
   const [notice, setNotice] = useNotice()
   const newButton = useRef<HTMLButtonElement>(null)
@@ -113,13 +114,15 @@ function AddSomeone({ name, act }: { name: string; act: Act }) {
     setAdding(null)
     window.setTimeout(() => button.current?.focus())
   }
+  // What Undo takes back is one line for the whole list, so adding someone and taking them out never show at once.
+  const told = (feedback: Feedback) => feedback.undo ? tell(feedback) : setNotice(feedback)
   const open = (which: 'new' | 'shared') => { setNotice(null); setAdding(which) }
   return <>
     {adding === 'new' && <div className="person-card person-add"><PersonForm companion={name} act={act} local={setNotice} onDone={done} /></div>}
-    {adding === 'shared' && <div className="person-card person-add"><SharedForm people={offered} companion={name} act={act} local={setNotice} onDone={done} /></div>}
+    {adding === 'shared' && <div className="person-card person-add"><SharedForm people={offered} companion={name} act={act} local={told} onDone={done} /></div>}
     {!adding && <div className="person-add-row">
-      <button ref={newButton} type="button" className="button person-add-button" onClick={() => open('new')}><Plus aria-hidden="true" />Add someone</button>
-      {offered.length > 0 && <button ref={sharedButton} type="button" className="button quiet person-add-button" onClick={() => open('shared')}><UsersRound aria-hidden="true" />Add someone another companion knows</button>}
+      <button ref={newButton} type="button" className="button person-add-button" onClick={() => open('new')}><Plus aria-hidden="true" />Add someone new</button>
+      {offered.length > 0 && <button ref={sharedButton} type="button" className="button quiet person-add-button" onClick={() => open('shared')}><UsersRound aria-hidden="true" />Add someone already in your world</button>}
     </div>}
     <div aria-live="polite">{notice && <Notice tone={notice.tone}>{notice.text}</Notice>}</div>
   </>
@@ -154,8 +157,20 @@ const cardClass = (person: CirclePerson) => `person-card${person.late ? ' late' 
 /** Someone who passed away before their story began has no funeral to call off: they come back with Restore. */
 const longAgo = (person: CirclePerson) => person.late && person.long_ago != null
 
+/** One line a person: their name, who they are to the companion and what they're up to. It opens to their card. */
+function PersonRow({ person, companion, act }: { person: CirclePerson; companion: string; act: Act }) {
+  const aboard = useCircleHome()
+  return (
+    <li>
+      <FoldRow summary={<>{displayName(person)} <span className="person-role">· {person.role}</span></>} sub={rowNow(person, aboard)}>
+        <PersonCard person={person} companion={companion} act={act} />
+      </FoldRow>
+    </li>
+  )
+}
+
 function PersonCard({ person, companion, act }: { person: CirclePerson; companion: string; act: Act }) {
-  if (person.shared) return <SharedCard person={person} companion={companion} act={act} diary={() => <Diary person={person} />} />
+  if (person.shared || person.known) return <SharedCard person={person} companion={companion} act={act} diary={() => <Diary person={person} />} />
   return <OwnCard person={person} companion={companion} act={act} />
 }
 
@@ -164,10 +179,9 @@ function OwnCard({ person, companion, act }: { person: CirclePerson; companion: 
   const [notice, setNotice] = useNotice()
   const edit = () => { setNotice(null); setEditing(true) }
   return (
-    <li className={cardClass(person)}>
+    <div className={cardClass(person)}>
       {editing
         ? <>
-          <h3>{displayName(person)}</h3>
           <PersonForm person={person} companion={companion} act={act} local={setNotice} onDone={() => setEditing(false)} />
           <CircleTies person={person} act={act} />
           <CirclePets person={person} act={act} />
@@ -177,7 +191,7 @@ function OwnCard({ person, companion, act }: { person: CirclePerson; companion: 
           <div aria-live="polite">{notice && <Notice tone={notice.tone}>{notice.text}</Notice>}</div>
           <CardBody person={person} companion={companion} act={act} onEdit={edit} />
         </>}
-    </li>
+    </div>
   )
 }
 
@@ -213,7 +227,6 @@ function CardBody({ person, companion, act, onEdit }: { person: CirclePerson; co
 function PersonHeader({ person, companion }: { person: CirclePerson; companion: string }) {
   return (
     <header>
-      <h3>{displayName(person)}</h3>
       <p className="subtle">{longAgo(person) ? longAgoFacts(person) : personFacts(person)}</p>
       {person.also && person.also.length > 0 && <p className="subtle person-from"><UsersRound aria-hidden="true" /><span>Also {person.also.map((item, index) => <span key={item.companion_id}>
         {index > 0 && (index === person.also!.length - 1 ? ' and ' : ', ')}<CompanionLink id={item.companion_id} name={item.name} />'s {item.role}</span>)}</span></p>}
@@ -315,9 +328,7 @@ function PersonActions({ gone, late, diary, network, name, onEdit, onDiary, onNe
 
 /** With the Diary open, its recent lines are in it: the preview hides so no line shows twice (Iris, #103). */
 function PersonDetails({ person, work, companion, diary }: { person: CirclePerson; work: string | null; companion: string; diary: boolean }) {
-  const aboard = useCircleHome()
   return <>
-    <p>{personNow(person, aboard)}</p>
     {work && <p className="subtle">{work}</p>}
     {person.note && <PersonNote note={person.note} />}
     {personTies(person) && <p className="subtle">{personTies(person)}</p>}

@@ -1,15 +1,10 @@
 import { LifeBuoy } from 'lucide-react'
 
-/** Under every message box: the characters are AI. Always shown, in every chat and every style (docs/safety.md). */
-const AI_FOOTER = 'Characters are AI and can make mistakes.'
+const AI_NOTICE = 'Characters are AI and can make mistakes.'
 
-export function AiFooter() {
-  return <p className="ai-footer">{AI_FOOTER}</p>
-}
-
-/** The same notice as the first line of every chat (v1.3: it moved from under the composer to the top of the chat). */
+/** The first line of every chat and of the Story, in every style (docs/safety.md). */
 export function AiNoticeLine() {
-  return <p className="ai-notice-line" role="note">{AI_FOOTER}</p>
+  return <p className="ai-notice-line" role="note">{AI_NOTICE}</p>
 }
 
 /** The app's note under a message of yours that sounds like self-harm (companion/safety.py). It comes from the app,

@@ -20,8 +20,9 @@ and creator's notes set up someone else's story, so they are not used: the compa
 
 Before anything is saved, `inspect` lists what the file holds: the character, their picture, their lorebook entry by
 entry, and the parts left out. Everything is ticked, so one click imports it all; the user can untick parts, such as
-importing only the lorebook, for the world or for a companion they already have. A character who is already one of
-the user's companions (by name) starts unticked, with their lorebook going to them.
+importing only the lorebook, for the world or for a companion they already have. A character the user has already met
+is that person (companion/imports/known.py), unless the user says they are someone new. One who is already one of the
+user's companions (by name) starts unticked, with their lorebook going to them; ticked, the card updates them.
 """
 import hashlib
 import re
@@ -34,7 +35,7 @@ from companion.database import decode, encode, identifier
 from companion.errors import DomainError, require
 from companion.images.adapters.base import AdapterError
 from companion.images.storage import sniff
-from companion.imports import formats
+from companion.imports import formats, known
 from companion.lora import references
 from companion.models import CharacterDefinition, ImportPick
 from companion.world import generators, personality, townsfolk
@@ -177,7 +178,7 @@ def card_read(definition: dict, seed: str) -> dict | None:
 
 
 def add_companion(connection, timestamp: str, made: CharacterDefinition, note: str, focus: dict | None) -> str:
-    """The new companion, who becomes the one the app is about; whoever was steps back with everything they have."""
+    """The new companion, whose chat opens; the others keep everything they have."""
     if focus is None:
         return characters.create_in(connection, timestamp, made, note)['id']
     return cast.add_in(connection, timestamp, made, note, focus)
@@ -277,14 +278,18 @@ def inspect(database, filename: str, encoded: str) -> dict:
         shape = checked_picture(found['picture'])
         picture = {'usable': bool(shape), 'note': left_out(found['picture'], shape),
                    'portrait': bool(found.get('portrait'))}
-    view, already = None, None
+    view, already, met = None, None, []
     if character is not None:
         name = character['name'].strip()[:120]
         description = texts(character, name)[1]
         view = {'name': name, 'about': description[:300], 'more_about': len(description) > BACKGROUND}
         already = same_named(companions, name)
+        if already is None:
+            with database.connect() as connection:
+                met = known.here(connection, name, database.clock.now())
     return {'format': found['format'], 'character': view, 'picture': picture, 'book': book_view(found['book']),
-            'unused': found.get('unused', []), 'companions': companions, 'already': already}
+            'unused': found.get('unused', []), 'companions': companions, 'already': already,
+            'met': [{key: person[key] for key in ('key', 'name', 'given', 'how', 'by')} for person in met]}
 
 
 def chosen(book: dict | None, pick: ImportPick) -> dict | None:
@@ -323,7 +328,7 @@ def bring(database, filename: str, encoded: str, pick: ImportPick | None = None)
     shape = checked_picture(found['picture'])
     stored = store_picture(database, found['picture'], shape[0]) if shape else None
     try:
-        return bring_character(database, filename, found, stored, shape, pick.lore_for) | {
+        return bring_character(database, filename, found, stored, shape, pick) | {
             'picture_note': left_out(found['picture'], shape)}
     except BaseException:
         if stored:
@@ -346,19 +351,32 @@ def add_lore(connection, timestamp: str, book: dict | None, made: CharacterDefin
     return add_book(connection, timestamp, book, mine and mine['id'], filename) | {'owner': mine and mine['name']}
 
 
-def bring_character(database, filename: str, found: dict, stored, shape, lore_for: str = '') -> dict:
+def bring_character(database, filename: str, found: dict, stored, shape, pick: ImportPick) -> dict:
     timestamp = database.now()
+    note = f"Imported from {filename} ({found['format']})"[:500]
     with database.connect(write=True) as connection:
         focus = characters.current(connection)
-        made, overflow = definition(connection, database, found['character'], focus, found.get('prospero'))
-        companion_id = add_companion(connection, timestamp, made, f"Imported from {filename} ({found['format']})"[:500],
-                                     focus)
-        added = add_lore(connection, timestamp, found['book'], made, (companion_id, overflow), lore_for, filename)
+        mine, person = known.who(connection, found['character']['name'], pick.who, database.clock.now())
+        if mine:
+            made, overflow = known.updated(connection, mine, found['character'], found.get('prospero'))
+            companion_id = mine['id']
+            known.revise(connection, timestamp, mine, made, note)
+        elif person:
+            made, overflow = known.described(connection, person, found['character'], found.get('prospero'),
+                                             database.clock.now())
+            companion_id = cast.switch_in(connection, timestamp, person['found'], person['key'], made, note=note)['id']
+        else:
+            made, overflow = definition(connection, database, found['character'], focus, found.get('prospero'))
+            companion_id = add_companion(connection, timestamp, made, note, focus)
+        added = add_lore(connection, timestamp, found['book'], made, (companion_id, overflow), pick.lore_for, filename)
+        portrait = bool(stored and found.get('portrait') and not (mine and mine.get('portrait_reference_id')))
         if stored:
             add_picture(connection, timestamp, companion_id, stored, found['picture'], shape, filename)
-            if found.get('portrait'):  # An app's own avatar is already their profile picture there.
+            if portrait:  # An app's own avatar is already their profile picture there.
                 connection.execute('UPDATE companions SET portrait_reference_id=? WHERE id=?',
                                    (stored[0], companion_id))
-        return {'format': found['format'], 'companion': characters.current(connection), 'book': added,
-                'picture': bool(stored), 'portrait': bool(stored and found.get('portrait')),
-                'stepped_back': focus['version']['name'] if focus else None}
+        return {'format': found['format'], 'companion': None if mine else characters.current(connection), 'book': added,
+                'updated': {'id': mine['id'], 'name': made.name} if mine else None,
+                'met': {'id': companion_id, 'name': person['given']} if person else None,
+                'picture': bool(stored), 'portrait': portrait,
+                'stepped_back': focus['version']['name'] if focus and not mine else None}

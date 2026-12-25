@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS workspace_settings (
   model_memory_suggestions INTEGER NOT NULL DEFAULT 0 CHECK (model_memory_suggestions IN (0, 1)),
   -- How the chat looks; presentation only, the same messages in every style.
   chat_style TEXT NOT NULL DEFAULT 'feed' CHECK (chat_style IN ('feed', 'bubbles', 'community', 'retro', 'novel')),
+  -- How the Story's page looks, apart from the chat's style; presentation only.
+  story_style TEXT NOT NULL DEFAULT 'page' CHECK (story_style IN ('page', 'script', 'adventure')),
   chat_sounds INTEGER NOT NULL DEFAULT 0 CHECK (chat_sounds IN (0, 1)),
   chat_retro_dark INTEGER NOT NULL DEFAULT 0 CHECK (chat_retro_dark IN (0, 1)),
   -- Start the local programs in use when the Companion starts (companion/launcher.py); off until turned on.
@@ -3243,4 +3245,26 @@ CREATE TABLE IF NOT EXISTS story_parted (
   companion_id TEXT PRIMARY KEY,
   place_id TEXT NOT NULL,
   parted_at TEXT NOT NULL
+);
+
+-- The user's main companion (companion/characters.py `main`), set apart from whose chat is open (companions.slot = 1),
+-- so opening a chat never changes it. No row, or one naming someone gone: whoever's chat is open.
+CREATE TABLE IF NOT EXISTS main_companion (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  main_id TEXT NOT NULL
+);
+
+-- Someone met who is part of a companion's life (companion/life/known_people.py): a townsperson, a match or a friend of
+-- a friend, by their person key and the town they were met in. `role` is who they are to the companion ("brother"),
+-- `how` where they are known from, `name` the full name they were met by.
+CREATE TABLE IF NOT EXISTS known_people (
+  id TEXT PRIMARY KEY,
+  person_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  companion_id TEXT NOT NULL REFERENCES companions(id),
+  town TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL,
+  how TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE (person_key, companion_id)
 );

@@ -1,7 +1,7 @@
 import type { StoryPerson } from '../../types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Notice } from '../../components/Feedback'
-import { START_OVER_INTRO, startOverChoices, startOverGroups, startOverLabel, startOverLine, strangersText } from './startOverText'
+import { START_OVER_INTRO, startOverGroups, startOverLabel, startOverLine, strangersText } from './startOverText'
 import { usePicked } from './usePicked'
 
 interface ListProps { people: StoryPerson[]; chapter: number | null; picked: string[]; onToggle: (key: string) => void }
@@ -11,7 +11,7 @@ interface ListProps { people: StoryPerson[]; chapter: number | null; picked: str
 export function StartOverList({ people, chapter, picked, onToggle }: ListProps) {
   return (
     <div className="start-over-list">
-      {startOverGroups(startOverChoices(people), chapter).map(([heading, group]) => (
+      {startOverGroups(people, chapter).map(([heading, group]) => (
         <fieldset key={heading}>
           {heading ? <legend>{heading}</legend> : <legend className="visually-hidden">People you&apos;ve met</legend>}
           {group.map((person) => (

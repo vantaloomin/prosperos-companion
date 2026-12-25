@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api } from '../../api'
 import type { KindChoices, Persona, PersonaGender, World, Worlds } from '../../types'
 import { Field, TextArea, TextInput } from '../../components/Fields'
 import { Notice } from '../../components/Feedback'
 import { InfoTip } from '../../components/InfoTip'
-import { GENDERS, ageHint, ageText, personaAges } from './worldsText'
+import { GENDERS, MONTHS, birthdayOf, birthdayParts, daysIn, fitAge } from './worldsText'
 import { KindFields } from '../kinds/KindFields'
 import { lifeAge, longLived, pickedLifespan } from '../kinds/kindText'
 import { CityPick, SOMEWHERE_NEW } from './CityPick'
@@ -12,114 +12,139 @@ import { PersonaFood } from './PersonaFood'
 import { PersonaPets } from './PersonaPets'
 import { PersonaHome } from './PersonaHome'
 import { PersonaPicture } from './PersonaPicture'
-import { homeChanged, saveHome, useHomeDraft, type HomeDraft } from './personaHomeText'
-import { petDrafts, petsBody, type PetDraft } from './personaPetsText'
+import { newDraft, personaBody, readyToMake, type PersonaDraft } from './personaDraft'
+import { usePersonaSaving } from './usePersonaSaving'
 
-const BIRTHDAY = /^(?:(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))?$/
+type Set = (change: Partial<PersonaDraft>) => void
+type Keep = (change?: Partial<PersonaDraft>) => void
 
-type Draft = { name: string; gender: PersonaGender; age: string; about: string; looks: string; birthday: string; pets: PetDraft[]; kind: string; lifespan: number | null; diet: string; avoids: string[] | null }
-
-function draftOf(persona?: Persona): Draft {
-  if (!persona) return { name: '', gender: '', age: '', about: '', looks: '', birthday: '', pets: [], kind: '', lifespan: null, diet: '', avoids: null }
-  return { name: persona.name, gender: persona.gender, age: persona.age ? String(persona.age) : '', about: persona.about, looks: persona.looks ?? '', birthday: persona.birthday, pets: petDrafts(persona.pets),
-    kind: persona.kind ?? '', lifespan: persona.lifespan ?? null, diet: persona.diet ?? '', avoids: persona.avoids ?? null }
+/** Who the user is, in the world they are in: each change is saved as it is made, like the rest of Settings. Only the
+ * user says this; companions know only what is written here, and nothing left blank is made up. */
+export function PersonaHere({ persona, world, onSaved }: { persona: Persona; world: World; onSaved: (data: Worlds) => void }) {
+  const { draft, saved, error, set, keep } = usePersonaSaving(persona, world, onSaved)
+  return (
+    <section className="settings-section form-stack persona-form" aria-labelledby="persona-heading">
+      <PersonaTitle id="persona-heading" title="You here" tip="Your companions in this persona's worlds know you by this, from the next message. Leave anything blank to keep it to yourself.">
+        <span className="subtle persona-saved" role="status">{saved ? 'Saved' : ''}</span>
+      </PersonaTitle>
+      {error && <Notice tone="error">{error}</Notice>}
+      <PersonaFields persona={persona} kinds={persona.kind_shown} draft={draft} set={set} keep={keep}
+        picture={<PersonaPicture persona={persona} looks={draft.looks} onChange={onSaved} />} />
+      {draft.home && <PersonaHome world={world} draft={draft.home} onChange={(home) => keep({ home })} />}
+    </section>
+  )
 }
 
-/** A new persona needs the name the user gives it; everything else may stay blank. Past 120 only for a long-lived
- * kind. */
-function validDraft(draft: Draft, age: number | null, isNew: boolean, long: boolean): boolean {
-  return (age === null || (age >= 18 && age <= (long ? 5000 : 120))) && BIRTHDAY.test(draft.birthday) && (!isNew || !!draft.name.trim())
-}
+/** `cityId` is the city the user is in now, listed in the city picker even before the cities load; `kinds` is what
+ * the Kind pickers offer. */
+interface NewPersonaFormProps { cityId: string; kinds?: KindChoices; onMade: () => void; onCancel: () => void }
 
-const TEXT = {
-  existing: { id: 'persona-heading', heading: 'You here', button: 'Save', busy: 'Saving…', intro: 'Your companions in this persona\'s worlds know you by this.' },
-  new: { id: 'new-persona-heading', heading: 'New persona', button: 'Make this persona', busy: 'Making their world…', intro: 'Who will you be? They get a world of their own with new people in it, and you make the first companion there.' },
-}
-
-/** A new persona, with their world in `city`, or the changes to one; a new one's form closes once it is made. */
-async function savePersona(persona: Persona | undefined, body: Omit<Draft, 'age' | 'pets'> & { age: number | null; pets: ReturnType<typeof petsBody> }, city: string): Promise<Worlds | undefined> {
-  if (!persona) { await api('/worlds/personas', { ...body, city_id: city }); return undefined }
-  return api<Worlds>(`/worlds/personas/${persona.id}`, body, 'PATCH')
-}
-
-/** The persona, then where they live in the world they are in when the user changed it. */
-async function saveAll(persona: Persona | undefined, body: Parameters<typeof savePersona>[1], city: string, moving?: { world: World; home: HomeDraft } | null): Promise<Worlds | undefined> {
-  const saved = await savePersona(persona, body, city)
-  return moving && homeChanged(moving.world, moving.home) ? saveHome(moving.world, moving.home) : saved
-}
-
-/** `cityId` is the city the user is in now, listed in a new persona's city picker even before the cities load.
- * `world` is the world the persona is in now, where the form also says where they live. */
-interface PersonaFormProps { persona?: Persona; world?: World; cityId: string; onSaved: (data?: Worlds) => void; onCancel?: () => void
-  /** What the Kind pickers offer, for a new persona (the one in use carries its own). */
-  kinds?: KindChoices }
-
-/** Who the user is: the one in use, or (without `persona`) a new one. Only the user says this; companions know
- * only what is written here, and nothing left blank is made up. */
-export function PersonaForm({ persona, world, cityId, onSaved, onCancel, kinds }: PersonaFormProps) {
-  const [draft, setDraft] = useState(() => draftOf(persona))
-  const home = useHomeDraft(world)
+/** A new persona, made with a world of their own in the city picked here; the form closes once they are made. */
+export function NewPersonaForm({ cityId, kinds, onMade, onCancel }: NewPersonaFormProps) {
+  const [draft, setDraft] = useState(newDraft)
   const [city, setCity] = useState(SOMEWHERE_NEW)
-  const [saving, setSaving] = useState(false)
-  const text = persona ? TEXT.existing : TEXT.new
-  const headingId = text.id
-  const [note, setNote] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
-  const set = (change: Partial<typeof draft>) => { setDraft((old) => ({ ...old, ...change })); setNote(null) }
-  const age = draft.age ? Number(draft.age) : null
-  const { choices, span, found } = kindState(persona, kinds, draft)
-  const long = longLived(span)
-  const valid = validDraft(draft, age, !persona, long)
-  const save = async () => {
-    setSaving(true)
+  const [making, setMaking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const set = (change: Partial<PersonaDraft> = {}) => { setDraft((old) => ({ ...old, ...change })); setError(null) }
+  const ready = readyToMake(draft)
+  const make = async () => {
+    setMaking(true)
     try {
-      const saved = await saveAll(persona, { ...draft, age, pets: petsBody(draft.pets) }, city, home.moving)
-      home.settle(saved)
-      onSaved(saved)
-      setNote({ tone: 'info', text: 'Saved. Your companions know you this way from the next message.' })
-    } catch (failure) { setNote({ tone: 'error', text: failure instanceof Error ? failure.message : 'That was not saved.' }) } finally { setSaving(false) }
+      await api('/worlds/personas', { ...personaBody(draft), city_id: city })
+      onMade()
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'That was not saved.') } finally { setMaking(false) }
   }
   return (
-    <form className="settings-section form-stack persona-form" aria-labelledby={headingId} onSubmit={(event) => { event.preventDefault(); if (valid) void save() }}>
-      <div className="persona-form-title">
-        <h2 id={headingId}>{text.heading}</h2>
-        <InfoTip id={`${headingId}-about`} label={text.heading} text={`${text.intro} Leave anything but the name blank to keep it to yourself.`} />
-      </div>
-      <div className="persona-grid">
-      <TextInput label="Name" value={draft.name} maxLength={80} required={!persona} placeholder="Your name" onChange={(name) => set({ name })} />
-      <Field label="Gender">{(id, describedBy) => (
-        <select id={id} aria-describedby={describedBy} value={draft.gender} onChange={(event) => set({ gender: event.target.value as PersonaGender })}>
-          {GENDERS.map(([value, label]) => <option key={value || 'none'} value={value}>{label}</option>)}
-        </select>
-      )}</Field>
-      <AgeField value={draft.age} age={age} long={long} onChange={(value) => set({ age: value })} />
-      {choices && <PersonaKind found={found} choices={choices} draft={draft} age={age} span={span} set={set} />}
-      <TextInput label="Birthday" value={draft.birthday} placeholder="MM-DD" maxLength={5} onChange={(birthday) => set({ birthday })}
-        tip="Month and day, like 04-23. Companions remember it and wish you a happy birthday." />
-      </div>
-      <TextArea label="About you" value={draft.about} rows={3} maxLength={2000} onChange={(about) => set({ about })}
-        placeholder="Works nights as a paramedic, loves old films." />
-      <PersonaFood persona={persona} diet={draft.diet} avoids={draft.avoids} onChange={set} />
-      <TextArea label="How you look" value={draft.looks} rows={2} maxLength={600} onChange={(looks) => set({ looks })}
-        placeholder="Short dark curls, freckles, round glasses."
-        tip="For pictures of you with a companion. A few things a camera can see." />
-      {persona && <PersonaPicture persona={persona} looks={draft.looks} onChange={(data) => onSaved(data)} />}
-      <PersonaPets drafts={draft.pets} onChange={(pets) => set({ pets })} persona={persona} />
-      <PersonaHome moving={home.moving} disabled={saving} onChange={(next) => { home.setHome(next); setNote(null) }} />
-      {!persona && <CityPick value={city} currentId={cityId} disabled={saving} onChange={setCity} />}
+    <form className="settings-section form-stack persona-form" aria-labelledby="new-persona-heading" onSubmit={(event) => { event.preventDefault(); if (ready) void make() }}>
+      <PersonaTitle id="new-persona-heading" title="New persona" tip="Who will you be? They get a world of their own with new people in it, and you make the first companion there. Leave anything but the name blank to keep it to yourself." />
+      <PersonaFields kinds={kinds} draft={draft} set={set} keep={set} />
+      <CityPick value={city} currentId={cityId} disabled={making} onChange={setCity} />
       <div className="form-actions">
-        <button type="submit" className="button primary" disabled={!valid || saving}>{saving ? text.busy : text.button}</button>
-        {onCancel && <button type="button" className="text-button" onClick={onCancel}>Cancel</button>}
+        <button type="submit" className="button primary" disabled={!ready || making}>{making ? 'Making their world…' : 'Make this persona'}</button>
+        <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
       </div>
-      {note && <Notice tone={note.tone}>{note.text}</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
     </form>
   )
 }
 
-/** The choices the Kind pickers offer and how long the persona lives as the draft stands (null: they don't age). */
-function kindState(persona: Persona | undefined, kinds: KindChoices | undefined, draft: Draft) {
-  const choices = persona?.kind_shown ?? kinds
+function PersonaTitle({ id, title, tip, children }: { id: string; title: string; tip: string; children?: ReactNode }) {
+  return (
+    <div className="persona-form-title">
+      <h2 id={id} tabIndex={-1}>{title}</h2>
+      <InfoTip id={`${id}-about`} label={title} text={tip} />
+      {children}
+    </div>
+  )
+}
+
+/** `set` follows the typing; `keep` is a change to hold on to: a pick, or a box the user has left. */
+interface PersonaFieldsProps { persona?: Persona; kinds?: KindChoices; draft: PersonaDraft; set: Set; keep: Keep; picture?: ReactNode }
+
+function PersonaFields({ persona, kinds, draft, set, keep, picture }: PersonaFieldsProps) {
+  const done = () => keep()
+  return <>
+    <div className="persona-grid">
+      <TextInput label="Name" value={draft.name} maxLength={80} required={!persona} placeholder="Your name" onChange={(name) => set({ name })} onBlur={done} />
+      <Field label="Gender">{(id, describedBy) => (
+        <select id={id} aria-describedby={describedBy} value={draft.gender} onChange={(event) => keep({ gender: event.target.value as PersonaGender })}>
+          {GENDERS.map(([value, label]) => <option key={value || 'none'} value={value}>{label}</option>)}
+        </select>
+      )}</Field>
+      <AgeAndKind persona={persona} kinds={kinds} draft={draft} set={set} keep={keep} />
+      <BirthdayField value={draft.birthday} keep={keep} />
+    </div>
+    <TextArea label="About you" value={draft.about} rows={3} maxLength={2000} onChange={(about) => set({ about })} onBlur={done}
+      placeholder="Works nights as a paramedic, loves old films." />
+    <PersonaFood persona={persona} diet={draft.diet} avoids={draft.avoids} onChange={keep} />
+    <TextArea label="How you look" value={draft.looks} rows={2} maxLength={600} onChange={(looks) => set({ looks })} onBlur={done}
+      placeholder="Short dark curls, freckles, round glasses."
+      tip="For pictures of you with a companion. A few things a camera can see." />
+    {picture}
+    <PersonaPets drafts={draft.pets} onChange={(pets) => set({ pets })} onDone={(pets) => keep({ pets })} persona={persona} />
+  </>
+}
+
+/** The age, typed, with Kind and How long you live, which say how old it may be. An age outside the range moves to the
+ * nearest one and a quiet line says so. */
+function AgeAndKind({ persona, kinds, draft, set, keep }: Omit<PersonaFieldsProps, 'picture'>) {
+  const [note, setNote] = useState('')
   const found = foundKind(persona?.kind_shown)
-  return { choices, found, span: choices ? pickedLifespan(choices, draft.kind, draft.lifespan, found.years) : 80 }
+  const spanOf = (kind: string, lifespan: number | null) => kinds ? pickedLifespan(kinds, kind, lifespan, found.years) : 80
+  const span = spanOf(draft.kind, draft.lifespan)
+  const fit = (change: { kind: string; lifespan: number | null }) => {
+    const fitted = fitAge(draft.age, longLived(spanOf(change.kind, change.lifespan)))
+    setNote(fitted.note)
+    return { ...change, age: fitted.age }
+  }
+  const age = draft.age ? Number(draft.age) : null
+  const life = age === null || span === 80 ? null : lifeAge(age, span)
+  return <>
+    <TextInput label="Age" value={draft.age} inputMode="numeric" maxLength={4} placeholder="Not said" hint={note && <span role="status">{note}</span>}
+      onChange={(typed) => { setNote(''); set({ age: typed.replace(/\D/g, '') }) }} onBlur={() => keep({ age: fit({ kind: draft.kind, lifespan: draft.lifespan }).age })} />
+    {/* Read from About you until the user picks, as on the Character page (companion/world/lifespans.py). */}
+    {kinds && <KindFields id="persona" you choices={kinds} age={age}
+      shown={{ kind: draft.kind || found.kind, label: '', own: draft.lifespan, years: span, kind_years: span, life_age: life }}
+      found={{ kind: found.kind, label: found.label, source: found.kind !== 'human' ? 'words' : 'app' }}
+      picked={draft.kind} own={draft.lifespan} onChange={(change) => keep(fit(change))} />}
+  </>
+}
+
+/** Month and day, picked; there is no birthday until both are. */
+function BirthdayField({ value, keep }: { value: string; keep: Keep }) {
+  const { month, day } = birthdayParts(value)
+  return <Field label="Birthday" tip="Companions remember it and wish you a happy birthday.">{(id, describedBy) => (
+    <div className="birthday-picks">
+      <select id={id} aria-label="Birthday month" aria-describedby={describedBy} value={month} onChange={(event) => keep({ birthday: birthdayOf(Number(event.target.value), day) })}>
+        <option value={0}>Not said</option>
+        {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+      </select>
+      <select aria-label="Birthday day" value={day} disabled={!month} onChange={(event) => keep({ birthday: birthdayOf(month, Number(event.target.value)) })}>
+        <option value={0}>Day</option>
+        {Array.from({ length: daysIn(month) }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+      </select>
+    </div>
+  )}</Field>
 }
 
 /** The kind the app read from About you (as last saved), human for a new persona. */
@@ -127,26 +152,4 @@ function foundKind(shown: Persona['kind_shown']) {
   if (!shown) return { kind: 'human', label: 'Human', years: 80 }
   const listed = shown.kinds.find((item) => item.id === shown.found)
   return { kind: shown.found, label: shown.found_label, years: listed ? listed.lifespan : 80 }
-}
-
-interface PersonaKindProps { found: { kind: string; label: string; years: number | null }; choices: KindChoices; draft: Draft; age: number | null; span: number | null; set: (change: Partial<Draft>) => void }
-
-/** Kind and How long you live (companion/world/lifespans.py), as on the Character page: read from About you until
- * the user picks. */
-function PersonaKind({ found, choices, draft, age, span, set }: PersonaKindProps) {
-  const life = age === null || span === 80 ? null : lifeAge(age, span)
-  return <KindFields id="persona" you choices={choices} age={age}
-    shown={{ kind: draft.kind || found.kind, label: '', own: draft.lifespan, years: span, kind_years: span, life_age: life }}
-    found={{ kind: found.kind, label: found.label, source: found.kind !== 'human' ? 'words' : 'app' }}
-    picked={draft.kind} own={draft.lifespan} onChange={({ kind, lifespan }) => set({ kind, lifespan })} />
-}
-
-/** Age from a list, never free text: up to 120, and on up to 5,000 for a long-lived kind. */
-function AgeField({ value, age, long, onChange }: { value: string; age: number | null; long: boolean; onChange: (value: string) => void }) {
-  return <Field label="Age" hint={ageHint(age, long)}>{(id, describedBy) => (
-    <select id={id} aria-describedby={describedBy} value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Not said</option>
-      {personaAges(long, age).map((item) => <option key={item} value={String(item)}>{ageText(item)}</option>)}
-    </select>
-  )}</Field>
 }

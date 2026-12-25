@@ -4,13 +4,14 @@ import { COMPANION_KEY, SETTINGS_KEY, useWorkspaceSettings } from '../../compani
 import type { WorkspaceSettings } from '../../types'
 import { chatStyleOf, keepsMyColours, retroDarkOn, soundsOn } from './chatStyles'
 import { weatherChoices } from './weather'
+import { storyStyleOf } from '../story/storyStyles'
 import { ERA_WORDS_KEY } from '../world/eraWords'
 
 /** The saved style, and a save that shows the change at once and puts the saved state back if it is refused. */
 export function useChatStyle() {
   const client = useQueryClient()
   const settings = useWorkspaceSettings()
-  const save = async (change: Partial<Pick<WorkspaceSettings, 'chat_style' | 'chat_sounds' | 'chat_retro_dark' | 'color_scheme' | 'custom_palette' | 'theme' | 'period_words' | 'keep_my_colours' | 'show_weather' | 'weather_sound'>>) => {
+  const save = async (change: Partial<Pick<WorkspaceSettings, 'chat_style' | 'story_style' | 'chat_sounds' | 'chat_retro_dark' | 'color_scheme' | 'custom_palette' | 'theme' | 'period_words' | 'keep_my_colours' | 'show_weather' | 'weather_sound'>>) => {
     const before = client.getQueryData<WorkspaceSettings>(SETTINGS_KEY)
     if (before) client.setQueryData(SETTINGS_KEY, { ...before, ...change })
     try {
@@ -33,7 +34,7 @@ export function useChatStyle() {
       return error instanceof Error ? error.message : 'That setting was not saved.'
     }
   }
-  return { style: chatStyleOf(settings.data), scheme: settings.data?.color_scheme ?? 'ink', theme: settings.data?.theme ?? 'system', palette: settings.data?.custom_palette ?? null, sounds: soundsOn(settings.data), soundsSetting: !!settings.data?.chat_sounds,
+  return { style: chatStyleOf(settings.data), storyStyle: storyStyleOf(settings.data), scheme: settings.data?.color_scheme ?? 'ink', theme: settings.data?.theme ?? 'system', palette: settings.data?.custom_palette ?? null, sounds: soundsOn(settings.data), soundsSetting: !!settings.data?.chat_sounds,
     retroDark: retroDarkOn(settings.data), retroDarkSetting: !!settings.data?.chat_retro_dark, periodWords: settings.data?.period_words !== false,
     keepMyColours: keepsMyColours(settings.data), ...weatherChoices(settings.data), save }
 }

@@ -21,11 +21,12 @@ CLOSEST = 3  # The stage meetings alone can reach (companion/cast.py starting_cl
 NOT_MET = "You haven't met them in your story yet."
 
 
-def candidate(connection, key: str, now) -> dict:
-    """What companion/cast.py `candidate` gives, with `family`: whose person they are, and their circle row."""
+def candidate(connection, key: str, now, city_id: str = '') -> dict:
+    """What companion/cast.py `candidate` gives, with `family`: whose person they are, and their circle row. With
+    `city_id`, someone living there whom the user has not met (companion/imports/known.py)."""
     met = optional(connection, 'SELECT * FROM story_people WHERE key=?', (key,))
-    require(met is not None, NOT_MET, 404)
-    data = story.city_data(connection, met['city_id'])
+    require(met is not None or city_id, NOT_MET, 404)
+    data = story.city_data(connection, met['city_id'] if met else city_id)
     found = next(((host, row) for host, row in story_family.rows(connection, data) if row['seed'] == key), None)
     require(found is not None, NOT_MET, 404)
     host, row = found
@@ -62,11 +63,12 @@ def told(definition: dict, found: dict) -> dict:
     family, sheet_ = found['family'], found['sheet']
     details = circle.details_of(family['row'])
     who, note = family['role'], (details.get('note') or '').strip()
+    met = found['in_story']['meetings'] if found['in_story'] else 0
     host = family['host']['version']['definition']['name']
     definition |= {'identity': f"{definition['identity']} {who[:1].upper()}{who[1:]}.",
-                   'history_together': met_text(found['in_story']['meetings'], host, f"{sheet_['name']} is {who}."),
+                   'history_together': met_text(met, host, f"{sheet_['name']} is {who}."),
                    # One step past what the meetings alone would give: they are family to someone the user is close to.
-                   'starting_closeness': min(definition['starting_closeness'] + 1, CLOSEST)}
+                   'starting_closeness': min(definition['starting_closeness'] + 1, CLOSEST) if met else 1}
     if week := decode(family['row']['schedule']):
         definition |= {'schedule': week, 'routine': ''}  # Their hours say it.
     if note:
@@ -80,6 +82,8 @@ def told(definition: dict, found: dict) -> dict:
 def met_text(count: int, host: str, who: str) -> str:
     """How they and the user know each other. "You" holds from both sides: the user reads it on the form, and they read
     it in chat under "How you and the user know each other"."""
+    if not count:
+        return f'You have not met in person yet. {who}'
     times = {1: 'once', 2: 'twice'}.get(count, f'{count} times')
     return f'You have met in person {times}, and know each other through {host}. {who}'
 

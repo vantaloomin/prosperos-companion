@@ -760,7 +760,7 @@ def persona_entries(previous: list[dict], given: list[dict], today: date) -> lis
     for entry in given:
         name = entry['name'].strip()
         kind = entry.get('kind') if entry.get('kind') in kinds() else 'other'
-        old = before.get(name.casefold(), {})
+        old = before.get((entry.get('was') or name).strip().casefold(), {})
         if entry.get('age') is not None:
             born = today - timedelta(days=int(entry['age']) * 365 + 180)
         else:

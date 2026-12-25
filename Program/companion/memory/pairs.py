@@ -32,6 +32,7 @@ from companion.characters import by_id
 from companion.clock import parse, stamp, zone
 from companion.database import decode, many, optional, settings
 from companion.errors import require
+from companion.life import known_people
 from companion.memory import closeness as own
 from companion.world import generators, perception
 
@@ -161,7 +162,8 @@ def tell_all(connection, ties, timestamp: str):
 def tell_rest(connection, companion_ids: list[str], now, timestamp: str):
     """Pairs among these companions that nobody told about get the backstory the app works out for them."""
     for pair in untold(connection, companion_ids, now):
-        tell(connection, companion_key(pair['a']), companion_key(pair['b']), None, pair['how'], timestamp)
+        known = known_people.tie(connection, pair['a'], pair['b'])
+        tell(connection, companion_key(pair['a']), companion_key(pair['b']), known and known['level'], pair['how'], timestamp)
 
 
 def key_of(value: str) -> str:
@@ -342,7 +344,8 @@ def both_companions(connection, a: str, b: str, first: dict, second: dict, now, 
     told = backstory(connection, a, b)
     met = town_meetings(connection, first, b, now)
     days, moments = group_days(connection, a, b, timezone), group_moments(connection, a, b, timezone)
-    start = told['start_level'] if told and told['start_level'] else meeting_stage(len(met))
+    known = None if told else known_people.tie(connection, first['id'], second['id'])  # Said of one before they joined.
+    start = (told and told['start_level']) or (known and known['level']) or meeting_stage(len(met))
     base = level_from(start, len(days) + min(len(moments), len(days)))
     contact = contact_days(days + met)
 
@@ -353,7 +356,7 @@ def both_companions(connection, a: str, b: str, first: dict, second: dict, now, 
         steps = cooled(connection, me, contact, now, timezone)
         return {'level': max(level - steps, min(level, own.COOL_FLOOR)), 'cooled': steps > 0}
 
-    return {'start': start, 'how': told['how'] if told else '', 'told': told is not None,
+    return {'start': start, 'how': (told or known or {'how': ''})['how'], 'told': told is not None,
             'group_days': len(days), 'moments': min(len(moments), len(days)), 'meetings': len(met),
             'ab': toward(first, b), 'ba': toward(second, a)}
 
@@ -393,6 +396,8 @@ def with_circle(connection, a: str, b: str, me: dict, person: dict, now) -> dict
 def with_townsperson(connection, a: str, b: str, me: dict, now) -> dict:
     met = town_meetings(connection, me, b, now)
     base = meeting_stage(len(met))
+    if row := known_people.row_of(connection, me, b):  # Part of their life: as their role says, or as they have met.
+        base = max(base, role_default(row['role'], b)['level'])
     mine = clamp(base - masked(me, b) - min(secrets_found(connection, a, b), MOST_SECRET_STEPS)
                  * reacts_to_secrets(me['version']['definition']))
     return {'start': base, 'how': '', 'told': False, 'meetings': len(met),
@@ -447,7 +452,7 @@ def known_companions(connection, companion: dict, now) -> list[str]:
     found = []
     for other in others:
         other_key = companion_key(other)
-        if backstory(connection, key, other_key) or shared_a_group(connection, key, other_key) \
+        if backstory(connection, key, other_key) or known_people.tie(connection, companion['id'], other) or shared_a_group(connection, key, other_key) \
                 or town_meetings(connection, companion, other_key, now):
             found.append(other_key)
     return found
@@ -502,8 +507,10 @@ def defaults_for_new(connection, others: list[dict], key: str, now) -> list[dict
     result = []
     for other in others:
         met = town_meetings(connection, other, key, now)
+        row = known_people.row_of(connection, other, key)
+        level = max(meeting_stage(len(met)), role_default(row['role'], key)['level'] if row else 1)
         result.append({'companion_id': other['id'], 'name': other['version']['name'], 'meetings': len(met),
-                       'level': meeting_stage(len(met)), 'name_of_level': NAMES[meeting_stage(len(met)) - 1]})
+                       'level': level, 'name_of_level': NAMES[level - 1]})
     return result
 
 
@@ -519,9 +526,10 @@ def untold(connection, companion_ids: list[str], now) -> list[dict]:
             if first is None or second is None:
                 continue
             met = len(town_meetings(connection, first, b, now))
+            known = known_people.tie(connection, first['id'], second['id'])
             result.append({'a': first['id'], 'b': second['id'], 'a_name': first['version']['name'],
-                           'b_name': second['version']['name'], 'level': meeting_stage(met),
-                           'how': suggested_how(connection, first, second, met)})
+                           'b_name': second['version']['name'], 'level': known['level'] if known else meeting_stage(met),
+                           'how': known['how'] if known else suggested_how(connection, first, second, met)})
     return result
 
 
@@ -560,6 +568,8 @@ def for_townsperson(connection, companion: dict, person: dict, now) -> dict | No
     if person.get('cast'):
         return shown(between(connection, key, companion_key(person['cast']), now))
     level = meeting_stage(person['times'])
+    if row := known_people.row_of(connection, companion, person['key']):
+        level = max(level, role_default(row['role'], person['key'])['level'])
     mine = clamp(level - masked(companion, person['key']) - min(secrets_found(connection, key, person['key']),
                  MOST_SECRET_STEPS) * reacts_to_secrets(companion['version']['definition']))
     return {'level': mine, 'name': NAMES[mine - 1], 'their_level': level, 'their_name': NAMES[level - 1]}

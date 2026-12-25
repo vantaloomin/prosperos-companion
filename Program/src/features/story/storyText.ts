@@ -77,6 +77,27 @@ export function aroundText(around: string[], home = false, host: string | null =
   return `${list} ${around.length === 1 ? 'is' : 'are'} here.`
 }
 
+/** The plan being played, short enough to keep its time on a phone: "Dinner with Mira until 9 PM". */
+function planBrief(plan: StoryPlan): string {
+  return `${plan.what[0].toUpperCase()}${plan.what.slice(1)} with ${plan.name} until ${timeText(plan.until).replace(':00', '')}`
+}
+
+/** That line on a phone, in two parts, so a long name is cut short and the time never is. */
+export function planParts(plan: StoryPlan): [string, string] {
+  const line = planBrief(plan)
+  const cut = line.lastIndexOf(' until ')
+  return [line.slice(0, cut), line.slice(cut + 1)]
+}
+
+/** The bar's second line: "Thu 11:15 AM · Overcast, high 42°F · Jennifer is here". A plan being played says who and
+ * until when. It comes first, as who is here does on a phone, since a full line is cut short at its end. */
+export function barText(scene: Pick<StoryScene, 'local_time' | 'weather_brief' | 'plan' | 'around' | 'place'>, phone: boolean): string {
+  const { day, clock } = parts(scene.local_time)
+  const who = (scene.plan ? planBrief(scene.plan) : aroundText(scene.around, scene.place.home, scene.place.host_name)).replace(/\.$/, '')
+  const time = `${dayText(day, { weekday: 'short' })} ${clock}`
+  return (phone || scene.plan ? [who, time, scene.weather_brief] : [time, scene.weather_brief, who]).filter(Boolean).join(' · ')
+}
+
 /** The city's places by neighborhood, for the place picker. */
 export function placeGroups(places: StoryPlace[]): [string, StoryPlace[]][] {
   const groups = new Map<string, StoryPlace[]>()
@@ -249,10 +270,11 @@ export function openingAction(companion?: StoryCompanion, plan?: StoryPlan | nul
 }
 
 /** "Here with you", "Working here" for someone on shift where the story is (Iris, 2026-12-09), "Now at Club Charles"
- * (with the city when it is another one), or "Not out right now"; with a plan under way, "Here with you for dinner"
+ * (with the city when it is another one), "Asleep" or "Not out right now"; with a plan under way, "Here with you for dinner"
  * or "At Lupa for dinner with you". */
 export function companionLine(companion: StoryCompanion, city: string): string {
   if (companion.here) return hereLine(companion)
+  if (companion.asleep && !companion.plan) return 'Asleep'
   if (!companion.place) return 'Not out right now'
   if (companion.place.id.startsWith('~companion:') && !companion.plan) return 'At home now'
   if (companion.plan) return `At ${companion.place.name} for ${companion.plan.what} with you`

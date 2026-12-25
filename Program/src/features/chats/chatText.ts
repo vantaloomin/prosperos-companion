@@ -1,5 +1,6 @@
 import type { Chat } from '../../types'
 import { shown } from '../status/statusText.ts'
+import { shownAt } from '../conversation/held.ts'
 
 /** The line under a chat's name: their latest message, or yours with "You: " in front; their status before any. */
 export function preview(chat: Pick<Chat, 'last' | 'name' | 'status'>): string {
@@ -18,8 +19,9 @@ export function badge(count: number): string {
 }
 
 /** For screen readers: "Sally, 2 unread messages". */
-export function chatLabel(chat: Pick<Chat, 'kind' | 'id' | 'name' | 'unread' | 'focus'>, open: OpenChat = null): string {
+export function chatLabel(chat: Pick<Chat, 'kind' | 'id' | 'name' | 'unread' | 'focus' | 'main'>, open: OpenChat = null, main = false): string {
   const parts = [chat.kind === 'group' ? `${chat.name} (group)` : chat.name]
+  if (main) parts.push('main companion')
   if (chat.unread) parts.push(`${chat.unread} unread message${chat.unread === 1 ? '' : 's'}`)
   if (isOpen(chat, open)) parts.push('open now')
   return parts.join(', ')
@@ -39,6 +41,14 @@ export function readThrough(messages: { seq: number; role: string; status: strin
   return seq
 }
 
+/** When their newest unread message in the chat list came, if the open chat has not loaded it yet; else null. */
+export function newInList(chats: Pick<Chat, 'kind' | 'id' | 'unread' | 'last'>[], companionId: string, messages: Parameters<typeof shownAt>[0][]): string | null {
+  const chat = chats.find((item) => item.kind === 'companion' && item.id === companionId)
+  if (!chat?.unread || chat.last?.role !== 'companion') return null
+  const at = chat.last.at
+  return messages.some((message) => shownAt(message) >= at) ? null : at
+}
+
 /** The narrowest and widest a resizable list may be, by style. */
 export const WIDTHS: Record<string, { min: number; max: number; start: number }> = {
   list: { min: 200, max: 420, start: 280 },
@@ -56,6 +66,11 @@ export type OpenChat = { kind: string; id: string } | null
 
 export function isOpen(chat: Pick<Chat, 'kind' | 'id' | 'focus'>, open: OpenChat): boolean {
   return open ? chat.kind === open.kind && chat.id === open.id : chat.focus
+}
+
+/** Feed's strip has nothing to switch to while the only chat is the open one, so it hides. */
+export function onlyOpen(chats: Pick<Chat, 'kind' | 'id' | 'focus'>[], open: OpenChat): boolean {
+  return chats.length === 1 && isOpen(chats[0], open)
 }
 
 /** Unread messages by kind of chat, for the rail's Chats (companions) and Groups tabs. */

@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanDefinition, completeDefinition, emptyDefinition, listTexts, parseInterests, parseLines } from '../../src/features/character/definition.ts'
+import { cleanDefinition, completeDefinition, emptyDefinition, joinItems, listTexts, parseInterests, parseLines } from '../../src/features/character/definition.ts'
 import { fieldValue, toggleVibe, withField } from '../../src/features/character/drafting.ts'
 
 test('interests split on commas and lines, trimmed and without repeats', () => {
   assert.deepEqual(parseInterests('Tea, hiking\nTea , , Jazz'), ['Tea', 'hiking', 'Jazz'])
+})
+
+test('an interest with a comma of its own stays one interest', () => {
+  for (const items of [['vinyl, mostly jazz', 'hiking'], ['vinyl, mostly jazz'], ['Tea', 'hiking'], ['Tea'], []]) {
+    assert.deepEqual(parseInterests(joinItems(items)), items)
+  }
+  assert.equal(joinItems(['Tea', 'hiking']), 'Tea, hiking')
+  assert.deepEqual(parseInterests(joinItems(['jazz; vinyl', 'tea'])), ['jazz, vinyl', 'tea'])
+  const saved = { ...emptyDefinition(), interests: ['vinyl, mostly jazz', 'hiking'], life_themes: ['home, again'] }
+  const texts = listTexts(saved)
+  const again = cleanDefinition(saved, texts.interests, texts.themes, texts)
+  assert.deepEqual([again.interests, again.life_themes], [saved.interests, saved.life_themes])
+  assert.deepEqual(parseInterests(withField({ definition: saved, texts }, 'interests', ['film, old', 'tea']).texts.interests), ['film, old', 'tea'])
 })
 
 test('a new character starts as a friendship with no emotional traits', () => {

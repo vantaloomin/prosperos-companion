@@ -6,7 +6,8 @@ import type { View } from '../../companion'
 import type { PersonalitySliders, PersonalityView, PetView, Townsperson, TownspersonNow } from '../../types'
 import { Loading, Notice } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { useStartWith, useSwitchBack } from '../character/useSwitchBack'
+import { StartTalking } from '../character/StartTalking'
+import { useSwitchBack } from '../character/useSwitchBack'
 import { firstName } from '../character/panelText'
 import { stageText } from '../memories/pairText'
 import { adultSideText, townFirstLook, townLeft, townMet, townNow, townRole } from './townText'
@@ -126,25 +127,22 @@ function LifeDetails({ person }: { person: Townsperson }) {
   </>)
 }
 
-/** Another companion goes back to being the main character; anyone else becomes one from the town's profile of
+/** Another companion's chat opens; anyone else becomes a companion from the town's profile of
  * them, which can be read and changed first. */
 function TownSwitch({ person, go }: { person: Townsperson; go: (view: View) => void }) {
   const { switchTo, busy, error } = useSwitchBack(go)
-  const starting = useStartWith(go)
   const companionId = person.cast
-  if (person.left) return null  // Someone who has left town can't take over (companion/cast.py still_here).
+  if (person.left) return null  // Nobody can start talking to someone who has left town (companion/cast.py still_here).
   if (!companionId) {
     return (<>
-      <p>
-        <button type="button" className="text-button" disabled={starting.busy !== null} onClick={() => void starting.startWith(person.key)}>{starting.busy ? 'Switching…' : `Make ${person.name} the main character`}</button>{' '}
-        <button type="button" className="text-button" onClick={() => go(`cast/${encodeURIComponent(person.key)}`)}>Read their profile first</button>
-      </p>
-      {starting.error && <Notice tone="error">{starting.error}</Notice>}
+      <div className="form-actions wrap">
+        <StartTalking townKey={person.key} name={person.name} go={go} sameAs={person.same_as} quiet />
+      </div>
       <BecomeThem person={person} />
     </>)
   }
   return (<>
-    <p><button type="button" className="text-button" disabled={busy !== null} onClick={() => void switchTo(companionId)}>{busy ? 'Switching…' : `Switch back to ${person.name}`}</button></p>
+    <p><button type="button" className="text-button" disabled={busy !== null} onClick={() => void switchTo(companionId)}>{busy ? 'Opening…' : `Open chat with ${person.name}`}</button></p>
     {error && <Notice tone="error">{error}</Notice>}
   </>)
 }

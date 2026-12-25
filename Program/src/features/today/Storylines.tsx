@@ -5,10 +5,12 @@ import type { Storyline } from '../../types'
 import { STORYLINES_KEY as KEY, storyDate, withYou } from './storyText'
 import { WhyItWent } from './WhyItWent'
 import { firstName } from '../character/panelText'
+import { useFirstNames } from './theirName'
 
 /** What is unfolding in the companion's life and their people's: the beats so far, never what comes next. The ones
  * the user is part of have their own section above (InvolvesYou.tsx). */
 export function Storylines({ name }: { name: string }) {
+  const named = useFirstNames()
   const client = useQueryClient()
   const list = useQuery({ queryKey: KEY, queryFn: () => api<Storyline[]>('/life/storylines') })
   const found = withYou(list.data ?? [], false)
@@ -25,7 +27,7 @@ export function Storylines({ name }: { name: string }) {
           <li key={item.id}>
             {item.beats.map((beat) => (
               <div key={beat.on + beat.text}>
-                <p><time dateTime={beat.on}>{storyDate(beat.on)}</time> {beat.text}</p>
+                <p><time dateTime={beat.on}>{storyDate(beat.on)}</time> {named(beat.text)}</p>
                 {beat.consequence && <WhyItWent id={beat.consequence} />}
               </div>
             ))}

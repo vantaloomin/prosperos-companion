@@ -4,13 +4,14 @@ The **Sidecar** is an out-of-context chat beside the app, after the Collaborator
 Study. It can see the character, the recent conversation and the memories, but it is never part of
 them: nothing said in it reaches the companion, the conversation history, recall or the memory
 model. It helps evaluate, generate and edit, and every change it suggests is a proposal the user
-applies one at a time.
+applies one at a time. Its replies say what a change would do, never that it is done, and a line above the changes
+says that nothing has changed until **Apply** is pressed. Enter sends and Shift+Enter adds a new line, as in the chat.
 
 ## Opening it
 
 **Sidecar** in the navigation, above Settings, opens and closes the panel; the choice is remembered
 in this browser. On wide screens it is docked on the right; at 720px and narrower it covers the
-page. Each companion reply also has a small sidecar button ("Ask the sidecar about this reply"),
+page. Each finished companion reply also has **Ask the sidecar** in its ⋯ menu (press and hold on a phone),
 which opens the panel pointed at that reply. The sidecar conversation lasts while the app is open;
 the reset button starts a new one.
 

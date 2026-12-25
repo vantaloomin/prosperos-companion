@@ -201,10 +201,12 @@ def arrive(connection, city_id: str, place_id: str, now: datetime) -> None:
 
 def invite(connection, companion: dict, now: datetime) -> dict | None:
     """What an invitation to where the user's Story is would be, for the map and the Story: {place, home, working},
-    or None: they are together or there already, live too far away, or nobody can be asked there. Working, it asks
+    or None: they are together or there already, asleep, live too far away, or nobody can be asked there. Working, it asks
     for after their shift."""
     from companion import story, story_cast
-    from companion.life import coming_over, outings
+    from companion.life import coming_over, outings, waking
+    if waking.sound_asleep(connection, companion, now):
+        return None
     city_id, place = story.place_now(connection)
     home = place['id'] == story.HOME
     data = outings.city_data(connection, companion['version']['definition'])

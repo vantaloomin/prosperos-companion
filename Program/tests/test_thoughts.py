@@ -40,7 +40,7 @@ def test_nothing_shows_before_their_first_evening(client, mira):  # noqa: F811
 def test_an_evening_brings_a_thought_that_is_kept(client, mira, clock):  # noqa: F811
     evening(clock)
     first = mind(client)['thoughts']
-    assert len(first) == 1 and first[0]['day'] == clock.now().date().isoformat() and 'Mira' in first[0]['text']
+    assert len(first) == 1 and first[0]['day'] == clock.now().date().isoformat() and first[0]['text']
     assert mind(client)['thoughts'] == first
 
 
@@ -51,7 +51,7 @@ def test_talking_with_you_is_on_their_mind(client, mira, clock, linked):  # noqa
     with client.app.state.database.connect() as connection:
         topic = connection.execute('SELECT topic FROM thoughts').fetchone()[0]
     assert topic == 'talked'
-    assert mind(client)['thoughts'][0]['text'] in [line.format(first='Mira') for line in thoughts.TALKED]
+    assert mind(client)['thoughts'][0]['text'] in thoughts.TALKED
 
 
 def test_a_new_chapter_is_what_they_think_about(client, mira, clock, monkeypatch):  # noqa: F811
@@ -111,7 +111,10 @@ def test_the_model_polishes_wording_only_in_the_background(client, mira, clock, 
 
 def test_a_polish_that_drops_the_name_is_thrown_away(client, mira, clock, linked, provider):  # noqa: F811
     evening(clock)
-    template = mind(client)['thoughts'][0]['text']
+    mind(client)
+    template = 'Theo called. Mira keeps turning it over.'
+    with client.app.state.database.connect() as connection:
+        connection.execute('UPDATE thoughts SET text=?', (template,))
     provider.replies = [[Chunk('She is content.'), Chunk('', 'stop')]]
     asyncio.run(client.app.state.life.think())
     assert mind(client)['thoughts'][0]['text'] == template

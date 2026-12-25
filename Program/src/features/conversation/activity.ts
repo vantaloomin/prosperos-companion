@@ -6,8 +6,8 @@ export type Phase = 'preparing' | 'looking' | 'waiting' | 'remembering' | 'writi
 
 /**
  * The line under the conversation saying what the app is doing. It describes the app's work, never
- * whether the companion is online or away: a reply held by pacing shows nothing at all, like any text that
- * reached someone who hasn't answered yet, and a failed one shows on its own with Retry.
+ * whether the companion is online or away: a reply held by pacing adds nothing here (the message itself
+ * says Delivered, TurnView.tsx), and a failed one shows on its own with Retry.
  */
 export function activityLine(messages: Message[], phases: Record<string, Phase>, sending: boolean, now: number): string {
   if (sending) return 'Sending…'
@@ -17,12 +17,20 @@ export function activityLine(messages: Message[], phases: Record<string, Phase>,
   return ''
 }
 
+/** Lines the "…" card under the chat already says (Iris): still spoken, but not shown. The others say why it is slow. */
+export function saidByCard(line: string): boolean {
+  return line === READY || line === WRITING
+}
+
+const READY = 'Getting a reply ready…'
+const WRITING = 'Writing a reply…'
+
 function phaseLine(phase: Phase | undefined): string {
   if (phase === 'looking') return 'Looking at your picture…'
   if (phase === 'waiting') return 'Waiting for the model to be free…'
   if (phase === 'remembering') return 'Checking older memories…'
-  if (phase === 'writing') return 'Writing a reply…'
-  return 'Getting a reply ready…'
+  if (phase === 'writing') return WRITING
+  return READY
 }
 
 /** When the line next changes on its own: the earliest held reply's time, in milliseconds, else null. */

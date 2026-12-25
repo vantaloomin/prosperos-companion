@@ -6,7 +6,7 @@ from conftest import Chunk, send
 from test_drafting import connect
 from test_social_circle import make
 
-from companion import story
+from companion import story, story_people
 from companion.memory.context import NOTE_CLOSE
 
 
@@ -161,7 +161,10 @@ def test_people_named_in_the_story_are_met_and_remembered(client, clock, provide
 
     # Clearing the pages never clears who the user has met: they are the world's (tests/test_story_chapters.py).
     cleared = ok(client.delete('/api/story'))
-    assert cleared['messages'] == [] and [person['key'] for person in cleared['people']] == [them['key']]
+    # They are a companion by now, so they are listed as one.
+    assert cleared['messages'] == [] and cleared['people'] == []
+    with client.app.state.database.connect() as connection:
+        assert list(story_people.known(connection)) == [them['key']]
 
 
 def test_finding_someone_goes_to_where_they_are(client, clock, provider):

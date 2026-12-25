@@ -5,8 +5,10 @@ import { api } from '../../api'
 import type { View } from '../../companion'
 import { Loading } from '../../components/Feedback'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { MainTag } from '../character/MainCompanion'
+import { StartTalking } from '../character/StartTalking'
 import { WebCanvas } from './WebCanvas'
-import { countText, filtered, hoods, KIND_LABELS, search, tiesOf, type WebData, type WebFilter, type WebKind } from './webText'
+import { countText, filtered, hoods, KIND_LABELS, search, showsMain, tiesOf, type WebData, type WebFilter, type WebKind } from './webText'
 
 /** Who knows who (Hit List #44): everyone the user has met or heard about, as a web they can drag around. */
 export function WhoKnowsWho({ go }: { go: (view: View) => void }) {
@@ -96,12 +98,13 @@ function WebCard({ inline, data, id, onClose, onPick, go }: CardProps) {
   return (
     <aside className={inline ? 'web-card inline' : 'web-card'} aria-label={node.name}>
       <header>
-        <div><h2>{node.name}</h2><p className="subtle">{[KIND_LABELS[node.kind], node.detail, node.hood].filter(Boolean).join(' · ')}</p></div>
+        <div><h2>{node.name}</h2><p className="subtle">{[KIND_LABELS[node.kind], node.detail, node.hood].filter(Boolean).join(' · ')}</p>{showsMain(data, node) && <MainTag />}</div>
         <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
       </header>
       {ties.length > 0 && <ul className="web-ties">
         {ties.map((tie) => <li key={tie.id}><button type="button" className="text-button" onClick={() => onPick(tie.id)}>{tie.name}</button> <span className="subtle">{tie.label}</span></li>)}
       </ul>}
+      {node.start && <div className="form-actions wrap"><StartTalking townKey={node.id} name={node.start} go={go} sameAs={node.same_as} /></div>}
       {node.kind === 'companion' && node.companion_id && <button type="button" className="button" onClick={() => go(`chat/${node.companion_id}`)}>Open chat</button>}
     </aside>
   )
@@ -124,7 +127,7 @@ function WebList({ data, selected, onPick, go }: ListProps) {
           <section key={kind}>
             <h2>{KIND_LABELS[kind]}</h2>
             <ul>{people.map((node) => <li key={node.id} className={node.id === selected ? 'picked' : undefined}>
-              <button type="button" className="text-button web-row-name" aria-expanded={node.id === selected} onClick={() => onPick(node.id)}>{node.name}</button>
+              <button type="button" className="text-button web-row-name" aria-expanded={node.id === selected} onClick={() => onPick(node.id)}>{node.name}</button>{showsMain(data, node) && node.id !== selected && <MainTag short />}
               {node.detail && <span className="subtle"> · {node.detail}</span>}
               {node.id === selected ? <WebCard inline data={data} id={node.id} onClose={() => onPick(node.id)} onPick={onPick} go={go} />
                 : <ul className="web-row-ties">{tiesOf(data, node.id).map((tie) => <li key={tie.id}>{tie.name} · {tie.label}</li>)}</ul>}

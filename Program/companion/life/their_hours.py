@@ -22,7 +22,7 @@ from datetime import date, datetime, time, timedelta
 
 from companion.clock import stamp, zone
 from companion.database import decode, many, optional, settings
-from companion.life import routine
+from companion.life import routine, said_hours
 
 # The user's evening, their time, and how much of it sleep or work may cover before a companion's week is moved.
 EVENING = (time(18), time(23))
@@ -87,6 +87,12 @@ def written(definition: dict) -> list[dict]:
     return [dict(item) for item in definition.get('schedule') or routine.DEFAULT_SCHEDULE]
 
 
+def moved(definition: dict, by: int) -> dict:
+    """The definition with its week moved, and the hours its own words give for that week (said_hours.py)."""
+    schedule = written(definition)
+    return {**definition, **said_hours.moved(definition, schedule, by), 'schedule': shifted(schedule, by)}
+
+
 # --- How much of the user's evenings they have free -----------------------------------------------------------------
 
 def evenings(user_zone: str, day: date) -> list[tuple[datetime, datetime]]:
@@ -149,13 +155,15 @@ def fitted(connection, definition: dict, now: datetime) -> dict:
     if definition.get('their_hours') or not definition.get('timezone') or not known(connection):
         return definition
     mine = user_zone(connection)
+    if offset(definition['timezone'], now) == offset(mine, now):
+        return definition  # On the same clock: a baker up at four is a baker, not someone in another time zone.
     schedule, day = written(definition), now.astimezone(zone(mine)).date()
     if covered(schedule, definition['timezone'], mine, day) <= CLASH:
         return definition
     by = best_shift(schedule, definition['timezone'], mine, day)
     if not by:
         return definition
-    return {**definition, 'schedule': shifted(schedule, by),
+    return {**moved(definition, by),
             'their_hours': {'mode': 'fit', 'shift': by, 'why': why_for(schedule, by), 'zone': '', 'fit': by}}
 
 
@@ -178,7 +186,7 @@ def settled(previous: dict, definition: dict, mine: str, now: datetime) -> dict:
         hours = {'mode': 'fit', 'shift': fit, 'why': why_for(shifted(schedule, -current), fit), 'zone': '', 'fit': fit}
     else:
         target, hours = 0, {'mode': 'city', 'shift': 0, 'why': '', 'zone': '', 'fit': fit}
-    return {**definition, 'schedule': shifted(schedule, target - current), 'their_hours': hours}
+    return {**moved(definition, target - current), 'their_hours': hours}
 
 
 def why_text(definition: dict, city: str, mine: str | None = None, now: datetime | None = None) -> str:
@@ -227,16 +235,16 @@ def settle_all(connection, now: datetime) -> int:
         if hours.get('mode') == 'mine':
             target = gap(definition['timezone'], mine, now)
             if target != hours.get('shift') or mine != hours.get('zone'):
-                moved = {**definition, 'schedule': shifted(written(definition), target - int(hours.get('shift') or 0)),
-                         'their_hours': {**hours, 'shift': target, 'zone': mine}}
-                revise(connection, companion_id, moved, NOTE['step'], timestamp)
+                stepped = {**moved(definition, target - int(hours.get('shift') or 0)),
+                           'their_hours': {**hours, 'shift': target, 'zone': mine}}
+                revise(connection, companion_id, stepped, NOTE['step'], timestamp)
                 changed += 1
         elif first and not hours and definition.get('timezone'):
             day = now.astimezone(zone(mine)).date()
             if covered(written(definition), definition['timezone'], mine, day, {'sleep'}) > ASLEEP_MOST:
-                moved = fitted(connection, {**definition, 'schedule': written(definition)}, now)
-                if moved.get('their_hours'):
-                    revise(connection, companion_id, moved, NOTE['fit'], timestamp)
+                refit = fitted(connection, {**definition, 'schedule': written(definition)}, now)
+                if refit.get('their_hours'):
+                    revise(connection, companion_id, refit, NOTE['fit'], timestamp)
                     changed += 1
     if first:
         connection.execute('INSERT OR REPLACE INTO app_identity (key, value) VALUES (?, ?)', (UPGRADE_KEY, timestamp))

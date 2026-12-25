@@ -1,4 +1,5 @@
 """Local HTTP API for the Companion backbone."""
+import asyncio
 import json
 
 from fastapi import APIRouter, BackgroundTasks, Request
@@ -13,6 +14,7 @@ from companion import (
     chats,
     conversation,
     data_folder,
+    dealt,
     drafting,
     events,
     logs,
@@ -23,6 +25,7 @@ from companion import (
     recap,
     reply_versions,
     restore,
+    same_person,
     self_facts,
     sidecar,
     start_over,
@@ -43,6 +46,7 @@ from companion.memory import consolidation, formation, pairs, records, voice
 from companion.models import (
     CastDraftRequest,
     CastFocus,
+    CastJoin,
     CastSwitch,
     CharacterCardFile,
     CharacterDefinition,
@@ -161,17 +165,50 @@ def create_companion(request: Request, body: CharacterDefinition):
 
 @router.post('/companion/another')
 def another_companion(request: Request, body: CharacterDefinition):
-    """A companion made from scratch beside the ones here; the current one steps back with their history."""
+    """A companion made from scratch beside the ones here; their chat opens."""
     made = cast.add(db(request), body)
     with db(request).connect(write=True) as connection:  # Their birth date from the age written today.
         ages.sync(connection, db(request).clock.now())
     return made
 
 
+async def gone(request: Request):
+    """Returns once the page has dropped the request. (`is_disconnected` never notices behind our middleware.)"""
+    while (await request.receive())['type'] != 'http.disconnect':
+        pass
+
+
+async def while_here(request: Request, work):
+    """The work's result, or the work stopped when the user cancels (their page drops the request), so a model is not
+    left writing, and billing, for nobody."""
+    task, left = asyncio.ensure_future(work), asyncio.ensure_future(gone(request))
+    try:
+        await asyncio.wait({task, left}, return_when=asyncio.FIRST_COMPLETED)
+        if not task.done():
+            raise DomainError('Cancelled.', 409, 'cancelled')
+        return task.result()
+    finally:
+        for running in (task, left):
+            running.cancel()
+        await asyncio.gather(task, left, return_exceptions=True)
+
+
 @router.post('/companion/draft')
 async def draft_companion(request: Request, body: CharacterDraftRequest):
     """A drafted definition for the form to review; nothing is saved."""
-    return await drafting.draft(request.app.state, body)
+    return await while_here(request, drafting.draft(request.app.state, body, family=True))
+
+
+@router.post('/companion/draft/deal')
+def deal_companion(request: Request, body: CharacterDraftRequest):
+    """The quick start with no text model: a whole character dealt by rules, for the form to review."""
+    return {'definition': dealt.person(db(request), body)}
+
+
+@router.post('/companion/draft/rest')
+def deal_rest(request: Request, body: CharacterDefinition):
+    """A form the user filled in themselves, with what they left empty dealt by rules; nothing is saved."""
+    return {'definition': dealt.rest(db(request), body)}
 
 
 @router.post('/companion/draft/field')
@@ -182,7 +219,7 @@ async def draft_field(request: Request, body: FieldDraftRequest):
 @router.post('/companion/draft/split')
 async def split_character(request: Request, body: CharacterSplitRequest):
     """A whole pasted character split into the form's fields for review; nothing is saved."""
-    return await character_helper.split(request.app.state, body)
+    return await while_here(request, character_helper.split(request.app.state, body))
 
 
 @router.post('/companion/perception')
@@ -223,7 +260,7 @@ def adult_side(request: Request, body: PerceptionRequest):
     with request.app.state.database.connect() as connection:
         companion = characters.current(connection)
         rolled = intimacy.rolled_for_companion(connection, companion['id'] if companion else 'new',
-                                               companion.get('townsfolk_key') if companion else None, body.definition)
+                                               characters.made_from(companion) if companion else None, body.definition)
     return {'rolled': intimacy.view(rolled), 'adult': rolled is not None, **intimacy.options()}
 
 
@@ -288,13 +325,13 @@ def voice_pins(request: Request):
 
 @router.get('/companion/cast')
 def companion_cast(request: Request):
-    """Every companion in the workspace: the main character and those who stepped back."""
+    """Every companion in the workspace: the main one, and the one whose chat is open."""
     return {'members': cast.members(db(request))}
 
 
 @router.get('/companion/cast/draft')
 def cast_draft(request: Request, key: str):
-    """A profile for a townsperson the main character has met, from their sheet; nothing is saved."""
+    """A profile for a townsperson the companion has met, from their sheet; nothing is saved."""
     return cast.draft(db(request), key)
 
 
@@ -306,7 +343,7 @@ async def cast_fleshed(request: Request, body: CastDraftRequest):
 
 @router.post('/companion/cast/switch')
 def cast_switch(request: Request, body: CastSwitch):
-    """The townsperson becomes the main character; the current one steps back with their history."""
+    """The townsperson becomes a companion and their chat opens; the main companion stays the main one."""
     return cast.switch(db(request), body.key, body.definition, body.ties)
 
 
@@ -352,8 +389,34 @@ def companion_town(request: Request, body: TownSeed):
 
 @router.post('/companion/cast/focus')
 def cast_focus(request: Request, body: CastFocus):
-    """Switch back to a companion who stepped back."""
+    """Open another companion's chat; the main companion stays the main one."""
     return cast.focus_on(db(request), body.companion_id)
+
+
+@router.post('/companion/cast/undo')
+def cast_undo(request: Request, body: CastFocus):
+    """Take back starting to talk to someone, before the user has written to them."""
+    streaming, files, folders = cast.undo_start(db(request), body.companion_id)
+    start_over.remove_files(db(request).path.parent, files, folders)
+    return stopped(request, {'stopped_reply_ids': streaming})
+
+
+@router.post('/companion/cast/join')
+def cast_join(request: Request, body: CastJoin):
+    """Someone met and a companion made apart from them are the same person; that companion's chat opens."""
+    return same_person.join(db(request), body.key, body.companion_id)
+
+
+@router.post('/companion/cast/part')
+def cast_part(request: Request, body: CastFocus):
+    """Take that back: they are two people again."""
+    return same_person.part(db(request), body.companion_id)
+
+
+@router.post('/companion/cast/main')
+def cast_main(request: Request, body: CastFocus):
+    """Make a companion the main one."""
+    return {'members': cast.make_main(db(request), body.companion_id)}
 
 
 @router.get('/chats')

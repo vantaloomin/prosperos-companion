@@ -1,25 +1,37 @@
-"""Switching the main character to someone the companion has met around town (companion/world/townsfolk.py).
+"""Starting to talk to someone the companion has met around town (companion/world/townsfolk.py).
 
-The app is always about one companion, the one in slot 1 (companion/characters.py). The user can make a
-townsperson the companion has met the main character instead: the townsperson gets a full character
+The app shows one companion at a time, the one whose chat is open: slot 1 (companion/characters.py `current`).
+The user can start talking to a townsperson the companion has met: the townsperson gets a full character
 definition, drafted from their rule sheet (or fleshed out by the text model), and from then on the model
-plays them. The companion who steps back keeps every chat, memory and timeline, and goes on living in
-the same city by the townsfolk's rules (companion/life/encounters.py), where the new main character can
-run into them. They still text first and keep their chat (companion/chats.py), so switching is like opening
-another chat: it puts them in slot 1 again, history intact.
+plays them, in a chat that opens. The companion whose chat was open keeps every chat, memory and timeline, and
+goes on living in the same city (companion/life/encounters.py), where the new one can run into them. They still
+text first (companion/chats.py), and opening their chat puts them in slot 1 again, history intact.
+
+None of that changes who the user's main companion is (`characters.main`); only `make_main` does.
 
 One of a companion's own people whom the user has met in the Story can become a companion the same way
-(companion/family_companion.py). A match on the dating app (companion/dating.py) becomes a companion the same way, with or without a main
-character to step back, and starts as a romance unless the match was for friendship.
+(companion/family_companion.py). A match on the dating app (companion/dating.py) becomes a companion the same way, with or without a
+companion here already, and starts as a romance unless the match was for friendship.
 """
 from datetime import date
 
-from companion import dating, drafting, family_companion, story, story_family
-from companion.characters import by_id, create_in, current, insert_version, named, require_current
+from companion import dating, drafting, family_companion, same_person, start_over, story, story_family
+from companion.characters import (
+    by_id,
+    create_in,
+    current,
+    insert_version,
+    made_from,
+    main,
+    main_id,
+    named,
+    require_current,
+)
+from companion.characters import make_main as keep_main
 from companion.clock import zone
 from companion.database import identifier, many, optional
 from companion.errors import DomainError, require
-from companion.life import ages, encounters, network, town_personality
+from companion.life import ages, encounters, known_people, network, town_personality
 from companion.memory import pairs
 from companion.models import CharacterDefinition, CharacterDraftRequest
 from companion.world import catalog, generators, life_details, lifespans, looks, perception, profile_bank, townsfolk
@@ -60,16 +72,19 @@ STUDYING = ('student',)
 # Who is in the cast ---------------------------------------------------------------------------------
 
 def members(database) -> list[dict]:
-    """Every companion in the workspace, the main character first, then most recently stepped back."""
+    """Every companion in the workspace, the main one first, then whoever's chat was open most recently.
+    `open`: the one whose chat is open now."""
     with database.connect() as connection:
+        first = main_id(connection)
         rows = many(connection, 'SELECT c.id, c.slot, c.townsfolk_key, c.stepped_back_at, c.created_at, v.name '
                     'FROM companions c JOIN character_versions v ON v.id=c.active_version_id '
-                    'ORDER BY c.slot IS NULL, c.stepped_back_at DESC')
-    return [{'id': row['id'], 'name': row['name'], 'main': row['slot'] == 1, 'from_town': bool(row['townsfolk_key']),
+                    'ORDER BY c.id=? DESC, c.slot IS NULL, c.stepped_back_at DESC', (first,))
+    return [{'id': row['id'], 'name': row['name'], 'main': row['id'] == first, 'open': row['slot'] == 1,
+             'from_town': bool(row['townsfolk_key']),
              'stepped_back_at': row['stepped_back_at'], 'created_at': row['created_at']} for row in rows]
 
 
-ALREADY = 'They are already one of your companions. Switch to them instead.'
+ALREADY = 'They are already one of your companions. Their chat is in Chats.'
 
 
 def met(connection, companion: dict, now) -> tuple[dict, dict, dict]:
@@ -80,7 +95,7 @@ def met(connection, companion: dict, now) -> tuple[dict, dict, dict]:
 
 
 def townsperson(connection, companion: dict, key: str, now) -> tuple[dict, dict, list[dict], dict | None]:
-    """A townsperson the main character or the user's own story has met (companion/story_people.py), with the
+    """A townsperson the companion whose chat is open or the user's own story has met (companion/story_people.py), with the
     city, the companion's meetings and the story's record; refused otherwise."""
     require(not key.startswith('cast:') and not optional(connection, 'SELECT id FROM companions WHERE townsfolk_key=?', (key,)),
             ALREADY, 409)
@@ -90,13 +105,13 @@ def townsperson(connection, companion: dict, key: str, now) -> tuple[dict, dict,
         data = story.city_data(connection, in_story['city_id'])  # Met in the story in another city.
     sheet = townsfolk.find(data, key)
     require(sheet is not None and (key in history or in_story is not None),
-            f"{companion['version']['name']} hasn't met them. Only someone they or you have met can take over.", 404)
+            f"{companion['version']['name']} hasn't met them. You can only start talking to someone they or you have met.", 404)
     return data, sheet, history.get(key, []), in_story
 
 
-def candidate(connection, key: str, now) -> dict:
-    """Someone who may become the main character: a dating match who is not a companion yet, else a
-    townsperson the main character has met."""
+def candidate(connection, key: str, now, by: dict | None = None) -> dict:
+    """Someone the user can start talking to: a dating match who is not a companion yet, else a
+    townsperson the companion whose chat is open (or the one given, `by`) has met."""
     require(not key.startswith('cast:'), ALREADY, 409)
     matched = dating.match(connection, key)
     if matched:
@@ -106,7 +121,7 @@ def candidate(connection, key: str, now) -> dict:
         still_here(matched['data'], matched['sheet'], now)
         return {'data': matched['data'], 'sheet': matched['sheet'], 'meetings': [], 'focus': current(connection),
                 'match': matched, 'in_story': in_story}
-    focus = require_current(connection)
+    focus = by or require_current(connection)
     if story_family.is_theirs(key):  # A companion's own person, met in the Story.
         require(optional(connection, 'SELECT id FROM companions WHERE townsfolk_key=?', (key,)) is None, ALREADY, 409)
         return family_companion.candidate(connection, key, now) | {'focus': focus}
@@ -115,7 +130,7 @@ def candidate(connection, key: str, now) -> dict:
     return {'data': data, 'sheet': sheet, 'meetings': meetings, 'focus': focus, 'match': None, 'in_story': in_story}
 
 
-def still_here(data: dict, sheet: dict, now, then: str = "you can't take over as them") -> None:
+def still_here(data: dict, sheet: dict, now, then: str = "you can't start talking to them") -> None:
     """Refuses someone who has moved away, left their place or passed away (companion/world/turnover.py): keeping
     them in town for good would take back the newcomers who came after them. Code `left_town`, told as news."""
     gone = townsfolk.gone(sheet, data, now.astimezone(zone(data.get('timezone') or 'UTC')).date())
@@ -176,7 +191,7 @@ def article(word: str) -> str:
 
 
 def shared_text(focus_name: str, meetings: list[dict], in_story: dict | None = None) -> str:
-    """How they know the companion stepping back and the user. It starts with one of SHARED, so a rewrite of
+    """How they know the companion who met them and the user. It starts with one of SHARED, so a rewrite of
     the profile by the text model can keep it word for word."""
     met_user = ''
     if in_story:
@@ -193,6 +208,8 @@ def shared_text(focus_name: str, meetings: list[dict], in_story: dict | None = N
 
 def met_text(found: dict) -> str:
     """How they know the user: through the dating app, or through the companion they ran into."""
+    if found.get('unmet'):  # Only their card has come in (companion/imports/known.py).
+        return ''
     if found['focus'] is None and not found['match']:
         return f'{SHARED[1]} around town; the two of them are friends.'  # A new world's first companion.
     if found['match']:
@@ -279,24 +296,32 @@ def profile(data: dict, sheet: dict, found: dict, today: date, changed: dict | N
 
 def draft(database, key: str) -> dict:
     """Their drafted profile for the form to review; nothing is saved."""
-    now = database.clock.now()
     with database.connect() as connection:
-        found = candidate(connection, key, now)
-        data, sheet, focus = found['data'], found['sheet'], found['focus']
-        today = now.astimezone(zone(data['timezone'])).date()
-        town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
-        changed = town_personality.edited(connection, town, key)
-        family = found.get('family')
-        age = sheet['age'] if family else ages.town_age(connection, sheet, today)  # A circle's ages are kept current.
-        definition = profile(data, sheet, found, today, changed, age)
-        if family:
-            definition = CharacterDefinition.model_validate(family_companion.told(definition, found)).model_dump()
-        ties = pairs.defaults_for_new(connection, others(connection), key, now)
-        return {'definition': definition,
-                'person': person_view(data, {**sheet, 'age': age} | ({'role': family['role']} if family else {})),
-                'family': family['host']['version']['name'] if family else None,
-                'stepping_back': focus['version']['name'] if focus else None, 'matched': found['match'] is not None,
-                'ties': [family_tie(found, item) for item in ties] if family else ties}
+        return draft_in(connection, key, database.clock.now())
+
+
+def draft_in(connection, key: str, now) -> dict:
+    return drafted(connection, candidate(connection, key, now), key, now)
+
+
+def drafted(connection, found: dict, key: str, now) -> dict:
+    """The draft for the person `candidate` found."""
+    data, sheet, focus = found['data'], found['sheet'], found['focus']
+    today = now.astimezone(zone(data['timezone'])).date()
+    town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
+    changed = town_personality.edited(connection, town, key)
+    family = found.get('family')
+    age = sheet['age'] if family else ages.town_age(connection, sheet, today)  # A circle's ages are kept current.
+    definition = profile(data, sheet, found, today, changed, age)
+    if family:
+        definition = CharacterDefinition.model_validate(family_companion.told(definition, found)).model_dump()
+    ties = pairs.defaults_for_new(connection, others(connection), key, now)
+    return {'definition': definition,
+            'person': person_view(data, {**sheet, 'age': age} | ({'role': family['role']} if family else {})),
+            'family': family['host']['version']['name'] if family else None,
+            'main': keeps['version']['name'] if (keeps := main(connection)) else None,
+            'met_by': focus['version']['name'] if found['meetings'] else None, 'matched': found['match'] is not None,
+            'ties': [family_tie(found, item) for item in ties] if family else ties}
 
 
 def family_tie(found: dict, item: dict) -> dict:
@@ -308,7 +333,7 @@ def family_tie(found: dict, item: dict) -> dict:
 
 
 def others(connection) -> list[dict]:
-    """Every companion already in the workspace, the main character first."""
+    """Every companion already in the workspace, the one whose chat is open first."""
     rows = many(connection, 'SELECT id FROM companions WHERE active_version_id IS NOT NULL ORDER BY slot IS NULL, created_at')
     return [found for row in rows if (found := by_id(connection, row['id']))]
 
@@ -344,44 +369,51 @@ async def fleshed(state, key: str) -> dict:
 # Switching ------------------------------------------------------------------------------------------
 
 def step_back(connection, timestamp: str, companion_id: str):
-    """`companion_id` becomes the main character; whoever was steps back with everything they have."""
+    """`companion_id`'s chat is the one open; whoever's was keeps everything they have. Who the main companion is
+    stays as it is: it is written down here the first time, before slot 1 moves."""
+    if chosen := main_id(connection):
+        keep_main(connection, chosen)
     connection.execute('UPDATE companions SET slot=NULL, stepped_back_at=? WHERE slot=1', (timestamp,))
     connection.execute('UPDATE companions SET slot=1, stepped_back_at=NULL WHERE id=?', (companion_id,))
 
 
 def switch(database, key: str, definition, ties=()) -> dict:
-    """Make a townsperson the main character, with the definition the user reviewed, and how they know the
+    """Make a townsperson a companion and open their chat, with the definition the user reviewed, and how they know the
     companions already here when the user wrote it on the form (once; companion/memory/pairs.py)."""
     zone(definition.timezone)
     require(definition.name.strip(), 'Give them a name.', 422)
-    timestamp = database.now()
     with database.connect(write=True) as connection:
-        found = candidate(connection, key, database.clock.now())
-        focus = found['focus']
-        companion_id, timeline_id = identifier(), identifier()
-        # They live in the same town, among the same people, as the companion who met them (or the town the
-        # dating app found them in).
-        town = found['match']['town'] if found['match'] else focus.get('town_seed') or ''
-        connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
-                           'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
-        note = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
-            if found['match'] else 'Met in your story.' if found.get('family') else \
-            f"Met {focus['version']['name']} in town."
-        version_id = insert_version(connection, companion_id, 1, definition, note, timestamp)
-        connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
-                           (timeline_id, companion_id, timestamp))
-        connection.execute('UPDATE companions SET active_version_id=?, active_timeline_id=? WHERE id=?',
-                           (version_id, timeline_id, companion_id))
-        step_back(connection, timestamp, companion_id)
-        for tie in family_companion.with_tie(found, [item.model_dump() for item in ties]):
-            pairs.tell(connection, pairs.companion_key(companion_id), pairs.companion_key(tie['companion_id']),
-                       tie['level'], tie['how'], timestamp)
-        return current(connection)
+        return switch_in(connection, database.now(), candidate(connection, key, database.clock.now()), key, definition, ties)
+
+
+def switch_in(connection, timestamp: str, found: dict, key: str, definition, ties=(), note: str = '') -> dict:
+    """`switch` inside the caller's write transaction, for the person `candidate` found. `note`: what their first
+    version says about where it came from, when it is not how they met (companion/imports/known.py)."""
+    focus = found['focus']
+    companion_id, timeline_id = identifier(), identifier()
+    # They live in the same town, among the same people, as the companion who met them (or the town the
+    # dating app found them in).
+    town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
+    connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
+                       'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
+    how = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
+        if found['match'] else 'Met in your story.' if found.get('family') else \
+        f"Met {focus['version']['name']} in town." if focus else ''
+    version_id = insert_version(connection, companion_id, 1, definition, note or how, timestamp)
+    connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
+                       (timeline_id, companion_id, timestamp))
+    connection.execute('UPDATE companions SET active_version_id=?, active_timeline_id=? WHERE id=?',
+                       (version_id, timeline_id, companion_id))
+    step_back(connection, timestamp, companion_id)
+    for tie in family_companion.with_tie(found, [item.model_dump() for item in ties]):
+        pairs.tell(connection, pairs.companion_key(companion_id), pairs.companion_key(tie['companion_id']),
+                   tie['level'], tie['how'], timestamp)
+    return current(connection)
 
 
 def add(database, definition) -> dict:
     """A companion the user makes from scratch beside the ones here (the Character page's "Create another
-    companion"): they live in the same town as the main character and take over from them. With nobody here yet
+    companion"): they live in the same town as the one whose chat is open, and theirs opens instead. With nobody here yet
     they are simply the first."""
     zone(definition.timezone)
     timestamp = database.now()
@@ -389,12 +421,15 @@ def add(database, definition) -> dict:
         focus = current(connection)
         if focus is None:
             return create_in(connection, timestamp, definition)
-        add_in(connection, timestamp, named(connection, definition), 'Made on the Character page.', focus)
+        # Written with the name of someone already met, they are that person (companion/same_person.py).
+        met_as = same_person.recognise(connection, definition.name, database.clock.now())
+        made = add_in(connection, timestamp, named(connection, definition), 'Made on the Character page.', focus)
+        same_person.attach_new(connection, timestamp, met_as, made)
         return current(connection)
 
 
 def add_in(connection, timestamp: str, definition, note: str, focus: dict) -> str:
-    """A new companion in `focus`'s town, who becomes the main character; `focus` steps back with everything they
+    """A new companion in `focus`'s town, whose chat opens; `focus` keeps everything they
     have. Also how an imported character arrives (companion/imports/characters.py)."""
     companion_id, timeline_id = identifier(), identifier()
     connection.execute('INSERT INTO companions (id, slot, town_seed, created_at) VALUES (?, NULL, ?, ?)',
@@ -409,7 +444,7 @@ def add_in(connection, timestamp: str, definition, note: str, focus: dict) -> st
 
 
 def focus_on(database, companion_id: str) -> dict:
-    """Switch back to a companion who stepped back; their history is as they left it."""
+    """Open another companion's chat; their history is as they left it. The main companion stays the main one."""
     with database.connect(write=True) as connection:
         found = optional(connection, 'SELECT slot FROM companions WHERE id=?', (companion_id,))
         if found is None:
@@ -417,6 +452,35 @@ def focus_on(database, companion_id: str) -> dict:
         if found['slot'] != 1:
             step_back(connection, database.now(), companion_id)
         return current(connection)
+
+
+def undo_start(database, companion_id: str) -> tuple[list[str], list[str], tuple[str, ...]]:
+    """Takes back starting to talk to someone, while the user has written nothing to them: they are around town (or a
+    match) again, and the chat that was open before opens. Returns what start_over.wipe does for the route to tidy."""
+    with database.connect(write=True) as connection:
+        found = by_id(connection, companion_id)
+        others = many(connection, 'SELECT id FROM companions WHERE id!=? ORDER BY stepped_back_at DESC', (companion_id,))
+        # A companion joined with someone met was here before that: only the joining is undone (same_person.part).
+        require(found is not None and made_from(found) and others, 'There is nothing to undo.', 409)
+        written = optional(connection, "SELECT 1 FROM messages JOIN timelines ON timelines.id=messages.timeline_id "
+                           "WHERE timelines.companion_id=? AND role='user' LIMIT 1", (companion_id,))
+        grouped = optional(connection, 'SELECT 1 FROM group_members WHERE member=? LIMIT 1',
+                           (pairs.companion_key(companion_id),))
+        require(written is None and grouped is None, 'You have already talked, so this can no longer be undone. '
+                'To remove them, use Start over on their Character page.', 409)
+        if found['slot'] != 1:
+            step_back(connection, database.now(), companion_id)
+    streaming, files, folders = start_over.wipe(database, keep_character=False)
+    focus_on(database, others[0]['id'])
+    return streaming, files, tuple(folders or ())
+
+
+def make_main(database, companion_id: str) -> list[dict]:
+    """The user's own choice of main companion, the only thing that changes who it is. No chat opens or closes."""
+    with database.connect(write=True) as connection:
+        require(by_id(connection, companion_id) is not None, 'That companion is no longer in this workspace.', 404)
+        keep_main(connection, companion_id)
+    return members(database)
 
 
 # Their own town -------------------------------------------------------------------------------------
@@ -434,7 +498,11 @@ def reseed_town(database, fresh: bool) -> dict:
         town = identifier()[:16] if fresh else ''
         data = network.city(connection, companion)
         connection.execute('UPDATE companions SET town_seed=? WHERE id=?', (town, companion['id']))
-        keep_notables(connection, companion['id'], data, {**data, 'town': town})
+        after = {**data, 'town': town}
+        keep_notables(connection, companion['id'], data, after)
+        before, new = townsfolk.notable_keys(data), townsfolk.notable_keys(after)
+        known_people.reseeded(connection, companion['id'], {before[name]: new[name] for name in before}, town,
+                              database.clock.now())
         return current(connection)
 
 

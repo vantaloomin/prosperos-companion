@@ -4,7 +4,7 @@ import { Download, Trash2 } from 'lucide-react'
 import { api } from '../../api'
 import type { ModelCallLog } from '../../types'
 import { Notice } from '../../components/Feedback'
-import { Toggle } from '../../components/Fields'
+import { ActionRow, RowNote, SwitchRow } from '../../components/Rows'
 
 const KEY = ['model-calls']
 
@@ -36,22 +36,17 @@ export function ModelCalls() {
     catch (failure) { setError(failure instanceof Error ? failure.message : 'That did not work.') }
   }
   const data = log.data
-  return (
-    <section className="settings-section form-stack" aria-labelledby="model-calls-heading">
-      <div>
-        <h2 id="model-calls-heading">Record model calls</h2>
-        <p className="subtle">For tracking down a strange reply: every request the app sends to your model, in full, and exactly what came back, one file a day in the logs folder. Keys are never written. Kept 7 days.</p>
-      </div>
-      <Toggle label="Record model calls" checked={data?.recording === true} disabled={!data} onChange={(checked) => void change({ recording: checked })}
-        hint="The files hold your chats and your companions' prompts word for word. Turn this off once you have what you need, and only share the files with someone you trust." />
-      {data && data.files > 0 && (
-        <div className="form-actions wrap">
-          <a className="button" href="/api/model-calls/download" download><Download aria-hidden="true" />Save for support ({size(data.bytes)})</a>
-          <button type="button" className="button" onClick={() => void change()}><Trash2 aria-hidden="true" />Delete recorded calls</button>
-        </div>
-      )}
-      {data?.look_back && <p className="subtle">{lookBackText(data.look_back)}</p>}
-      {error && <Notice tone="error">{error}</Notice>}
-    </section>
-  )
+  return <>
+    <span id="model-calls-heading" className="visually-hidden">Record model calls</span>
+    <SwitchRow label="Record model calls" checked={data?.recording === true} disabled={!data} onChange={(checked) => void change({ recording: checked })}
+      tip="For tracking down a strange reply: every request the app sends to your model, in full, and exactly what came back, one file a day in the logs folder, kept 7 days. Keys are never written. The files hold your chats and your companions' prompts word for word, so only share them with someone you trust." />
+    {data && data.files > 0 && <ActionRow label="Recorded calls" sub={size(data.bytes)}>
+      <span className="row-actions">
+        <a className="text-button" href="/api/model-calls/download" download><Download aria-hidden="true" />Save for support</a>
+        <button type="button" className="text-button" aria-label="Delete recorded calls" onClick={() => void change()}><Trash2 aria-hidden="true" />Delete</button>
+      </span>
+    </ActionRow>}
+    {data?.recording && data.look_back && <RowNote>{lookBackText(data.look_back)}</RowNote>}
+    {error && <RowNote><Notice tone="error">{error}</Notice></RowNote>}
+  </>
 }

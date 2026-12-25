@@ -4,6 +4,7 @@ import type { ColorScheme, Palette } from './features/settings/palette'
 
 export type Relationship = 'friendship' | 'romance' | 'mentor' | 'family' | 'other'
 export type ChatStyle = 'feed' | 'bubbles' | 'community' | 'retro' | 'novel'
+export type StoryStyle = 'page' | 'script' | 'adventure'
 export type ReplyStatus = 'complete' | 'streaming' | 'incomplete' | 'cancelled' | 'failed' | 'withheld'
 
 export interface Message {
@@ -155,6 +156,8 @@ export interface Looks {
 
 export interface CharacterDefinition {
   name: string
+  /** Chosen by the user; empty reads them from the description (companion/world/looks.py). */
+  pronouns?: '' | 'she/her' | 'he/him' | 'they/them'
   /** "MM-DD"; empty picks a date for them. */
   birthday?: string
   /** On: they stay the age written instead of turning a year older on each birthday (companion/life/ages.py). */
@@ -324,6 +327,8 @@ export interface Companion {
   portrait_reference_id?: string | null
   /** Set once the user seeds townsfolk of their own; empty means the city's shared townsfolk. */
   town_seed?: string
+  /** The person around town they are too, for one who came from there (companion/cast.py, companion/same_person.py). */
+  townsfolk_key?: string | null
   /** Their status line, or away line while they sleep, work or are out (companion/life/status.py). */
   status?: CompanionStatus | null
 }
@@ -345,6 +350,8 @@ export interface WorkspaceSettings {
   ask_about_people?: boolean
   /** How the chat looks; the messages and every action are the same in each style. */
   chat_style?: ChatStyle
+  /** How the Story's page looks, apart from the chat's style. */
+  story_style?: StoryStyle
   /** Retro IM message sounds; off unless turned on. */
   chat_sounds?: boolean
   chat_retro_dark?: boolean
@@ -805,8 +812,10 @@ export interface BackupEntry {
 export interface StartOverPreview {
   name: string; messages: number; memories: number; timelines: number; images: number
   versions: number; adapters: number; references: number; training: boolean
-  /** Other companions in the workspace, who stay; deleting brings back the first of them. */
+  /** Other companions in the workspace, who stay; deleting this one opens the first of them. */
   others: string[]
+  /** Whether this is the main companion: then the first of the others becomes it. */
+  main: boolean
 }
 export interface StartOverResult { backup: { name: string; path: string } }
 export interface DataFolderStatus {
@@ -918,7 +927,7 @@ export interface FeedPost {
   reaction: Reaction | null
   occurs_at: string
   created_at: string
-  events: { id: string; summary: string; caption: string; mine?: { caption: string; summary: string }; mood: string | null; label: string | null; kind: string; starts_at: string; ends_at: string; revision: number }[]
+  events: { id: string; summary: string; caption: string; place?: string; mine?: { caption: string; summary: string }; mood: string | null; label: string | null; kind: string; starts_at: string; ends_at: string; revision: number }[]
   text?: string
   context?: string
   place?: string
@@ -982,9 +991,13 @@ export interface ShareablePerson {
   id: string
   name: string
   full_name: string
+  /** Who they are to the companion whose circle they are in, or what they do for someone met. */
   role: string
-  owner_id: string
-  owner: string
+  owner_id?: string
+  owner?: string
+  /** Someone met (companion/life/known_people.py): how, "You met in Story", and the heading they are under. */
+  how?: string
+  group?: string
 }
 
 /** A circle person's love life for Edit person (GET /life/circle/{id}/love, companion/life/love_pick.py): as the app
@@ -1027,6 +1040,9 @@ export interface CirclePerson {
   /** Someone from another companion's circle this one knows too (companion/life/shared_people.py): whose circle
    * they live in and who they are there; `role` above is who they are to this companion. */
   shared?: { owner_id: string; owner: string; role: string }
+  /** Someone met around town, in the Story or through others who is part of this companion's life
+   * (companion/life/known_people.py): how they are known. */
+  known?: { how: string }
   /** Someone the app made who stepped aside when a shared person took their place (a second mom): who that is. */
   made_room_for?: string | null
   /** The other companions who know someone in this circle, and who they are to each. */
@@ -1483,7 +1499,9 @@ export interface Chat {
   /** What its read position is kept by: a companion's active timeline. */
   thread_id: string
   name: string
+  /** Whose chat is open; `main`: the user's main companion. Absent for group chats. */
   focus: boolean
+  main?: boolean
   unread: number
   last: { role: 'user' | 'companion'; text: string; at: string } | null
   active_at: string
@@ -1958,6 +1976,7 @@ export interface PetsView {
 export interface TownLeft { why: 'moved' | 'new job' | 'retired' | 'passed'; day: string; text: string }
 
 export interface Townsperson {
+  same_as?: SameAs | null
   key: string
   name: string
   full: string
@@ -2028,14 +2047,16 @@ export interface UntoldPair { a: string; b: string; a_name: string; b_name: stri
 export interface Backstory { a: string; b: string; level: number | null; how: string }
 /** A companion already here, as a new one would start with them (by their meetings around town). */
 export interface NewTie { companion_id: string; name: string; meetings: number; level: number; name_of_level: string; /** What they are to each other, when the app knows. */ how?: string }
-/** A companion in the workspace: the main character, or one who stepped back. */
-export interface CastMember { id: string; name: string; main: boolean; from_town: boolean; stepped_back_at: string | null; created_at: string }
-/** A townsperson's drafted profile, before they become the main character. */
+/** A companion in the workspace. `main`: the user's main companion; `open`: whose chat is open now. */
+export interface CastMember { id: string; name: string; main: boolean; open: boolean; from_town: boolean; stepped_back_at: string | null; created_at: string }
+/** A townsperson's drafted profile, before they become a companion. */
 export interface CastDraft {
   definition: CharacterDefinition
   person: { key: string; name: string; full: string; age: number; role: string; kind: string; place: string; neighborhood: string }
-  /** Who steps back; null when there is no main character yet (a dating match as the first companion). */
-  stepping_back: string | null
+  /** The main companion, who stays it; null when there is no companion yet (a dating match as the first). */
+  main: string | null
+  /** The companion who ran into them around town. */
+  met_by?: string | null
   matched?: boolean
   /** Whose own person they are ("Sett"), for someone from a companion's circle met in Story. */
   family?: string | null
@@ -2079,6 +2100,8 @@ export interface StoryScene {
   home: StoryHome | null
   local_time: string
   weather: string
+  /** "Overcast, high 42°F", for the bar. */
+  weather_brief?: string
   /** The same weather for the edges of the page, by the kind of place: outdoors it moves, indoors it is fainter. */
   sky?: { sky: 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'storm' | 'snow'; indoors: boolean; evening: boolean } | null
   places: StoryPlace[]
@@ -2142,6 +2165,8 @@ export interface StoryCompanion {
    * (companion/story_partings.py). */
   with_you?: boolean
   place: { id: string; name: string; city_id: string } | null
+  /** Asleep by their day, and nobody has woken them (companion/life/waking.py). */
+  asleep?: boolean
   /** Asking them to where the story is (companion/life/joining.py), when they could come; `working` asks for after. */
   invite?: { place: string; home: boolean; working: boolean } | null
   /** Their plan with the user under way, at `place` (companion/story_plans.py). */
@@ -2161,6 +2186,8 @@ export interface StoryToFind {
   place: { id: string; name: string; city_id: string } | null
 }
 /** Someone the user has met in their story (companion/story_people.py), with where their rules put them now. */
+/** A companion made apart from someone met, who may be the same person (companion/same_person.py). */
+export interface SameAs { id: string; name: string }
 export interface StoryPerson {
   key: string; name: string; first: string; role: string; city: string; meetings: number; last_met_at: string; notes: string[]
   /** They are in the scene now. */
@@ -2174,8 +2201,7 @@ export interface StoryPerson {
   story_yes?: boolean
   /** The chapter they were last met in, or null when that was before the pages there are now. */
   chapter?: number | null
-  /** Set once they became a companion. */
-  companion_id?: string | null
+  same_as?: SameAs | null
   /** While they are in the scene and have not said yes: the button that asks for the user, and the line it says. */
   ask?: { label: string; line: string } | null
 }
@@ -2213,6 +2239,7 @@ export interface DatingMatch extends DatingCard {
   city: { id: string; name: string }
   /** Set once the match became a companion. */
   companion_id: string | null
+  same_as?: SameAs | null
   /** They said yes in the user's own story, not on the app (companion/story_pursuit.py). */
   in_story?: boolean
   places: DatingPlace[]
@@ -2494,7 +2521,7 @@ export interface World {
   active: boolean
   /** The first world holds the others, so it cannot be deleted. */
   first: boolean
-  /** Its companions' names, main character first. */
+  /** Its companions' names, whoever's chat is open first. */
   companions: string[]
   /** Whether the user is just watching it (Observer mode, companion/observer.py). */
   watching?: boolean

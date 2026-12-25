@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { codeFromAddress, guessDeviceName, keyBytes, linkParts, pushHint } from '../../src/features/phone/pairing.ts'
+import { codeFromAddress, guessDeviceName, keyBytes, pairedText, linkParts, pushHint } from '../../src/features/phone/pairing.ts'
 import { availableTabs, pickTab, searchSettings } from '../../src/features/settings/sections.ts'
 
 test('the pairing link carries the code', () => {
@@ -48,4 +48,12 @@ test('ids work on plain http pages, where randomUUID is missing', async () => {
     assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     assert.notEqual(newId(), id)
   } finally { Object.defineProperty(crypto, 'randomUUID', { value: saved, configurable: true }) }
+})
+
+test('a paired phone says when it was paired and last used', () => {
+  const now = new Date(2026, 11, 24, 18, 0)
+  const at = (...when: [number, number, number, number, number]) => new Date(...when).toISOString()
+  assert.equal(pairedText(at(2026, 11, 20, 9, 0), at(2026, 11, 24, 12, 10), now), 'Paired Dec 20 · Last used today, 12:10 PM')
+  assert.equal(pairedText(at(2025, 10, 2, 9, 0), at(2026, 11, 23, 8, 5), now), 'Paired Nov 2, 2025 · Last used Dec 23, 8:05 AM')
+  assert.equal(pairedText(at(2026, 11, 20, 9, 0), null, now), 'Paired Dec 20 · Not used yet')
 })

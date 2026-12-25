@@ -9,14 +9,16 @@ import type { SettingsTab } from './features/settings/sections'
 export type View = 'conversation' | 'chats' | 'dating' | 'story' | 'today' | 'feed' | 'posts' | 'memories' | 'character' | 'appearance' | 'portraits' | 'settings' | `settings/${SettingsTab}`
   /** A dating match becoming a companion: #match/<their key>. */
   | `match/${string}`
-  /** Making a townsperson the main character: #cast/<their key>. */
+  /** Making a townsperson a companion: #cast/<their key>. */
   | `cast/${string}`
-  /** Making another companion from scratch beside the main character. */
+  /** Making another companion from scratch beside the ones here. */
   | 'another'
+  /** The first run's "Choose who writes for them" (src/features/setup). */
+  | 'setup'
   /** A companion's chat, opened from a notification: #chat/<their id>. */
   | `chat/${string}`
-  /** Group chats (src/features/groups): the list, and one group as #group/<its id>. */
-  | 'secrets' | `group/${string}`
+  /** Group chats (src/features/groups): the list, and one group as #group/<its id>; Secrets, from the Chats list or from Today. */
+  | 'secrets' | 'secrets/today' | `group/${string}`
   /** Worlds and personas (src/features/worlds). */
   | 'worlds'
   /** Who knows who (src/features/web), opened from Today. */

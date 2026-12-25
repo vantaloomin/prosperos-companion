@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ReadBatcher, SEEK_PAGES, askForNew, firstUnread, joinPages, newBelow, nextReaction, seekStep, seenEnough, takeAskForNew } from '../../src/features/feed/feedState.ts'
+import { ReadBatcher, SEEK_PAGES, askForNew, firstUnread, joinPages, newBelow, nextReaction, seekStep, seenEnough, takeAskForNew, whatHappened } from '../../src/features/feed/feedState.ts'
 import type { FeedPost } from '../../src/types.ts'
 
 const post = (id: string) => ({ id }) as FeedPost
@@ -52,4 +52,12 @@ test("Today's button asks the feed once", () => {
   askForNew()
   assert.equal(takeAskForNew(), true)
   assert.equal(takeAskForNew(), false)
+})
+
+test('what happened is offered only where the post does not already say it', () => {
+  const event = (caption: string, summary: string) => ({ id: summary, caption, summary }) as FeedPost['events'][number]
+  const life = { source: 'life', text: '', context: '' } as unknown as FeedPost
+  assert.deepEqual(whatHappened({ ...life, events: [event('It mostly worked!', 'Maya fixed the tap.'), event('Rain.', 'Rain.')] }), ['Maya fixed the tap.'])
+  assert.deepEqual(whatHappened({ ...life, source: 'social', events: [], text: 'Best day.', context: 'Rui went sailing.' } as FeedPost), ['Rui went sailing.'])
+  assert.deepEqual(whatHappened({ ...life, source: 'social', events: [], text: 'Same.', context: 'Same.' } as FeedPost), [])
 })

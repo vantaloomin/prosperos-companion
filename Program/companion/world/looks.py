@@ -107,7 +107,10 @@ def described(definition: dict) -> str:
 
 
 def pronouns_of(definition: dict) -> str:
-    """She, he or they, as the description speaks of them (companion/characters.named reads it the same way)."""
+    """She, he or they: as the user chose, else as the description speaks of them (companion/characters.named reads it
+    the same way)."""
+    if definition.get('pronouns'):
+        return definition['pronouns']
     words = re.findall(r'[a-z]+', described(definition).lower())
     she = sum(word in ('she', 'her', 'hers', 'woman', 'girl') for word in words)
     he = sum(word in ('he', 'him', 'his', 'man', 'guy') for word in words)
@@ -159,7 +162,7 @@ def heritage_of(definition: dict) -> str:
 def stand_in(definition: dict, seed: str) -> dict:
     """What dating.looks needs of a townsperson, from a companion's form."""
     return {'key': seed, 'seed': seed, 'age': age_of(definition, seed), 'pronouns': pronouns_of(definition),
-            'heritage': heritage_of(definition), 'goals': [''], 'occupation': ''}
+            'heritage': heritage_of(definition), 'goals': [''], 'occupation': '', 'first_details': True}
 
 
 def own_text(definition: dict) -> str:
@@ -295,6 +298,10 @@ FEATURE_PARTS = re.compile(r'\b(?:ears?|tail|horns?|wings?|fur|scales|antlers|fa
                            re.IGNORECASE)
 
 
+# A feature that is their nose ("a nose that bends slightly to one side"), not something on it ("a nose ring").
+OWN_NOSE = re.compile(r'(?<!the )\bnose(?: that\b|$)', re.IGNORECASE)
+
+
 def parts_of(text: str) -> set[str]:
     return {part.lower().rstrip('s') for part in FEATURE_PARTS.findall(text)}
 
@@ -342,7 +349,7 @@ def picture(sheet: dict, who: str, said: str = '') -> str:
              sheet.get('feature') or '', sheet.get('glasses') or '', sheet.get('nails') or '',
              sheet.get('age_signs') or '']
     parts = [seen(part) for part in parts]
-    if 'nose' in parts[7] and parts[3]:
+    if OWN_NOSE.search(parts[7]) and parts[3]:
         parts[3] = ''  # the feature says how their nose looks
     parts = [part for part in parts if part]
     if said and PERSON.search(said) and not size and not sheet.get('age'):

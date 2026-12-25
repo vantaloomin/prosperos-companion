@@ -19,6 +19,20 @@ Find Mira: it moves the story to where they are and says "I look around for Mira
 asleep the line says so ("Mira isn't out right now.") and the button is Look around. The dating app is its own
 feature.
 
+## The bar and the page's style
+
+Above the page stands one slim bar (`src/features/story/StoryBar.tsx`, v1.7.1): the place, and a line with the time,
+the weather and who is here (`barText`; on a phone, and while a plan is played, who comes first). Its buttons open one
+thing at a time under it (the ⋯ menu closes them): going somewhere else, the people, or with the arrow everything about the scene. Only the
+arrow's state is kept, on that device. While a plan is played, Head home (Call it a night) is in the bar too, as a
+picture on a phone, where going somewhere else is in the ⋯ menu. The ⋯ menu also has the map, the exports, Start a new
+chapter, Clear the pages and the Story style. That the characters are AI is the page's first line, as in chats.
+
+**Story style** (Settings > General, `workspace_settings.story_style`, `storyStyles.ts`) is how the page looks, apart
+from the chat style: `page`, the default; `script`, with names in the margin (above the line on a phone); and
+`adventure`, one typewriter font with the user's lines after a `>`. Each is styling over the same lines and actions.
+A reading font picked for legibility wins over all three.
+
 ## Who decides what
 
 The app decides the scene, the same way the life sim decides the companion's day
@@ -64,7 +78,8 @@ The app decides the scene, the same way the life sim decides the companion's day
 - **Who is there:** the townsfolk rules at that moment (`encounters.present`): people seeded at the
   place and residents whose routines bring them there. These are the same people the companion's
   world has. When the story is in the companion's city, it uses the companion's own town seed and
-  family names, so a name means the same person in both. The city's well-known people (its `notables`) and
+  family names, so a name means the same person in both. Someone met keeps the full name they were met by, whichever
+  companion's chat is open (`network.called`). The city's well-known people (its `notables`) and
   anyone the user has met are there wherever their day takes them, not only at their usual place. A companion's own
   people are there too ([A companion's people](#a-companions-people)).
 - **Which companions are there:** each companion's own day (`companion/story_cast.py`, below). They are
@@ -286,7 +301,8 @@ model reads a chapter or a line's time, and the narrator reads the story across 
 
 Someone present in the scene is met once their name comes up, either because the narrator voices them
 giving it or because the user uses it (`companion/story_people.py`, table `story_people`). Each local day
-they come up counts as one meeting. Up to eight sentences of narration that name them are kept as
+they come up counts as one meeting, and an evening that runs past midnight is still the one it began as
+(up to six hours between mentions; evenings counted twice before 1.7.1 are put right at start). Up to eight sentences of narration that name them are kept as
 notes. The next time they are in the scene, the narrator is told the user has met them, how often and
 when, along with the latest notes, so they remember the user however far back the story has been
 trimmed. The screen then shows their given name ("Dana, the barista").
@@ -302,7 +318,7 @@ needs "Story scenes count" on, since that is what keeps a companion's time in th
 The list is the user's alone. It is not the companion's `townsfolk_encounters`, and a townsperson keeps no
 memories of their own. Under "People you've met" each person shows how often the user has met them and
 what their rules have them doing now. "Go to …" moves the story to where they are (refused while they
-are at home, at work elsewhere or on their street). "Make … the main character…" opens the usual switch
+are at home, at work elsewhere or on their street). "Start talking to …" makes them a companion with a chat of their own
 (`companion/cast.py`). `cast.townsperson` accepts anyone met in the story, in any city, and their
 profile says "Has met the user in person …".
 
@@ -326,7 +342,7 @@ that decide who is in the scene, reading the whole city in one pass. Nothing is 
 - **"People you could meet"**, under People you know, lists the well-known people and the companions' own people the user
   has not met, those out somewhere first, with "Go to …". Someone who is not out shows when they usually are:
   "Usually at the Scarred Wall Mon and Wed, 9:00 PM–11:30 PM" (`townsfolk.usual`). So does anyone met.
-- **At a place** whose well-known person is not there, the header says when they usually are.
+- **At a place** whose well-known person is not there, the open bar says when they usually are.
 
 ### A companion's people
 
@@ -339,7 +355,7 @@ user cannot ask them out here. A companion in the scene reads them as theirs ("L
 grown children are left out while the adult side is on, as in a group chat.
 
 **Talking to them privately.** Someone from a companion's circle whom the user has met here can become a companion
-of their own ("Start talking to Lestara…", which opens their profile and says who steps back;
+of their own ("Start talking to Lestara", or "Read their profile first";
 `companion/family_companion.py`), through the same draft and switch as a townsperson. They start one step closer to
 the user than the meetings alone would make them. Who they are, their age, kind, job and hours are what their page in the circle
 says, with the note on it as their personality; only what the page leaves out is drawn. The two of them start as close
@@ -575,7 +591,7 @@ rules answer, the same ones the dating app reads (`companion/world/dating.py`). 
   first" (`#match/<key>`), and Matchlight lists them under Your matches as "Met in your story", with Meet in your
   story and Unmatch. They become a companion as a match does (`companion/cast.py`): a romance, in the town they
   were met in, starting as close as the times the user has met them, with a profile that says they met in person.
-  The companion already there steps back and stays in the same world.
+  The companion already there stays, and stays the main companion.
 - Someone who said yes stays a match when the story's pages are cleared, and when the dating profile is deleted:
   they were never the page's or the app's.
 

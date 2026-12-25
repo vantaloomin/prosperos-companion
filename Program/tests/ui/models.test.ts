@@ -42,7 +42,7 @@ test('testing again keeps the chosen context size, unless the service now report
 
 test('a test picks the only returned model, and otherwise keeps the choice', () => {
   assert.equal(applyDiscovered({ available: true, models: [], model_details: [mystery], generated: false }, configFor('local')).model, 'mystery')
-  assert.equal(applyDiscovered({ available: true, models: [], model_details: [mystery, sonnet], generated: false }, configFor('local')).model, '')
+  assert.equal(applyDiscovered({ available: true, models: [], model_details: [mystery, sonnet], generated: false }, configFor('compatible')).model, '')
   const plan = (id: string): DiscoveredModel => ({ id, name: id, context_tokens: null, max_output_tokens: null, limit_source: 'unreported' })
   assert.equal(applyDiscovered({ available: true, models: [], model_details: [plan('opus'), plan('sonnet')], generated: false }, configFor('claude_code')).model, 'sonnet')
 })
@@ -75,4 +75,33 @@ test('recall profiles are apart from text profiles', () => {
   assert.equal(profileReady({ ...recall, model: 'chat' }), false)
   assert.equal(recallReady({ ...configFor('local'), embedding_model: 'qwen3-embedding' }), false)
   assert.equal(recallReady({ ...recallConfigFor('anthropic'), embedding_model: 'x' }), false)
+})
+
+test('the app starts each service on its newest everyday model', async () => {
+  const { costLine, recommendedModel } = await import('../../src/features/settings/models/recommended.ts')
+  const { pickerOptions } = await import('../../src/features/settings/models/discovery.ts')
+  const listed = (...ids: string[]) => ids.map((id) => ({ id, name: id, context_tokens: null, max_output_tokens: null, limit_source: 'unreported' as const }))
+  const claude = listed('claude-opus-5-6', 'claude-sonnet-4-6', 'claude-sonnet-5-6', 'claude-sonnet-4-20250514')
+  assert.equal(recommendedModel('anthropic', claude)?.id, 'claude-sonnet-5-6')
+  assert.equal(recommendedModel('openrouter', listed('anthropic/claude-sonnet-5', 'anthropic/claude-sonnet-5.6', 'anthropic/claude-sonnet-5.6:beta'))?.id, 'anthropic/claude-sonnet-5.6')
+  assert.equal(recommendedModel('local', listed('text-embedding-nomic', 'qwen3.5-9b'))?.id, 'qwen3.5-9b')
+  assert.equal(recommendedModel('compatible', claude), undefined)
+  assert.equal(applyDiscovered({ available: true, models: [], model_details: claude, generated: false }, configFor('anthropic')).model, 'claude-sonnet-5-6')
+  assert.equal(costLine({ provider: 'anthropic', model: 'claude-sonnet-5-6' }), 'About 1¢ a reply')
+  assert.equal(costLine({ provider: 'anthropic', model: 'claude-sonnet-9' }), '')
+  assert.equal(costLine({ provider: 'openrouter', model: 'x' }, [{ ...listed('x')[0], price: [10, 50] }]), 'About 4¢ a reply')
+  assert.equal(pickerOptions(claude, '', 'claude-sonnet-5-6')[0].id, 'claude-sonnet-5-6')
+  assert.deepEqual(pickerOptions(claude, 'my-model'), [{ id: 'my-model', name: 'my-model', typed: true }])
+})
+
+test('the first run turns three answers into one connection', async () => {
+  const { answersConfig, chosenName, startingWriter } = await import('../../src/features/setup/setupText.ts')
+  const answers = { writer: 'claude' as const, plan: false, planFolder: '', service: 'openrouter' as const, app: 'ollama' as const, address: '' }
+  assert.equal(answersConfig(answers).provider, 'anthropic')
+  assert.equal(answersConfig({ ...answers, plan: true, planFolder: '~/.claude2' }).cli_account_dir, '~/.claude2')
+  assert.equal(answersConfig({ ...answers, writer: 'service' }).provider, 'openrouter')
+  assert.equal(answersConfig({ ...answers, writer: 'computer' }).base_url, 'http://127.0.0.1:11434/v1')
+  assert.equal(startingWriter({ pick: { fits: true } } as never), 'computer')
+  assert.equal(startingWriter(undefined), 'claude')
+  assert.equal(chosenName('sonnet', []), 'Claude Sonnet')
 })

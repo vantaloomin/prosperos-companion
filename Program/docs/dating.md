@@ -2,8 +2,10 @@
 
 **Matchlight** is a made-up dating app in the sidebar, and the main way to find new companions. It starts
 with a download badge on its icon. Opening it shows its "store page"; after a short install the user sets up
-their profile over four screens (first name and age, who they are and who they want to see, what they are
-looking for and the ages, an optional bio). Then they swipe through the townsfolk of a city they pick.
+their profile: who they are (first name, age, gender and an optional bio), skipped when You here already says it, then
+who they are looking for (whom to show, what for and the ages, starting within ten years of their own). Nothing about
+the user is guessed. The app works out who is around while they fill it in (`GET /api/dating/around`), and says it is
+looking around the city if they finish first. Then they swipe through the townsfolk of a city they pick.
 
 The deck is a stack (`src/features/dating/Deck.tsx`, rules in `swipe.ts`): the top card is dragged or flicked
 right to like or left to pass, tilting with a Like or Pass stamp, and springs back if let go before a third of
@@ -53,20 +55,22 @@ time and nothing is stored:
   about 3,000 people in Baltimore, worked out once per city and town (a few seconds the first time). Never a
   companion. They are filtered to adults who are single, looking, in the user's age range and of
   a gender they want, and who would date someone of the user's gender and age. Someone looking for friends
-  sees only others looking for friends, of the genders they chose, whatever their orientation. The order is
-  fixed for the user's profile.
+  sees only others looking for friends, of the genders they chose, whatever their orientation. People who want what
+  the user asked for (a relationship, something casual) come first, and the others only once there is nobody else. The
+  order is fixed for the user's profile, and no two people close together share a distinguishing detail.
 - A like is a match only if the person's rules say yes: a chance from their pickiness, temperament, the age
   gap and whether they want the same thing, rolled once for this person and this user's profile. Every like
   is answered at once: a like that is not returned says so under the buttons ("No match with Ashanti this
   time.", "Your last letter went unanswered.", "Edric declined the introduction."), so it never looks like a
   wait. The average like comes back about a third of the time.
+- A match takes the deck's place until the user starts talking to them or keeps looking.
 - **Dry spells**: after `DRY_SPELL` (3) likes in a row that were not returned, the deck puts the first person
   who would say yes on top, as real apps show likelier matches first. Nobody's own answer changes; passes
   neither count nor end the spell.
-- A match can be **started talking to**: the Make-the-main-character form opens with their profile drafted
-  from their sheet (`#match/<key>`). It starts as a romance, or a friendship if they matched for friends,
+- A match can be **started talking to**: one tap makes them a companion with a profile drafted
+  from their sheet, and "Read their profile first" opens it (`#match/<key>`). It starts as a romance, or a friendship if they matched for friends,
   and says they matched through the app. It works with no companion yet (they become the first) or with
-  one (who steps back as in a cast switch). The new companion lives in the town they were found in.
+  one (who stays the main companion). The new companion lives in the town they were found in.
 - Someone who said yes when the user asked them out in their own story ([story.md](story.md#asking-someone-out))
   is a match too (`dating_swipes.source` 'story', `in_story` on the match): "Met in your story" under Your
   matches. They do not count toward a dry spell, and their profile says they met in person.
@@ -107,6 +111,7 @@ shows them as "your date, Maya". Going somewhere else, clearing the story's page
 | Request | Does |
 | --- | --- |
 | `GET /api/dating/status` | `{installed, name}`: whether the profile is set up, for the sidebar badge. |
+| `GET /api/dating/around` | `{people}`: works out who is on the app in the user's city ahead of the deck. |
 | `GET /api/dating` | `{surface, words, city, profile, story, deck, remaining, matches, date}`. |
 | `PUT /api/dating/profile` | Saves the profile; 422 under 18. |
 | `DELETE /api/dating/profile` | Deletes the profile and every swipe. |

@@ -9,7 +9,9 @@ companion. No companion prompt reads the app itself: a companion never knows who
 Modern and future cities have a dating app. Older eras have the same thing in period form: a personal
 column in the paper (Victorian, steampunk, frontier, the 1920s) or the town matchmaker (medieval and fantasy).
 """
-from companion import observer, story, story_people
+import threading
+
+from companion import observer, same_person, story, story_people
 from companion.characters import current
 from companion.database import decode, encode, identifier, many, optional, settings
 from companion.errors import DomainError, require
@@ -24,6 +26,8 @@ DECK_SIZE = 5
 # After this many likes in a row that were not returned, the app shows someone who would like the user back next,
 # as real apps put likelier matches first. Each person's own yes or no stays theirs (dating.says_yes).
 DRY_SPELL = 3
+# No two people this close together in the deck have the same distinguishing detail ("striking eyebrows").
+APART = 6
 DATE_KINDS = ('cafe', 'restaurant', 'bar', 'tavern', 'nightlife', 'park', 'garden', 'museum', 'venue', 'beach',
               'market', 'landmark', 'attraction', 'square', 'trail', 'inn')
 COLUMN_ERAS = ('victorian', 'steampunk', 'frontier', 'jazz-age')
@@ -159,6 +163,7 @@ def look_in(database, city_id: str) -> dict:
 # Who is on the app ---------------------------------------------------------------------------------------
 
 _POOLS: dict[tuple, list[tuple[dict, dict]]] = {}
+_WORKING = threading.Lock()  # One pool at a time: setup starts it early, and Start looking waits for that one.
 
 
 def pool(data: dict) -> list[tuple[dict, dict]]:
@@ -171,21 +176,34 @@ def pool(data: dict) -> list[tuple[dict, dict]]:
     week = townsfolk.week_of(day)
     key = (data['id'], data.get('town', ''), data.get('you', ''), tuple(data.get('kin', ())), tuple(place['id'] for place in data['places']),
            tuple(hood['id'] for hood in data['neighborhoods']), mix.fingerprint(), tuple(data.get('kept', ())), week)
-    if key not in _POOLS:
-        found = [sheet for place in data['places'] for sheet in townsfolk.at_place(data, place['id'], day)
-                 if dating.on_app(sheet, data, day)]
-        for hood in data['neighborhoods']:
-            where = townsfolk.area(data, hood['id'])
-            members = range(townsfolk.resident_count(data, hood['id']), townsfolk.resident_count(data, hood['id']) +
-                            townsfolk.APP_MEMBERS)
-            found += townsfolk.not_you(data, [
-                townsfolk.resident(data, hood['id'], index, where)
-                for index in [*townsfolk.living(data, hood['id'], day), *members]
-                if dating.on_app(townsfolk.resident(data, hood['id'], index, where, named=False), data, day)])
-        if len(_POOLS) > 16:
-            _POOLS.clear()
-        _POOLS[key] = [(sheet, dating.details(sheet, data, day)) for sheet in found]
-    return _POOLS[key]
+    with _WORKING:
+        if key not in _POOLS:
+            if len(_POOLS) > 16:
+                _POOLS.clear()
+            _POOLS[key] = work_out(data, day)
+        return _POOLS[key]
+
+
+def work_out(data: dict, day) -> list[tuple[dict, dict]]:
+    found = [sheet for place in data['places'] for sheet in townsfolk.at_place(data, place['id'], day)
+             if dating.on_app(sheet, data, day)]
+    for hood in data['neighborhoods']:
+        where = townsfolk.area(data, hood['id'])
+        members = range(townsfolk.resident_count(data, hood['id']), townsfolk.resident_count(data, hood['id']) +
+                        townsfolk.APP_MEMBERS)
+        found += townsfolk.not_you(data, [
+            townsfolk.resident(data, hood['id'], index, where)
+            for index in [*townsfolk.living(data, hood['id'], day), *members]
+            if dating.on_app(townsfolk.resident(data, hood['id'], index, where, named=False), data, day)])
+    return [(sheet, dating.details(sheet, data, day)) for sheet in found]
+
+
+def look_around(database) -> dict:
+    """Work out who is on the app in the user's city while they are still setting up their profile, so the deck is
+    there when they ask for it."""
+    with database.connect() as connection:
+        data = looking_in(connection, profile(connection))
+        return {'people': len(pool(data))}
 
 
 def people(connection, data: dict) -> list[tuple[dict, dict]]:
@@ -205,14 +223,29 @@ def aged(connection, sheet: dict, data: dict) -> dict:
 def deck(connection, data: dict, mine: dict) -> tuple[list[dict], int]:
     """The next few people for the user to swipe on, in an order fixed for this user, and how many are left."""
     swiped = {row['person_key'] for row in many(connection, 'SELECT person_key FROM dating_swipes')}
-    candidates = [(sheet, found) for sheet, found in people(connection, data)
-                  if sheet['key'] not in swiped and dating.suits(sheet, found, mine)]
-    candidates.sort(key=lambda item: townsfolk.generators.unit(item[0]['key'], 'deck', mine['seed']))
+    suited = [(sheet, found) for sheet, found in people(connection, data) if dating.suits(sheet, found, mine)]
+    suited.sort(key=lambda item: townsfolk.generators.unit(item[0]['key'], 'deck', mine['seed']))
+    # Those who want what the user asked for; the rest come only once there is nobody else.
+    asked = [item for item in suited if item[1]['looking'] == mine['looking_for']]
+    others = [item for item in suited if item[1]['looking'] != mine['looking_for']]
+    # Spread out before the answered ones are left out, so an answer never moves who comes next.
+    candidates = [item for item in spread(asked) if item[0]['key'] not in swiped] or \
+        [item for item in spread(others) if item[0]['key'] not in swiped]
     if dry_spell(connection) >= DRY_SPELL:
         keen = next((item for item in candidates if dating.says_yes(*item, mine)), None)
         if keen:
             candidates = [keen, *(item for item in candidates if item is not keen)]
     return candidates[:DECK_SIZE], len(candidates)
+
+
+def spread(found: list[tuple[dict, dict]]) -> list[tuple[dict, dict]]:
+    """The same order, but someone whose distinguishing detail one of the last few had waits their turn."""
+    waiting, result = list(found), []
+    while waiting:
+        lately = {item[1]['looks']['detail'] for item in result[-(APART - 1):]}
+        at = next((n for n, item in enumerate(waiting) if item[1]['looks']['detail'] not in lately), 0)
+        result.append(waiting.pop(at))
+    return result
 
 
 def dry_spell(connection) -> int:
@@ -231,7 +264,8 @@ def city_for(connection, city_id: str, town: str) -> dict:
     from companion.life import network
     data = story.city_data(connection, city_id)
     return data if data.get('town', '') == town else \
-        data | {'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town)}
+        data | {'town': town, 'you': network.you(connection, town), 'kept': network.kept(connection, town),
+                'called': network.called(connection, town)}
 
 
 def person(connection, key: str, town: str) -> tuple[dict, dict]:
@@ -240,6 +274,8 @@ def person(connection, key: str, town: str) -> tuple[dict, dict]:
     data = city_for(connection, parts[1], town)
     sheet = townsfolk.find(data, key)
     require(sheet is not None, 'No such person.', 404)
+    if optional(connection, 'SELECT 1 FROM dating_swipes WHERE person_key=? AND first_details=1', (key,)):
+        sheet = {**sheet, 'first_details': True}  # Matched before 1.7.1: they keep the face on their card.
     return aged(connection, sheet, data), data
 
 
@@ -303,7 +339,7 @@ def card(sheet: dict, data: dict, database) -> dict:
 
 
 def matches(connection, database) -> list[dict]:
-    found = []
+    found, apart = [], same_person.apart(connection)
     for row in many(connection, 'SELECT * FROM dating_swipes WHERE matched=1 ORDER BY created_at DESC'):
         try:
             sheet, data = person(connection, row['person_key'], row['town'])
@@ -313,6 +349,7 @@ def matches(connection, database) -> list[dict]:
         found.append(card(sheet, data, database) | {'city': {'id': data['id'], 'name': data['name']},
                                                      'in_story': row['source'] == 'story',
                                                      'companion_id': companion and companion['id'],
+                                                     'same_as': None if companion else same_person.offered(data, sheet, apart),
                                                      'places': date_places(data, sheet),
                                                      'left': None if companion else left(sheet, data)})
     return found
