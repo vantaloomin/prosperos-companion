@@ -76,6 +76,26 @@ def check_context(connection):
     assert not any(key.endswith(':no_news') for key in camelot)
 
 
+def test_a_made_up_city_on_the_users_clock_has_its_sunrise_in_the_morning():
+    """Its map can be on the far side of the world from the clock it runs on; the length of its days stays its own."""
+    def told(city, timezone_name, month=12):
+        now = datetime(2026, month, 21, 20, tzinfo=timezone.utc)
+        return context.daylight(city, now.date(), now, timezone_name)
+    ionia = {'lat': 10.0, 'lon': 140.0}
+    assert 'sunrise 6:11 AM, sunset 5:44 PM (11 h 32 min' in told(ionia, 'Europe/Paris')
+    assert '(11 h 32 min' in told(ionia, 'Asia/Tokyo')
+    north = {'lat': 51.0, 'lon': 140.0}
+    assert 'sunrise 4:45 AM, sunset 9:18 PM' in told(north, 'America/New_York', 6)  # Summer time, as anywhere there.
+    baltimore = catalog.city('baltimore')
+    rise, _ = sky.sun(date(2026, 12, 21), baltimore['lat'], baltimore['lon'])
+    assert f'sunrise {context.clock(rise.astimezone(EASTERN))}' in told(baltimore, 'America/New_York')
+
+
+def test_nobody_aboard_a_ship_is_told_a_sunrise():
+    now = datetime(2026, 12, 21, 20, tzinfo=timezone.utc)
+    assert context.daylight(catalog.city('long-meridian'), now.date(), now, 'UTC') is None
+
+
 def test_the_reply_prompt_carries_the_calendar(client, provider):
     created = client.post('/api/companion', json={'name': 'Hana', 'personality': 'Warm', 'home_city': 'baltimore',
                                                     'timezone': 'America/New_York'})

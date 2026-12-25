@@ -14,6 +14,8 @@ without reading any news. It's computed from bundled data, so it needs no networ
 - **Daylight and the moon** come from `sky.py`, which uses NOAA's solar equations for sunrise and
   sunset (accurate to a minute or two) and mean synodic months for the moon's phase (accurate to
   within a day).
+  A made-up city whose map is a world away from the clock it runs on (it can keep the user's time) gets
+  its times from the middle of that clock's zone, at its own latitude. Aboard a ship there is neither.
 
 The chat context has one section, "The calendar where you live". It lists today's holiday or
 observance, what's coming within three weeks, what's going on now, and daylight and the moon phase.

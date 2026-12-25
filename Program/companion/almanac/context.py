@@ -39,13 +39,13 @@ def dated(city: dict, start: date, end: date) -> list[dict]:
 
 
 def daylight(city: dict, today: date, now: datetime, timezone: str) -> str | None:
-    if 'lat' not in city or 'lon' not in city:
+    if city.get('enclosed') or 'lat' not in city or 'lon' not in city:  # No sun comes up aboard a ship.
         return None
-    rise, set_ = sky.sun(today, city['lat'], city['lon'])
+    local = zone(timezone)
+    rise, set_ = sky.sun(today, city['lat'], sky.clock_lon(city['lon'], now.astimezone(local)))
     phase = sky.moon(now)
     if not rise:
         return f'- Daylight: no sunrise or sunset today this far north or south; moon phase: {phase}.'
-    local = zone(timezone)
     length = round((set_ - rise).total_seconds() / 60)
     return (f"- Daylight: sunrise {clock(rise.astimezone(local))}, sunset {clock(set_.astimezone(local))} "
             f"({length // 60} h {length % 60} min of daylight); moon phase: {phase}.")
