@@ -12,6 +12,24 @@ PHASES = ((1.0, 'new moon'), (6.4, 'waxing crescent'), (8.4, 'first quarter'), (
           (15.8, 'full moon'), (21.1, 'waning gibbous'), (23.1, 'last quarter'), (28.5, 'waning crescent'),
           (30.0, 'new moon'))
 
+ZONE_SLACK = 3.5  # Hours a city's clock may stray from its own sun (all of China is on one zone; summer time adds one).
+
+
+def own_clock(lon: float, local: datetime) -> bool:
+    """Whether noon on this clock is somewhere near noon by the sun at this longitude."""
+    apart = (local.utcoffset() or timedelta()).total_seconds() / 3600 - lon / 15
+    return abs((apart + 12) % 24 - 12) <= ZONE_SLACK
+
+
+def clock_lon(lon: float, local: datetime) -> float:
+    """The longitude to work out this clock's sunrise and sunset from: the place's own, or the middle of the clock's zone
+    when the map is a world away from the clock it runs on (a companion in a made-up city can keep the user's time).
+    The latitude still counts, so a northern city keeps its short winter days."""
+    if own_clock(lon, local):
+        return lon
+    standard = (local.utcoffset() or timedelta()) - (local.dst() or timedelta())
+    return standard.total_seconds() / 3600 * 15
+
 
 def sun(day: date, lat: float, lon: float) -> tuple[datetime | None, datetime | None]:
     """Sunrise and sunset on this date in UTC; (None, None) when the sun does not rise or set that day."""
