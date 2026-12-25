@@ -76,6 +76,42 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.7.1 (2026-12-24)
+
+- **"Start talking to …" and a main companion (#767):** one name everywhere, with Undo (`cast.undo_start`) until the user
+  writes. `companions.slot = 1` is whose chat is open; the main companion is its own row in the new table
+  `main_companion`, changed only by `POST /companion/cast/main`.
+- **One person, not two (#772):** someone met who became a companion is listed once; `companions.joined` (new, nullable)
+  joins a companion and the person met, by hand and with Undo, or on creation with the exact full name.
+- **A card imported onto someone known (#768):** `companion/imports/known.py`, and `pick.who` on
+  `POST /api/import/character`. A card for a companion already here updates them as a new version.
+- **Anyone met can be part of a companion's life (#771):** new table `known_people` and `companion/life/known_people.py`
+  hold who knows whom and as what; the person is never copied.
+- **First run and models (#755, #764):** Welcome asks for a name, "Choose who writes for them" replaces the trip to
+  Settings, refused keys are checked and named on every service, and Settings > Models is simple rows.
+- **Creating a companion (#758):** one column, pronouns, Cancel that stops the call on the server, a person made up by
+  rules without a model (`companion/dealt.py`), and a Sidecar that says what a change would do. A/B-tested.
+- **Chat (#752, #759):** the phone's first tap on Send, one message menu shared with press-and-hold, a real empty chat, a
+  smaller strip of chats in the Feed style, and "Delivered" for a waiting message.
+- **Story bar and styles (#756):** one slim header, and Page, Script or Text adventure
+  (`workspace_settings.story_style`, default `page`).
+- **Story evenings past midnight (#748):** one evening is one meeting, and evenings certainly counted twice are put right
+  at start.
+- **Posts, Today, Secrets, map and Matchlight (#751, #760):** one React button, places under posts, one line per person,
+  a shorter Matchlight set-up and a match moment.
+- **Character page and Worlds (#763):** the page is grouped into rows, and what is about the whole world is in Worlds >
+  Who lives here.
+- **Settings (#750, #754, #762, #765):** search by everyday words, Memory, Devices and Data as rows, You here saves as it
+  goes, and 44 px touch areas on touch screens.
+- **A world that agrees with itself (#753):** `life/out_by_day.py`, `life/said_hours.py` and `life/elders.py`. Existing
+  companions keep their hours and home.
+- **A new companion's first day (#769):** what they start with follows them to an earlier time zone (`life/first_day.py`).
+- **Small fixes (#766):** no repeated takeout within a week, aunts and uncles older than the companion, commas inside an
+  interest, 151 Matchlight standout details.
+- **Prompt caching (#749, #757, #761):** the companion's prompt is marked in pieces, stays the same on calls and in
+  person, and comes first in a group chat on hosted models. The last two are A/B-tested.
+- **Tests (#766, #770):** five tests that failed by chance are steadied.
+
 ## v1.7.0 "Calm Seas, Auspicious Gales" (2026-12-24)
 
 - **Weather in chat and Story (#733, #735, #736, #737):** `companion/life/sky.py` is the one sky for the chat notes,
