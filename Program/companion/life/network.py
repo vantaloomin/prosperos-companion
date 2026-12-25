@@ -229,11 +229,12 @@ def you(connection, town: str) -> str:
 
 
 def kept(connection, town: str) -> tuple[str, ...]:
-    """The townsfolk in this town who became companions: they keep their spot in town for good, whoever else moves
-    away (companion/world/turnover.py)."""
+    """The townsfolk in this town who became companions, or are part of a companion's life (known_people.py): they keep
+    their spot in town, whoever else moves away (companion/world/turnover.py)."""
     return tuple(row['townsfolk_key'] for row in many(
         connection, "SELECT townsfolk_key FROM companions WHERE townsfolk_key IS NOT NULL AND townsfolk_key!='' "
-        "AND COALESCE(town_seed, '')=? ORDER BY townsfolk_key", (town,)))
+        "AND COALESCE(town_seed, '')=? UNION SELECT person_key FROM known_people WHERE person_key LIKE 'town:%' AND town=? "
+        'ORDER BY townsfolk_key', (town, town)))
 
 
 def kin(connection, companion: dict) -> list[str]:

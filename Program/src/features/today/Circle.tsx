@@ -102,7 +102,7 @@ function CircleFooter({ name, act }: { name: string; act: Act }) {
 }
 
 /** Someone the user adds by hand, as little as a name: the app fills in the rest. Beside it, quieter, adding someone
- * another companion knows (Iris, shared people 1). Either form is a card of its own; focus goes to its first field,
+ * another companion knows or anyone met (Iris, shared people 1). Either form is a card of its own; focus goes to its first field,
  * and back to its button after (Iris R7). */
 function AddSomeone({ name, act }: { name: string; act: Act }) {
   const [adding, setAdding] = useState<'new' | 'shared' | null>(null)
@@ -121,7 +121,7 @@ function AddSomeone({ name, act }: { name: string; act: Act }) {
     {adding === 'shared' && <div className="person-card person-add"><SharedForm people={offered} companion={name} act={act} local={setNotice} onDone={done} /></div>}
     {!adding && <div className="person-add-row">
       <button ref={newButton} type="button" className="button person-add-button" onClick={() => open('new')}><Plus aria-hidden="true" />Add someone</button>
-      {offered.length > 0 && <button ref={sharedButton} type="button" className="button quiet person-add-button" onClick={() => open('shared')}><UsersRound aria-hidden="true" />Add someone another companion knows</button>}
+      {offered.length > 0 && <button ref={sharedButton} type="button" className="button quiet person-add-button" onClick={() => open('shared')}><UsersRound aria-hidden="true" />Add someone from your world</button>}
     </div>}
     <div aria-live="polite">{notice && <Notice tone={notice.tone}>{notice.text}</Notice>}</div>
   </>
@@ -169,7 +169,7 @@ function PersonRow({ person, companion, act }: { person: CirclePerson; companion
 }
 
 function PersonCard({ person, companion, act }: { person: CirclePerson; companion: string; act: Act }) {
-  if (person.shared) return <SharedCard person={person} companion={companion} act={act} diary={() => <Diary person={person} />} />
+  if (person.shared || person.known) return <SharedCard person={person} companion={companion} act={act} diary={() => <Diary person={person} />} />
   return <OwnCard person={person} companion={companion} act={act} />
 }
 

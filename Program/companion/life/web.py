@@ -3,7 +3,8 @@
 Nothing here is stored or asked of a model. The web is read from what the app already keeps: the companions
 and their ties to each other (companion/memory/pairs.py), each companion's circle and how its members know
 each other (companion/life/circle.py), someone one companion's circle shares with another
-(companion/life/shared_people.py), people met through them (companion/life/network.py), townsfolk met
+(companion/life/shared_people.py), someone met who is part of a companion's life
+(companion/life/known_people.py), people met through them (companion/life/network.py), townsfolk met
 around town (companion/life/encounters.py), the people the user has told a companion about
 (companion/memory/people.py), who in a circle knows the user (companion/life/knows_you.py), Matchlight matches
 (companion/dating.py) and people the user met in Story mode, who have met a companion who was in the scene too
@@ -20,7 +21,7 @@ from companion.characters import main_id
 from companion.clock import zone
 from companion.database import many
 from companion.errors import DomainError
-from companion.life import circle, encounters, knows_you, network, shared_people
+from companion.life import circle, encounters, known_people, knows_you, network, shared_people
 from companion.memory import pairs
 from companion.world import townsfolk, turnover
 
@@ -87,6 +88,11 @@ def build(connection, now) -> dict:
         web.add(key, companion['version']['name'], 'companion', '', companion_id=companion['id'],
                 main=companion['id'] == main)
         web.link(YOU, key, 'your companion', 'you')
+    for companion in cast:  # First, so that "brother" stands where the two have also met around town.
+        for person in known_people.in_life(connection, companion, now):
+            web.add(person['key'], person['full_name'], 'townsperson' if person['key'].startswith('town:') else 'acquaintance',
+                    person['career'] or '', person['neighborhood'] or '')
+            web.link(pairs.companion_key(companion['id']), person['key'], person['role'])
     for companion in cast:
         add_companion(connection, web, companion, now)
     for companion in cast:  # Someone from another companion's circle they know too (companion/life/shared_people.py).

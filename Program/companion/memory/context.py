@@ -51,6 +51,7 @@ from companion.life import (
     home,
     kids,
     kitchen,
+    known_people,
     long_distance,
     loss,
     love_life,
@@ -950,7 +951,9 @@ def offer_people(packet, connection, companion, now, today):
     love = love_lines(connection, companion, today)
     people = [{**person, 'also': also.get(person['id']), 'love': love.get(person['id'])}
               for person in agenda.circle_view(connection, timeline_id, now)]
-    for person in people + shared_people.shared_with(connection, companion, now):
+    # Someone met is there by who they are; where a townsperson is right now is the Story's to say.
+    met = [{**person, 'now': None} for person in known_people.in_life(connection, companion, now)]
+    for person in people + shared_people.shared_with(connection, companion, now) + met:
         if person.get('late') or person.get('estranged'):
             continue  # Someone who passed away is in the 'loss' section (companion/life/loss.py), not among the living;
             # family they don't talk to, and family who died before now, are in the family line (family_tree.py).
@@ -970,8 +973,9 @@ def offer_people(packet, connection, companion, now, today):
     for identity, text in [*([found] if found else []), *our_child.today_lines(connection, companion, now),
                            *stays.context_lines(connection, companion, now)]:
         packet.offer('circle_now', identity, text)
-    for identity, text in network.context_lines(connection, timeline_id, now):
-        packet.offer('acquaintances', identity, text)
+    theirs = {person['key'] for person in met}  # Among their people above.
+    offer_all(packet, 'acquaintances', [found for found in network.context_lines(connection, timeline_id, now)
+                                        if found[0] not in theirs])
     for identity, text in encounters.context_lines(connection, companion, now):
         packet.offer('townsfolk', identity, text)
     for identity, text in [*chapters.context_lines(connection, companion, now),
