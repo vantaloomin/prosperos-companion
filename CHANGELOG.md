@@ -76,6 +76,20 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.7.2 (2026-12-25)
+
+- **Companions remember Story scenes (#777):** `companion/story_recall.py` recalls what was said in a scene in the
+  companion's chat and in later scenes, and someone met in Story who becomes a companion brings the real scenes.
+  `companion/memory/story_suggest.py` reads the words said for facts, as texts are read. Clearing the pages copies them
+  to `story_passages` first. New tables `story_passages` and `story_reads`, new column `story_messages.met`. A/B-tested.
+- **Who sends the first text (#779):** `companion/first_word.py` decides by rules; someone met in person waits for the
+  user unless they have a way to text them. The empty chat says which it is and can change it. New columns
+  `companions.first_word` and `companions.has_number`.
+- **Replies in a small context (#780):** leftover notes are ranked only within their own section, so a lore entry's score
+  is no longer compared with a plan's date, which failed every reply.
+- **"See it" on a storyline's plan (#778):** the storyline is found from its own beats on the current timeline, so the link
+  works after an edit and is left out once the storyline is off Today.
+
 ## v1.7.1 (2026-12-24)
 
 - **"Start talking to …" and a main companion (#767):** one name everywhere, with Undo (`cast.undo_start`) until the user
