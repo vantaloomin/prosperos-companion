@@ -65,7 +65,9 @@ def test_the_aim_has_a_section_of_its_own_just_before_the_people_in_their_life(c
     prompt = provider.requests[-1]['prompt']
     line = f'- {AIM.capitalize()}. You set your mind on it in March and you are just beginning. You are not there yet.'
     assert f'{HEADING}\n{line}\n\n## People in your life' in prompt
-    assert prompt.count('## What you are working toward') == 1 and 'ambition' not in prompt
+    assert prompt.count('## What you are working toward') == 1
+    # Headings only: how they come across can use the word itself ("That's the ambition.").
+    assert not [line for line in prompt.splitlines() if line.startswith('#') and 'ambition' in line]
     # Off: nobody is working toward anything, and the chat says nothing of it.
     set_life(client, aims_realism=0)
     provider.replies.append([Chunk('Hey!'), Chunk('', 'stop')])
