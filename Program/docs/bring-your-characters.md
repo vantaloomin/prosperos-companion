@@ -29,13 +29,17 @@ without their city are lore for the whole world, and a map that already came in 
 
 A card that names someone you have met is about them, not a second person with their name
 (`companion/imports/known.py`). It covers people met in your story, people the companion whose chat is open has met
-around town, and matches. **Who this is** has them picked; "Someone new" is the other choice. The names
+around town, and matches. People who live here and have not been met yet count too: one of the city's well-known
+people, someone another companion has run into, and, by their full name only, someone in a companion's circle who lives
+in this city. **Who this is** has them picked; "Someone new" is the other choice. The names
 have to be the same, or a single name has to be the start of the other: "Yasuo the Unforgiven" is Yasuo, "Dana Kim"
 is not Dana Reyes.
 
 - **Someone met** becomes a companion as in "Start talking to ..." ([life-api.md](life-api.md)), with Undo until you write
   to them. The card gives their background, personality, voice, appearance and picture. Their name, job, home, week,
   looks and the times you met stay. An age in the card replaces the one drawn for them in town.
+- **Someone not met yet** becomes a companion the same way, with the life they have here. You are strangers, unless the
+  card itself says what you are to each other (a Prospero's Dramatis card does).
 - **A companion you already have** gets a new version, with what the card says over what it replaces; what the card leaves
   out stays. Their chats, memories, job, home, week and Closeness are not touched, and personality sliders you set
   stay as set.

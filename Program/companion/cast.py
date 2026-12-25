@@ -109,9 +109,9 @@ def townsperson(connection, companion: dict, key: str, now) -> tuple[dict, dict,
     return data, sheet, history.get(key, []), in_story
 
 
-def candidate(connection, key: str, now) -> dict:
+def candidate(connection, key: str, now, by: dict | None = None) -> dict:
     """Someone the user can start talking to: a dating match who is not a companion yet, else a
-    townsperson the companion whose chat is open has met."""
+    townsperson the companion whose chat is open (or the one given, `by`) has met."""
     require(not key.startswith('cast:'), ALREADY, 409)
     matched = dating.match(connection, key)
     if matched:
@@ -121,7 +121,7 @@ def candidate(connection, key: str, now) -> dict:
         still_here(matched['data'], matched['sheet'], now)
         return {'data': matched['data'], 'sheet': matched['sheet'], 'meetings': [], 'focus': current(connection),
                 'match': matched, 'in_story': in_story}
-    focus = require_current(connection)
+    focus = by or require_current(connection)
     if story_family.is_theirs(key):  # A companion's own person, met in the Story.
         require(optional(connection, 'SELECT id FROM companions WHERE townsfolk_key=?', (key,)) is None, ALREADY, 409)
         return family_companion.candidate(connection, key, now) | {'focus': focus}
@@ -208,6 +208,8 @@ def shared_text(focus_name: str, meetings: list[dict], in_story: dict | None = N
 
 def met_text(found: dict) -> str:
     """How they know the user: through the dating app, or through the companion they ran into."""
+    if found.get('unmet'):  # Only their card has come in (companion/imports/known.py).
+        return ''
     if found['focus'] is None and not found['match']:
         return f'{SHARED[1]} around town; the two of them are friends.'  # A new world's first companion.
     if found['match']:
@@ -299,7 +301,11 @@ def draft(database, key: str) -> dict:
 
 
 def draft_in(connection, key: str, now) -> dict:
-    found = candidate(connection, key, now)
+    return drafted(connection, candidate(connection, key, now), key, now)
+
+
+def drafted(connection, found: dict, key: str, now) -> dict:
+    """The draft for the person `candidate` found."""
     data, sheet, focus = found['data'], found['sheet'], found['focus']
     today = now.astimezone(zone(data['timezone'])).date()
     town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
@@ -387,12 +393,12 @@ def switch_in(connection, timestamp: str, found: dict, key: str, definition, tie
     companion_id, timeline_id = identifier(), identifier()
     # They live in the same town, among the same people, as the companion who met them (or the town the
     # dating app found them in).
-    town = found['match']['town'] if found['match'] else focus.get('town_seed') or ''
+    town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
     connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
                        'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
     how = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
         if found['match'] else 'Met in your story.' if found.get('family') else \
-        f"Met {focus['version']['name']} in town."
+        f"Met {focus['version']['name']} in town." if focus else ''
     version_id = insert_version(connection, companion_id, 1, definition, note or how, timestamp)
     connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
                        (timeline_id, companion_id, timestamp))

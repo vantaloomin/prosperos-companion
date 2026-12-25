@@ -286,7 +286,7 @@ def inspect(database, filename: str, encoded: str) -> dict:
         already = same_named(companions, name)
         if already is None:
             with database.connect() as connection:
-                met = known.met(connection, name, database.clock.now())
+                met = known.here(connection, name, database.clock.now())
     return {'format': found['format'], 'character': view, 'picture': picture, 'book': book_view(found['book']),
             'unused': found.get('unused', []), 'companions': companions, 'already': already,
             'met': [{key: person[key] for key in ('key', 'name', 'given', 'how', 'by')} for person in met]}

@@ -322,7 +322,8 @@ def _build(data: dict, place_id: str, index: int) -> dict:
     hoods = [place['neighborhood']] + [hood['id'] for hood in catalog.nearby(data, place['neighborhood'], 3)]
     order = goal_order(data, seed)
     sheet = {
-        'key': key, 'seed': seed, 'name': name['given'], 'full': name['full'], 'pronouns': name['pronouns'], 'age': age,
+        'key': key, 'seed': seed, 'name': name['given'],
+        'full': name['full'] if notable else as_met(data, key, name), 'pronouns': name['pronouns'], 'age': age,
         'heritage': name['culture'] or name['group'],
         'role': title, 'kind': 'staff' if role[2] else 'regular', 'staff': role[2], 'place': {'id': place['id'], 'name': place['name'], 'kind': place['kind'],
                                                    'neighborhood': place['neighborhood']},
@@ -518,6 +519,13 @@ def _role(place: dict, index: int, seed: str) -> tuple:
     if index == 1:
         return generators.pick(seed, 'role', others)
     return generators.pick(seed, 'role', [role for role in others if not role[2]] or others)
+
+
+def as_met(data: dict, key: str, name: dict) -> str:
+    """Their full name: the one they were met by (`data['called']`, companion/life/network.py), else the one drawn for
+    them. A name met in another town, where the same key is someone else, has another given name."""
+    met = data.get('called', {}).get(key, '')
+    return met if met.startswith(f"{name['given']} ") else name['full']
 
 
 def _named(notable: dict) -> dict:
@@ -975,7 +983,8 @@ def resident(data: dict, hood_id: str, index: int, where: dict | None = None, na
         sheet['arrived'] = arrival(data, f'~{hood_id}', slot_of(index)[0], slot_of(index)[1])
     if named:
         name = generators.name(data, seed=seed, age=life)
-        sheet |= {'name': name['given'], 'full': name['full'], 'pronouns': name['pronouns'], 'heritage': name['culture'] or name['group']}
+        sheet |= {'name': name['given'], 'full': as_met(data, key, name), 'pronouns': name['pronouns'],
+                  'heritage': name['culture'] or name['group']}
     return sheet
 
 

@@ -5,11 +5,15 @@ A tester met Yasuo in her story, then had a card made for him, and importing it 
 met does (companion/cast.py), with their meetings, job, home and week, and the card says who they are. A card for one
 of the user's companions updates them the same way, as a new version, and nothing they shared is touched.
 
+So is a card for someone who lives here whom the user has not met yet: one of the city's well-known people, someone in a
+companion's circle, or someone only another companion has run into. A second Yasuo stood beside the city's own until the
+two had met. They become a companion with the life they have here, and what they are to the user is the card's to say.
+
 The app picks who it is by name ("The world exists outside of User"); the user can say it is someone new instead.
 """
 import re
 
-from companion import cast, characters, dating
+from companion import cast, characters, dating, family_companion, story_family, story_people, worlds
 from companion.database import decode, many, one
 from companion.errors import DomainError, require
 from companion.models import CharacterDefinition
@@ -20,6 +24,8 @@ from companion.world import looks, townsfolk
 # week, and what they and the user are to each other.
 THEIRS = ('name', 'location', 'home_city', 'timezone', 'money', 'schedule', 'routine', 'life_themes', 'relationship',
           'starting_closeness', 'history_together')
+# What the card does say of someone the user has not met.
+TOGETHER = ('relationship', 'starting_closeness', 'history_together')
 # What the town's rules drew about how they come across, which a card's own description replaces.
 DRAWN = ('personality', 'voice', 'flaws', 'background', 'seen_as', 'sees_self')
 AGE = re.compile(r'\b[\w-]+[\s-]*years?[\s-]*old\b|\b\d+\s*y/?o\b|\bage[d:]?\s*:?\s*\d|'
@@ -39,17 +45,23 @@ def names(connection, now) -> dict[str, tuple[str, str]]:
         found[row['person_key']] = (sheet['full'], sheet['name'])
     focus = characters.current(connection)
     if focus:
-        data, _cast, history = cast.met(connection, focus, now)
-        for key in history:
-            sheet = None if key.startswith('cast:') else townsfolk.find(data, key)
-            if sheet:
-                found[key] = (sheet['full'], sheet['name'])
+        found |= around(connection, focus, now)
     return found
+
+
+def around(connection, companion: dict, now) -> dict[str, tuple[str, str]]:
+    """`names` for whoever this companion has met around town."""
+    data, _cast, history = cast.met(connection, companion, now)
+    sheets = {key: townsfolk.find(data, key) for key in history if not key.startswith('cast:')}
+    return {key: (sheet['full'], sheet['name']) for key, sheet in sheets.items() if sheet}
 
 
 def person(connection, key: str, now) -> dict:
     """Someone met: what companion/cast.py `candidate` finds, and how the user knows them; refused as it refuses."""
-    found = cast.candidate(connection, key, now)
+    return told(key, cast.candidate(connection, key, now))
+
+
+def told(key: str, found: dict) -> dict:
     how = 'match' if found['match'] else 'story' if found['in_story'] else 'town'
     return {'key': key, 'name': found['sheet']['full'], 'given': found['sheet']['name'], 'how': how, 'found': found,
             'by': found['focus']['version']['name'] if how == 'town' else None}
@@ -70,6 +82,58 @@ def met(connection, name: str, now) -> list[dict]:
     return sorted(people, key=lambda item: (item['name'].casefold() != wanted, -times(item['found'])))
 
 
+# Someone who lives here, not met yet -----------------------------------------------------------------
+
+def unmet(connection, name: str, now) -> list[dict]:
+    """People by this name whom the user could only have met later, in the shape `person` gives: whoever another
+    companion has run into, the city's well-known people, and the companions' own people. A first name alone is never
+    enough for a companion's own: "Sarah" is not their coworker Sarah Lee."""
+    focus, found = characters.current(connection), {}
+    for companion in cast.others(connection):
+        if focus and companion['id'] != focus['id']:
+            for key, (full, given) in around(connection, companion, now).items():
+                if same(name, full, given):
+                    keep(found, key, lambda key=key, by=companion: told(key, cast.candidate(connection, key, now, by)))
+    data = worlds.city_of(connection)
+    for sheet in story_family.notables(data):
+        if same(name, sheet['full'], sheet['name']):
+            keep(found, sheet['key'], lambda sheet=sheet: well_known(data, sheet, focus, now))
+    for host, row in story_family.rows(connection, data):
+        sheet = story_family.sheet_of(data, host, row)
+        if same(name, sheet['full'], sheet['full']):
+            keep(found, sheet['key'], lambda sheet=sheet, host=host: circle_person(connection, data, sheet, host, now))
+    gone = story_people.became(connection)
+    return [item for key, item in found.items() if key not in gone]
+
+
+def keep(found: dict, key: str, find) -> None:
+    if key not in found:
+        try:
+            found[key] = find()
+        except DomainError:
+            pass  # A companion already, or they have left town.
+
+
+def well_known(data: dict, sheet: dict, focus: dict | None, now) -> dict:
+    cast.still_here(data, sheet, now)
+    return {'key': sheet['key'], 'name': sheet['full'], 'given': sheet['name'], 'how': 'known', 'by': data['name'],
+            'found': {'data': data, 'sheet': sheet, 'meetings': [], 'focus': focus, 'match': None, 'in_story': None,
+                      'unmet': True}}
+
+
+def circle_person(connection, data: dict, sheet: dict, host: dict, now) -> dict:
+    found = family_companion.candidate(connection, sheet['key'], now, data['id'])
+    return {'key': sheet['key'], 'name': sheet['full'], 'given': sheet['name'], 'how': 'circle', 'by': sheet['role'],
+            'found': found | {'focus': host, 'unmet': True}}
+
+
+def here(connection, name: str, now) -> list[dict]:
+    """Everyone the card can be about, those the user has met first."""
+    people = met(connection, name, now)
+    keys = {item['key'] for item in people}
+    return people + [item for item in unmet(connection, name, now) if item['key'] not in keys]
+
+
 def times(found: dict) -> int:
     return len(found['meetings']) + (found['in_story']['meetings'] if found['in_story'] else 0)
 
@@ -81,21 +145,25 @@ def who(connection, name: str, picked: str, now) -> tuple[dict | None, dict | No
         return None, None
     if picked:
         mine = characters.by_id(connection, picked)
-        return (mine, None) if mine else (None, person(connection, picked, now))
+        if mine:
+            return mine, None
+        someone = next((item for item in unmet(connection, name, now) if item['key'] == picked), None)
+        return None, someone or person(connection, picked, now)
     wanted = name.strip().casefold()
     mine = next((item for item in cast.others(connection) if wanted and
                  item['version']['definition']['name'].strip().casefold() == wanted), None)
-    return (mine, None) if mine else (None, next(iter(met(connection, name, now)), None))
+    return (mine, None) if mine else (None, next(iter(here(connection, name, now)), None))
 
 
 # Who they are, from the card ------------------------------------------------------------------------
 
-def on_card(character: dict, prospero: dict | None, name: str) -> tuple[dict, str]:
-    """What the card says of them, without what it leaves empty, and any description past the background's limit."""
+def on_card(character: dict, prospero: dict | None, name: str, theirs=THEIRS) -> tuple[dict, str]:
+    """What the card says of them, without what it leaves empty or what is `theirs`, and any description past the
+    background's limit."""
     from companion.imports import characters as cards
     written = cards.from_dramatis(prospero)
     if written is not None:
-        return {key: value for key, value in written.items() if key not in THEIRS and not cards.unset(key, value)}, ''
+        return {key: value for key, value in written.items() if key not in theirs and not cards.unset(key, value)}, ''
     fields, description = cards.texts(character, name)
     said = {key: value for key, value in fields.items() if value and key != 'name'}
     if sliders := cards.card_sliders(fields, description):
@@ -111,10 +179,12 @@ def together(base: dict, said: dict) -> CharacterDefinition:
 
 
 def described(connection, met_: dict, character: dict, prospero: dict | None, now) -> tuple[CharacterDefinition, str]:
-    """Someone met, as the card describes them."""
+    """Someone met, or living here, as the card describes them."""
     from companion.imports import characters as cards
-    base = cast.draft_in(connection, met_['key'], now)['definition']
-    said, overflow = on_card(character, prospero, base['name'])
+    found = met_['found']
+    base = cast.drafted(connection, found, met_['key'], now)['definition']
+    theirs = tuple(key for key in THEIRS if key not in TOGETHER) if found.get('unmet') else THEIRS
+    said, overflow = on_card(character, prospero, base['name'], theirs)
     if said.get('background') or said.get('personality'):
         # The card's pronouns, or the ones they were met with when it doesn't say.
         met_as = looks.pronouns_of(base)

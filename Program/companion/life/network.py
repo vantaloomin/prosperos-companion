@@ -218,7 +218,8 @@ def city(connection, companion: dict) -> dict:
     """The companion's city, carrying the family names strangers there never have (generators.name)."""
     town = companion.get('town_seed') or ''
     return newcomers.city_for(connection, companion['version']['definition']) | {
-        'kin': kin(connection, companion), 'town': town, 'you': you(connection, town), 'kept': kept(connection, town)}
+        'kin': kin(connection, companion), 'town': town, 'you': you(connection, town), 'kept': kept(connection, town),
+        'called': called(connection, town)}
 
 
 def you(connection, town: str) -> str:
@@ -235,6 +236,15 @@ def kept(connection, town: str) -> tuple[str, ...]:
         connection, "SELECT townsfolk_key FROM companions WHERE townsfolk_key IS NOT NULL AND townsfolk_key!='' "
         "AND COALESCE(town_seed, '')=? UNION SELECT person_key FROM known_people WHERE person_key LIKE 'town:%' AND town=? "
         'ORDER BY townsfolk_key', (town, town)))
+
+
+def called(connection, town: str) -> dict[str, str]:
+    """{person key: full name} for the townsfolk the user met in the Story, or made part of a companion's life: the
+    name they were met by stays theirs, whoever's chat is open. `kin` is the open companion's, so without this the
+    same person had another surname from another chat (companion/world/townsfolk.py `as_met`)."""
+    rows = many(connection, "SELECT person_key AS key, name FROM known_people WHERE person_key LIKE 'town:%' AND town=? "
+                'ORDER BY created_at DESC', (town,)) + many(connection, "SELECT key, name FROM story_people WHERE key LIKE 'town:%'")
+    return {row['key']: row['name'] for row in rows}
 
 
 def kin(connection, companion: dict) -> list[str]:
