@@ -1,10 +1,13 @@
 /** Who knows who (companion/life/web.py): filters and wording, kept apart from the drawing for tests. */
 
+import type { SameAs } from '../../types'
+
 export type WebKind = 'you' | 'companion' | 'circle' | 'acquaintance' | 'townsperson' | 'yours' | 'match'
 export type TieKind = 'you' | 'family' | 'partner' | 'work' | 'neighbor' | 'ex' | 'friend' | 'met'
 export interface WebNode { id: string; name: string; kind: WebKind; detail: string; hood: string; companion_id?: string; main?: boolean
   /** The first name of someone the user can start talking to (companion/life/web.py). */
-  start?: string }
+  start?: string
+  same_as?: SameAs }
 export interface WebLink { source: string; target: string; label: string; kind: TieKind }
 export interface WebData { nodes: WebNode[]; links: WebLink[] }
 export type WebFilter = { kind: 'everyone' } | { kind: 'companions' } | { kind: 'hood'; hood: string } | { kind: 'near'; id: string }

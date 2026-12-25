@@ -58,7 +58,7 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
             <div className="form-actions">
               {person.place && !person.here && <button type="button" className="text-button" onClick={() => onFind(person.key)}>Go to {person.first}</button>}
               {person.ask && <button type="button" className="text-button" disabled={busy} onClick={() => onSay(person.ask!.line)}>{person.ask.label}</button>}
-              {canStart(person, canSwitch) && <StartTalking townKey={person.key} name={person.first} go={go} page={person.matched ? 'match' : 'cast'} quiet={!person.matched} />}
+              {canStart(person, canSwitch) && <StartTalking townKey={person.key} name={person.first} go={go} page={person.matched ? 'match' : 'cast'} sameAs={person.same_as} quiet={!person.matched} />}
             </div>
           </li>))}
       </ul>
@@ -66,9 +66,9 @@ export function StoryPeople({ people, companions, city, canSwitch, go, onFind, o
   )
 }
 
-/** Whether they can become a companion: not one already, and the page for anyone but a match needs a companion here. */
+/** Whether they can become a companion: the page for anyone but a match needs a companion here. */
 function canStart(person: StoryPerson, canSwitch: boolean): boolean {
-  return !person.companion_id && (person.matched || canSwitch)
+  return !!person.matched || canSwitch
 }
 
 /** The city's well-known people and the companions' own whom the user has not met yet: where they are now, or when

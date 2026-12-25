@@ -25,6 +25,7 @@ from companion import (
     recap,
     reply_versions,
     restore,
+    same_person,
     self_facts,
     sidecar,
     start_over,
@@ -45,6 +46,7 @@ from companion.memory import consolidation, formation, pairs, records, voice
 from companion.models import (
     CastDraftRequest,
     CastFocus,
+    CastJoin,
     CastSwitch,
     CharacterCardFile,
     CharacterDefinition,
@@ -258,7 +260,7 @@ def adult_side(request: Request, body: PerceptionRequest):
     with request.app.state.database.connect() as connection:
         companion = characters.current(connection)
         rolled = intimacy.rolled_for_companion(connection, companion['id'] if companion else 'new',
-                                               companion.get('townsfolk_key') if companion else None, body.definition)
+                                               characters.made_from(companion) if companion else None, body.definition)
     return {'rolled': intimacy.view(rolled), 'adult': rolled is not None, **intimacy.options()}
 
 
@@ -397,6 +399,18 @@ def cast_undo(request: Request, body: CastFocus):
     streaming, files, folders = cast.undo_start(db(request), body.companion_id)
     start_over.remove_files(db(request).path.parent, files, folders)
     return stopped(request, {'stopped_reply_ids': streaming})
+
+
+@router.post('/companion/cast/join')
+def cast_join(request: Request, body: CastJoin):
+    """Someone met and a companion made apart from them are the same person; that companion's chat opens."""
+    return same_person.join(db(request), body.key, body.companion_id)
+
+
+@router.post('/companion/cast/part')
+def cast_part(request: Request, body: CastFocus):
+    """Take that back: they are two people again."""
+    return same_person.part(db(request), body.companion_id)
 
 
 @router.post('/companion/cast/main')

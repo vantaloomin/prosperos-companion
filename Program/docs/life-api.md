@@ -599,6 +599,14 @@ record, character versions and timeline, and their chat opens; the others keep a
 is 1 for the companion whose chat is open (the one Today, Memories and Character show), and `stepped_back_at`
 says when another chat was last opened instead. Until the user writes to someone new, `cast/undo` takes it back.
 
+**One person, not two** (`companion/same_person.py`). Someone who became a companion is listed as one everywhere, never
+also as the townsperson they were. A companion can also have been made apart from someone met: a person's `same_as`
+({id, name}, in Story's people, Who knows who, Around town and Matchlight) names a companion by the same name who lives in
+the same town. Only the user can say they are the same, with `cast/join`. It sets the companion's `townsfolk_key` and adds
+the times they were met to `history_together` as a new version; chats, memories, days and who they are stay as they are.
+`companions.joined` holds the words added, so `cast/part` can take it back. Someone new, written with the exact full name of
+the one person met by it in that town, is joined with them at once, and can be parted the same way.
+
 Who the **main companion** is is kept apart from that, in `main_companion`, and only `cast/main` ("Make main
 companion") changes it: neither someone new nor opening a chat does. The main companion's daily events and posts are
 the ones the text model may write, automatic pictures are of their life, post notices are about them, and they
@@ -628,6 +636,8 @@ POST /api/companion/cast/draft {key}      # the same, written out by the text mo
 POST /api/companion/cast/switch {key, definition}
 POST /api/companion/cast/focus {companion_id}   # open their chat
 POST /api/companion/cast/main {companion_id}    # make them the main companion
+POST /api/companion/cast/join {key, companion_id}   # someone met and this companion are the same person
+POST /api/companion/cast/part {companion_id}    # take that back; 409 unless they were joined
 POST /api/companion/cast/undo {companion_id}    # take back starting; 409 once the user has written to them
 ```
 

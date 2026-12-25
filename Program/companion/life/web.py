@@ -11,11 +11,12 @@ around town (companion/life/encounters.py), the people the user has told a compa
 
 `start` on a node is the first name of someone the user can start talking to (companion/cast.py `candidate`): a match,
 someone the companion whose chat is open has met around town, or someone met in the Story, while they are still here.
+`same_as` is a companion made apart from them who may be them (companion/same_person.py): {id, name}.
 
-A node is {id, name, kind, detail, hood, companion_id?, main?, start?}; a link is {source, target, label, kind}.
+A node is {id, name, kind, detail, hood, companion_id?, main?, start?, same_as?}; a link is {source, target, label, kind}.
 Townsfolk and network people keep their keys as ids, so someone two companions met is one node.
 """
-from companion import story_people
+from companion import same_person, story_people
 from companion.characters import main_id
 from companion.clock import zone
 from companion.database import many
@@ -44,10 +45,11 @@ def kind_of(label: str) -> str:
 
 class Web:
     """Nodes by id and links by unordered pair; a second link between the same two people is dropped.
-    `became`: the companion's node for each person who became one, so they are one person here too."""
+    `became`: the companion's node for each person who became one, so they are one person here too. `apart`: the
+    companions who are nobody from town (companion/same_person.py)."""
 
-    def __init__(self, became: dict[str, str] | None = None):
-        self.became = became or {}
+    def __init__(self, became: dict[str, str] | None = None, apart: list[dict] | None = None):
+        self.became, self.apart = became or {}, apart or []
         self.nodes: dict[str, dict] = {}
         self.links: dict[tuple[str, str], dict] = {}
 
@@ -55,9 +57,11 @@ class Web:
         if self.became.get(node_id, node_id) not in self.nodes:
             self.nodes[node_id] = {'id': node_id, 'name': name, 'kind': kind, 'detail': detail, 'hood': hood, **extra}
 
-    def start(self, node_id: str, first: str):
+    def start(self, sheet: dict, data: dict):
+        node_id, first = sheet['key'], sheet['name']
         if node_id in self.nodes:
-            self.nodes[node_id]['start'] = first
+            same_as = same_person.offered(data, sheet, self.apart)
+            self.nodes[node_id] |= {'start': first} | ({'same_as': same_as} if same_as else {})
 
     def link(self, a: str, b: str, label: str, kind: str | None = None):
         a, b = self.became.get(a, a), self.became.get(b, b)
@@ -79,7 +83,7 @@ def companions(connection) -> list[dict]:
 def build(connection, now) -> dict:
     cast, main = companions(connection), main_id(connection)
     web = Web({companion['townsfolk_key']: pairs.companion_key(companion['id']) for companion in cast
-               if companion['townsfolk_key']})
+               if companion['townsfolk_key']}, same_person.apart(connection))
     persona = connection.execute('SELECT name FROM persona WHERE id=1').fetchone()
     web.add(YOU, (persona and persona['name']) or 'You', 'you')
     for companion in cast:
@@ -126,7 +130,7 @@ def add_companion(connection, web: Web, companion: dict, now):
     add_townsfolk(web, key, known)
     for person in known:
         if companion['slot'] == 1 and not person['key'].startswith('cast:') and not person.get('left'):
-            web.start(person['key'], person['name'])
+            web.start(person, network.city(connection, companion))
 
 
 def add_circle(web: Web, key: str, rows: list[dict], said: bool | str = False, city: dict | None = None):
@@ -187,7 +191,7 @@ def add_yours(connection, web: Web, cast: list[dict], now):
         web.add(row['person_key'], sheet['full'], 'match', sheet.get('occupation') or sheet['role'])
         web.link(YOU, row['person_key'], 'match', 'partner')
         if not dating.left(sheet, data):
-            web.start(row['person_key'], sheet['name'])
+            web.start(sheet, data)
     add_story_people(connection, web, cast, now)
 
 
@@ -202,7 +206,7 @@ def add_story_people(connection, web: Web, cast: list[dict], now):
         web.link(YOU, person['key'], 'met in your story', 'met')
     for row, sheet, data in story.met(connection, {'known': known}):
         if not townsfolk.gone(sheet, data, now.astimezone(zone(data['timezone'])).date()):
-            web.start(row['key'], sheet['name'])
+            web.start({**sheet, 'full': row['name']}, data)
     for companion in cast:
         for key, place in story_people.along(connection, companion).items():
             web.link(pairs.companion_key(companion['id']), key, f'met at {place}', 'met')

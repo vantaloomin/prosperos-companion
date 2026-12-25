@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CLEAR_START_OVER_INTRO, clearLabel, endedChapter, startOverChoices, startOverGroups, startOverLabel, startOverLine, strangersText } from '../../src/features/story/startOverText.ts'
+import { CLEAR_START_OVER_INTRO, clearLabel, endedChapter, startOverGroups, startOverLabel, startOverLine, strangersText } from '../../src/features/story/startOverText.ts'
 
-const person = (name: string, chapter: number | null, more: { companion_id?: string; meetings?: number; story_yes?: boolean } = {}) =>
-  ({ key: name, name, role: 'barista', city: 'Baltimore', meetings: 1, chapter, companion_id: null as string | null, ...more })
-
-test('a companion is never someone to start over with', () => {
-  const people = [person('Dana Whitlock', 1), person('Mira Okafor', 1, { companion_id: 'c1' })]
-  assert.deepEqual(startOverChoices(people).map((item) => item.name), ['Dana Whitlock'])
-})
+const person = (name: string, chapter: number | null, more: { meetings?: number; story_yes?: boolean } = {}) =>
+  ({ key: name, name, role: 'barista', city: 'Baltimore', meetings: 1, chapter, ...more })
 
 test('the checklist puts the chapter that just ended first', () => {
   const people = [person('Dana', 2), person('Tom', 1), person('Lee', null)]

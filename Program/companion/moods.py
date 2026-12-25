@@ -54,7 +54,7 @@ from datetime import date, timedelta
 from functools import cache
 
 from companion import consequences
-from companion.characters import by_id
+from companion.characters import by_id, made_from
 from companion.clock import parse, stamp, zone
 from companion.database import decode, many, optional
 from companion.life import pets, storylines
@@ -109,7 +109,7 @@ def temper(connection, key: str) -> int:
     text = ' '.join(' '.join(value) if isinstance(value, list) else str(value or '')
                     for value in (definition.get(field) for field in SHEET_FIELDS))
     found = sum(1 for match in TEMPER.finditer(text) if not NEGATION.search(text[max(0, match.start() - 12):match.start()]))
-    if companion.get('townsfolk_key') and perception.for_companion(companion['id'], definition)['picks'].get(
+    if made_from(companion) and perception.for_companion(companion['id'], definition)['picks'].get(
             'flaw') == 'temper':
         found += 1
     return found

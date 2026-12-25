@@ -13,6 +13,7 @@ from companion import cast, characters, dating
 from companion.database import decode, many, one
 from companion.errors import DomainError, require
 from companion.models import CharacterDefinition
+from companion.same_person import same
 from companion.world import looks, townsfolk
 
 # What a card never changes about someone who already has a life here: their name, where they live, what they do all
@@ -26,13 +27,6 @@ AGE = re.compile(r'\b[\w-]+[\s-]*years?[\s-]*old\b|\b\d+\s*y/?o\b|\bage[d:]?\s*:
 
 
 # Who the card is about ------------------------------------------------------------------------------
-
-def same(name: str, full: str, given: str) -> bool:
-    """Whether a card's name is theirs: the whole name, or a single name where the other is longer ("Yasuo" and
-    "Yasuo the Unforgiven"). Two different full names are two people."""
-    card, full, given = (text.strip().casefold() for text in (name, full, given))
-    return bool(card) and (card in (full, given) or (' ' not in full and card.split()[0] == full))
-
 
 def names(connection, now) -> dict[str, tuple[str, str]]:
     """{key: (full name, first name)} of everyone who may be someone the user can start talking to."""

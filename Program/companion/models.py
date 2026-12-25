@@ -401,6 +401,12 @@ class CastFocus(Input):
     companion_id: str = Field(min_length=1, max_length=64)
 
 
+class CastJoin(Input):
+    """Someone met (`key`) who is the same person as this companion (companion/same_person.py)."""
+    key: str = Field(min_length=1, max_length=200)
+    companion_id: str = Field(min_length=1, max_length=64)
+
+
 class ChatRead(Input):
     thread_id: str = Field(min_length=1, max_length=64)
     seq: int | None = Field(default=None, ge=0)

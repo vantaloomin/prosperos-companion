@@ -22,6 +22,7 @@ from companion import (
     in_character,
     prompt_library,
     safety,
+    same_person,
     secrets,
     story_again,
     story_arrivals,
@@ -203,9 +204,11 @@ def local_moment(data: dict, now: datetime) -> datetime:
 
 
 def town_cast(connection, data: dict) -> dict:
-    """The companions as the town sees them, so that none of them is met as a townsperson."""
+    """The companions as the town sees them, so that none of them is met as a townsperson, also one who has since moved
+    to another city."""
     companion = current(connection)
-    return encounters.town_cast(connection, companion, data) if companion else encounters.NO_CAST
+    cast = encounters.town_cast(connection, companion, data) if companion else encounters.NO_CAST
+    return cast | {'own': cast['own'] | story_people.became(connection)}
 
 
 def wanted(data: dict, known: dict) -> dict:
@@ -501,10 +504,13 @@ def met(connection, view: dict) -> list[tuple[dict, dict, dict]]:
 
 
 def people(connection, view: dict) -> list[dict]:
-    """Everyone the user has met in the story, most recent first, with where their rules put them now."""
-    result = []
+    """Everyone the user has met in the story and who is not a companion now (`companions` has those), most recent
+    first, with where their rules put them now."""
+    result, became, apart = [], story_people.became(connection), same_person.apart(connection)
     began = story_forget.chapters(connection, story_chapters.marks(connection, view['now'])[0])
     for row, sheet, data in met(connection, view):
+        if row['key'] in became:
+            continue
         now = story_family.whereabouts(connection, sheet, data, view['now']) if story_family.is_theirs(row['key']) else \
             townsfolk.whereabouts(sheet, data, local_moment(data, view['now']))
         here = next((person for person in view['people'] if person['sheet']['key'] == row['key']), None)
@@ -521,6 +527,9 @@ def people(connection, view: dict) -> list[dict]:
                        'usual': townsfolk.usual(sheet),
                        # Whether they said yes to the user, and the ask while they are here (story_pursuit.py).
                        **story_pursuit.for_person(connection, data, sheet, bool(here)),
+                       # A companion made apart from them who may be them (companion/same_person.py), by the name they
+                       # were met with: the town gives no stranger the open companion's family name.
+                       'same_as': same_person.offered(data, {**sheet, 'full': row['name']}, apart),
                        'city': data['name'], 'meetings': row['meetings'], 'last_met_at': row['last_met_at'],
                        # The chapter they were last met in, for choosing who to forget when it ends.
                        'chapter': story_forget.chapter(began, row['last_met_at']),

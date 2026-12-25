@@ -202,9 +202,10 @@ def turned_on(connection) -> bool:
 
 
 def for_companion(connection, companion_id: str, definition: dict) -> dict | None:
-    row = optional(connection, 'SELECT townsfolk_key FROM companions WHERE id=?', (companion_id,)) \
+    from companion.characters import made_from
+    row = optional(connection, 'SELECT townsfolk_key, joined FROM companions WHERE id=?', (companion_id,)) \
         if connection is not None else None
-    rolled = rolled_for_companion(connection, companion_id, (row or {}).get('townsfolk_key'), definition)
+    rolled = rolled_for_companion(connection, companion_id, made_from(row or {}), definition)
     return merged(rolled, definition.get('intimacy'))
 
 

@@ -11,7 +11,7 @@ column in the paper (Victorian, steampunk, frontier, the 1920s) or the town matc
 """
 import threading
 
-from companion import observer, story, story_people
+from companion import observer, same_person, story, story_people
 from companion.characters import current
 from companion.database import decode, encode, identifier, many, optional, settings
 from companion.errors import DomainError, require
@@ -338,7 +338,7 @@ def card(sheet: dict, data: dict, database) -> dict:
 
 
 def matches(connection, database) -> list[dict]:
-    found = []
+    found, apart = [], same_person.apart(connection)
     for row in many(connection, 'SELECT * FROM dating_swipes WHERE matched=1 ORDER BY created_at DESC'):
         try:
             sheet, data = person(connection, row['person_key'], row['town'])
@@ -348,6 +348,7 @@ def matches(connection, database) -> list[dict]:
         found.append(card(sheet, data, database) | {'city': {'id': data['id'], 'name': data['name']},
                                                      'in_story': row['source'] == 'story',
                                                      'companion_id': companion and companion['id'],
+                                                     'same_as': None if companion else same_person.offered(data, sheet, apart),
                                                      'places': date_places(data, sheet),
                                                      'left': None if companion else left(sheet, data)})
     return found

@@ -574,7 +574,8 @@ def add_other(connection, companion: dict, world, wanted: dict, now) -> str:
 def town_kids(connection, companion: dict, today: date) -> list[dict]:
     """Babies a companion made from a townsperson had with their partner while still one of the town's people:
     [{pronouns, day, partner}] (companion/world/couples.py, which leaves a companion's own out from then on)."""
-    if not companion.get('townsfolk_key'):
+    from companion.characters import made_from
+    if not made_from(companion):
         return []
     from companion.life import network
     from companion.world import couples, townsfolk

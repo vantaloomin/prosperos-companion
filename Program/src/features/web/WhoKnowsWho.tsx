@@ -104,7 +104,7 @@ function WebCard({ inline, data, id, onClose, onPick, go }: CardProps) {
       {ties.length > 0 && <ul className="web-ties">
         {ties.map((tie) => <li key={tie.id}><button type="button" className="text-button" onClick={() => onPick(tie.id)}>{tie.name}</button> <span className="subtle">{tie.label}</span></li>)}
       </ul>}
-      {node.start && <div className="form-actions"><StartTalking townKey={node.id} name={node.start} go={go} /></div>}
+      {node.start && <div className="form-actions wrap"><StartTalking townKey={node.id} name={node.start} go={go} sameAs={node.same_as} /></div>}
       {node.kind === 'companion' && node.companion_id && <button type="button" className="button" onClick={() => go(`chat/${node.companion_id}`)}>Open chat</button>}
     </aside>
   )

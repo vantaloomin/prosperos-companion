@@ -46,6 +46,12 @@ def by_id(connection, companion_id: str) -> dict | None:
     return with_chapters(connection, {**companion, 'version': view(version)})
 
 
+def made_from(companion: dict) -> str | None:
+    """The townsperson a companion was made from, whose drawn traits are theirs. Someone joined with a person already met
+    (companion/same_person.py) was somebody before that, and stays who the user has been talking to."""
+    return companion.get('townsfolk_key') if companion.get('joined') is None else None
+
+
 def with_chapters(connection, companion: dict) -> dict:
     """The companion with their life chapters on the active timeline applied to the definition (a new job, a move,
     a hobby: companion/life/chapters.py) and the weeks of shifts or gigs around now (companion/life/shifts.py), so
