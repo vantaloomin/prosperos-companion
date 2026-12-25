@@ -17,6 +17,7 @@ from companion import (
     dealt,
     drafting,
     events,
+    first_word,
     logs,
     message_edits,
     notifications,
@@ -37,7 +38,7 @@ from companion import (
 )
 from companion.almanac.context import city_for
 from companion.clock import zone
-from companion.errors import DomainError
+from companion.errors import DomainError, require
 from companion.identity import APP_ID, VERSION
 from companion.images.prompts import in_photos
 from companion.imports import cards
@@ -58,6 +59,7 @@ from companion.models import (
     EventCorrection,
     EventProposal,
     FieldDraftRequest,
+    FirstWord,
     MemoryCorrection,
     MemoryCreate,
     MemoryDelete,
@@ -411,6 +413,20 @@ def cast_join(request: Request, body: CastJoin):
 def cast_part(request: Request, body: CastFocus):
     """Take that back: they are two people again."""
     return same_person.part(db(request), body.companion_id)
+
+
+@router.get('/companion/first-word')
+def companion_first_word(request: Request, companion_id: str):
+    """Whose the first text of a chat is (companion/first_word.py)."""
+    with db(request).connect() as connection:
+        companion = characters.by_id(connection, companion_id)
+        require(companion is not None, 'That companion is no longer in this workspace.', 404)
+        return first_word.view(connection, companion)
+
+
+@router.put('/companion/first-word')
+def companion_choose_first_word(request: Request, body: FirstWord):
+    return first_word.choose(db(request), body.companion_id, body.who)
 
 
 @router.post('/companion/cast/main')

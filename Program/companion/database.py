@@ -543,6 +543,10 @@ ADDED_COLUMNS = (
     # Story style (Settings > General, and the Story's own menu): how its page looks.
     ('workspace_settings', 'story_style',
      "TEXT NOT NULL DEFAULT 'page' CHECK (story_style IN ('page', 'script', 'adventure'))"),
+    # Who sends a chat's first text (companion/first_word.py): 'you' or 'them' once the user picked, NULL while the app
+    # decides; and 1 for someone started from a card before the user met them, whom the card says they know.
+    ('companions', 'first_word', "TEXT CHECK (first_word IN ('you', 'them'))"),
+    ('companions', 'has_number', 'INTEGER NOT NULL DEFAULT 0'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

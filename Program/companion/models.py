@@ -401,6 +401,12 @@ class CastFocus(Input):
     companion_id: str = Field(min_length=1, max_length=64)
 
 
+class FirstWord(Input):
+    """Who sends the first text of this companion's chat (companion/first_word.py)."""
+    companion_id: str = Field(min_length=1, max_length=64)
+    who: Literal['you', 'them']
+
+
 class CastJoin(Input):
     """Someone met (`key`) who is the same person as this companion (companion/same_person.py)."""
     key: str = Field(min_length=1, max_length=200)
