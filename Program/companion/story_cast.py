@@ -354,6 +354,7 @@ def story_lines(connection, view: dict, item: dict, rows: list[dict], now: datet
         lines = [(identity, UNASKED.get(text, text)) for identity, text in lines] + chat
     lines.append(('story:sealed', 'What happens here is in person. You have seen only what the lines above show.'))
     lines += story_private.own_lines(rows, view, item)  # The user's line was for them alone.
+    lines += story_visits.scene_lines(connection, item['companion'], now)  # The last time they were together here.
     if story_visits.counts(connection):  # How they feel right now, as their chat is told (companion/story_said.py).
         lines += story_said.feeling_lines(connection, item['companion'], now)
     for other in view['companions']:

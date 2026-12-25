@@ -511,6 +511,9 @@ ADDED_COLUMNS = (
     # On the user's line, when it was for one person alone (companion/story_private.py `kept`): who, so a companion
     # it was not for is not told of it in their chat either. NULL is a line said in the open.
     ('story_messages', 'private_for', 'TEXT'),
+    # On the narrator's reply: the person keys of who the user met or met again in it (JSON), so someone who becomes a
+    # companion remembers it (companion/story_recall.py). NULL on a reply from before 1.7.2.
+    ('story_messages', 'met', 'TEXT'),
     # A reply the service stopped at the reply limit, trimmed to its last full sentence (companion/story_cut.py).
     ('story_messages', 'cut', 'INTEGER NOT NULL DEFAULT 0'),
     # The last line that moves the story nowhere, once the user said they stay (companion/story_walk.py `stay`).

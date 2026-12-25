@@ -21,7 +21,7 @@ from companion import moods
 from companion.database import many, optional, settings
 from companion.life import rough_patches
 from companion.life.steps import SPOKEN, out_loud
-from companion.memory import formation, people
+from companion.memory import formation, people, story_suggest
 
 ACTIVE = True
 LINE_CHARS = 300
@@ -45,7 +45,8 @@ def user_line(connection, user: dict, heard_by: list[dict], target: dict | None,
     if not ACTIVE:
         return
     for item in heard_by:
-        remember(connection, item['companion'], user)
+        written = remember(connection, item['companion'], user)
+        story_suggest.queue(connection, item['companion'], user, written)  # What the rules missed, read later.
     if target:
         feel(connection, target['companion'], user, now)
 

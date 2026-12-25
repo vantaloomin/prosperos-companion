@@ -70,6 +70,8 @@ def keep(connection, told: dict, before: dict[str, dict | None]) -> None:
     retelling. Only the latest reply can be told again, so only it holds any."""
     now = met(connection, before)
     changed = {key: row for key, row in before.items() if now[key] != row}
+    # And who was in it, for good (companion/story_recall.py).
+    connection.execute('UPDATE story_messages SET met=? WHERE id=?', (encode(sorted(changed)), told['id']))
     connection.execute('UPDATE story_messages SET met_before=NULL WHERE met_before IS NOT NULL')
     if changed:
         connection.execute('UPDATE story_messages SET met_before=? WHERE id=?', (encode(changed), told['id']))
@@ -255,5 +257,5 @@ def shown(row: dict) -> dict:
     """A story line as the API gives it: without what is kept for a retelling, and on the user's line with how many
     tellings its replies have had (`versions`) and which one is in the story, from 0 (`version`)."""
     found, now = tellings(row)
-    return {**{key: value for key, value in row.items() if key not in ('met_before', 'told_before')},
+    return {**{key: value for key, value in row.items() if key not in ('met_before', 'told_before', 'met')},
             'versions': len(found), 'version': now, 'cut': bool(row.get('cut'))}

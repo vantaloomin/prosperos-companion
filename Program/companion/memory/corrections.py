@@ -284,8 +284,9 @@ def apply(connection, fields, message_id, timestamp) -> tuple[dict | None, str]:
         memory_id = records.revise(connection, records.get(connection, row['id']), timestamp,
                                    value=fields['value'], stated_at=fields.get('stated_at'))['id']
         outcome = 'corrected'
-    connection.execute('INSERT OR IGNORE INTO memory_sources (memory_id, message_id) VALUES (?, ?)',
-                       (memory_id, message_id))
+    if message_id:  # A line of a Story scene is no message (companion/memory/story_suggest.py).
+        connection.execute('INSERT OR IGNORE INTO memory_sources (memory_id, message_id) VALUES (?, ?)',
+                           (memory_id, message_id))
     return records.get(connection, memory_id), outcome
 
 
