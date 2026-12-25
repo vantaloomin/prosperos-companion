@@ -85,6 +85,9 @@
   joins a companion and the person met, by hand and with Undo, or on creation with the exact full name.
 - **A card imported onto someone known (#768):** `companion/imports/known.py`, and `pick.who` on
   `POST /api/import/character`. A card for a companion already here updates them as a new version.
+- **A card about someone not met yet (#775):** a card for a city's well-known person, someone in a companion's circle or
+  someone another companion has met makes that person the companion too, and someone met in Story keeps the surname they
+  were met by.
 - **Anyone met can be part of a companion's life (#771):** new table `known_people` and `companion/life/known_people.py`
   hold who knows whom and as what; the person is never copied.
 - **First run and models (#755, #764):** Welcome asks for a name, "Choose who writes for them" replaces the trip to
