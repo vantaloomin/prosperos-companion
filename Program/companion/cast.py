@@ -394,8 +394,9 @@ def switch_in(connection, timestamp: str, found: dict, key: str, definition, tie
     # They live in the same town, among the same people, as the companion who met them (or the town the
     # dating app found them in).
     town = found['match']['town'] if found['match'] else town_personality.town_of(focus)
-    connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at) '
-                       'VALUES (?, NULL, ?, ?, ?)', (companion_id, key, town, timestamp))
+    # Not met yet, only their card came in: how the two know each other is the card's to say (companion/first_word.py).
+    connection.execute('INSERT INTO companions (id, slot, townsfolk_key, town_seed, created_at, has_number) '
+                       'VALUES (?, NULL, ?, ?, ?, ?)', (companion_id, key, town, timestamp, int(bool(found.get('unmet')))))
     how = ('Said yes in your story.' if found['match'].get('in_story') else 'Matched on the dating app.') \
         if found['match'] else 'Met in your story.' if found.get('family') else \
         f"Met {focus['version']['name']} in town." if focus else ''

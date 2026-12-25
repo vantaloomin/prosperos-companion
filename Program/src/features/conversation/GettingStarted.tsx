@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api'
 import type { View } from '../../companion'
 import type { Companion, Connection } from '../../types'
+import { FirstText } from './FirstText'
 import { howYouMet } from './howYouMet'
 import { usePortrait } from './portrait'
 
@@ -20,6 +21,7 @@ export function GettingStarted({ companion, go }: { companion: Companion; go: (v
       <h2 id="getting-started-heading">{name}</h2>
       {about && <p className="start-about">{about}</p>}
       {met && <p className="start-met">{met}</p>}
+      <FirstText key={companion.id} companion={companion} />
       {connection.isSuccess && !connection.data && <p className="start-model">Connect a text model · <button type="button" className="text-button" onClick={() => go('settings/models')}>Open Settings</button></p>}
     </section>
   )
