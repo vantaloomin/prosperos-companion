@@ -777,6 +777,33 @@ def test_today_says_the_users_part_in_each_beat(client, clock, only, monkeypatch
     assert told['beats'][2]['via'] == 'text' and 'you' not in told['beats'][2]  # Nothing follows it: no part.
 
 
+def points_to(client, outing):
+    """The storyline the plan's card on Today points to, if any."""
+    listed = client.get('/api/life/outings').json()['outings']
+    return next(item for item in listed if item['id'] == outing['id'])['place'].get('storyline')
+
+
+def test_a_plan_points_to_its_storyline_after_an_edit(client, clock, only, monkeypatch):
+    plan_started(client, clock, only, monkeypatch)
+    _trigger, outing = invited(client, clock)
+    talk(client, clock, 'Sounds good.')
+    said = [item for item in client.get('/api/conversation').json()['messages'] if item['role'] == 'user'][-1]
+    before = shown(client)[0]['id']
+    copy = client.post('/api/timelines', json={'message_id': said['id'], 'text': 'Sounds great.'}).json()
+    assert client.post(f"/api/timelines/{copy['id']}/activate").status_code == 200
+    # The edited timeline has its own copy of the storyline, and the plan is the same one.
+    assert shown(client)[0]['id'] != before
+    assert points_to(client, outing) == shown(client)[0]['id']
+
+
+def test_a_plan_points_nowhere_once_its_storyline_has_left_today(client, clock, only, monkeypatch):
+    plan_started(client, clock, only, monkeypatch)
+    _trigger, outing = invited(client, clock)
+    assert points_to(client, outing)
+    assert client.post(f"/api/life/storylines/{shown(client)[0]['id']}/end").status_code == 200
+    assert points_to(client, outing) is None
+
+
 def test_a_plan_called_off_says_so_on_today(client, clock, only, monkeypatch):
     plan_started(client, clock, only, monkeypatch)
     _trigger, outing = invited(client, clock)

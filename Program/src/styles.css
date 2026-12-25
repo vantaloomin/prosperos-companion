@@ -777,8 +777,12 @@ textarea.politics-long { resize: vertical; field-sizing: content; min-height: ca
 .plain-list li { line-height: 1.6; }
 /* Things that involve you: the user's part sits under its beat, and "See it" marks what it scrolled to for a moment. */
 .involves-you .your-part { margin: 0 0 4px; }
+/* The mark reaches 8px past the text all round and stays inside the column (Iris, PR 778). */
+.involves-you > li { margin-left: -8px; padding: 0 8px; }
 .today-found { animation: today-found 2.4s ease-out; border-radius: 8px; }
+.involves-you > .today-found { animation-name: today-found-inside; }
 @keyframes today-found { 0%, 40% { background: var(--accent-tint); box-shadow: 0 0 0 8px var(--accent-tint); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
+@keyframes today-found-inside { 0%, 40% { background: var(--accent-tint); box-shadow: 0 -8px 0 var(--accent-tint), 0 8px 0 var(--accent-tint); } 100% { background: transparent; box-shadow: 0 -8px 0 transparent, 0 8px 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .today-found { animation-duration: 0.01s; } }
 .event { padding: 14px 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
 .event-when { font-size: 0.75rem; color: var(--faint); }
