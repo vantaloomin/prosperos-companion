@@ -43,7 +43,7 @@ Memory is on from the start. You don't have to review anything for it to work.
    Dates like "next Thursday" or "ten years ago" are worked out from when you wrote them, in your time zone.
 2. **The model catches what the rules missed.** Sentences the rules found nothing in are sent to your model in
    the background, in batches. It may only pick out facts in your own words, about someone who is really in your
-   life. Anything it saves is marked "saved automatically".
+   life. Anything it saves is marked "saved automatically". What you say to them out loud in Story is read too.
 3. **Some things are never saved:** questions, "what if"s, quotes, and anything inside `*roleplay actions*`. So
    fiction, and the companion's own words, can't create a fact about you.
 
@@ -137,8 +137,8 @@ context window is tight, the least important parts are cut first.
 
 ### Recall: finding the right older memories
 
-Recall looks through older messages, saved memories, day summaries and old storylines, and keeps the few that fit
-your message best. Several rankings are combined:
+Recall looks through older messages, what you two said in Story scenes, saved memories, day summaries and old
+storylines, and keeps the few that fit your message best. Several rankings are combined:
 
 - **Words in common** with your message (keyword ranking, from Prospero's Study).
 - **Meaning**, when you have a recall model set up: "puppy" finds "hound" without sharing a word. This is
@@ -200,6 +200,7 @@ People in the user's life, What the companion said about themselves, Timelines).
 | Wording nudge | `companion/memory/phrases.py` | Study's phrase detection; up to three phrases named. |
 | Formation | `companion/memory/extraction.py`, `dates.py`, `formation.py` | Rules first; queue, worker, permission revision; suggestions; per-message actions. |
 | Model memory | `suggest.py`, `addressed.py`, `owners.py` | Prompt `memory-suggest-6`, batches of eight, answers must quote the message and belong to someone in the user's life. |
+| Story scenes | `companion/story_recall.py`, `memory/story_suggest.py` | What was said in person is recalled and read for facts as texts are; see [story.md](story.md#scenes-count). |
 | Corrections | `corrections.py`, `corrected.py` | Applied at once and recorded; old words marked when recalled, nothing stored. |
 | People | `people_rules.py`, `people.py`, `user_people` | At most one question per 8 replies and 6 hours. |
 | Consolidation | `companion/memory/consolidation.py` | Hourly, no model: day summaries, merge proposals. Resurfacing window 6, limit 2; related experiences at 25% overlap, max 2. |
