@@ -36,7 +36,7 @@ Releases come often, usually a few a week, and each one is a full release with a
 <table>
   <tr>
     <td width="50%"><img src="Program/docs/images/today.png" alt="Today: the Now card with Hana's day as a strip, what's on their mind, and what happened recently"></td>
-    <td width="50%"><img src="Program/docs/images/today-coming-up.png" alt="Today's Coming up: a weekend away together in Asheville, errands, a storyline and little things"></td>
+    <td width="50%"><img src="Program/docs/images/today-coming-up.png" alt="Today's Coming up: a weekend away together in Asheville, Hana's own plans, errands and a lost scarf"></td>
   </tr>
 </table>
 
@@ -78,7 +78,7 @@ Releases come often, usually a few a week, and each one is a full release with a
 
 <p align="center">
   <img src="Program/docs/images/phone-chat.png" alt="A chat on a phone" width="260">
-  <img src="Program/docs/images/phone-today.png" alt="Today on a phone, with a trip away together coming up" width="260">
+  <img src="Program/docs/images/phone-today.png" alt="Today on a phone, with Hana's day and what happened lately" width="260">
   <img src="Program/docs/images/phone-profile.png" alt="Their profile on a phone" width="260">
 </p>
 
