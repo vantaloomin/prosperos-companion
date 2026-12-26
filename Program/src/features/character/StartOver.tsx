@@ -65,9 +65,10 @@ function dialogState(mode: StartOverMode, preview: StartOverPreview | undefined,
 
 function Removed({ preview, mode }: { preview: StartOverPreview; mode: StartOverMode }) {
   const loraMaker = useWorkspaceSettings().data?.lora_maker
+  const removed = removedSummary(preview, mode)
   return <>
-    <p>This removes {removedSummary(preview, mode)}. {mode === 'reset'
-      ? `${preview.name} stays as they are, with their look, home, belongings, job, family and friends, and meets you fresh from now.`
+    <p>{removed && `This removes ${removed}. `}{mode === 'reset'
+      ? `${preview.name} keeps their look, home, job, family and friends, and meets you fresh.`
       : loraMaker ? 'Training folders and adapter test pictures are not in backups and are removed for good.' : ''}</p>
     {preview.others.length > 0 && <p>{othersStay(preview, mode)}</p>}
   </>
