@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from test_images import FakeAdapter, drain, generate, local_comfy, make_post
 from test_lora import add_picture, picture
 
-from companion import backup, restore, start_over
-from companion.database import SCHEMA
+from companion import backup, characters, kept_life, restore, start_over
+from companion.database import SCHEMA, encode, identifier, many
 from companion.identity import CLIENT_HEADER
 from companion.main import create_app
 from companion.providers.vault import MemoryVault
@@ -93,7 +93,7 @@ def test_starting_over_keeps_the_character_and_clears_their_history(client, app,
     after = ok(client.get('/api/companion'))['companion']
     assert after['id'] == before['id'] and after['active_version_id'] == before['active_version_id']
     assert after['active_timeline_id'] != before['active_timeline_id']
-    for table in start_over.HISTORY:
+    for table in set(start_over.HISTORY) - kept_life.touched():
         assert count(app, table) == (1 if table == 'timelines' else 0), table
     assert ok(client.get('/api/conversation'))['messages'] == []
     assert not any(path.is_file() for path in image.rglob('*'))
@@ -107,6 +107,82 @@ def test_starting_over_keeps_the_character_and_clears_their_history(client, app,
     # The fresh timeline talks and lives from now on.
     send(client, 'Hi again.', 'client-0002')
     assert len(ok(client.get('/api/conversation'))['messages']) == 2
+
+
+def theirs(client) -> dict:
+    """Everything on the Character page the app rolled for them, as the page gets it."""
+    pages = {path: ok(client.get(f'/api/life/{path}')) for path in
+             ('home', 'wardrobe', 'hobbies', 'media', 'kitchen', 'circle', 'pets', 'traditions', 'grooming', 'work',
+              'working-toward', 'chapters', 'steps/kids')}
+    for person in pages['circle']:
+        person.pop('now')  # What they are doing at the moment comes from the day being lived, not their card.
+    pages['companion'] = ok(client.get('/api/companion'))['companion']['version']
+    return pages
+
+
+def test_starting_over_leaves_who_they_are_and_what_they_have_as_it_was(client, app, life, clock, monkeypatch):
+    """A 1.7.2 tester's Yasuo came back with other belongings, another week and a pet nobody gave him."""
+    monkeypatch.setattr('companion.life.shifts.ACTIVE', True)
+    monkeypatch.setattr('companion.life.work.ACTIVE', True)
+    definition = ok(client.get('/api/companion'))['companion']['version']
+    ok(client.post('/api/companion/versions', json={
+        'definition': definition['definition'] | {'home_city': 'baltimore', 'timezone': 'America/New_York',
+                                                  'money': {'career': 'bartender'}, 'schedule': [
+            {'label': 'Bar', 'kind': 'work', 'days': [2, 3, 4, 5], 'start': '18:00', 'end': '23:30', 'themes': []},
+            {'label': 'Asleep', 'kind': 'sleep', 'days': list(range(7)), 'start': '02:00', 'end': '10:00', 'themes': []}]},
+        'note': '', 'expected_version_id': definition['id']}))
+    ok(client.post('/api/life/hobbies', json={'name': 'Maintaining her sword'}))
+    lived(client, clock)
+    before = theirs(client)
+    assert before['home']['items'] and before['hobbies']['hobbies'] and before['circle']
+    assert before['companion']['definition']['rota']['weeks']
+
+    ok(client.post('/api/companion/start-over', json={'name': 'Mira'}))
+
+    after = theirs(client)
+    for page in before:
+        assert after[page] == before[page], page
+    # Nor is any of it drawn again as their new days go by.
+    send(client, 'Hi again.', 'client-0002')
+    reconcile(client)
+    assert {item['id'] for item in ok(client.get('/api/life/home'))['items']} == \
+        {item['id'] for item in before['home']['items']}
+    with app.state.database.connect() as connection:
+        assert connection.execute('PRAGMA foreign_key_check').fetchall() == []
+
+
+def test_starting_over_takes_back_a_home_shared_with_the_user(client, app, life, clock):
+    ok(client.get('/api/life/home'))
+    with app.state.database.connect(write=True) as connection:
+        timeline = characters.current(connection)['active_timeline_id']
+        [home] = many(connection, "SELECT * FROM home_items WHERE timeline_id=? AND kind='home'", (timeline,))
+        day, shared = clock.now().date().isoformat(), identifier()
+        connection.execute('UPDATE home_items SET until=? WHERE id=?', (day, home['id']))
+        connection.execute("INSERT INTO home_items (id, timeline_id, kind, name, details, origin, since, created_at, "
+                           "updated_at) VALUES (?, ?, 'home', 'Our place', '{\"shared\": true}', 'change', ?, ?, ?)",
+                           (shared, timeline, day, day, day))
+        for kind, changes, undo in (('move_in', {'location': 'Fells Point'}, {'ended': [home['id']], 'added': [shared]}),
+                                    ('new_job', {'career': 'nurse'}, {})):
+            connection.execute("INSERT INTO life_chapters (id, timeline_id, kind, started_on, title, told, share, changes, "
+                               "undo, created_at) VALUES (?, ?, ?, ?, '', '', '', ?, ?, ?)",
+                               (identifier(), timeline, kind, day, encode(changes), encode(undo), day))
+        for name, title in (('Ours', 'ours'), ('Theirs', 'family')):
+            connection.execute("INSERT INTO circle_children (id, timeline_id, parent_id, storyline_id, name, pronouns, "
+                               "title, born_on, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'she/her', ?, "
+                               "'2020-01-01', 'born', '', '')",
+                               (identifier(), timeline, 'mira', f'kids:{timeline}', name, title))
+
+    ok(client.post('/api/companion/start-over', json={'name': 'Mira'}))
+
+    with app.state.database.connect() as connection:
+        now = characters.current(connection)
+        [left] = many(connection, "SELECT * FROM home_items WHERE kind='home'")
+        assert left['id'] == home['id'] and left['until'] is None and left['details'] == home['details']
+        # The job they found meanwhile is their own life; the child was the two of you's.
+        assert [row['kind'] for row in many(connection, 'SELECT kind FROM life_chapters')] == ['new_job']
+        assert now['version']['definition']['money']['career'] == 'nurse'
+        [child] = many(connection, 'SELECT name, storyline_id FROM circle_children')
+        assert child == {'name': 'Theirs', 'storyline_id': f"kids:{now['active_timeline_id']}"}
 
 
 def test_starting_over_keeps_a_wants_children_the_user_set_and_clears_the_family(client, app, connected, clock):

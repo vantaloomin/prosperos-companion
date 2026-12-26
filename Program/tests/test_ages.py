@@ -255,15 +255,17 @@ def test_looks_drift_with_age_only_after_their_date_and_never_over_what_the_user
     assert not set(own.get('age_signs', '').split(', ')) & (lines | grey)
 
 
-def test_starting_over_forgets_their_dates(client, companion, clock):
+def test_starting_over_keeps_everyones_birthday(client, clock):
+    make(client, home_city='baltimore', location='Hampden, Baltimore')
     client.get('/api/life/circle')
     sync(client, clock)
     with connect(client, False) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM birth_dates WHERE kind IN ('companion', 'circle')").fetchone()[0]
-    response = client.post('/api/companion/start-over', json={'name': 'Mira'})
+        before = connection.execute('SELECT kind, person_key, born_on FROM birth_dates ORDER BY 1, 2').fetchall()
+        assert {row['kind'] for row in before} >= {'companion', 'circle'}
+    response = client.post('/api/companion/start-over', json={'name': 'Dana Reyes'})
     assert response.status_code == 200, response.text
     with connect(client, False) as connection:
-        assert connection.execute('SELECT COUNT(*) FROM birth_dates').fetchone()[0] == 0
+        assert connection.execute('SELECT kind, person_key, born_on FROM birth_dates ORDER BY 1, 2').fetchall() == before
 
 
 @pytest.mark.parametrize('identity, expected', [('34. A nurse.', 34), ('In her thirties, a nurse.', 35)])

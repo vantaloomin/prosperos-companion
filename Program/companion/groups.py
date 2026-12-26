@@ -358,15 +358,17 @@ def remove(database, group_id: str, companion_id: str) -> dict:
         return group_view(connection, group_id)
 
 
-def leave_everywhere(connection, companion_id: str, timestamp: str):
-    """Start over or Delete: the companion leaves every group. Their old lines stay, under their name."""
+def leave_everywhere(connection, companion_id: str, timestamp: str, starting_over: bool = False):
+    """Start over or Delete: the companion leaves every group. Their old lines stay, under their name. Starting over
+    keeps how they know the other companions."""
     rows = many(connection, 'SELECT * FROM group_members WHERE member=? AND left_at IS NULL',
                 (member_key(companion_id),))
     # Guests who know them (from their circle or around town) go with them, whoever added them.
     rows += many(connection, 'SELECT * FROM group_members WHERE host=? AND left_at IS NULL', (member_key(companion_id),))
     for stay in rows:
         leave(connection, stay['group_id'], stay, timestamp, f"{stay['name']} is no longer in the group.")
-    pairs.forget(connection, companion_id)
+    if not starting_over:
+        pairs.forget(connection, companion_id)
     moods.forget(connection, member_key(companion_id))
 
 

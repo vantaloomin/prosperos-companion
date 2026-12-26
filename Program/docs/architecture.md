@@ -644,7 +644,11 @@ companion's name; a full backup with reference pictures (`before-reset-*.zip` or
 group: WORKSPACE (settings, connections, backends, lookup services, cities, phones) always stays,
 CHARACTER (companion, versions, look and LoRA) stays on start over, HISTORY (timelines and all
 they hold, plus every real-world lookup and the city news drawn from it) is cleared by both. A test fails when a new table is in no group. Starting over gives
-the companion a fresh active timeline that begins now; deleting also removes `images/` and the
+the companion a fresh active timeline that begins now, and `companion/kept_life.py` moves to it the part of HISTORY that is who they are
+and what they have: home, belongings, pets, wardrobe, pastimes, aims, work and shifts, life chapters, circle, family, their own partner and birth dates.
+The rows keep their ids and seeds, and `timelines.rolls_as` keeps the shifts and vacation days ahead on the same rolls, so nothing on
+the card is rolled again. A home shared with the user, a child of the two of them, a secret partner and a baby on the way go with the
+history. Deleting also removes `images/` and the
 LoRA folders, and waits while an adapter trains. Both bump the permission and memory revisions,
 stop replies being written and vacuum the database.
 
