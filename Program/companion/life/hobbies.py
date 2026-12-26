@@ -161,6 +161,30 @@ def entry_of(row: dict) -> dict:
     return by_id().get(row['hobby']) or custom(row['name'])
 
 
+# Words around a pastime that change nothing about what it is: "playing the cello", "learning guitar".
+AROUND = {'a', 'an', 'the', 'to', 'play', 'plays', 'playing', 'learn', 'learning', 'practise', 'practising', 'practice',
+          'practicing', 'do', 'does', 'doing', 'going', 'some'}
+
+
+def typed(text: str) -> dict:
+    """A pastime as the user typed it, always under their own words. When those only name one the catalogue knows
+    ("playing the cello", "swordplay") it goes the way the catalogue has it; when they say more than that ("maintaining
+    his sword"), it is a pastime of its own."""
+    item = match(text)
+    said = ' '.join(text.casefold().split())
+    if item is None:
+        return custom(text)
+    if said in (item['label'].casefold(), item['name'].casefold()):
+        return item
+    bare = ' '.join(word for word in said.split() if word not in AROUND)
+    named = [item['label'].casefold(), item['name'].casefold(), *(word.casefold() for word in item['words'])]
+    own = custom(text)
+    if any(phrase in named or any(re.fullmatch(rf'{re.escape(word)}\w{{0,4}}', phrase) for word in named if len(word) > 3)
+           for phrase in (said, bare)):
+        return {**item, 'label': own['label'], 'name': own['name']}
+    return own
+
+
 # --- Who they are ---
 
 def words_of(definition: dict) -> str:
@@ -1018,16 +1042,17 @@ def status_text(row: dict, item: dict) -> str:
 
 def add(connection, timeline_id: str, definition: dict, world, now, timezone: str, name: str,
         level: int | None = None) -> dict:
-    """A pastime the user gives them: the catalogue's when it knows it, else as written."""
+    """A pastime the user gives them, under the name they typed (`typed`)."""
     life = life_for(connection, timeline_id, definition, world, now, timezone)
     today = now.astimezone(zone(timezone or 'UTC')).date()
     clean = ' '.join((name or '').split())
     require(1 <= len(clean) <= 40, 'Name the pastime in a few words.', 422)
     going = [row for row in life.rows if row['status'] != 'dropped']
     require(len(going) < USER_MAX, f'They can keep up to {USER_MAX} pastimes going at once.', 409)
-    item = match(clean) or custom(clean)
-    existing = next((row for row in life.rows if row['hobby'] == item['id'] and (item['id'] != 'custom' or
-                                                                                 row['name'] == item['name'])), None)
+    item = typed(clean)
+    existing = next((row for row in life.rows if row['name'].casefold() == item['name'].casefold()), None)
+    if not existing and any(row['hobby'] == item['id'] for row in life.rows):
+        item = custom(clean)  # They have that one under another name: this stands beside it.
     rewind(life, today, now)
     if existing:
         connection.execute("UPDATE hobbies SET status='active', reason='', status_since=?, kept=1 WHERE id=?",
@@ -1037,7 +1062,7 @@ def add(connection, timeline_id: str, definition: dict, world, now, timezone: st
         label = f"{life.seed}:{item['id']}:{clean}"
         row = new_row(timeline_id, item, 'user', today, life.seed, position=len(life.rows), now=now, skill=skill,
                       months=user_months(connection, timeline_id, definition, today, label, level),
-                      name=None if item['id'] != 'custom' else item['name'])
+                      name=item['name'])
         row['kept'] = 1
         insert(connection, row)
     after_edit(connection, timeline_id, today, now)

@@ -171,7 +171,7 @@ def key_of(value: str) -> str:
 
 
 def forget(connection, companion: str):
-    """A companion who is deleted or starts over takes their backstories with them."""
+    """A companion who is deleted takes their backstories with them."""
     key = key_of(companion)
     connection.execute('DELETE FROM pair_backstories WHERE first=? OR second=?', (key, key))
 

@@ -146,6 +146,30 @@ def test_the_user_adds_keeps_and_gives_up_pastimes(client, kim):
     assert client.post('/api/life/hobbies', json={'name': ''}).status_code == 422
 
 
+def test_a_pastime_keeps_the_words_the_user_typed(client, kim, monkeypatch):
+    monkeypatch.setattr(hobbies, 'USER_MAX', 9)  # Room for every name below, however many Kim starts with.
+    client.get('/api/life/hobbies')
+
+    def add(name):
+        view = client.post('/api/life/hobbies', json={'name': name}).json()
+        return [item['label'] for item in view['hobbies'] if item['source'] == 'user']
+    # A sword is not always fencing (a 1.7.2 tester).
+    assert add('Maintaining his sword') == ['Maintaining his sword']
+    assert add('swordplay') == ['Maintaining his sword', 'Swordplay']
+    assert add('Fencing') == ['Maintaining his sword', 'Swordplay', 'Fencing']
+    assert add('fencing') == ['Maintaining his sword', 'Swordplay', 'Fencing']
+
+
+def test_a_typed_pastime_follows_the_catalogue_only_when_it_says_no_more():
+    known = {'fencing': 'fencing', 'Swordplay': 'fencing', 'Playing the cello': 'cello', 'learning guitar': 'guitar',
+             'bouldering': 'climbing', 'Learning Spanish': 'spanish', 'jogging': 'running'}
+    assert {name: hobbies.typed(name)['id'] for name in known} == known
+    for name in ('Maintaining his sword', 'Polishing swords', 'Sword forging', 'Painting his nails', 'Horse breeding'):
+        found = hobbies.typed(name)
+        assert found['id'] == 'custom' and found['label'] == name, name
+    assert hobbies.typed('Playing the cello')['label'] == 'Playing the cello'
+
+
 def test_a_pastime_the_user_adds_is_long_standing_unless_they_say_otherwise(client, kim):
     client.get('/api/life/hobbies')
     view = client.post('/api/life/hobbies', json={'name': 'metal detecting'}).json()

@@ -21,7 +21,7 @@ export function StartOver({ name, go }: { name: string; go: (view: View) => void
   const [mode, setMode] = useState<StartOverMode | null>(null)
   if (onPhone) return null
   return (
-    <SectionFold title="Start over or delete" className="form-stack" about={`Starting over keeps ${name} as you wrote them, with their look, and clears everything that happened: chats, memories, their life, the feed, their circle and every timeline. Deleting removes ${name} completely, so you can create someone new. Either way a full backup is saved first, and your settings and model connections stay.`}>
+    <SectionFold title="Start over or delete" className="form-stack" about={`Starting over keeps ${name} as they are: how you wrote them, their look, home, belongings, pastimes, job, family and friends. It clears what happened: chats, memories, plans, the feed and every timeline. Deleting removes ${name} completely, so you can create someone new. Either way a full backup is saved first, and your settings and model connections stay.`}>
       <div className="form-actions">
         <button type="button" className="button" onClick={() => setMode('reset')}><RotateCcw aria-hidden="true" />Start over…</button>
         <button type="button" className="button danger" onClick={() => setMode('delete')}><Trash2 aria-hidden="true" />Delete {name}…</button>
@@ -65,9 +65,10 @@ function dialogState(mode: StartOverMode, preview: StartOverPreview | undefined,
 
 function Removed({ preview, mode }: { preview: StartOverPreview; mode: StartOverMode }) {
   const loraMaker = useWorkspaceSettings().data?.lora_maker
+  const removed = removedSummary(preview, mode)
   return <>
-    <p>This removes {removedSummary(preview, mode)}. {mode === 'reset'
-      ? `${preview.name} stays as you wrote them, with their look, and meets you fresh from now.`
+    <p>{removed && `This removes ${removed}. `}{mode === 'reset'
+      ? `${preview.name} keeps their look, home, job, family and friends, and meets you fresh.`
       : loraMaker ? 'Training folders and adapter test pictures are not in backups and are removed for good.' : ''}</p>
     {preview.others.length > 0 && <p>{othersStay(preview, mode)}</p>}
   </>
