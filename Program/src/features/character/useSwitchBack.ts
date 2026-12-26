@@ -6,21 +6,21 @@ import type { CastDraft, Companion, SameAs } from '../../types'
 import { refocus } from './refocus'
 import { started } from './started'
 
-/** Open another companion's chat. The main companion stays the main one. */
+/** Open another companion's chat, or another page of theirs (`view`). The main companion stays the main one. */
 export function useSwitchBack(go: (view: View) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const switchTo = async (companionId: string) => {
+  const switchTo = async (companionId: string, view: View = 'conversation') => {
     setBusy(companionId)
     setError('')
     try {
       await api<Companion>('/companion/cast/focus', { companion_id: companionId })
       // Every view showed the other companion's life; start them all from the one now in focus.
       await refocus(client)
-      go('conversation')
+      go(view)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'That chat did not open.')
+      setError(failure instanceof Error ? failure.message : 'That did not open.')
     } finally { setBusy(null) }
   }
   return { switchTo, busy, error }
