@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { adultSideText, formerly, townLeft, townMet, townNow, townRole } from '../../src/features/today/townText.ts'
+import { adultSideText, formerly, townLeft, townMet, townNow, townRole, townFirstLook } from '../../src/features/today/townText.ts'
 
 const place = { id: 'claddagh', name: 'The Claddagh Pub', kind: 'bar', neighborhood: 'canton' }
 
@@ -51,4 +51,10 @@ test('the adult side stays folded to what the companion has learned until the us
   // Opened: all of it.
   assert.equal(adultSideText({ orientation: null, adult_side: all }, true), 'Bisexual; curious, average drive. Into: body worship, trading fantasies.')
   assert.equal(adultSideText({ orientation: 'straight', adult_side: { ...all, orientation: 'straight', interest_labels: [] } }, true), 'Straight; curious, average drive.')
+})
+
+test('a companion in town is not described by what the town drew for them', () => {
+  assert.equal(townFirstLook({ age: 34, folk: null, temperament: 'blunt', quirk: 'hums while they work' }), 'About 34, blunt; hums while they work.')
+  assert.equal(townFirstLook({ age: 34, folk: null, temperament: null, quirk: null }), 'About 34.')
+  assert.equal(townNow({ doing: 'asleep', place: null, mood: null }), 'Right now: probably asleep.')
 })

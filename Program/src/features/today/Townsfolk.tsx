@@ -53,7 +53,7 @@ function TownDetail({ person, go }: { person: Townsperson; go: (view: View) => v
       {person.goal && <p>Trying to {person.goal}.{person.lately ? ` Last heard: ${person.lately}.` : ''}</p>}
       {person.reached.length > 0 && <p className="subtle">Already managed to {person.reached.join('; ')}.</p>}
       {person.routine && <p className="subtle">Usually {person.routine}.</p>}
-      {person.flaw && <p>{person.flaw.charAt(0).toUpperCase()}{person.flaw.slice(1)}; seems to want {person.desire}.</p>}
+      <Heart person={person} />
       <AdultSide person={person} />
       {!person.goal && <p className="subtle">Cross paths again to learn more.</p>}
       {now.isPending ? <Loading label="Finding them" /> : now.isError ? <ErrorNotice error={now.error} /> : <>
@@ -63,6 +63,12 @@ function TownDetail({ person, go }: { person: Townsperson; go: (view: View) => v
       <TownSwitch person={person} go={go} />
     </div>
   )
+}
+
+/** Their flaw, once the companion knows them well, and what they seem to want where the town says it. */
+function Heart({ person }: { person: Townsperson }) {
+  if (!person.flaw) return null
+  return <p>{person.flaw.charAt(0).toUpperCase()}{person.flaw.slice(1)}{person.desire ? `; seems to want ${person.desire}` : ''}.</p>
 }
 
 /** How they come across, and from the third meeting how they once described themselves. */
@@ -87,7 +93,8 @@ function AdultSide({ person }: { person: Townsperson }) {
   )
 }
 
-/** Their personality in short; Edit opens the same sliders as the character form, saved as they move. */
+/** Their personality in short; Edit opens the same sliders as the character form, saved as they move. A companion's is
+ * the one on their Character page, and is changed there. */
 function TownPersonality({ person }: { person: Townsperson }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -105,7 +112,7 @@ function TownPersonality({ person }: { person: Townsperson }) {
     <div className="town-personality">
       <div className="town-personality-row">
         <PersonalitySummary traits={found.traits} sliders={found.sliders} />
-        {!editing && <button type="button" className="text-button" aria-expanded={false} onClick={() => setEditing(true)}>Edit</button>}
+        {!editing && !person.companion_id && <button type="button" className="text-button" aria-expanded={false} onClick={() => setEditing(true)}>Edit</button>}
       </div>
       {editing && <>
         <PersonalitySliderList traits={found.traits} sliders={found.sliders} onChange={(sliders) => void save(sliders)} />
