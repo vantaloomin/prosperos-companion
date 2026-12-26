@@ -909,7 +909,7 @@ def save_townsfolk_personality(request: Request, body: TownsfolkPersonality):
         companion, now = require_current(connection), database.clock.now()
         known = {person['key']: person for person in encounters.known(connection, companion, now)}
         found = known.get(body.key)
-        require(found is not None and found.get('personality') is not None,
+        require(found is not None and not found['companion_id'],
                 'The companion has not met that person.', 404)
         town = town_personality.town_of(companion)
         town_personality.save(connection, town, body.key, body.model_dump()['sliders'], database.now())
@@ -928,7 +928,10 @@ def read_townsperson(request: Request, key: str):
         found = next((person for person in encounters.known(connection, companion, now) if person['key'] == key),
                      None)
         require(found is not None, 'The companion has not met that person.', 404)
-        return {**found, 'now': encounters.whereabouts_now(connection, companion, key, now),
+        there = encounters.whereabouts_now(connection, companion, key, now)
+        if there and found['companion_id']:  # The town's mood for them comes from the temperament it drew.
+            there['mood'] = None
+        return {**found, 'now': there,
                 'pets': encounters.pets_of(connection, companion, key, found['times'], now)}
 
 

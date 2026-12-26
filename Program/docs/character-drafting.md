@@ -63,6 +63,7 @@ the user to set them:
 - Townsfolk read what their temperament and flaw already say and roll the rest. Their profile in Around town shows
   the chips, and Edit opens the same sliders (`companion/life/town_personality.py`); they carry over when the
   townsperson becomes a companion.
+  From then on the profile in town shows the sliders and flaw of their Character page, which is where they change.
 
 ## Rewriting one field
 

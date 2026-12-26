@@ -15,7 +15,9 @@ Every table in the schema is in exactly one group below (tests/test_start_over.p
   look (reference pictures, adapters, training and test pictures). Starting over keeps it;
   deleting removes it.
 - HISTORY is everything that happened: every timeline with its chats, memories, life, feed,
-  circle, home, closeness, the people the user mentioned and the real-world lookups made for them. Both remove it.
+  circle, home, closeness, the people the user mentioned and the real-world lookups made for them. Deleting removes it
+  all. Starting over keeps the part of it that is who they are and what they have (companion/kept_life.py): their home
+  and belongings, pets, pastimes, job, family and friends move to the fresh timeline as they were.
 
 With one companion in the workspace, a group is cleared whole. When there are other
 companions (companion/cast.py), only the rows of the one whose chat is open go: those on their timelines, or naming
@@ -28,7 +30,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from companion import backup, groups, pictures, secrets
+from companion import backup, groups, kept_life, pictures, secrets
 from companion.characters import main_id, require_current
 from companion.database import identifier, many
 from companion.errors import require
@@ -84,6 +86,7 @@ PET_KEYS = ("pet_key IN (SELECT 'home:' || id FROM home_items WHERE timeline_id 
             "AND pet_key LIKE 'circle:' || id || ':%')")
 # How a table without its own timeline or companion column finds one companion's rows; None keeps them.
 OWN = {
+    'timelines': 'id IN gone_timelines',
     'context_uses': 'message_id IN gone_messages',
     'context_observations': None,
     'notifications': 'post_id IN gone_posts',
@@ -182,16 +185,23 @@ def clear(connection, tables):
         connection.execute(f'DELETE FROM {table}')  # noqa: S608 - names come from the constants above
 
 
-def clear_own(connection, tables, companion_id: str):
-    """Only this companion's rows of each table, children before parents."""
+def clear_own(connection, tables, companion_id: str, fresh: str | None = None):
+    """Only this companion's rows of each table, children before parents. `fresh`: the timeline starting over gave them,
+    which stays with everything moved to it (companion/kept_life.py)."""
     values = {'companion': companion_id}
     for name, select in SCOPE:
         connection.execute(f'CREATE TEMP TABLE {name} AS {select}', values)
+        if name == 'gone_timelines':  # The scopes after it follow from it.
+            connection.execute('DELETE FROM gone_timelines WHERE id=?', (fresh,))
     try:
         for table in tables:
+            if fresh and table in kept_life.THEIRS:
+                continue
             columns = {row[1] for row in connection.execute(f'PRAGMA table_info({table})')}
             where = OWN[table] if table in OWN else 'timeline_id IN gone_timelines' if 'timeline_id' in columns \
                 else 'companion_id=:companion'
+            if fresh and table in kept_life.SPARED:
+                where = f'({where}) AND {kept_life.SPARED[table]}'
             if where:
                 connection.execute(f'DELETE FROM {table} WHERE {where}', values)  # noqa: S608 - from the constants above
     finally:
@@ -235,20 +245,19 @@ def wipe(database, keep_character: bool) -> tuple[list[str], list[str], list[str
         # Checked at commit, so a kept row still pointing at a cleared one fails the whole change.
         connection.execute('PRAGMA defer_foreign_keys=ON')
         companion = require_current(connection)
-        groups.leave_everywhere(connection, companion['id'], database.now())
+        groups.leave_everywhere(connection, companion['id'], database.now(), keep_character)
         secrets.forget_everywhere(connection, companion['id'], database.now())
         others = others_of(connection, companion['id'])
         if others:
             return wipe_own(database, connection, companion, others, keep_character)
         streaming = [row['id'] for row in many(connection, "SELECT id FROM messages WHERE status='streaming'")]
         files = image_files(connection)
-        wants = set_wants(connection, companion['id'])
-        clear(connection, HISTORY)
         if keep_character:
-            fresh_timeline(connection, database.now(), companion['id'])
-            keep_wants(connection, companion['id'], wants, database.now())
+            begin_again(database, connection, companion)
+            # Nobody else is here: what is nobody's in particular (lookups) goes too.
+            clear(connection, [table for table in HISTORY if table not in kept_life.touched() and table != 'timelines'])
         else:
-            clear(connection, CHARACTER)
+            clear(connection, HISTORY + CHARACTER)
         revalidate(connection, database.now())
     return streaming, files, None
 
@@ -262,36 +271,28 @@ def wipe_own(database, connection, companion: dict, others: list[dict], keep_cha
     if not keep_character:
         names, folders = lora_files(connection, companion['id'])
         files += names
-    wants = set_wants(connection, companion['id'])
-    clear_own(connection, HISTORY + (() if keep_character else CHARACTER), companion['id'])
     if keep_character:
-        fresh_timeline(connection, database.now(), companion['id'])
-        keep_wants(connection, companion['id'], wants, database.now())
+        begin_again(database, connection, companion)
     else:
+        clear_own(connection, HISTORY + CHARACTER, companion['id'])
         connection.execute('UPDATE companions SET slot=1, stepped_back_at=NULL WHERE id=?', (others[0]['id'],))
     revalidate(connection, database.now())
     return streaming, files, folders
 
 
-def set_wants(connection, companion_id: str) -> str | None:
-    """A "wants children" the user set on the Character page (companion/life/parenthood.py): part of who they are."""
-    row = connection.execute('SELECT wants FROM family_wishes WHERE companion_id=?', (companion_id,)).fetchone()
-    return row[0] if row else None
+def begin_again(database, connection, companion: dict):
+    """A fresh timeline with who they are and what they have, and the rest of this companion's history gone."""
+    fresh = fresh_timeline(connection, database.now(), companion['id'])
+    kept_life.carry_over(connection, companion['active_timeline_id'], fresh, database.clock.now())
+    clear_own(connection, HISTORY, companion['id'], fresh)
 
 
-def keep_wants(connection, companion_id: str, wants: str | None, timestamp: str):
-    """Starting over keeps that wish with the character (Vanta 2026-10-19); how a child would come, the step and the
-    family itself start again."""
-    if wants:
-        connection.execute('INSERT INTO family_wishes (companion_id, wants, route, updated_at) VALUES (?, ?, NULL, ?)',
-                           (companion_id, wants, timestamp))
-
-
-def fresh_timeline(connection, timestamp: str, companion_id: str):
+def fresh_timeline(connection, timestamp: str, companion_id: str) -> str:
     timeline_id = identifier()
     connection.execute("INSERT INTO timelines (id, companion_id, status, created_at) VALUES (?, ?, 'active', ?)",
                        (timeline_id, companion_id, timestamp))
     connection.execute('UPDATE companions SET active_timeline_id=? WHERE id=?', (timeline_id, companion_id))
+    return timeline_id
 
 
 def revalidate(connection, timestamp: str):
@@ -320,7 +321,7 @@ def compact(database):
 
 
 def start_over(database, typed: str) -> dict:
-    """Same character, fresh history: their look and every character version stay."""
+    """Same character, fresh history: their look, every character version and what they have stay."""
     confirmed(database, typed)
     made = take_backup(database, 'reset')
     streaming, files, _folders = wipe(database, keep_character=True)

@@ -6,6 +6,7 @@ from test_import_known import met_in_story
 
 from companion import cast, characters, same_person, story_people
 from companion.database import many
+from companion.life import encounters
 from companion.world import intimacy
 
 pytestmark = pytest.mark.usefixtures('chatty')
@@ -148,3 +149,34 @@ def test_joining_someone_met_around_town_counts_those_meetings(client, clock, mo
     with client.app.state.database.connect() as connection:
         with pytest.raises(cast.DomainError):
             cast.candidate(connection, person['key'], clock.now())
+
+
+def test_a_companion_has_one_personality_in_town_and_on_their_character_page(client, clock, monkeypatch):
+    """The town drew its own for them, which could say the opposite (Yasuo "Tries anything", 2026-12-26)."""
+    mira, person = met_someone(client, clock)
+    listed = {item['key']: item for item in ok(client.get('/api/life/townsfolk'))}
+    assert listed[person['key']]['temperament'] and listed[person['key']]['companion_id'] is None
+    with monkeypatch.context() as patch:
+        patch.setattr(same_person, 'recognise', lambda *_args: None)
+        twin = another(client, person['full'], personality='Shy, blunt, set in their ways.', flaws=['Never asks for help.'])
+    page = ok(client.post('/api/companion/personality', json={'definition': twin['version']['definition']}))
+    ok(client.post('/api/companion/cast/focus', json={'companion_id': mira['id']}))
+    ok(client.post('/api/companion/cast/join', json={'key': person['key'], 'companion_id': twin['id']}))
+    ok(client.post('/api/companion/cast/focus', json={'companion_id': mira['id']}))
+    town = {item['key']: item for item in ok(client.get('/api/life/townsfolk'))}
+    mine = town[f"cast:{twin['id']}"]
+    assert mine['personality'] == page and mine['companion_id'] == twin['id']
+    assert mine['personality']['sliders']['social'] == {'level': 0, 'source': 'idea'}
+    assert (mine['temperament'], mine['quirk'], mine['desire']) == (None, None, None)
+    assert mine['flaw'] in (None, 'Never asks for help')
+    assert all(town[key] == item for key, item in listed.items() if key in town), 'Everyone else keeps the app\'s pick.'
+    one = ok(client.get('/api/life/townsfolk/person', params={'key': mine['key']}))
+    assert one['personality'] == page and (one['now'] is None or one['now']['mood'] is None)
+    # Mira's own notes on them in chat say the same.
+    with client.app.state.database.connect() as connection:
+        notes = dict(encounters.context_lines(connection, characters.current(connection), clock.now()))
+    told = notes[mine['key']]
+    assert 'Prefers familiar places and routines' in told and 'Says what they think even when it stings' in told
+    drawn = listed[person['key']]
+    assert drawn['temperament'] not in told.split("You've crossed paths")[0] and drawn['quirk'] not in told
+    assert all(drawn['quirk'] in notes[key] for key, drawn in listed.items() if key in notes)

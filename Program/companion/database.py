@@ -547,6 +547,8 @@ ADDED_COLUMNS = (
     # decides; and 1 for someone started from a card before the user met them, whom the card says they know.
     ('companions', 'first_word', "TEXT CHECK (first_word IN ('you', 'them'))"),
     ('companions', 'has_number', 'INTEGER NOT NULL DEFAULT 0'),
+    # The timeline whose rolls a companion's weeks still follow after starting over (companion/kept_life.py).
+    ('timelines', 'rolls_as', 'TEXT'),
 )
 
 # CHECK constraints widened after a table first shipped, as (table, text the current definition

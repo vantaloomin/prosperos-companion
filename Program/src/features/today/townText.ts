@@ -5,7 +5,7 @@ import type { AdultSide, TownLeft, Townsperson, TownspersonNow } from '../../typ
  * comes first, so the age makes sense when it's read. */
 export function townFirstLook(person: Pick<Townsperson, 'age' | 'folk' | 'temperament' | 'quirk'>): string {
   const age = person.folk ? `${person.folk}, about ${person.age}` : `About ${person.age}`
-  return `${age}, ${person.temperament}; ${person.quirk}.`
+  return person.temperament && person.quirk ? `${age}, ${person.temperament}; ${person.quirk}.` : `${age}.`
 }
 
 /** The words after "Adult side" in Around town. Folded (the way it starts), only what the companion has learned: "Seems
@@ -37,7 +37,7 @@ export function townMet(person: Pick<Townsperson, 'times' | 'last_met'>): string
 /** "Probably working as the bartender (upbeat)." for where their rules put them right now. */
 export function townNow(now: TownspersonNow): string {
   const where = now.place && !now.doing.includes(now.place.name) ? ` at ${now.place.name}` : ''
-  return `Right now: probably ${now.doing}${where} (${now.mood}).`
+  return `Right now: probably ${now.doing}${where}${now.mood ? ` (${now.mood})` : ''}.`
 }
 
 /** "Left for a job elsewhere (June 2027).", "Moved away (December 2027).", "Retired (February 2040)." or

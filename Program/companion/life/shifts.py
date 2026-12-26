@@ -255,7 +255,7 @@ def setup(connection, companion: dict) -> dict | None:
     career_id = career['id'] if career else ''
     performer = bool(career) and (career.get('sector') or '') in ('music', 'entertainment')
     return {'kind': kind, 'level': chosen, 'base': base, 'start': start, 'end': end, 'state': found,
-            'seed': f'shifts:{timeline_id}:{career_id}:{kind}', 'tipped': bool(TIPPED.search(career_id)),
+            'seed': f'shifts:{work.rolled_as(connection, timeline_id)}:{career_id}:{kind}', 'tipped': bool(TIPPED.search(career_id)),
             'performer': performer, 'timeline_id': timeline_id, 'career': career_id}
 
 

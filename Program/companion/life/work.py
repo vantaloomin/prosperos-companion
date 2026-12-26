@@ -357,7 +357,8 @@ def monday_of(day: date) -> date:
 # --- State ---
 
 def state(connection, timeline_id: str) -> dict | None:
-    row = optional(connection, 'SELECT * FROM work_life WHERE timeline_id=?', (timeline_id,))
+    row = optional(connection, 'SELECT w.*, t.rolls_as FROM work_life w JOIN timelines t ON t.id=w.timeline_id '
+                   'WHERE w.timeline_id=?', (timeline_id,))
     return {**row, 'project': decode(row['project'])} if row else None
 
 
@@ -487,9 +488,9 @@ def workload(found: dict, monday: date, chosen: int) -> str:
     if not chosen or found['status'] != 'working':
         return 'normal'
     due = date.fromisoformat(found['project']['due'])
-    roll = generators.unit(f"work:{found['timeline_id']}", 'week', monday)
-    if monday <= due < monday + timedelta(days=7) and generators.unit(f"work:{found['timeline_id']}", 'due', monday) \
-            < DUE_SLAMMED[chosen]:
+    seed = f"work:{found.get('rolls_as') or found['timeline_id']}"
+    roll = generators.unit(seed, 'week', monday)
+    if monday <= due < monday + timedelta(days=7) and generators.unit(seed, 'due', monday) < DUE_SLAMMED[chosen]:
         return 'slammed'
     slammed, slow = WEEKS[chosen]
     return 'slammed' if roll < slammed else 'slow' if roll < slammed + slow else 'normal'
@@ -543,6 +544,13 @@ def vacation_plan(seed: str, year: int, allowance: int, days: frozenset[int], mo
     return tuple(sorted(day.isoformat() for day in taken))
 
 
+def rolled_as(connection, timeline_id: str) -> str:
+    """The timeline their weeks and vacation days are rolled from: their own, or the one they had before the user
+    started over with them (companion/kept_life.py), so the weeks ahead stay as they were."""
+    row = optional(connection, 'SELECT rolls_as FROM timelines WHERE id=?', (timeline_id,))
+    return row['rolls_as'] or timeline_id if row else timeline_id
+
+
 def vacation_days(connection, companion: dict, year: int, found: dict | None = None) -> list[str]:
     definition, timeline_id = companion['version']['definition'], companion['active_timeline_id']
     found = found or state(connection, timeline_id)
@@ -552,7 +560,7 @@ def vacation_days(connection, companion: dict, year: int, found: dict | None = N
     rule = rules(city)
     closed = frozenset(item['date'] for item in generators.holidays(city, date(year, 1, 1), date(year, 12, 31))
                        if item['kind'] == 'public') if city else frozenset()
-    plan = vacation_plan(f'vacation:{timeline_id}:{found["career"]}', year, time_off(definition, city)[0],
+    plan = vacation_plan(f'vacation:{rolled_as(connection, timeline_id)}:{found["career"]}', year, time_off(definition, city)[0],
                          workdays(definition), tuple(rule.get('vacation_month') or ()), closed, found['started_on'])
     hunting = hunt_span(found)
     plan = [day for day in plan if not hunting or not hunting[0] <= day <= hunting[1]]
@@ -886,7 +894,7 @@ def plan_late_nights(connection, companion: dict, found: dict, today: date, chos
                                "source='work' AND status='planned' AND key LIKE ? AND local_date>=?",
                                (stamp(now), timeline_id, f'work:late:{monday.isoformat()}:%', today.isoformat()))
             continue
-        seed = f'work:{timeline_id}:late:{monday.isoformat()}'
+        seed = f'work:{rolled_as(connection, timeline_id)}:late:{monday.isoformat()}'
         low, high = LATE_NIGHTS[chosen]
         count = low + int(generators.unit(seed, 'count') * (high - low + 1))
         # This week's workdays: a rota's shifts or a freelancer's gigs (companion/life/shifts.py) where they have them.

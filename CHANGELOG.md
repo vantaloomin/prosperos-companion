@@ -76,6 +76,16 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.7.3 (2026-12-26)
+
+- **Starting over keeps who a companion is (#782):** `companion/kept_life.py` moves their home, belongings, pets, wardrobe,
+  pastimes, job, family and friends to the fresh timeline as they are, instead of rolling them again. Shared homes and
+  children go with the history. New column `timelines.rolls_as` keeps the shifts and vacation days ahead.
+- **Pastimes as typed (#782):** a pastime keeps the user's words, and follows the catalogue only when it says no more than
+  the entry does.
+- **One personality for a companion (#783, #784):** their profile in Around town, and other companions' chat notes on them,
+  follow their Character page instead of what the town had drawn. A/B-tested.
+
 ## v1.7.2 (2026-12-25)
 
 - **Companions remember Story scenes (#777):** `companion/story_recall.py` recalls what was said in a scene in the

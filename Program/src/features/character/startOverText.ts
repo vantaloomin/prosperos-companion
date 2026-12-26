@@ -4,15 +4,19 @@ export type StartOverMode = 'reset' | 'delete'
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
-/** What the choice removes, in counts the user can recognise. */
+/** What the choice removes, in counts the user can recognise; what there is none of is left out, so '' when there is nothing. */
 export function removedSummary(preview: StartOverPreview, mode: StartOverMode): string {
-  const parts = [plural(preview.messages, 'message'), plural(preview.memories, 'memory', 'memories'), plural(preview.images, 'picture')]
+  const parts: string[] = []
+  if (preview.messages) parts.push(plural(preview.messages, 'message'))
+  if (preview.memories) parts.push(plural(preview.memories, 'memory', 'memories'))
+  if (preview.images) parts.push(plural(preview.images, 'picture'))
   if (preview.timelines > 1) parts.push(`all ${preview.timelines} timelines`)
   if (mode === 'delete') {
     parts.push(plural(preview.versions, 'character version'))
     if (preview.adapters) parts.push(plural(preview.adapters, 'adapter'))
     if (preview.references) parts.push(plural(preview.references, 'reference picture'))
   }
+  if (parts.length < 2) return parts.join('')
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
 
