@@ -4,6 +4,9 @@ Every townsperson's sliders are rolled from their sheet; the user can change any
 (Today > Around town > Edit). Changes are kept per town (a companion's own town seed, '' for the city's shared
 townsfolk), so every companion living in that town meets the same person, and carry over when the townsperson
 becomes a companion (companion/cast.py).
+
+Someone who is a companion is one person: their profile in town shows the personality on their Character page
+(`as_companion`), which is where it is changed.
 """
 from companion.database import decode, encode, many, optional
 from companion.world import personality, townsfolk
@@ -30,6 +33,30 @@ def sliders(sheet: dict, changed: dict | None) -> dict[str, dict]:
 def view(sheet: dict, changed: dict | None) -> dict:
     """What their profile shows: the summary chips, and the sliders Edit opens."""
     return {**personality.view(sliders(sheet, changed)), 'traits': personality.form_traits()}
+
+
+def companions(connection, town: str) -> dict[str, tuple[str, dict]]:
+    """{person key: (companion id, character sheet)} for every companion, under the key they have in town
+    (`cast:<id>`) and, in the town they come from, the townsperson they were: someone who has since moved to another
+    city is still listed there by it."""
+    result = {}
+    for row in many(connection, 'SELECT c.id, c.townsfolk_key, c.town_seed, v.definition FROM companions c '
+                                'JOIN character_versions v ON v.id=c.active_version_id'):
+        found = row['id'], decode(row['definition'])
+        result[f"cast:{row['id']}"] = found
+        if row['townsfolk_key'] and (row['town_seed'] or '') == town:
+            result[row['townsfolk_key']] = found
+    return result
+
+
+def as_companion(person: dict, companion_id: str, definition: dict) -> dict:
+    """A known townsperson (companion/life/encounters.py `known`) who is a companion, by their Character page: its
+    sliders and first flaw, without the temperament, habit and want the town drew for them."""
+    flaw = next((text.strip().rstrip('.') for text in definition.get('flaws') or [] if text.strip()), None)
+    own = personality.settle(definition, companion_id)
+    return {**person, 'companion_id': companion_id, 'temperament': None, 'quirk': None, 'desire': None,
+            'flaw': flaw if person['flaw'] else None,
+            'personality': {**personality.view(own), 'traits': personality.form_traits()}}
 
 
 def save(connection, town: str, key: str, changed: dict, timestamp: str):

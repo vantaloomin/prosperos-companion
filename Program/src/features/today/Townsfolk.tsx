@@ -48,14 +48,14 @@ function TownDetail({ person, go }: { person: Townsperson; go: (view: View) => v
       <p>{townFirstLook(person)}</p>
       <TownLove love={person.love} />
       <ComesAcross person={person} />
-      <TownPersonality person={person} />
+      <TownPersonality person={person} go={go} />
       <LifeDetails person={person} />
       {person.goal && <p>Trying to {person.goal}.{person.lately ? ` Last heard: ${person.lately}.` : ''}</p>}
       {person.reached.length > 0 && <p className="subtle">Already managed to {person.reached.join('; ')}.</p>}
       {person.routine && <p className="subtle">Usually {person.routine}.</p>}
-      {person.flaw && <p>{person.flaw.charAt(0).toUpperCase()}{person.flaw.slice(1)}; seems to want {person.desire}.</p>}
+      <Heart person={person} />
       <AdultSide person={person} />
-      {!person.goal && <p className="subtle">Cross paths again to learn more.</p>}
+      {!person.goal && !person.companion_id && <p className="subtle">Cross paths again to learn more.</p>}
       {now.isPending ? <Loading label="Finding them" /> : now.isError ? <ErrorNotice error={now.error} /> : <>
         <PetLines pets={now.data.pets} />
         {now.data.now && <p className="subtle">{townNow(now.data.now)}</p>}
@@ -63,6 +63,12 @@ function TownDetail({ person, go }: { person: Townsperson; go: (view: View) => v
       <TownSwitch person={person} go={go} />
     </div>
   )
+}
+
+/** Their flaw, once the companion knows them well, and what they seem to want where the town says it. */
+function Heart({ person }: { person: Townsperson }) {
+  if (!person.flaw) return null
+  return <p>{person.flaw.charAt(0).toUpperCase()}{person.flaw.slice(1)}{person.desire ? `; seems to want ${person.desire}` : ''}.</p>
 }
 
 /** How they come across, and from the third meeting how they once described themselves. */
@@ -87,8 +93,9 @@ function AdultSide({ person }: { person: Townsperson }) {
   )
 }
 
-/** Their personality in short; Edit opens the same sliders as the character form, saved as they move. */
-function TownPersonality({ person }: { person: Townsperson }) {
+/** Their personality in short; Edit opens the same sliders as the character form, saved as they move. A companion's is
+ * the one on their Character page, and is changed there. */
+function TownPersonality({ person, go }: { person: Townsperson; go: (view: View) => void }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
@@ -105,7 +112,7 @@ function TownPersonality({ person }: { person: Townsperson }) {
     <div className="town-personality">
       <div className="town-personality-row">
         <PersonalitySummary traits={found.traits} sliders={found.sliders} />
-        {!editing && <button type="button" className="text-button" aria-expanded={false} onClick={() => setEditing(true)}>Edit</button>}
+        {person.companion_id ? <CharacterPageLink companionId={person.companion_id} go={go} /> : !editing && <button type="button" className="text-button" aria-expanded={false} onClick={() => setEditing(true)}>Edit</button>}
       </div>
       {editing && <>
         <PersonalitySliderList traits={found.traits} sliders={found.sliders} onChange={(sliders) => void save(sliders)} />
@@ -114,6 +121,15 @@ function TownPersonality({ person }: { person: Townsperson }) {
       {error && <p className="field-help-error" role="alert">{error}</p>}
     </div>
   )
+}
+
+/** Opens a companion's own Character page, where their personality changes. */
+function CharacterPageLink({ companionId, go }: { companionId: string; go: (view: View) => void }) {
+  const { switchTo, busy, error } = useSwitchBack(go)
+  return (<>
+    <button type="button" className="text-button" disabled={busy !== null} onClick={() => void switchTo(companionId, 'character')}>{busy ? 'Opening…' : 'Change on their Character page'}</button>
+    {error && <Notice tone="error">{error}</Notice>}
+  </>)
 }
 
 /** What they have told about their life, and the stories they have shared. */
@@ -131,7 +147,7 @@ function LifeDetails({ person }: { person: Townsperson }) {
  * them, which can be read and changed first. */
 function TownSwitch({ person, go }: { person: Townsperson; go: (view: View) => void }) {
   const { switchTo, busy, error } = useSwitchBack(go)
-  const companionId = person.cast
+  const companionId = person.companion_id
   if (person.left) return null  // Nobody can start talking to someone who has left town (companion/cast.py still_here).
   if (!companionId) {
     return (<>

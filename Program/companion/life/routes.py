@@ -894,7 +894,10 @@ def read_townsfolk(request: Request):
     with database.connect() as connection:
         companion, now = require_current(connection), database.clock.now()
         data, apart = network.city(connection, companion), same_person.apart(connection)
-        return [{**person, 'stage': pairs.for_townsperson(connection, companion, person, now),
+        own = town_personality.companions(connection, town_personality.town_of(companion))
+        return [{'companion_id': None, **(town_personality.as_companion(person, *own[person['key']])
+                                          if person['key'] in own else person),
+                 'stage': pairs.for_townsperson(connection, companion, person, now),
                  # A companion made apart from them who may be them (companion/same_person.py).
                  'same_as': None if person['cast'] else same_person.offered(data, person, apart)}
                 for person in encounters.known(connection, companion, now)]
@@ -928,7 +931,11 @@ def read_townsperson(request: Request, key: str):
         found = next((person for person in encounters.known(connection, companion, now) if person['key'] == key),
                      None)
         require(found is not None, 'The companion has not met that person.', 404)
-        return {**found, 'now': encounters.whereabouts_now(connection, companion, key, now),
+        there = encounters.whereabouts_now(connection, companion, key, now)
+        own = town_personality.companions(connection, town_personality.town_of(companion)).get(key)
+        if own:  # The town's mood for them comes from the temperament it drew, not from who they are.
+            found, there = town_personality.as_companion(found, *own), there and {**there, 'mood': None}
+        return {**found, 'now': there,
                 'pets': encounters.pets_of(connection, companion, key, found['times'], now)}
 
 

@@ -1994,8 +1994,9 @@ export interface Townsperson {
   staff: boolean
   place: { id: string; name: string; kind: string; neighborhood: string }
   neighborhood: string
-  temperament: string
-  quirk: string
+  /** What the town drew for them; null for a companion, whose Character page says who they are. */
+  temperament: string | null
+  quirk: string | null
   times: number
   first_met: string
   first_place: string
@@ -2013,7 +2014,9 @@ export interface Townsperson {
   comes_across: string | null
   /** From the third meeting: how they once described themselves. */
   says_they_are: string | null
-  /** Their personality sliders (companion/life/town_personality.py); null for a companion living in town. */
+  /** The companion this person is, whose personality is the one on their Character page and changes there. */
+  companion_id?: string | null
+  /** Their personality sliders (companion/life/town_personality.py). */
   personality?: PersonalityView | null
   /** With the adult side on: who they're drawn to, once the companion knows their heart. */
   orientation?: string | null
@@ -2067,7 +2070,7 @@ export interface CastDraft {
   /** The companions already here, at the stage the new one would start with each. */
   ties?: NewTie[]
 }
-export interface TownspersonNow { doing: string; place: { id: string; name: string } | null; mood: string }
+export interface TownspersonNow { doing: string; place: { id: string; name: string } | null; /** Null for a companion. */ mood: string | null }
 
 /** Debug time (Settings > Data, companion/debug_time.py): the app clock moved ahead or running faster. */
 export interface DebugTime {
