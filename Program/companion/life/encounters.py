@@ -20,7 +20,17 @@ from companion.characters import for_timeline
 from companion.clock import stamp, zone
 from companion.database import decode, encode, many, optional, settings
 from companion.life import ages, known_people, moment_marks, money, network, town_personality
-from companion.world import couples, generators, intimacy, life_details, newcomers, perception, townsfolk, turnover
+from companion.world import (
+    couples,
+    generators,
+    intimacy,
+    life_details,
+    newcomers,
+    perception,
+    personality,
+    townsfolk,
+    turnover,
+)
 
 ACTIVE = True
 CHANCE = 0.15
@@ -265,8 +275,9 @@ def line(sheet: dict, data: dict, times: int, place: dict, day: date, home: str 
     """What the companion's diary says about this meeting, more as they get to know them."""
     said = who(sheet, place, data, home, doing)
     if times == 0:
-        return f"Got talking with {sheet['full']}, {said}{townsfolk.folk_words(data, sheet)}, who " \
-               f"{townsfolk.first_impression(sheet)}."
+        # The town's own idea of another companion isn't who they are.
+        came_across = '' if sheet.get('cast') else f', who {townsfolk.first_impression(sheet)}'
+        return f"Got talking with {sheet['full']}, {said}{townsfolk.folk_words(data, sheet)}{came_across}."
     state = townsfolk.story(sheet, data, day)
     if times + 1 == KNOWS_GOAL:
         lately = f" {state['line']}." if state['line'] else ''
@@ -320,7 +331,8 @@ def known(connection, companion: dict, now) -> list[dict]:
     data = network.city(connection, companion)
     cast = town_cast(connection, companion, data)
     found = settings(connection)
-    changed = town_personality.all_edited(connection, town_personality.town_of(companion))
+    town = town_personality.town_of(companion)
+    changed, own = town_personality.all_edited(connection, town), town_personality.companions(connection, town)
     today = now.astimezone(zone(companion['version']['timezone'])).date()
     result = []
     for key, meetings in history_for(connection, companion, cast, now).items():
@@ -329,8 +341,10 @@ def known(connection, companion: dict, now) -> list[dict]:
             person = revealed(sheet, data, meetings, now, companion)
             if not sheet.get('cast'):  # A year older on each birthday since the town started ageing (life/ages.py).
                 person['age'] = ages.town_age(connection, sheet, last_day(sheet, data, today))
-            # A companion living in town has their own sliders on their character sheet.
-            person['personality'] = None if sheet.get('cast') else town_personality.view(sheet, changed.get(key))
+            if key in own:  # One person: who they are is on their Character page.
+                person = town_personality.as_companion(person, *own[key])
+            else:
+                person['personality'] = town_personality.view(sheet, changed.get(key))
             if found['adult_side']:  # Never beside a baby (companion/life/families.py withheld).
                 person |= adult_side(sheet, len(meetings), bool(found['show_adult_side'])) | {'family': None}
             result.append(person)
@@ -355,7 +369,7 @@ def revealed(sheet: dict, data: dict, meetings: list[dict], now, companion: dict
               'first_met': meetings[0]['local_date'], 'first_place': meetings[0]['place'],
               'last_met': last['local_date'], 'last_place': last['place'],
               'goal': None, 'lately': None, 'reached': [], 'routine': None, 'flaw': None, 'desire': None,
-              'cast': sheet.get('cast'), 'love': None, 'family': None, 'comes_across': None, 'says_they_are': None, 'about': sheet.get('about')}
+              'cast': sheet.get('cast'), 'companion_id': None, 'love': None, 'family': None, 'comes_across': None, 'says_they_are': None, 'about': sheet.get('about')}
     person |= perception.revealed(data, sheet, times)
     person |= life_details.revealed(data, sheet, times)
     person['left'] = left(sheet, data, times, now, companion)
@@ -411,18 +425,22 @@ def text(person: dict) -> str:
             f"a regular at {person['place']['name']}"
         hood = f" ({person['neighborhood']})" if person['neighborhood'] else ''
     times = 'once' if person['times'] == 1 else 'twice' if person['times'] == 2 else f"{person['times']} times"
+    drawn = f": {person['temperament']}, {person['quirk']}" if person['temperament'] else ''
     parts = [f"- {person['full']}, about {round(person['age'], -1) if person['age'] >= 25 else person['age']}, "
-             f"{where}{hood}: {person['temperament']}, {person['quirk']}. You've crossed paths {times}, "
+             f"{where}{hood}{drawn}. You've crossed paths {times}, "
              f"last on {when} at {person['last_place']}."]
     parts += [f"{label}: {person[field]}" for field, label in (('about', 'Who they are'),
                                                              ('comes_across', 'How they come across'))
               if person.get(field)]
+    if person.get('companion_id'):  # By their Character page's sliders, as their own chat has them.
+        parts += personality.behaviour(personality.levels_of(person['personality']['sliders']))
     if person['goal']:
         lately = f" Last you heard: {person['lately']}." if person['lately'] else ''
         parts.append(f"They are trying to {person['goal']}.{lately}")
     parts += news_of(person)
     if person['flaw']:
-        parts.append(f"You've noticed they're {person['flaw']}; they seem to want {person['desire']}.")
+        parts.append(f"You've noticed they're {person['flaw']}; they seem to want {person['desire']}."
+                     if person['desire'] else f"Their flaw, as you've noticed it: {person['flaw']}.")
     if person.get('orientation'):
         parts.append(f"From what you've picked up, they're {person['orientation']}.")
     if person.get('facts'):

@@ -6,6 +6,7 @@ from test_import_known import met_in_story
 
 from companion import cast, characters, same_person, story_people
 from companion.database import many
+from companion.life import encounters
 from companion.world import intimacy
 
 pytestmark = pytest.mark.usefixtures('chatty')
@@ -171,3 +172,11 @@ def test_a_companion_has_one_personality_in_town_and_on_their_character_page(cli
     assert all(town[key] == item for key, item in listed.items() if key in town), 'Everyone else keeps the app\'s pick.'
     one = ok(client.get('/api/life/townsfolk/person', params={'key': mine['key']}))
     assert one['personality'] == page and (one['now'] is None or one['now']['mood'] is None)
+    # Mira's own notes on them in chat say the same.
+    with client.app.state.database.connect() as connection:
+        notes = dict(encounters.context_lines(connection, characters.current(connection), clock.now()))
+    told = notes[mine['key']]
+    assert 'Prefers familiar places and routines' in told and 'Says what they think even when it stings' in told
+    drawn = listed[person['key']]
+    assert drawn['temperament'] not in told.split("You've crossed paths")[0] and drawn['quirk'] not in told
+    assert all(drawn['quirk'] in notes[key] for key, drawn in listed.items() if key in notes)
