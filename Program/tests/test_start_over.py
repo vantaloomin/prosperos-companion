@@ -110,12 +110,17 @@ def test_starting_over_keeps_the_character_and_clears_their_history(client, app,
 
 
 def theirs(client) -> dict:
-    """Everything on the Character page the app rolled for them, as the page gets it."""
+    """Everything on the Character page the app rolled for them, as the page gets it, without what follows from the
+    day being lived (its plans go with the history): what they wear and do now, dinners, groceries and late nights."""
     pages = {path: ok(client.get(f'/api/life/{path}')) for path in
              ('home', 'wardrobe', 'hobbies', 'media', 'kitchen', 'circle', 'pets', 'traditions', 'grooming', 'work',
               'working-toward', 'chapters', 'steps/kids')}
     for person in pages['circle']:
-        person.pop('now')  # What they are doing at the moment comes from the day being lived, not their card.
+        person.pop('now')
+    pages['wardrobe'].pop('wearing')
+    for key in ('week', 'pantry', 'pantry_text'):
+        pages['kitchen'].pop(key)
+    pages['work']['work'].pop('late_nights')
     pages['companion'] = ok(client.get('/api/companion'))['companion']['version']
     return pages
 

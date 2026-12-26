@@ -146,7 +146,8 @@ def test_the_user_adds_keeps_and_gives_up_pastimes(client, kim):
     assert client.post('/api/life/hobbies', json={'name': ''}).status_code == 422
 
 
-def test_a_pastime_keeps_the_words_the_user_typed(client, kim):
+def test_a_pastime_keeps_the_words_the_user_typed(client, kim, monkeypatch):
+    monkeypatch.setattr(hobbies, 'USER_MAX', 9)  # Room for every name below, however many Kim starts with.
     client.get('/api/life/hobbies')
 
     def add(name):
