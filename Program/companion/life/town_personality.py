@@ -50,7 +50,7 @@ def companions(connection, town: str) -> dict[str, tuple[str, dict]]:
 
 
 def as_companion(person: dict, companion_id: str, definition: dict) -> dict:
-    """A known townsperson (companion/life/encounters.py `known`) who is a companion, by their Character page: its
+    """Someone known around town (companion/life/encounters.py `known`) who is a companion, by their Character page: its
     sliders and first flaw, without the temperament, habit and want the town drew for them."""
     flaw = next((text.strip().rstrip('.') for text in definition.get('flaws') or [] if text.strip()), None)
     own = personality.settle(definition, companion_id)
