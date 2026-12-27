@@ -175,8 +175,8 @@ def test_context_build_does_not_hold_the_event_loop(app, client, companion, prov
 
 def test_a_reply_waiting_for_the_model_says_so_then_fails_visibly_at_the_time_limit(app, connected, monkeypatch):
     """Waiting behind other work for the model is shown, and never lasts past the reply's time limit unseen."""
-    original = conversation_module.config_for
-    monkeypatch.setattr(conversation_module, 'config_for',
+    original = conversation_module.reply_config
+    monkeypatch.setattr(conversation_module, 'reply_config',
                         lambda connection, job: original(connection, job) and {**original(connection, job),
                                                                                'timeout_seconds': 0.3})
     scheduler = RequestScheduler()

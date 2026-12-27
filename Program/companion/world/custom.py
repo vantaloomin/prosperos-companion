@@ -20,9 +20,10 @@ _reported: set[tuple[str, str]] = set()
 # The world open now (Database.follow), so code that runs without a connection, such as the budget
 # (companion/life/money.py), still finds the user's own cities and the cities that came from a world map.
 FOLLOWED: list = [None]
-# Its cities as last read, by database file: kept while no city was added, changed or deleted, and no pack
-# reloaded.
+# Its cities as last read, by database file: kept while no city was added, changed or deleted (`changed`), and no
+# pack reloaded.
 _known: dict = {}
+_version = [0]
 
 
 def _invalid(error: Exception) -> DomainError:
@@ -85,24 +86,32 @@ def all_cities(connection) -> dict[str, dict]:
 
 
 def follow(database) -> None:
+    """A world was opened, or its database replaced by another."""
     FOLLOWED[0] = database
+    changed()
+
+
+def changed() -> None:
+    """Whatever writes `world_cities` says so here once it is saved, so `known` reads them again."""
+    _version[0] += 1
 
 
 def known() -> dict[str, dict]:
-    """The open world's own cities, read again only after one changes. Read-only, like catalog.cities()."""
+    """The open world's own cities, read again only after one changes: the budget asks thousands of times in a
+    catch-up, and opening the database each time was most of the work. Read-only, like catalog.cities()."""
     database = FOLLOWED[0]
     if database is None or not database.path.exists():
         return {}
-    try:
-        with database.connect() as connection:
-            rows = connection.execute('SELECT id, revision, updated_at FROM world_cities ORDER BY id').fetchall()
-            mark = (tuple(tuple(row) for row in rows), id(catalog.cities()))
-            path = database.path
-            if _known.get(path, (None,))[0] != mark:
-                _known[path] = (mark, all_cities(connection))
-    except sqlite3.Error:  # A world being made or removed: no cities of its own yet.
-        return {}
-    return _known[path][1]
+    # Taken before reading, so cities read just before a change are not kept after it.
+    path, mark = database.path, (_version[0], id(catalog.cities()))
+    held = _known.get(path)
+    if held is None or held[0] != mark:
+        try:
+            with database.connect() as connection:
+                held = _known[path] = (mark, all_cities(connection))
+        except sqlite3.Error:  # A world being made or removed: no cities of its own yet.
+            return {}
+    return held[1]
 
 
 def broken(database) -> list[dict]:
@@ -141,7 +150,9 @@ def create(database, definition: dict, also=None) -> dict:
                             (data['id'], encode(_definition(data)), now, now))
         if also:
             also(connection, now)
-        return all_cities(connection)[data['id']] | _notes(data)
+        saved = all_cities(connection)[data['id']] | _notes(data)
+    changed()
+    return saved
 
 
 def _not_builtin(city_id: str) -> None:
@@ -160,10 +171,17 @@ def update(database, city_id: str, definition: dict, expected_revision: int) -> 
         require(row['revision'] == expected_revision, 'This city changed since you opened it. Reload it first.', 409)
         connection.execute('UPDATE world_cities SET definition=?, revision=revision+1, updated_at=? WHERE id=?',
                            (encode(_definition(data)), database.now(), city_id))
-        return all_cities(connection)[city_id] | _notes(data)
+        saved = all_cities(connection)[city_id] | _notes(data)
+    changed()
+    return saved
 
 
 def delete(database, city_id: str) -> None:
+    _delete(database, city_id)
+    changed()
+
+
+def _delete(database, city_id: str) -> None:
     with database.connect(write=True) as connection:
         if optional(connection, 'SELECT id FROM world_cities WHERE id=?', (city_id,)) is None:
             _not_builtin(city_id)

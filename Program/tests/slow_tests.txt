@@ -2,7 +2,6 @@
 # An ordinary pull request leaves them out (pytest -m "not slow", .github/workflows/ci.yml); they still run on
 # every push to main or a release branch and on every pull request into main. One test a line, as file::name.
 # Add a test here when CI's durations list shows it near the top; take it out when it gets quick.
-test_streaming.py::test_a_reply_waiting_for_the_model_says_so_then_fails_visibly_at_the_time_limit
 test_world_year.py::test_a_month_in_2009_never_stamps_a_later_date
 test_paper.py::test_goal_stories_are_one_an_issue_public_and_say_how_long_they_really_took
 test_paper.py::test_this_weeks_paper_reports_on_the_town
