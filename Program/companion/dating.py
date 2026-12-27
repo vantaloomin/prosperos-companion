@@ -17,7 +17,7 @@ from companion.database import decode, encode, identifier, many, optional, setti
 from companion.errors import DomainError, require
 from companion.images import backends
 from companion.life import ages, encounters, where
-from companion.world import catalog, dating, decades, mix, townsfolk, turnover
+from companion.world import catalog, dating, decades, remembered, townsfolk, turnover
 
 # The app's name in modern and future cities: made up, so it is nobody's real app.
 APP_NAME = 'Matchlight'
@@ -172,10 +172,11 @@ def pool(data: dict) -> list[tuple[dict, dict]]:
     out once per city and town; only those looking are named."""
     # Who is in town changes week by week (companion/world/turnover.py), and so do the town's couples
     # (companion/world/couples.py): someone newly single may join, someone newly paired leaves (Hit List #102).
+    # Another world in the same city has had other sliders, so its own people (remembered.standing).
     day = turnover.today(data)
     week = townsfolk.week_of(day)
     key = (data['id'], data.get('town', ''), data.get('you', ''), tuple(data.get('kin', ())), tuple(place['id'] for place in data['places']),
-           tuple(hood['id'] for hood in data['neighborhoods']), mix.fingerprint(), tuple(data.get('kept', ())), week)
+           tuple(hood['id'] for hood in data['neighborhoods']), remembered.standing(data), tuple(data.get('kept', ())), week)
     with _WORKING:
         if key not in _POOLS:
             if len(_POOLS) > 16:

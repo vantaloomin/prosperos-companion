@@ -16,7 +16,7 @@ _held: list[tuple[dict, tuple, dict]] = []
 _lock = threading.Lock()
 
 
-def _standing(data: dict) -> tuple:
+def standing(data: dict) -> tuple:
     """What a person is drawn from besides the city itself."""
     return (decades.years_back(), decades.offered_year(data), mix.fingerprint(), turnover.ACTIVE, turnover.history())
 
@@ -24,15 +24,15 @@ def _standing(data: dict) -> tuple:
 def of(data: dict) -> dict:
     """What is kept for this city as it stands now: a dict for the caller to look in and fill. The comparison is
     quick, since the parts of a city that did not change are the very same objects."""
-    standing = _standing(data)
+    now = standing(data)
     with _lock:
         for place, (city, drawn_from, kept) in enumerate(_held):
-            if drawn_from == standing and city == data:
+            if drawn_from == now and city == data:
                 if place:
                     _held.insert(0, _held.pop(place))
                 return kept
         kept = {}
-        _held.insert(0, (dict(data), standing, kept))
+        _held.insert(0, (dict(data), now, kept))
         del _held[MOST:]
         return kept
 
