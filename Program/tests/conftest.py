@@ -91,6 +91,16 @@ def app_clock_back_in_the_present():
 
 
 @pytest.fixture(autouse=True)
+def no_town_from_another_test():
+    """Residents are kept while their town stays as it is (companion/world/remembered.py), and a test that patches
+    how they are drawn changes nothing the app can see."""
+    from companion.world import remembered
+    remembered.forget()
+    yield
+    remembered.forget()
+
+
+@pytest.fixture(autouse=True)
 def no_graphics_card(monkeypatch):
     """Tests never ask the test machine for its graphics cards (nvidia-smi, PowerShell); tests/test_hardware.py and
     tests/test_image_fit.py hand in the cards they need."""

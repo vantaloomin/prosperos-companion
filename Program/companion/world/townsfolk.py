@@ -26,7 +26,7 @@ import json
 import re
 from datetime import date, datetime, timedelta
 
-from companion.world import catalog, decades, generators, lifespans, turnover
+from companion.world import catalog, decades, generators, lifespans, remembered, turnover
 from companion.world.wording import regional
 
 MODERN = {'modern', 'future', 'other'}
@@ -636,10 +636,10 @@ def stand_in(sheet: dict, data: dict, day: date) -> int | None:
 @functools.lru_cache(maxsize=8192)
 def _goal_order(seed: str, own: tuple) -> tuple:
     # Every resident sorts a hundred goals by their draws, and a new day reads the same residents again and again.
-    def draw(goal_id):
-        roll = generators.unit(seed, 'goal', goal_id)
-        return 1 - (1 - roll) ** (1 / TOWN_WEIGHT) if goal_id in own else roll
-    return tuple(sorted(SHARED_GOALS | dict.fromkeys(own), key=draw))
+    goals = list(SHARED_GOALS | dict.fromkeys(own))
+    draws = {goal_id: 1 - (1 - roll) ** (1 / TOWN_WEIGHT) if goal_id in own else roll
+             for goal_id, roll in zip(goals, generators.units(seed, 'goal', goals), strict=True)}
+    return tuple(sorted(goals, key=draws.get))
 
 
 def goal(sheet: dict, data_or_modern, number: int) -> dict:
@@ -920,8 +920,27 @@ def clock(minute: int) -> str:
 def residents(data: dict, hood_id: str, named: bool = True, day: date | None = None) -> list[dict]:
     """A neighborhood's residents on `day` (today when None); `named=False` skips their names, for quickly checking
     where they are."""
-    where = area(data, hood_id)
-    return not_you(data, [resident(data, hood_id, index, where, named) for index in living(data, hood_id, day)])
+    kept = remembered.of(data)
+    if ('area', hood_id) not in kept:
+        kept['area', hood_id] = area(data, hood_id)
+    week = week_of(day or turnover.today(data))
+    if ('living', hood_id, week) not in kept:
+        kept['living', hood_id, week] = living(data, hood_id, day)
+    where = kept['area', hood_id]
+    return not_you(data, [_remembered(kept, data, hood_id, index, where, named)
+                          for index in kept['living', hood_id, week]])
+
+
+def _remembered(kept: dict, data: dict, hood_id: str, index: int, where: dict, named: bool) -> dict:
+    """A resident of the streets, worked out once while the town stays as it is (companion/world/remembered.py)."""
+    if (hood_id, index) not in kept:
+        kept[hood_id, index] = resident(data, hood_id, index, where, named=False)
+    sheet = kept[hood_id, index]
+    if not named:
+        return dict(sheet)
+    if (hood_id, index, 'named') not in kept:
+        kept[hood_id, index, 'named'] = introduced(data, sheet)
+    return dict(kept[hood_id, index, 'named'])
 
 
 def living(data: dict, hood_id: str, day: date | None = None) -> list[int]:
@@ -932,15 +951,24 @@ def living(data: dict, hood_id: str, day: date | None = None) -> list[int]:
     return [slot + turnover.STRIDE * term.generation for slot, term in found if term]
 
 
+def glimpse(data: dict, hood_id: str, index: int, key: str = '') -> dict:
+    """The little of a resident that says whether they are on the dating app (dating.on_app): their age, kind and
+    desire. A city's thousands are looked over this way, and only those who are on it are worked out whole."""
+    key = key or f"town:{data['id']}:~{hood_id}:{index}"
+    seed = seed_for(data, key)
+    folk = folk_of(data, seed)
+    seen = {'key': key, 'seed': seed, 'age': seeded_real_age(data, seed, True) - back(),
+            'desire': generators.pick(seed, 'desire', sorted(DESIRES))}
+    return seen if folk == lifespans.HUMAN else seen | {'folk': folk}
+
+
 def resident(data: dict, hood_id: str, index: int, where: dict | None = None, named: bool = True,
              key: str = '') -> dict:
     """A resident by their place in the neighborhood; `key` seeds someone else living there instead (a companion
     who stepped back, companion/life/encounters.py)."""
     where = where or area(data, hood_id)
-    key = key or f"town:{data['id']}:~{hood_id}:{index}"
-    seed = seed_for(data, key)
-    folk = folk_of(data, seed)
-    age = seeded_real_age(data, seed, True) - back()
+    seen = glimpse(data, hood_id, index, key)
+    key, seed, age, folk = seen['key'], seen['seed'], seen['age'], seen.get('folk', lifespans.HUMAN)
     life = lifespans.life_age(age, lifespans.lifespan_of(folk, data))
     occupation = _occupation(data, seed, life)
     haunt = generators.pick(seed, 'haunt', where['haunts']) if where['haunts'] else None
@@ -954,7 +982,7 @@ def resident(data: dict, hood_id: str, index: int, where: dict | None = None, na
         'temperament': generators.pick(seed, 'temperament', sorted(TEMPERAMENTS)),
         'quirk': quirk_for(data, seed),
         'flaw': generators.pick(seed, 'flaw', sorted(FLAWS)),
-        'desire': generators.pick(seed, 'desire', sorted(DESIRES)),
+        'desire': seen['desire'],
         'goals': order,
         'night_owl': generators.unit(seed, 'owl') < 0.2,
         'errand_day': int(generators.unit(seed, 'errand') * 7),
@@ -981,11 +1009,15 @@ def resident(data: dict, hood_id: str, index: int, where: dict | None = None, na
     sheet['goals'] = fitting(sheet, data)
     if key.startswith('town:') and slot_of(index)[1]:
         sheet['arrived'] = arrival(data, f'~{hood_id}', slot_of(index)[0], slot_of(index)[1])
-    if named:
-        name = generators.name(data, seed=seed, age=life)
-        sheet |= {'name': name['given'], 'full': as_met(data, key, name), 'pronouns': name['pronouns'],
-                  'heritage': name['culture'] or name['group']}
-    return sheet
+    return introduced(data, sheet) if named else sheet
+
+
+def introduced(data: dict, sheet: dict) -> dict:
+    """A resident worked out without a name, with theirs."""
+    life = lifespans.life_age(sheet['age'], lifespans.lifespan_of(sheet.get('folk') or lifespans.HUMAN, data))
+    name = generators.name(data, seed=sheet['seed'], age=life)
+    return sheet | {'name': name['given'], 'full': as_met(data, sheet['key'], name), 'pronouns': name['pronouns'],
+                    'heritage': name['culture'] or name['group']}
 
 
 def reaching(data: dict, place_id: str, day: date | None = None) -> list[dict]:

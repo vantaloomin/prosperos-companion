@@ -191,10 +191,10 @@ def work_out(data: dict, day) -> list[tuple[dict, dict]]:
         where = townsfolk.area(data, hood['id'])
         members = range(townsfolk.resident_count(data, hood['id']), townsfolk.resident_count(data, hood['id']) +
                         townsfolk.APP_MEMBERS)
-        found += townsfolk.not_you(data, [
-            townsfolk.resident(data, hood['id'], index, where)
-            for index in [*townsfolk.living(data, hood['id'], day), *members]
-            if dating.on_app(townsfolk.resident(data, hood['id'], index, where, named=False), data, day)])
+        numbers = [*townsfolk.living(data, hood['id'], day), *members]
+        looking = [index for index in numbers
+                   if dating.on_app(townsfolk.glimpse(data, hood['id'], index), data, day)]
+        found += townsfolk.not_you(data, [townsfolk.resident(data, hood['id'], index, where) for index in looking])
     return [(sheet, dating.details(sheet, data, day)) for sheet in found]
 
 
