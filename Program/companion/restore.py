@@ -131,6 +131,8 @@ def copy_settings(target: Path, source: Path, tables: tuple[str, ...], timestamp
         raise
     finally:
         connection.close()
+        from companion.world import custom
+        custom.changed()  # The user's own cities are among what a switch of worlds carries.
 
 
 def replace_workspace(archive: Path, database_path: Path, clock=None) -> dict:

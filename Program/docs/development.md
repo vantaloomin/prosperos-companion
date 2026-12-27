@@ -20,6 +20,11 @@ python -m venv .venv
 
 Writes require the `x-companion-client: workspace` header, which the local interface sends.
 
+A test meets the same world on every run: ids, which seed nearly everything the app draws, come from the test's own
+name, and API keys in your environment are left out. So a test that fails, fails again when you run it alone. Renaming
+a test gives it another world; `COMPANION_TEST_SEED=anything` gives every test another one, to look for tests that only
+pass by luck. New worlds are copied from a ready one in place of being built each time (`tests/quick_worlds.py`).
+
 ## Installing on Windows
 
 Double-click `install.bat` in `Windows/` once. It finds Python 3.12+ and Node.js 22.13+ (installing them with
