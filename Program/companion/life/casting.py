@@ -343,7 +343,9 @@ def lasting_goals(order, needs_of: dict, sheet: dict, data: dict) -> list:
     def fits(needs):
         return all(span[0] <= fact(key) <= span[1] if key == 'ages' else fact(key) == span
                    for key, span in needs.items() if key in checks)
-    return [goal_id for goal_id in order if fits(needs_of.get(goal_id) or {})]
+    # Few goals ask anything, so those are looked at rather than every goal in the order.
+    unfit = {goal_id for goal_id, needs in needs_of.items() if not fits(needs)}
+    return [goal_id for goal_id in order if goal_id not in unfit]
 
 
 def weekly_fit(needs: dict, sheet: dict, data: dict, day: date) -> bool:
