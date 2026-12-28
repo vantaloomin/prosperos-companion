@@ -60,7 +60,12 @@ def test_cleared_pages_do_not_say_who_was_there_for_the_next_ones(client, scene)
 def test_a_moment_is_kept_with_a_companion_who_is_not_open_in_chat(client, scene):
     body = {'layer': 'shared_experience', 'subject': 'The good chair', 'value': 'Sam saved you the good chair.'}
     kept = ok(client.post('/api/memories', json=body | {'companion_id': scene['Sam']}))
+    # Kept again it is the same memory, so Undo of the second leaves the first alone.
+    assert kept['created'] and not ok(client.post('/api/memories', json=body | {'companion_id': scene['Sam']}))['created']
     assert ok(client.get('/api/memories')) == []  # Mira is open in Chat.
     with client.app.state.database.connect() as connection:
         assert many(connection, 'SELECT companion_id FROM memories WHERE id=?', (kept['id'],)) == \
             [{'companion_id': scene['Sam']}]
+    ok(client.post(f"/api/memories/{kept['id']}/delete", json={'delete_sources': False}))  # Undo, Mira still open.
+    with client.app.state.database.connect() as connection:
+        assert many(connection, 'SELECT id FROM memories') == []

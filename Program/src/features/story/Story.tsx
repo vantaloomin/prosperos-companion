@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiNoticeLine, CrisisNote } from '../../components/Safety'
-import { againLabel, chapterWhen, cutShort, goneFrom, keptText, latestLine, momentRequest, numbered, openingAction, openingPlace, openingText, toldAgain, tellings, writingText, stayLabel, type MomentRequest } from './storyText'
+import { againLabel, chapterWhen, cutShort, goneFrom, latestLine, momentRequest, numbered, openingAction, openingPlace, openingText, toldAgain, tellings, writingText, stayLabel, type MomentRequest } from './storyText'
 import { StoryBar } from './StoryBar'
 import { useChatStyle } from '../conversation/useChatStyle'
 import { useEraWords } from '../world/useEraWords'
@@ -23,7 +23,7 @@ import { fitAfterSend, setFolded, useMessageBox } from '../conversation/messageB
 import { MessageBox } from '../conversation/MessageBoxControls'
 import { useGroupLookStyles } from '../conversation/useTheirLook'
 import { todayIso } from '../character/money'
-import { KEEP_MOMENT, KeepMoment } from './KeepMoment'
+import { KEEP_MOMENT, KeepMoment, KeptLine, type Kept } from './KeepMoment'
 import { useMessageSheet, type Action } from '../conversation/useMessageSheet'
 import { PageButton } from '../conversation/TurnView'
 import { WeatherBand } from '../conversation/WeatherBand'
@@ -57,15 +57,15 @@ function useStoryWeather(story?: StoryData) {
  * the story goes on. */
 function useKeepMoments(story?: StoryData) {
   const [keeping, setKeeping] = useState<MomentRequest | null>(null)
-  const [kept, setKept] = useState('')
+  const [kept, setKept] = useState<Kept | null>(null)
   const keep: Keep = (line) => {
     const request = momentRequest(line, story?.companions ?? [], todayIso())
-    return request ? () => { setKept(''); setKeeping(request) } : undefined
+    return request ? () => { setKept(null); setKeeping(request) } : undefined
   }
   return {
-    keep, clear: () => setKept(''),
-    said: <div aria-live="polite">{kept && <div className="story-notice"><Notice>{kept}</Notice></div>}</div>,
-    dialog: keeping && <KeepMoment request={keeping} onClose={() => setKeeping(null)} onKept={(names) => { setKeeping(null); setKept(keptText(names)) }} />,
+    keep, clear: () => setKept(null),
+    said: <div aria-live="polite">{kept && <KeptLine kept={kept} onUndone={() => setKept(null)} />}</div>,
+    dialog: keeping && <KeepMoment request={keeping} onClose={() => setKeeping(null)} onKept={(made) => { setKeeping(null); setKept(made) }} />,
   }
 }
 

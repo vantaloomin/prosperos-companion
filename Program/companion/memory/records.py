@@ -152,7 +152,8 @@ def owner(connection, body) -> dict:
 
 
 def remember(database, body) -> dict:
-    """Direct Remember this. Automatic extraction is a separate, permission-checked path."""
+    """Direct Remember this. Automatic extraction is a separate, permission-checked path. `created` is False when they
+    had this memory already, so undoing it leaves that one alone."""
     require((body.layer == 'companion_life') == (body.reality == 'fiction'),
             'Only companion-life memories are fictional; personal memories describe real life.', 422)
     require(body.plan_status is None or body.layer == 'plan', 'Only plans have a plan status.', 422)
@@ -163,10 +164,10 @@ def remember(database, body) -> dict:
         companion = owner(connection, body)
         validate_sources(connection, companion['active_timeline_id'], body.source_message_ids)
         fields = body.model_dump(exclude={'source_message_ids', 'tentative', 'companion_id'})
-        memory, _created = insert(connection, companion, fields, now=now,
-                                  authority='tentative' if body.tentative else 'stated',
-                                  sources=body.source_message_ids)
-        return memory
+        memory, created = insert(connection, companion, fields, now=now,
+                                 authority='tentative' if body.tentative else 'stated',
+                                 sources=body.source_message_ids)
+        return {**memory, 'created': created}
 
 
 def confirm(database, memory_id) -> dict:

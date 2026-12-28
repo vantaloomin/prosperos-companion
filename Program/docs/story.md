@@ -449,7 +449,8 @@ model call:
   line it answers, and only the one it was for when that line was private. A small window in the Story
   (`KeepMoment.tsx`) has the words, for the user to put their own way, and says whose moment it is: with several
   companions there, a companion's own line has that one ticked and the narrator's has everyone, and the user can
-  change it. Each one ticked gets the memory, on the day it was written. With no companion there, there is nobody to
+  change it. Each one ticked gets the memory, on the day it was written, and a line under the story says who will
+  remember it, with Undo. With no companion there, there is nobody to
   share it with and no button. Nothing is stored until the user presses Keep, and the memory has no source message: a
   Story line is not a chat message.
 - **A line in their chat:** a finished visit with something said to them shows as one of the app's own lines in
