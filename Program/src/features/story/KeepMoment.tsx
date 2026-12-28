@@ -1,0 +1,62 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { api } from '../../api'
+import { MEMORIES_KEY } from '../../companion'
+import type { Memory } from '../../types'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Notice } from '../../components/Feedback'
+import { TextArea } from '../../components/Fields'
+import { CLOSENESS_KEY } from '../memories/closenessText'
+import { happenedAt, titleFrom } from '../memories/memoryGroups'
+import { PREVIEW_KEY } from '../memories/receiptRows'
+import type { MomentRequest } from './storyText'
+
+export const KEEP_MOMENT = 'Keep as a shared moment'
+
+/** A reply of the Story kept as a shared moment, without leaving the Story: its words, for the user to put their own
+ * way, and whose moment it is, picked already (storyText.ts `momentRequest`). Each one gets it in their Memories. */
+export function KeepMoment({ request, onClose, onKept }: { request: MomentRequest; onClose: () => void; onKept: (names: string[]) => void }) {
+  const client = useQueryClient()
+  const [text, setText] = useState(request.text.slice(0, 4000))
+  const [picked, setPicked] = useState(request.picked)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const theirs = request.there.filter((companion) => picked.includes(companion.id))
+  const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((item) => item !== id) : [...now, id]))
+  const save = async () => {
+    setSaving(true)
+    setError('')
+    const value = text.trim()
+    try {
+      // Saved again after one failed, a moment someone has already stays the one they have (memory/records.py).
+      for (const companion of theirs) {
+        await api<Memory>('/memories', { layer: 'shared_experience', subject: titleFrom(value), value, applies_from: request.on ? happenedAt(request.on) : null, companion_id: companion.id })
+      }
+      for (const queryKey of [MEMORIES_KEY, CLOSENESS_KEY, PREVIEW_KEY]) void client.invalidateQueries({ queryKey })
+      onKept(theirs.map((companion) => companion.name))
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'That moment was not saved.')
+      setSaving(false)
+    }
+  }
+  const only = request.there.length === 1 ? request.there[0].name : null
+  return (
+    <ConfirmDialog wide title={only ? `${KEEP_MOMENT} with ${only}` : KEEP_MOMENT} onClose={onClose} actions={<>
+      <button type="button" className="button" onClick={onClose}>Cancel</button>
+      <button type="button" className="button primary" disabled={saving || !text.trim() || !theirs.length} onClick={() => void save()}>Keep</button>
+    </>}>
+      {!only && (
+        <fieldset className="moment-with">
+          <legend>Whose moment it is</legend>
+          {request.there.map((companion) => (
+            <label key={companion.id} className="checkbox-row">
+              <input type="checkbox" checked={picked.includes(companion.id)} onChange={() => toggle(companion.id)} />
+              <span>{companion.name}</span>
+            </label>))}
+        </fieldset>
+      )}
+      <TextArea label="What to remember" value={text} onChange={setText} rows={8} maxLength={4000} hint="Write it the way it should be remembered." />
+      {error && <Notice tone="error">{error}</Notice>}
+    </ConfirmDialog>
+  )
+}

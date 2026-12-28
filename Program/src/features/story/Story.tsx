@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { InfoTip } from '../../components/InfoTip'
 import { TextArea } from '../../components/Fields'
 import { AiNoticeLine, CrisisNote } from '../../components/Safety'
-import { againLabel, chapterWhen, cutShort, goneFrom, latestLine, momentRequest, numbered, openingAction, openingPlace, openingText, toldAgain, tellings, writingText, stayLabel } from './storyText'
+import { againLabel, chapterWhen, cutShort, goneFrom, keptText, latestLine, momentRequest, numbered, openingAction, openingPlace, openingText, toldAgain, tellings, writingText, stayLabel, type MomentRequest } from './storyText'
 import { StoryBar } from './StoryBar'
 import { useChatStyle } from '../conversation/useChatStyle'
 import { useEraWords } from '../world/useEraWords'
@@ -23,7 +23,7 @@ import { fitAfterSend, setFolded, useMessageBox } from '../conversation/messageB
 import { MessageBox } from '../conversation/MessageBoxControls'
 import { useGroupLookStyles } from '../conversation/useTheirLook'
 import { todayIso } from '../character/money'
-import { REMEMBER_KEY } from '../memories/memoryGroups'
+import { KEEP_MOMENT, KeepMoment } from './KeepMoment'
 import { useMessageSheet, type Action } from '../conversation/useMessageSheet'
 import { PageButton } from '../conversation/TurnView'
 import { WeatherBand } from '../conversation/WeatherBand'
@@ -53,6 +53,22 @@ function useStoryWeather(story?: StoryData) {
   return weather
 }
 
+/** Keeping a reply as a shared moment (KeepMoment.tsx): its window, and the line that says who will remember it, until
+ * the story goes on. */
+function useKeepMoments(story?: StoryData) {
+  const [keeping, setKeeping] = useState<MomentRequest | null>(null)
+  const [kept, setKept] = useState('')
+  const keep: Keep = (line) => {
+    const request = momentRequest(line, story?.companions ?? [], todayIso())
+    return request ? () => { setKept(''); setKeeping(request) } : undefined
+  }
+  return {
+    keep, clear: () => setKept(''),
+    said: <div aria-live="polite">{kept && <div className="story-notice"><Notice>{kept}</Notice></div>}</div>,
+    dialog: keeping && <KeepMoment request={keeping} onClose={() => setKeeping(null)} onKept={(names) => { setKeeping(null); setKept(keptText(names)) }} />,
+  }
+}
+
 /** Story: the user's own story around the cities, told by a narrator. A companion who is where the story is at
  * that hour is in the scene and answers in their own lines (companion/story_cast.py). */
 export function Story({ go }: { go: (view: View) => void }) {
@@ -64,23 +80,16 @@ export function Story({ go }: { go: (view: View) => void }) {
   const section = useRef<HTMLElement>(null)
   const { storyStyle } = useChatStyle()
   const [editing, setEditing] = useState<StoryMessage | null>(null)
+  const moments = useKeepMoments(story.data)
   const lookFor = useNameLooks(section, story.data)
   const weather = useStoryWeather(story.data)
   if (story.isPending) return <Loading label="Opening your story" />
   if (story.isError) return <ErrorNotice error={story.error} />
   const update = (data: StoryData) => client.setQueryData(STORY_KEY, data)
-  // A reply kept as a shared moment: Memories opens with it in the form, for the user's own words (as from a chat).
-  const keep = (line: StoryMessage) => {
-    const request = momentRequest(line, main, todayIso())
-    if (!request) return undefined
-    return () => {
-      try { sessionStorage.setItem(REMEMBER_KEY, JSON.stringify(request)) } catch { /* The form opens empty. */ }
-      go('memories')
-    }
-  }
   const run = async (sent: Pending | null, request: () => Promise<unknown>) => {
     setPending(sent)
     setBusy(true)
+    moments.clear()
     setError('')
     try { await request() } catch (failure) { setError(failed(failure)) }
     finally { await client.invalidateQueries({ queryKey: STORY_KEY }); setPending(null); setBusy(false) }
@@ -144,11 +153,13 @@ export function Story({ go }: { go: (view: View) => void }) {
         chapters={story.data.chapters} next={pending ? null : story.data.next_chapter} onUndo={() => void chapter('DELETE')}
         people={story.data.people} onStartOver={startOver}
         stay={pending ? null : story.data.scene.stay} onStay={() => void run(null, () => api<StoryData>('/story/stay', {}).then(update))}
-        busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onMoment={keep} onModels={() => go('settings/models')} />
+        busy={busy} onAgain={(line) => void again(line)} onPage={(version) => void page(version)} onEdit={(line) => { if (!busy) setEditing(line) }} onMoment={moments.keep} onModels={() => go('settings/models')} />
       <Opening at="bottom" story={story.data} busy={busy} onStart={() => void start()} />
       <Strangers people={story.data.forgotten} busy={busy} onUndo={() => void startOver()} />
       {error && <div className="story-notice"><Notice tone="error">{error}</Notice></div>}
+      {moments.said}
       <StoryComposer busy={busy} onSend={(text) => void send(text)} />
+      {moments.dialog}
       {editing && <EditLine line={editing} onClose={() => setEditing(null)} onSave={(text) => { setEditing(null); void (editing.role === 'user' ? again(editing, text) : reword(editing, text)) }} />}
     </section>
   )
@@ -302,7 +313,6 @@ function StoryLine({ message, began, look, onEdit, onMoment }: { message: StoryM
 
 /** What keeps a reply as a shared moment, or nothing for a reply that cannot be kept. */
 type Keep = (line: StoryMessage) => (() => void) | undefined
-const MOMENT = 'Keep as a shared moment'
 
 /** The narrator's reply, or a companion's own line under their name (their character wrote it, not the narrator).
  * Either can be reworded, and kept as a shared moment when there is someone to keep it for: the two show on it with
@@ -312,7 +322,7 @@ function StoryReply({ message, look, onEdit, onMoment }: { message: StoryMessage
   // A reply shows no time of its own: it comes moments after the line above it. Pointing at it says when.
   const when = chapterWhen(message.local_time)
   const actions: Action<StoryMessage>[] = [['Edit', <Pencil key="icon" aria-hidden="true" />, onEdit]]
-  if (onMoment) actions.push([MOMENT, <HeartHandshake key="icon" aria-hidden="true" />, onMoment])
+  if (onMoment) actions.push([KEEP_MOMENT, <HeartHandshake key="icon" aria-hidden="true" />, onMoment])
   const sheet = useMessageSheet(message, actions)
   const said = message.role === 'companion'
   const parts = message.text.split(/\n{2,}/).map((part, index) => <p key={index}>{part}</p>)
@@ -320,7 +330,7 @@ function StoryReply({ message, look, onEdit, onMoment }: { message: StoryMessage
     <div className={`story-reply ${said ? `story-said${look ? ' their-name' : ''}` : 'story-narration'}${sheet.pressing ? ' pressing' : ''}`} style={look} title={when} data-answers={message.reply_to ?? undefined} {...sheet.press}>
       {said && <p className="story-speaker">{message.name}</p>}
       {parts}
-      <span className="story-tools"><button type="button" className="text-button" onClick={() => onEdit(message)}><Pencil aria-hidden="true" />Edit<span className="visually-hidden"> {said ? `${message.name}'s line` : "the narrator's reply"}</span></button>{onMoment && <button type="button" className="text-button" onClick={onMoment}><HeartHandshake aria-hidden="true" />{MOMENT}</button>}</span>
+      <span className="story-tools"><button type="button" className="text-button" onClick={() => onEdit(message)}><Pencil aria-hidden="true" />Edit<span className="visually-hidden"> {said ? `${message.name}'s line` : "the narrator's reply"}</span></button>{onMoment && <button type="button" className="text-button" onClick={onMoment}><HeartHandshake aria-hidden="true" />{KEEP_MOMENT}</button>}</span>
       {sheet.sheet}
     </div>
   )
