@@ -483,9 +483,12 @@ The links are rules; the one thing a model is told is that the two are together 
   place of "You are apart again now, texting". A/B on ten models, 300 replies
   (`/mnt/project-files/companion-story-together/ab/report.md`): told they were apart, the reply treated the two as
   together in 33 of 100 and spoke from somewhere else in 42; told this, 99 and 0. By rules, as on an outing (`together.in_person`): the reply is read
-  at once, their texting habits stop, they do not text or call first, nobody else knocks, and a picture is of the
+  at once and never held for their shift, their texting habits stop, they do not text or call first (nor write to a group), nobody else knocks, and a picture is of the
   scene. One test decides all of it and the strip (`story_visits.going`): the user has said something in the scene
-  while they were there, they are still in it, and the last line is under two hours old.
+  while they were there, they are still in it, and the last line is under two hours old. Two things start sooner, as soon
+  as they are in the scene: they text nobody first (`story_visits.beside`), and a reply to an earlier text that was
+  still held (they were at work, out or asleep) shows as sent the minute before (`story_visits.texts_first`), so that
+  it never lands while the two are side by side.
 - **How that ends:** the user goes somewhere else in the Story, the companion's day takes them away, nothing is
   said for two hours, or the user says goodbye in the chat ("I should head home"), which ends it as it ends an
   outing (`together.story_goodbye`). The story itself stays where it is. From then on their chat is told what the

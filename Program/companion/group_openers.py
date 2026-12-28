@@ -13,11 +13,11 @@ group's last message, never twice without the user answering, and at most once e
 import random
 from datetime import timedelta
 
-from companion import away, notifications, observer, secrets
+from companion import away, notifications, observer, secrets, story_visits
 from companion.characters import by_id
 from companion.clock import parse, stamp
 from companion.database import many, one, optional, settings
-from companion.life import routine
+from companion.life import routine, together
 from companion.text_models import CHAT, config_for
 
 EVERY = timedelta(days=2)
@@ -96,8 +96,9 @@ def gives_away(connection, member: str, present: list[str], text: str) -> bool:
 def member_news(connection, group_id: str, stay: dict, present: list[str], now, skip=frozenset()) -> list[dict]:
     """Things from this member's own day the group could hear about now, leaving out the news keys in `skip`."""
     companion = by_id(connection, (stay['member'].split(':', 1) + [''])[1])
-    if companion is None or not awake(companion, now):
-        return []
+    if companion is None or not awake(companion, now) or together.in_person(connection, companion, now) or \
+            story_visits.beside(connection, companion, now):
+        return []  # Beside the user, they would say it, not write it to the group.
     rows = many(connection, "SELECT * FROM life_events WHERE timeline_id=? AND kind='ordinary' AND status='committed' "
                 'AND ends_at<=? AND ends_at>? ORDER BY ends_at DESC',
                 (companion['active_timeline_id'], stamp(now), stamp(now - NEWS_WITHIN)))
