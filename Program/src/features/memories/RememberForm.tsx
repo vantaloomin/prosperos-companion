@@ -28,7 +28,7 @@ export function RememberForm({ name, request, onSave, onCancel }: { name: string
   const [sensitive, setSensitive] = useState(false)
   const [planStatus, setPlanStatus] = useState<PlanStatus>('proposed')
   const [until, setUntil] = useState('')
-  const [happened, setHappened] = useState(start.happened)
+  const [happened, setHappened] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Never a silently greyed-out button: a missing value says so here, and a refusal is shown under the form.
@@ -71,7 +71,7 @@ export function RememberForm({ name, request, onSave, onCancel }: { name: string
   )
 }
 
-/** Opened from a message or a line of the Story, the form is what the user came for: it is brought to the top of the
+/** Opened from a message, the form is what the user came for: it is brought to the top of the
  * view, and kept there for a moment while the page above it (closeness, running jokes) loads and pushes it down,
  * until the user does anything. On a phone it used to open below the fold (Iris, 1.6.2). Its first field has the
  * focus already. */
@@ -97,10 +97,10 @@ function useShown(asked: boolean) {
   return form
 }
 
-/** What the form opens with: empty, or the message or Story line it was asked to remember. */
-function startOf(request: RememberRequest | null): { layer: Layer; value: string; happened: string } {
-  if (!request) return { layer: 'user_fact', value: '', happened: '' }
-  return { layer: request.layer ?? 'user_fact', value: request.text.slice(0, 4000), happened: request.on ?? '' }
+/** What the form opens with: empty, or the message it was asked to remember. */
+function startOf(request: RememberRequest | null): { layer: Layer; value: string } {
+  if (!request) return { layer: 'user_fact', value: '' }
+  return { layer: request.layer ?? 'user_fact', value: request.text.slice(0, 4000) }
 }
 
 function newMemory({ layer, subject, value, boundary, sensitive, planStatus, until, happened, request }: { layer: Layer; subject: string; value: string; boundary: boolean; sensitive: boolean; planStatus: PlanStatus; until: string; happened: string; request: RememberRequest | null }): NewMemory {
