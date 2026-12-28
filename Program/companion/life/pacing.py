@@ -15,7 +15,8 @@ the reply shows when they wake, unless a second text or "wake up" wakes them (co
 A reply that shows at once also shows any earlier one still held, and a reply held while an earlier
 one is waiting shows no sooner than it. What counts is the companion's precomputed
 day (a holiday or a sick day is not work), else their routine. A held reply that shows while the app
-is in the background is announced like a first message.
+is in the background is announced like a first message. One still held when the two meet in the Story shows as
+sent just before (companion/story_visits.py `texts_first`).
 """
 import random
 from datetime import timedelta
@@ -109,6 +110,9 @@ def hold(connection, companion, now, seed: str, text: str = '') -> dict:
     from companion.life import together
     if together.together_now(connection, companion, now):
         return dict(NOT_HELD)  # In person, even at their work (companion/life/drop_by.py): they answer face to face.
+    from companion import story_visits
+    if story_visits.going(connection, companion, now):
+        return dict(NOT_HELD)  # The same with the user in the Story: no "at work rn" from someone beside them.
     from companion.life import heading_home
     if back := heading_home.held_until(connection, companion, now):
         return {**NOT_HELD, 'held_until': stamp(back)}  # Driving home after a meetup: they answer once in.

@@ -194,7 +194,7 @@ def sync(connection, add, present: list[dict], now: str, where: dict, at: str | 
     """Bring `story_cast` in line with who is in the scene: a 'cast' line for each companion who came or went.
     `add` is the Story's own (companion/story.py), and `at` the place the scene is at now, which is not `where`'s
     once the story's own lines have walked on from the place picked."""
-    from companion import story_partings
+    from companion import story_partings, story_visits
     at = at or where['place_id']
     there = {item['id']: item for item in present}
     for row in many(connection, 'SELECT * FROM story_cast'):
@@ -211,6 +211,7 @@ def sync(connection, add, present: list[dict], now: str, where: dict, at: str | 
             line = add(connection, now, NOTE, text, where, speaker=item['id'], name=item['name'])
             connection.execute('INSERT INTO story_cast (companion_id, since_seq, joined_at, place_id) VALUES '
                                '(?, ?, ?, ?)', (item['id'], line['seq'], now, at))
+            story_visits.texts_first(connection, item['id'], parse(now))
     story_partings.settle(connection, present, at)  # Someone still here from another place came along.
 
 

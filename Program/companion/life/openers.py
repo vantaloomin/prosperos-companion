@@ -25,7 +25,17 @@ import re
 from dataclasses import dataclass
 from datetime import time, timedelta
 
-from companion import away, first_word, in_character, notifications, observer, prompt_library, self_facts, texting
+from companion import (
+    away,
+    first_word,
+    in_character,
+    notifications,
+    observer,
+    prompt_library,
+    self_facts,
+    story_visits,
+    texting,
+)
 from companion import news as word
 from companion.characters import by_id, current, main_id
 from companion.clock import parse, stamp, zone
@@ -572,7 +582,7 @@ def held(connection, companion, life, now, occasion: bool = False) -> str | None
     slot, _next = routine.current_and_next(schedule, version['timezone'], now)
     if slot and slot.block.kind in routine.RESTING:
         return 'asleep'
-    if together.in_person(connection, companion, now):
+    if together.in_person(connection, companion, now) or story_visits.beside(connection, companion, now):
         return 'together'  # In person with the user (companion/life/together.py): nobody texts the person beside them.
     if calls.blocked(connection, companion, now):
         return 'call'  # On the phone with the user, or ringing them (companion/life/calls.py).
