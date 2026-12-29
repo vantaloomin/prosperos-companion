@@ -1612,7 +1612,7 @@ def photograph(database) -> None:
             found = {**found, 'wearing': big_days.photo_wearing(connection, outing),
                      'label': f"At {outing['place'].get('title') or 'a big day'}",
                      **({'activity': big_days.PICTURED} if outing['place'].get('standing_up') else {})}
-        inputs = prompts.build_moment(connection, found, jobs.image_settings(connection), 'moment')
+        inputs = prompts.build_moment(connection, companion, found, jobs.image_settings(connection), 'moment')
         connection.execute('UPDATE outings SET photo_post_id=? WHERE id=?', (post_id, outing['id']))
     if jobs.routable(database, inputs):
         jobs.enqueue(database, post_id, 'manual', inputs=inputs)

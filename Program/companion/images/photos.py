@@ -31,7 +31,7 @@ from datetime import timedelta
 from urllib.parse import quote
 
 from companion import events, texting
-from companion.characters import current, require_current
+from companion.characters import by_id, current, for_timeline
 from companion.clock import parse, stamp, zone
 from companion.database import decode, encode, many, one, optional, settings
 from companion.errors import DomainError, require
@@ -194,23 +194,26 @@ class ChatPhotos:
         self.openers = openers
         # Holds the user's GIPHY key, if any (gifs.py).
         self.vault = vault
-        # A reply's picture until the reply is written (`settle`): its moment, framing and whether it was asked for.
-        self.pending: dict[str, tuple[dict, str, bool]] = {}
+        # A reply's picture until the reply is written (`settle`): whose it is, its moment, framing and whether it was
+        # asked for.
+        self.pending: dict[str, tuple[str, dict, str, bool]] = {}
 
     def for_message(self, user, attempt_id) -> dict | None:
         """The picture this reply sends, recorded against the reply, or None. Never raises."""
         try:
             with self.database.connect() as connection:
                 before = last_said(connection, user['timeline_id'], user['seq'])
+                # Whose chat it is: the user may have opened another one since they wrote.
+                companion = for_timeline(connection, user['timeline_id'])
             kind = asked_kind(user['text'], before)
             if kind in MEME_KINDS and not self.memes_fit(user['text']):
                 return None
             if kind is not None:
-                return self.send(kind, attempt_id)
-            kind = self.unasked_kind(user['text'], attempt_id)
+                return self.send(kind, attempt_id, companion)
+            kind = self.unasked_kind(user['text'], attempt_id, companion)
             if kind in MEME_KINDS and not self.memes_fit(user['text']):
                 return None
-            return self.send(kind, attempt_id, unasked=True) if kind else None
+            return self.send(kind, attempt_id, companion, unasked=True) if kind else None
         except Exception:  # noqa: BLE001 - the reply goes ahead without a picture.
             return None
 
@@ -222,11 +225,10 @@ class ChatPhotos:
             names = families.every_name(connection)
         return not any(re.search(rf'\b{re.escape(name)}\b', text or '', re.IGNORECASE) for name in names)
 
-    def unasked_kind(self, text, attempt_id) -> str | None:
+    def unasked_kind(self, text, attempt_id, companion) -> str | None:
         """Whether this reply comes with a picture nobody asked for, and which: a seeded chance."""
         with self.database.connect() as connection:
-            companion = current(connection)
-            if not UNASKED or companion is None or not jobs.image_settings(connection)['unprompted_photos'] or \
+            if not UNASKED or not jobs.image_settings(connection)['unprompted_photos'] or \
                     not unasked_room(connection, companion['active_timeline_id'], self.database.clock.now()):
                 return None
             level = memes_level(connection)
@@ -239,15 +241,14 @@ class ChatPhotos:
             return None
         return 'selfie' if rng.random() < UNASKED_SELFIE_SHARE else 'moment'
 
-    def send(self, kind, attempt_id, unasked=False) -> dict | None:
+    def send(self, kind, attempt_id, companion, unasked=False) -> dict | None:
         # Without the agenda, the moment would be composed without the circle's plans (a birthday
         # outing) and the event the run later writes for this slot could tell a different story.
-        self.life.extend_agenda('return')
+        self.life.extend_agenda('return', companion['id'])
         now = self.database.clock.now()
         with self.database.connect() as connection:
             if not jobs.image_settings(connection)['chat_photos'] or settings(connection)['paused_at']:
                 return None
-            companion = require_current(connection)
             moment = self.moment(connection, companion, now)
             local_hour = now.astimezone(zone(companion['version']['timezone'])).hour
             recent = recent_memes(connection, companion['active_timeline_id'])
@@ -255,23 +256,23 @@ class ChatPhotos:
             return self.memes.send(attempt_id, moment, local_hour, recent, companion, unasked, asked_gif=kind == 'gif')
         if moment is None or unasked and self.in_chat(moment['event_key']):
             return None  # Unasked pictures are of something new.
-        return self.send_moment(attempt_id, moment, self.framing(kind, now), unasked)
+        return self.send_moment(attempt_id, companion, moment, self.framing(kind, companion, now), unasked)
 
-    def framing(self, kind, now) -> str:
+    def framing(self, kind, companion, now) -> str:
         """In person with the user (companion/life/together.py), a picture is the moment as the user sees it ('scene'),
         never a selfie or a phone photo: nobody texts a picture to the person beside them."""
         from companion.life import together  # it builds on the life modules this one imports
         with self.database.connect() as connection:
-            return 'scene' if together.in_person(connection, require_current(connection), now) else kind
+            return 'scene' if together.in_person(connection, companion, now) else kind
 
-    def send_moment(self, attempt_id, moment, kind, unasked=False) -> dict | None:
+    def send_moment(self, attempt_id, companion, moment, kind, unasked=False) -> dict | None:
         """The picture this reply will send, told to the reply; it is made once the reply is written (`settle`)."""
         with self.database.connect() as connection:
-            inputs = prompts.build_moment(connection, moment, jobs.image_settings(connection), kind)
+            inputs = prompts.build_moment(connection, companion, moment, jobs.image_settings(connection), kind)
         post = self.post_for(moment['timeline_id'], feed.PHOTO_KEY + moment['event_key'], moment['ends_at'])
         if post['status'] == 'removed' or not jobs.routable(self.database, inputs):
             return None
-        self.pending[attempt_id] = (moment, kind, unasked)
+        self.pending[attempt_id] = (companion['id'], moment, kind, unasked)
         return {'post_id': post['id'], 'text': moment_text(moment, kind, unasked)}
 
     def settle(self, attempt_id, text) -> dict | None:
@@ -280,17 +281,19 @@ class ChatPhotos:
         found = self.pending.pop(attempt_id, None)
         if found is None or not (text or '').strip():
             return None
-        moment, kind, unasked = found
+        companion_id, moment, kind, unasked = found
         try:
             with self.database.connect() as connection:
                 if not optional(connection, "SELECT id FROM messages WHERE id=? AND superseded_at IS NULL AND status IN "
                                 "('complete', 'incomplete')", (attempt_id,)):
                     return None
+                # Whoever the chat is with, by now perhaps not the one open: Sett's selfie came out as Yasuo.
+                companion = by_id(connection, companion_id)
             said = described(text) if kind != 'scene' else ''
             if said:
-                post_id, job_id = self.said_picture(attempt_id, moment, said, kind)
+                post_id, job_id = self.said_picture(attempt_id, companion, moment, said, kind)
             else:
-                post_id, job_id = self.picture(moment, kind)
+                post_id, job_id = self.picture(companion, moment, kind)
             if job_id is None:
                 return None
             # A scene is kept as a plain photo of the moment; its framing is in the job's inputs.
@@ -300,18 +303,18 @@ class ChatPhotos:
         except Exception:  # noqa: BLE001 - the reply stands without its picture.
             return None
 
-    def said_picture(self, attempt_id, moment, said, kind) -> tuple[str | None, str | None]:
+    def said_picture(self, attempt_id, companion, moment, said, kind) -> tuple[str | None, str | None]:
         """The picture the reply described, on a post of its own: the slot's post would carry it into the feed under
         an event it does not show."""
         with self.database.connect() as connection:
-            inputs = prompts.build_said(connection, moment, said, jobs.image_settings(connection), kind)
+            inputs = prompts.build_said(connection, companion, moment, said, jobs.image_settings(connection), kind)
         post = self.post_for(moment['timeline_id'], f'said:{attempt_id}', self.database.now())
         return post['id'], self.make(post['id'], inputs)
 
-    def picture(self, moment, kind) -> tuple[str | None, str | None]:
+    def picture(self, companion, moment, kind) -> tuple[str | None, str | None]:
         """The post and job showing this moment in this framing, reusing one already made."""
         with self.database.connect() as connection:
-            inputs = prompts.build_moment(connection, moment, jobs.image_settings(connection), kind)
+            inputs = prompts.build_moment(connection, companion, moment, jobs.image_settings(connection), kind)
         post = self.post_for(moment['timeline_id'], feed.PHOTO_KEY + moment['event_key'], moment['ends_at'])
         if post['status'] == 'removed':
             return None, None
@@ -333,14 +336,14 @@ class ChatPhotos:
             companion = current(connection)
             if not UNASKED or self.openers is None or companion is None or not may_share(connection, companion, now):
                 return None
-        self.life.extend_agenda('background')
+        self.life.extend_agenda('background', companion['id'])
         with self.database.connect() as connection:
             moment = self.moment(connection, companion, now)
         if not moment or moment['kind'] not in SHARE_KINDS or moment['ahead'] or self.in_chat(moment['event_key']) or \
                 random.Random(moment['event_key']).random() >= SHARE_CHANCE:
             return None
         kind = 'selfie' if random.Random(moment['event_key'] + ':selfie').random() < SHARE_SELFIE_SHARE else 'moment'
-        post_id, job_id = self.picture(moment, kind)
+        post_id, job_id = self.picture(companion, moment, kind)
         if job_id is None:
             return None
         text = photo_text(moment, companion['version']['definition'])
@@ -477,15 +480,15 @@ class Memes:
             gif = gifs.pick(self.photos.vault, meme['mood'], attempt_id, asked=asked_gif) if self.photos.vault else None
             if gif:
                 return self.send_gif(attempt_id, meme, gif, timeline_id, unasked)
-        if meme['mood'] != 'choice' and rng.random() < MODEL_SHARE and (sent := self.send_model(attempt_id, meme, timeline_id, unasked)):
+        if meme['mood'] != 'choice' and rng.random() < MODEL_SHARE and (sent := self.send_model(attempt_id, companion, meme, unasked)):
             return sent
         picture = meme_pictures.pick(meme, attempt_id, root, classics)
         return self.send_template(attempt_id, meme, picture, timeline_id, unasked) if picture else None
 
-    def send_model(self, attempt_id, meme, timeline_id, unasked) -> dict | None:
+    def send_model(self, attempt_id, companion, meme, unasked) -> dict | None:
         with self.database.connect() as connection:
-            inputs = prompts.build_meme(connection, meme, jobs.image_settings(connection))
-        post = self.photos.post_for(timeline_id, f'meme:{attempt_id}', self.database.now())
+            inputs = prompts.build_meme(connection, companion, meme, jobs.image_settings(connection))
+        post = self.photos.post_for(companion['active_timeline_id'], f'meme:{attempt_id}', self.database.now())
         job_id = self.photos.make(post['id'], inputs)
         if job_id is None:
             return None
