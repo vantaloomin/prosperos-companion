@@ -594,7 +594,7 @@ def postcard_inputs(connection, companion: dict, trip: dict, settings: dict) -> 
               'Nobody in focus.')
     return {**prompts.base_inputs(companion, companion['version']['definition'], settings), 'prompt': prompt,
             'framing': 'view', 'captions': [f'A postcard from {city}', sight_item['name'], sight_item['summary']],
-            **current_for_images(connection), 'lora': None}
+            **current_for_images(connection, companion), 'lora': None}
 
 
 def picture_postcards(database) -> None:

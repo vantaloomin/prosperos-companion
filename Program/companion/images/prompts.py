@@ -8,7 +8,7 @@ import re
 from functools import wraps
 
 from companion import prompt_library
-from companion.characters import require_current
+from companion.characters import for_timeline
 from companion.clock import parse, zone
 from companion.database import decode, one
 from companion.errors import require
@@ -627,8 +627,9 @@ def build(connection, post_id, image_settings, marked_nsfw=False, seed=None) -> 
     """The frozen inputs of one request (F3, F4)."""
     post = one(connection, 'SELECT * FROM feed_posts WHERE id=?', (post_id,))
     require(post['status'] != 'removed', 'This post was removed.', 409)
-    companion = require_current(connection)
-    require(post['timeline_id'] == companion['active_timeline_id'], 'This post is not on the active timeline.', 409)
+    # Whose post it is, not whose chat is open: the automatic pictures are the main companion's.
+    companion = for_timeline(connection, post['timeline_id'])
+    require(companion is not None and post['timeline_id'] == companion['active_timeline_id'], 'This post is not on the active timeline.', 409)
     events = scene(connection, post_id)
     require(events, 'This post has no committed event to illustrate yet.', 409)
     definition = companion['version']['definition']
@@ -639,7 +640,7 @@ def build(connection, post_id, image_settings, marked_nsfw=False, seed=None) -> 
     if first.get('indoor') is None and at_home(events[0]):
         first.update(indoor=True, home=True)  # rain at home is on the windows
     sheet, who = sheet_for(companion, definition, connection, (events[0].get('moment') or {}).get('local_date'))
-    likeness = current_for_images(connection)
+    likeness = current_for_images(connection, companion)
     prompt, period = pet_prompt(connection, post['timeline_id'], events, image_settings), period_of(connection, definition)
     things = not prompt and len(events) == 1 and errand(events[0])
     if things:
@@ -804,12 +805,11 @@ def visit_words(scene_text: dict, neighborhood: str | None) -> dict:
 
 
 @own_words
-def build_moment(connection, moment, image_settings, framing='moment') -> dict:
-    """The frozen inputs of a chat photo: the companion's current slot as the simulation composes
-    it, before it is an event. The moment's wording goes into `captions`, so classification covers
-    it (F6), and `events` stays empty: there is no event yet to go stale. A view leaves the
-    companion out of the picture, so it carries no likeness."""
-    companion = require_current(connection)
+def build_moment(connection, companion, moment, image_settings, framing='moment') -> dict:
+    """The frozen inputs of a chat photo of `companion`, whose chat it is whichever one is open: their current slot as
+    the simulation composes it, before it is an event. The moment's wording goes into `captions`, so classification
+    covers it (F6), and `events` stays empty: there is no event yet to go stale. A view leaves the companion out of
+    the picture, so it carries no likeness."""
     definition = companion['version']['definition']
     scene_text = visit_words({key: moment.get(key) for key in ('summary', 'caption', 'mood', 'place', 'hour',
                                                                 'weather', 'activity', 'with', 'hobby')},
@@ -828,7 +828,7 @@ def build_moment(connection, moment, image_settings, framing='moment') -> dict:
     period = period_of(connection, definition)
     prompt = compose(definition['name'], appearance, [scene_text], image_settings['style'], wearing, bool(wearing),
                      framing, who, '' if framing == 'view' else sheet, look, ships.aboard(connection, definition), period)
-    likeness = current_for_images(connection)
+    likeness = current_for_images(connection, companion)
     if framing == 'view':
         likeness = {**likeness, 'lora': None}
     return {**base_inputs(companion, definition, image_settings), 'prompt': prompt, 'framing': framing,
@@ -863,13 +863,12 @@ def said_framing(said: str, kind: str) -> str:
 
 
 @own_words
-def build_said(connection, moment, said, image_settings, kind='moment') -> dict:
+def build_said(connection, companion, moment, said, image_settings, kind='moment') -> dict:
     """The frozen inputs of the chat photo the companion described in their reply (`photos.described`): what they said
     it shows, not the routine slot it was first meant to show, which the chat may have moved on from (they were out
     at a drink stall with a friend while the day had them reading at home). The slot gives only the hour, the weather
     and the year; a selfie keeps their looks, and a photo they took leaves them out but for what they said of
     themselves."""
-    companion = require_current(connection)
     definition = companion['version']['definition']
     framing = said_framing(said, kind)
     sheet, who = sheet_for(companion, definition, connection, moment.get('local_date'))
@@ -883,7 +882,7 @@ def build_said(connection, moment, said, image_settings, kind='moment') -> dict:
     period = period_of(connection, definition)
     prompt = compose(definition['name'], '', [event], image_settings['style'], wearing, bool(wearing), framing, who,
                      sheet if selfie else '', look, ships.aboard(connection, definition), period)
-    likeness = current_for_images(connection)
+    likeness = current_for_images(connection, companion)
     if not selfie:
         likeness = {**likeness, 'lora': None}
     return {**base_inputs(companion, definition, image_settings), 'prompt': prompt, 'framing': framing,
@@ -900,20 +899,19 @@ def user_shown(connection) -> str:
 
 
 @own_words
-def build_meme(connection, meme, image_settings) -> dict:
+def build_meme(connection, companion, meme, image_settings) -> dict:
     """The frozen inputs of a meme picture. Its captions are drawn over the picture by the interface,
     never asked of the image model, and they are classified with the rest (F6)."""
-    companion = require_current(connection)
     definition = companion['version']['definition']
     if meme['subject']:
         prompt = f"Reaction-meme style photo, simple and centered: {meme['subject']}. A fictional scene."
-        likeness = {**current_for_images(connection), 'lora': None}
+        likeness = {**current_for_images(connection, companion), 'lora': None}
     else:
         sheet, who = sheet_for(companion, definition, connection)
         look = in_photos(definition, who)
         prompt = (f"Reaction-meme style photo, simple and centered, of a fictional person with a {meme['expression']} "
                   f"expression{meme['where']}, room above and below the face. {sheet} {look}.").rstrip(' .') + '.'
-        likeness = current_for_images(connection)
+        likeness = current_for_images(connection, companion)
     prompt = looks.seen(prompt)
     return {**base_inputs(companion, definition, image_settings), 'prompt': prompt, 'framing': 'meme',
             'aspect': 'square', 'captions': [meme['top'], meme['bottom'], meme['subject'] or ''],
