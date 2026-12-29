@@ -465,6 +465,17 @@ def test_going_makes_them_someone_who_knows_the_user(client, clock, only, monkey
     assert stages[2]['on'] == clock.now().date().isoformat() and not stages[-1].get('pending')
 
 
+def test_moved_in_chat_what_follows_waits_for_the_new_day(client, clock, only, monkeypatch):
+    plan_started(client, clock, only, monkeypatch)
+    _trigger, outing = invited(client, clock)
+    day = date.fromisoformat(outing['local_date']) + timedelta(days=2)
+    talk(client, clock, f'Can we do {day:%A} instead?')
+    [moved] = [item for item in client.get('/api/life/outings').json()['outings'] if item['id'] == outing['id']]
+    assert moved['asked_date'] == day.isoformat() and moved['local_date'] >= day.isoformat()
+    stages = decode(rows(client)[0]['stages'])
+    assert stages[1]['plan_on'] == moved['local_date'] and stages[-1]['on'] > moved['local_date']
+
+
 def test_calling_it_off_goes_another_way(client, clock, only, monkeypatch):
     row = plan_started(client, clock, only, monkeypatch)
     friend_id = decode(row['cast_ids'])[0]
