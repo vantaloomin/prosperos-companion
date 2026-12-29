@@ -310,6 +310,7 @@ a.button { color: inherit; text-decoration: none; }
 .story-opening { max-width: 760px; width: 100%; margin: 0 auto; padding: 20px 32px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .story-notice { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 32px 10px; }
 .story-notice { padding-top: 12px; }
+.story-kept { margin: 0; }
 .story-log > .story-opening { padding: 4px 0 20px; }
 /* Story styles (src/features/story/storyStyles.ts); Page is the look above. Script sets names in the margin as a play
    does; the narration has none. */
@@ -549,6 +550,10 @@ a.button { color: inherit; text-decoration: none; }
 .dialog::backdrop { background: #050504b0; }
 .dialog-wide { width: min(808px, calc(100vw - 32px)); max-width: none; }
 .dialog-wide textarea { max-height: calc(100dvh - 260px); }
+.moment-with { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.moment-with legend { padding: 0; margin-bottom: 4px; font-size: 0.875rem; font-weight: 500; }
+.moment-with .checkbox-row { min-height: 44px; align-items: center; padding: 0; }
+.moment-with .checkbox-row input { margin-top: 0; }
 .dialog-body { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 20px; line-height: 1.6; font-size: 0.9375rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 /* Back when (Character page): the app's moments and a year of the user's own, one per row. */

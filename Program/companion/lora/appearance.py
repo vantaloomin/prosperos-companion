@@ -163,9 +163,10 @@ def current_version(connection, companion_id) -> dict:
     return row or dict(TEXT_ONLY)
 
 
-def current_for_images(connection) -> dict:
-    """The appearance an image request freezes (PRD F2, F4)."""
-    companion = require_current(connection)
+def current_for_images(connection, companion=None) -> dict:
+    """The appearance an image request freezes (PRD F2, F4): of the companion pictured, else the one whose chat is
+    open."""
+    companion = companion or require_current(connection)
     version = current_version(connection, companion['id'])
     frozen = {'appearance_version_id': version['id'], 'appearance_version': version['number'],
               'identity': version['method'], 'lora': None}

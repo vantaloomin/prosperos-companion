@@ -221,6 +221,10 @@ def test_the_user_suggests_one_of_their_pastimes(client, kim, provider):
     [outing] = client.get('/api/life/outings').json()['outings']
     assert outing['activity'] == 'hobby' and outing['local_date'] == '2026-10-10'
     assert outing['place']['hobby']['label'] == 'Rock climbing'
+    # Moved in chat, it is the same outing on the new day (companion/life/moving_plans.py), never a second one.
+    send(client, 'Can we go climbing on Sunday instead?', 'client-hobby-3')
+    [moved] = client.get('/api/life/outings').json()['outings']
+    assert (moved['id'], moved['local_date'], moved['place']) == (outing['id'], '2026-10-11', outing['place'])
 
 
 def test_a_proposal_names_the_pastime_before_any_other_outing():

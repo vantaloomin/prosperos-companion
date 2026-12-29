@@ -601,6 +601,18 @@ def settle(connection, companion: dict, message: dict, trigger, timestamp: str) 
     return outings.get(connection, outing['id'])
 
 
+def plan_moved(connection, companion: dict, outing_id: str, day: date) -> None:
+    """A storyline's plan moved to another day (companion/life/moving_plans.py): what follows it waits for that day."""
+    for row in rows(connection, companion['active_timeline_id'], running=True):
+        stages = decode(row['stages'])
+        found = next((stage for stage in stages if stage.get('outing') == outing_id), None)
+        if found:
+            found['plan_on'] = day.isoformat()
+            if stages[-1].get('pending'):
+                stages[-1]['on'] = (day + timedelta(days=1)).isoformat()
+            save(connection, row, stages)
+
+
 # The plan they kept without the user (companion/life/agenda.py) ---------------------------------------------------
 
 def kept_beat(story: dict, found: dict, outing: dict | None, today: str) -> str | None:

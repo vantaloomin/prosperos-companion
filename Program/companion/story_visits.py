@@ -29,6 +29,10 @@ from companion.database import decode, encode, identifier, many, optional
 ACTIVE = True
 # No line for this long ends a visit, whoever is still standing there.
 IDLE = timedelta(hours=2)
+# A line's own time and the visit it opens are set moments apart, and a reply takes a while to write.
+SLACK = timedelta(minutes=5)
+# How long before the two are together a reply that was still waiting reached the user (`texts_first`).
+JUST_BEFORE = timedelta(minutes=1)
 # A shared moment takes a real exchange: this many of the user's lines to them, and a line of their own.
 MEMORY_SAID = 2
 # How long their chat is told about a visit after it ends.
@@ -98,6 +102,29 @@ def going(connection, companion: dict, now: datetime) -> dict | None:
     return visit if visit and now - parse(visit['last_at']) <= IDLE else None
 
 
+def beside(connection, companion: dict, now: datetime) -> bool:
+    """Whether they are in the scene with the user, also before a word is said to them ("Sett is here."): nobody
+    texts someone standing next to them (companion/life/openers.py). A scene that has gone quiet is over."""
+    if not counts(connection):
+        return False
+    if going(connection, companion, now):
+        return True
+    there = optional(connection, 'SELECT 1 FROM story_cast WHERE companion_id=?', (companion['id'],))
+    latest = there and optional(connection, 'SELECT created_at FROM story_messages ORDER BY seq DESC LIMIT 1')
+    return bool(latest) and now - parse(latest['created_at']) <= IDLE
+
+
+def texts_first(connection, companion_id: str, now: datetime) -> None:
+    """They are in the scene with the user from now on: a reply to an earlier text that was waiting for them to be free
+    (companion/life/pacing.py) reached the user just before, so that it never lands while they are side by side. The
+    tester's had one six minutes into the scene (2026-12-28). It makes no notification of its own."""
+    companion = by_id(connection, companion_id) if counts(connection) else None
+    if companion:
+        connection.execute("UPDATE messages SET held_until=MAX(created_at, ?), held_notified=? WHERE timeline_id=? AND "
+                           "role='companion' AND held_until>? AND superseded_at IS NULL",
+                           (stamp(now - JUST_BEFORE), stamp(now), companion['active_timeline_id'], stamp(now)))
+
+
 def header(visit: dict) -> str:
     """The line in their chat's header while a visit goes on, worded as an outing's is (companion/life/status.py):
     'Together at Club Charles', 'At your place'."""
@@ -129,6 +156,7 @@ def start(connection, item: dict, user: dict, view: dict, now: datetime) -> dict
          AT_YOURS if view['place'].get('home') else view['place']['name'], item['doing'], came, day, user['seq'],
          user['seq'], stamp(now), stamp(now),
          item['plan']['id'] if item.get('plan') else None, along))
+    texts_first(connection, item['id'], now)
     return optional(connection, 'SELECT * FROM story_visits WHERE id=?', (visit_id,))
 
 
@@ -224,6 +252,41 @@ def fresh_lines(connection, companion: dict, user: dict, now: datetime) -> list[
     from companion.life import steps
     return [(identity, text.removeprefix('- ')) for identity, text in
             steps.fresh_lines(connection, companion, now, {user['id']})]
+
+
+# Whose moment a line is -----------------------------------------------------------------------------
+
+def there(connection, rows: list[dict]) -> dict[str, list[str]]:
+    """{reply id: the companions who were there for it}, for "Keep as a shared moment": whoever was in the scene for
+    the user's line it answers, by their visit, by being here since, or by having answered it. A line said to one of
+    them alone (companion/story_private.py), and its replies, are that one's only."""
+    lines = {row['id']: row for row in many(
+        connection, "SELECT id, seq, created_at, private_for FROM story_messages WHERE role='user'")}
+    visits, cast = many(connection, 'SELECT * FROM story_visits'), many(connection, 'SELECT * FROM story_cast')
+    replies = [row for row in rows if row['role'] in ('narrator', story_cast.ROLE) and row['status'] == 'complete']
+    answered = {}
+    for row in replies:
+        if row['speaker']:
+            answered.setdefault(row['reply_to'], []).append(row['speaker'])
+    found = {}
+    for row in replies:
+        line = lines.get(row['reply_to'])
+        here = answered.get(row['reply_to'], [])
+        if line and line['private_for'] in (None, story_private.UNKNOWN):
+            here = [*here, *(visit['companion_id'] for visit in visits if during(visit, line)),
+                    *(stay['companion_id'] for stay in cast if stay['since_seq'] < line['seq'])]
+        elif line and row['role'] == 'narrator':
+            kind, _, who = line['private_for'].partition(':')
+            here = [who] if kind == 'companion' else []
+        found[row['id']] = list(dict.fromkeys([row['speaker'], *here] if row['speaker'] else here))
+    return found
+
+
+def during(visit: dict, line: dict) -> bool:
+    """Whether a line of the user's was said during a visit: by its number and its time, since the numbers start again
+    once the pages are cleared."""
+    return visit['first_seq'] <= line['seq'] <= visit['last_seq'] and \
+        parse(visit['started_at']) - SLACK <= parse(line['created_at']) <= parse(visit['last_at'])
 
 
 # When it ends ---------------------------------------------------------------------------------------

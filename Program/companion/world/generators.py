@@ -71,6 +71,14 @@ def unit(seed: str, *parts) -> float:
     return int.from_bytes(digest[:8], 'big') / 2 ** 64
 
 
+def units(seed: str, label: str, items) -> list[float]:
+    """`unit(seed, label, item)` for each item, without joining the shared part anew for each: whoever draws one of
+    a hundred careers or orders a hundred goals does this for everyone in town."""
+    start = f'{seed}\x1f{label}\x1f'.encode()
+    return [int.from_bytes(hashlib.sha256(start + str(item).encode()).digest()[:8], 'big') / 2 ** 64
+            for item in items]
+
+
 def pick(seed: str, label: str, items: list, weights: list[float] | None = None):
     """Weighted choice that depends only on the seed, the label and the order of `items`."""
     if not items:
@@ -96,7 +104,9 @@ def rank_pick(seed: str, label: str, weights: dict):
     item (or changing its weight) moves only the people who had it or now get it, never everyone else."""
     if not weights:
         return None
-    return max(sorted(weights), key=lambda item: unit(seed, label, item) ** (1 / weights[item]))
+    items = sorted(weights)
+    draws = [draw ** (1 / weights[item]) for item, draw in zip(items, units(seed, label, items), strict=True)]
+    return items[draws.index(max(draws))]
 
 
 # How much more often people in a city work a career the city itself is built around. Every career the era

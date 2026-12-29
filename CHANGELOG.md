@@ -76,6 +76,21 @@
   its provider, model, settings and saved key into "… copy". Jobs stay with the original, and a new
   key on either one leaves the other's alone. Profile buttons also wrap on narrow windows now.
 
+## v1.7.4 (2026-12-29)
+
+- **Plans move from chat (#792):** `companion/life/moving_plans.py` moves a booked outing when the user names another day or
+  time, by rules, before the reply is written. New columns `outings.moved_by` and `outings.moved_from`. A/B-tested.
+- **Photos of the right companion (#791):** a reply's picture is drawn for the companion whose reply it is, and feed
+  pictures, outing photos and postcards for the companion they were picked for, whoever's chat is open.
+- **Story moments go to who was there (#790):** "Keep as a shared moment" opens in the Story, with the companions who were in
+  the scene for that line, and Undo after it.
+- **No texts from someone beside you (#789):** a reply still waiting when they come into the Story scene shows as sent before it,
+  and nobody in the scene sends a first text or opens a group chat.
+- **Matchlight per world (#788):** two worlds in the same city no longer share who is on the app.
+- **Townsfolk kept between uses (#787):** `companion/world/remembered.py`. Matchlight's first look in Baltimore went from 8.8 s
+  to 3.3 s, and a repeat look at who is at a place from about 105 ms to 5 to 9 ms.
+- **Faster, repeatable tests (#786):** test worlds are copied from one the app built, and ids come from the test's name.
+
 ## v1.7.3 (2026-12-26)
 
 - **Starting over keeps who a companion is (#782):** `companion/kept_life.py` moves their home, belongings, pets, wardrobe,

@@ -1,11 +1,13 @@
 import asyncio
 import json
 import os
+import random
 import zlib
 from datetime import UTC, datetime, time
 from pathlib import Path
 
 import pytest
+import quick_worlds
 from fastapi.testclient import TestClient
 
 from companion.clock import FixedClock
@@ -50,6 +52,28 @@ class FakeProvider:
             self.before_finish()
 
 
+@pytest.fixture(autouse=True, scope='session')
+def quick_new_worlds(tmp_path_factory):
+    """New worlds are copied from a ready one, and saves do not wait for the disk (tests/quick_worlds.py)."""
+    quick_worlds.install(tmp_path_factory.mktemp('template'))
+
+
+@pytest.fixture(autouse=True, scope='session')
+def no_keys_from_this_machine():
+    """The app falls back to API keys in the environment; a tester's own must not change a result or be used."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in [name for name in os.environ if name.upper().endswith('_API_KEY')]:
+            patch.delenv(name)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def same_world_every_run(request, monkeypatch):
+    """What the app draws by chance is seeded by ids, so a test gets the same ids every run (tests/quick_worlds.py)."""
+    monkeypatch.setattr('companion.database.uuid4', quick_worlds.ids(request.node.nodeid))
+    random.seed(f'{quick_worlds.SEED}{request.node.nodeid}')
+
+
 @pytest.fixture(autouse=True)
 def no_pc_timezone(monkeypatch):
     """Tests run in UTC whatever the machine's zone is; test_local_zone sets one where it needs it."""
@@ -64,6 +88,16 @@ def app_clock_back_in_the_present():
     found = clock.CURRENT[0]
     yield
     clock.CURRENT[0] = found
+
+
+@pytest.fixture(autouse=True)
+def no_town_from_another_test():
+    """Residents are kept while their town stays as it is (companion/world/remembered.py), and a test that patches
+    how they are drawn changes nothing the app can see."""
+    from companion.world import remembered
+    remembered.forget()
+    yield
+    remembered.forget()
 
 
 @pytest.fixture(autouse=True)

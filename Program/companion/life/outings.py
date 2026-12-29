@@ -331,11 +331,11 @@ def cut_short(schedule, day: date, at: str, end: str) -> bool:
                for block in schedule)
 
 
-def taken(connection, companion: dict, day: date) -> bool:
-    """Another outing, a trip away or a family tradition already has this day."""
+def taken(connection, companion: dict, day: date, moving: str = '') -> bool:
+    """Another outing (than the one `moving`), a trip away or a family tradition already has this day."""
     from companion.life import traditions, trips
-    return bool(optional(connection, "SELECT id FROM outings WHERE companion_id=? AND local_date=? AND status!="
-                         "'cancelled'", (companion['id'], day.isoformat()))) or \
+    return bool(optional(connection, "SELECT id FROM outings WHERE companion_id=? AND local_date=? AND id!=? AND "
+                         "status!='cancelled'", (companion['id'], day.isoformat(), moving))) or \
         trips.away_on(connection, companion['id'], day) or traditions.busy(connection, companion, day, day)
 
 
@@ -383,7 +383,8 @@ def when_free(connection, companion: dict, wanted: dict, local_now: datetime) ->
             if wanted['firm'] and offset:
                 return None
             if not busy_at(schedule, day, at) and not cut_short(schedule, day, at, until(at, wanted['activity'])) \
-                    and not taken(connection, companion, day) and not booked(connection, companion, day, at):
+                    and not taken(connection, companion, day, wanted.get('moving', '')) \
+                    and not booked(connection, companion, day, at):
                 return day, at
     return None
 
@@ -469,9 +470,12 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> dict | N
     definition = version['definition']
     local_now = parse(message['created_at']).astimezone(zone(version['timezone']))
     data = city_data(connection, definition)
-    from companion.life import coming_over, hobbies, joining
-    if not firm and joining.note(connection, message, companion, timestamp):
-        return None  # "Come join me here when you're done": they come to where the user is.
+    from companion.life import coming_over, hobbies, joining, moving_plans
+    # "Can we do Friday instead?": the plan they already have moves (companion/life/moving_plans.py). "Come join me here
+    # when you're done": they come to where the user is.
+    if moving_plans.note(connection, message, companion) or not firm and joining.note(
+            connection, message, companion, timestamp):
+        return None
     if firm and coming_over.note(connection, message, companion, timestamp):
         return None  # "I'm on my way to you", "I'll come over after my shift": a visit to the user's place.
     wanted = proposal(message['text'], local_now.date(), own_plans.holiday_dates(
@@ -658,9 +662,9 @@ def as_plans(connection, timeline_id: str, since: str) -> dict[str, list[dict]]:
 
 
 def slot_id(outing: dict) -> str:
-    """The agenda's id for an outing's slot: it changes when the place does, or when they met up early, so the agenda
-    composes the slot again."""
-    moved = f":{outing['at_time']}" if outing.get('early_from') else ''
+    """The agenda's id for an outing's slot: it changes when the place does, or when they met up early or moved it, so
+    the agenda composes the slot again."""
+    moved = f":{outing['at_time']}" if outing.get('early_from') or outing.get('moved_from') else ''
     stop = onward.stop_of(outing)
     later = f":{stop['place']['id']}:{stop['at']}" if stop else ''  # Moving on to a second place.
     return f"outing:{outing['id']}:{outing['rolls']}{moved}{later}"
@@ -1013,6 +1017,17 @@ def holding_for(connection, companion: dict, outing: dict) -> dict | None:
     return admin.holding(connection, companion, date.fromisoformat(outing['asked_date']), outing['at_time'])
 
 
+def coming_lines(connection, companion: dict, outing: dict, fresh_ids: set[str]) -> list[tuple[str, str]]:
+    """A plan still to come, and what the reply says of it when this turn made it or moved it."""
+    from companion.life import moving_plans
+    result = [(f"outing:{outing['id']}", planned_line(outing) + moving_plans.moved_words(outing))]
+    # The wedding is kept on the latest message (companion/life/wedding.py), not one that asked for it.
+    if outing['activity'] in LONG_DAYS or not {outing['message_id'], outing['moved_by']} & fresh_ids:
+        return result
+    line = moving_plans.settled_line if outing['moved_by'] in fresh_ids else booked_line
+    return [*result, (f"outing:{outing['id']}:booked", line(outing, holding_for(connection, companion, outing)))]
+
+
 def context_lines(connection, companion: dict, now: datetime, fresh_ids: set[str]) -> list[tuple[str, str]]:
     """(identity, line) for plans with the user: coming up, under way, or just over. `fresh_ids` are the messages
     of the turn being answered, whose outing the reply should announce."""
@@ -1024,11 +1039,7 @@ def context_lines(connection, companion: dict, now: datetime, fresh_ids: set[str
         if found == 'now':
             result += now_lines(connection, companion, outing, now, fresh_ids)
         elif found == 'planned':
-            result.append((f"outing:{outing['id']}", planned_line(outing)))
-            # The wedding is kept on the latest message (companion/life/wedding.py), not one that asked for it.
-            if outing['message_id'] in fresh_ids and outing['activity'] not in LONG_DAYS:
-                result.append((f"outing:{outing['id']}:booked",
-                               booked_line(outing, holding_for(connection, companion, outing))))
+            result += coming_lines(connection, companion, outing, fresh_ids)
         elif now - window(outing, version['timezone'])[1] < RECENT and outing['activity'] == 'wedding':
             when = 'Earlier today' if outing['local_date'] == today.isoformat() else 'Yesterday'  # Past midnight.
             result.append((f"outing:{outing['id']}:done",
@@ -1612,7 +1623,7 @@ def photograph(database) -> None:
             found = {**found, 'wearing': big_days.photo_wearing(connection, outing),
                      'label': f"At {outing['place'].get('title') or 'a big day'}",
                      **({'activity': big_days.PICTURED} if outing['place'].get('standing_up') else {})}
-        inputs = prompts.build_moment(connection, found, jobs.image_settings(connection), 'moment')
+        inputs = prompts.build_moment(connection, companion, found, jobs.image_settings(connection), 'moment')
         connection.execute('UPDATE outings SET photo_post_id=? WHERE id=?', (post_id, outing['id']))
     if jobs.routable(database, inputs):
         jobs.enqueue(database, post_id, 'manual', inputs=inputs)

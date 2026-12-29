@@ -190,14 +190,22 @@ export function leavePlan(plan: Pick<StoryPlan, 'long'>): 'Head home' | 'Call it
   return plan.long ? 'Call it a night' : 'Head home'
 }
 
-/** A reply of the Story as a shared moment to keep (the primary tester, 1.6.1: "I can't make memories happen by
- * selecting a message there"). Memories are the main companion's, so the narrator's telling and that companion's own
- * lines can be kept, not another companion's. The form opens with the line in it, for the user's own words; `on` is
- * the day it was written once that is not today. */
-export function momentRequest(line: Pick<StoryMessage, 'role' | 'speaker' | 'name' | 'text' | 'local_time'>, main: { id: string } | undefined, today: string): { text: string; layer: 'shared_experience'; story: true; from?: string; on?: string } | null {
-  if (!main || (line.role !== 'narrator' && (line.role !== 'companion' || line.speaker !== main.id))) return null
+/** A reply of the Story as a shared moment to keep (KeepMoment.tsx): with the companions who were there for it,
+ * whoever is open in Chat. A companion's own line is their moment and the narrator's telling everyone's (`picked`);
+ * the user can change that. `on` is the day it was written once that is not today. Null with no companion there. */
+export function momentRequest(line: Pick<StoryMessage, 'role' | 'speaker' | 'text' | 'local_time' | 'there'>, companions: { id: string; name: string }[], today: string): MomentRequest | null {
+  if (line.role !== 'narrator' && line.role !== 'companion') return null
+  const there = line.there.flatMap((id) => companions.filter((companion) => companion.id === id).map(({ name }) => ({ id, name })))
+  if (!there.length || (line.speaker && there[0].id !== line.speaker)) return null
   const day = (line.local_time ?? '').slice(0, 10)
-  return { text: line.text, layer: 'shared_experience', story: true, ...(line.role === 'companion' && line.name ? { from: line.name } : {}), ...(day && day < today ? { on: day } : {}) }
+  return { text: line.text, there, picked: line.speaker ? [line.speaker] : there.map((companion) => companion.id), on: day && day < today ? day : '' }
+}
+
+export interface MomentRequest { text: string; there: { id: string; name: string }[]; picked: string[]; on: string }
+
+/** "Yasuo will remember this.", "Yasuo and Sett will remember this." */
+export function keptText(names: string[]): string {
+  return `${listed(names)} will remember this.`
 }
 
 /** Whether nothing has been said since the story arrived where it is: the last line is the app's own. */

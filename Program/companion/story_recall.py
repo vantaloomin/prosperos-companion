@@ -15,15 +15,13 @@ now also looks through the Story, an exchange at a time (`passages`). Rules only
 
 All of it goes with Settings > Realism > "Story scenes count".
 """
-from datetime import timedelta
 
 from companion import in_character, story_people, story_visits
 from companion.clock import parse, zone
 from companion.database import decode, many, optional
 
 ACTIVE = True
-# A line's own time and the visit's or the meeting's are set moments apart, and a reply takes a while to write.
-SLACK = timedelta(minutes=5)
+SLACK = story_visits.SLACK
 # How much of the narrator's reply is told, where a companion's own answer takes story_visits.LINE_CHARS.
 TOLD_CHARS = 600
 # Someone just met who has hardly texted yet has the end of their last meeting in mind, whatever is said: the first

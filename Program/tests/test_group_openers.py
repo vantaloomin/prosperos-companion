@@ -136,3 +136,8 @@ def test_an_opening_line_that_fails_is_not_kept_or_tried_again(app, client, cast
     # Each try shares other news: one that failed is not asked for again.
     asked = [request['messages'][-1]['content'] for request in opening_requests(provider)]
     assert len(asked) == 2 and len(set(asked)) == 2
+
+
+def test_a_member_beside_the_user_writes_nothing_to_the_group(app, client, cast, provider, monkeypatch):
+    monkeypatch.setattr(group_openers.story_visits, 'beside', lambda _connection, _companion, _now: True)
+    assert first_words(app) is None and opening_requests(provider) == []

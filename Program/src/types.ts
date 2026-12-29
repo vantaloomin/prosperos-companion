@@ -2161,6 +2161,8 @@ export interface StoryMessage {
   /** Which chapter the line is in, from 1, and when it was written on its city's clock, with no offset
    * (companion/story_chapters.py). */
   chapter: number; local_time: string
+  /** On a reply: the companions who were there for it, by id, its speaker first (companion/story_visits.py `there`). */
+  there: string[]
 }
 /** A chapter of the Story with the time of its first line. `by` is set on one still waiting for its first line:
  * 'asked' when the user started it, 'time' when the story was picked up again after a while. */

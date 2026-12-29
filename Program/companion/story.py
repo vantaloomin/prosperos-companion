@@ -465,7 +465,11 @@ def story(database) -> dict:
             # Where the user can still stay when the latest lines took the story on (companion/story_walk.py).
             'stay': {key: staying[key] for key in ('line', 'name', 'home')} if staying else None}
         together = {item['id'] for item in shown['with_you']}
-        return {'scene': shown, **story_chapters.dated(connection, messages(connection), view),
+        rows = messages(connection)
+        # `there`: the companions a reply can be kept as a shared moment with (companion/story_visits.py).
+        there = story_visits.there(connection, rows)
+        rows = [{**row, 'there': there.get(row['id'], [])} for row in rows]
+        return {'scene': shown, **story_chapters.dated(connection, rows, view),
                 'people': people(connection, view),
                 # `with_you`: someone here the user can part ways with (their card in People you know).
                 'companions': [item | {'with_you': item['id'] in together} for item in companions(connection, view)],

@@ -170,7 +170,7 @@ test('a companion in the people list says where they are now', () => {
 
 test('while a line waits, the narrator writes first and then each companion in the scene answers', () => {
   const row = (id: string, role: 'user' | 'narrator' | 'companion', extra: object = {}) => ({ id, seq: 1, role, text: '', reply_to: null,
-    status: 'complete' as const, error: null, city_id: 'b', place_id: 'p', created_at: '', client_id: null, speaker: null, name: null, chapter: 1, local_time: '2026-10-06T09:05', ...extra })
+    status: 'complete' as const, error: null, city_id: 'b', place_id: 'p', created_at: '', client_id: null, speaker: null, name: null, chapter: 1, local_time: '2026-10-06T09:05', there: [], ...extra })
   const cast = [{ id: '1', name: 'Mira' }]
   assert.equal(writingText([], 'c1', cast), 'The narrator is writing…')
   const sent = row('u1', 'user', { client_id: 'c1' })
@@ -245,21 +245,22 @@ test('a reply cut short at the reply limit says so beside Another reply, naming 
   assert.equal(cutShort([line, row('n1', 'narrator', 'u1', true), row('c1', 'cast', 'u1')], line), 'Cut short at the')
 })
 
-test('a reply of the Story can be kept as a shared moment for the main companion', async () => {
-  const { momentRequest } = await import('../../src/features/story/storyText.ts')
-  const main = { id: 'c1' }
-  const line = { role: 'companion' as const, speaker: 'c1', name: 'Mira', text: 'Mira laughs. "Stay."', local_time: '2026-12-11T17:39:00' }
-  // Their own line: the form opens with it, as a shared moment, on the day it was said once that is not today.
-  assert.deepEqual(momentRequest(line, main, '2026-12-14'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true, from: 'Mira', on: '2026-12-11' })
-  assert.deepEqual(momentRequest(line, main, '2026-12-11'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true, from: 'Mira' })
-  // The narrator's telling is nobody's line.
-  assert.deepEqual(momentRequest({ ...line, role: 'narrator', speaker: null, name: null }, main, '2026-12-11'), { text: 'Mira laughs. "Stay."', layer: 'shared_experience', story: true })
-  // Memories are the main companion's: another companion's line, the app's own lines and the user's are not kept,
-  // and with no companion there is nobody to keep one for.
-  assert.equal(momentRequest({ ...line, speaker: 'c2', name: 'Sam' }, main, '2026-12-14'), null)
-  assert.equal(momentRequest({ ...line, role: 'cast' }, main, '2026-12-14'), null)
-  assert.equal(momentRequest({ ...line, role: 'user', speaker: null }, main, '2026-12-14'), null)
-  assert.equal(momentRequest(line, undefined, '2026-12-14'), null)
+test('a reply of the Story can be kept as a shared moment with whoever was there', async () => {
+  const { momentRequest, keptText } = await import('../../src/features/story/storyText.ts')
+  const companions = [{ id: 'c1', name: 'Mira' }, { id: 'c2', name: 'Sam' }]
+  const mira = companions[0], sam = companions[1]
+  const line = { role: 'companion' as const, speaker: 'c2', text: 'Sam laughs. "Stay."', local_time: '2026-12-11T17:39:00', there: ['c2', 'c1'] }
+  // A companion's own line is theirs, whoever is open in Chat, on the day it was said once that is not today.
+  assert.deepEqual(momentRequest(line, companions, '2026-12-14'), { text: line.text, there: [sam, mira], picked: ['c2'], on: '2026-12-11' })
+  // The narrator's telling is everyone's who was there.
+  const told = { ...line, role: 'narrator' as const, speaker: null, there: ['c1', 'c2'] }
+  assert.deepEqual(momentRequest(told, companions, '2026-12-11'), { text: line.text, there: [mira, sam], picked: ['c1', 'c2'], on: '' })
+  // Nobody there, or only someone who is no longer a companion: nobody to keep it with. Nor the user's or the app's lines.
+  assert.equal(momentRequest({ ...told, there: [] }, companions, '2026-12-14'), null)
+  assert.equal(momentRequest(line, [mira], '2026-12-14'), null)
+  assert.equal(momentRequest({ ...line, role: 'cast' }, companions, '2026-12-14'), null)
+  assert.equal(momentRequest({ ...line, role: 'user', speaker: null }, companions, '2026-12-14'), null)
+  assert.equal(keptText(['Mira', 'Sam']), 'Mira and Sam will remember this.')
 })
 
 test('the place picker says who is at a place before the user goes there', () => {

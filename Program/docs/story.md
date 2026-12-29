@@ -444,12 +444,15 @@ model call:
   name for replies older than 1.7.2). Until the chat is ten messages old the last three are told whatever is said, so
   "remember me?" is answered; after that they come back by recall. "Start over with" someone starts this over too.
 - **Keeping a line:** a reply in the Story has "Keep as a shared moment" beside Edit (on a touch screen, in the
-  sheet a press and hold opens), as a chat message has. It opens Memories with the line in the form ("From Mira's line in Story:
-  “…”", or "From Story:" for the narrator's), on Shared moments, for the user to put in their own words. The form
-  is brought to the top of the view with its first field in focus, as it now is when opened from a chat message; a line from an earlier day sets "When it happened" to that day.
-  Memories are the main companion's, so the narrator's replies and that companion's own lines can be kept, not
-  another companion's (`momentRequest` in `src/features/story/storyText.ts`). Nothing is stored until the user
-  saves the form, and the memory has no source message: a Story line is not a chat message.
+  sheet a press and hold opens), as a chat message has. It is kept with the companions who were there for it,
+  whoever is open in Chat: `there` on each reply (`story_visits.there`) is whoever was in the scene for the user's
+  line it answers, and only the one it was for when that line was private. A small window in the Story
+  (`KeepMoment.tsx`) has the words, for the user to put their own way, and says whose moment it is: with several
+  companions there, a companion's own line has that one ticked and the narrator's has everyone, and the user can
+  change it. Each one ticked gets the memory, on the day it was written, and a line under the story says who will
+  remember it, with Undo. With no companion there, there is nobody to
+  share it with and no button. Nothing is stored until the user presses Keep, and the memory has no source message: a
+  Story line is not a chat message.
 - **A line in their chat:** a finished visit with something said to them shows as one of the app's own lines in
   their 1:1 chat, at the point it happened: "In Story at Club Charles · 2:06 to 2:31 PM · Read it"
   (`story_visits.chat_lines`, `GET /api/story/visits`). The times are on the clock the chat's own stamps are on
@@ -483,9 +486,12 @@ The links are rules; the one thing a model is told is that the two are together 
   place of "You are apart again now, texting". A/B on ten models, 300 replies
   (`/mnt/project-files/companion-story-together/ab/report.md`): told they were apart, the reply treated the two as
   together in 33 of 100 and spoke from somewhere else in 42; told this, 99 and 0. By rules, as on an outing (`together.in_person`): the reply is read
-  at once, their texting habits stop, they do not text or call first, nobody else knocks, and a picture is of the
+  at once and never held for their shift, their texting habits stop, they do not text or call first (nor write to a group), nobody else knocks, and a picture is of the
   scene. One test decides all of it and the strip (`story_visits.going`): the user has said something in the scene
-  while they were there, they are still in it, and the last line is under two hours old.
+  while they were there, they are still in it, and the last line is under two hours old. Two things start sooner, as soon
+  as they are in the scene: they text nobody first (`story_visits.beside`), and a reply to an earlier text that was
+  still held (they were at work, out or asleep) shows as sent the minute before (`story_visits.texts_first`), so that
+  it never lands while the two are side by side.
 - **How that ends:** the user goes somewhere else in the Story, the companion's day takes them away, nothing is
   said for two hours, or the user says goodbye in the chat ("I should head home"), which ends it as it ends an
   outing (`together.story_goodbye`). The story itself stays where it is. From then on their chat is told what the

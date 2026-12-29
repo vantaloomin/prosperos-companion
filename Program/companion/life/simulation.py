@@ -560,11 +560,11 @@ class LifeEngine:
             turn, self.cast_offset = cast_turn(connection, self.cast_offset)
         return [await self.reconcile(mode, companion_id) for companion_id in turn]
 
-    def extend_agenda(self, mode) -> None:
-        """Precompute the agenda now, so a slot composed outside a run (a chat photo of the current
+    def extend_agenda(self, mode, companion_id=None) -> None:
+        """Precompute the agenda now (of the companion in focus unless one is named), so a slot composed outside a run (a chat photo of the current
         moment) is composed the way the run will later write it."""
         with self.database.connect(write=True) as connection:
-            companion = current(connection)
+            companion = by_id(connection, companion_id) if companion_id else current(connection)
             if companion and may_extend(settings(connection), mode):
                 agenda.extend(connection, companion, self.world, self.now())
 

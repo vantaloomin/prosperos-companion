@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from companion.errors import DomainError
 from companion.models import CharacterDefinition
-from companion.world import catalog, generators, naming
+from companion.world import catalog, custom, generators, naming
 from companion.world.check import FOOD
 from companion.world.schema import City
 
@@ -321,6 +321,32 @@ def test_copying_a_built_in_city_and_living_in_a_user_city(app, client):
     client.post('/api/world/cities/baltimore/copy', json={'id': 'spare', 'name': 'Spare'})
     assert client.delete('/api/world/cities/spare').json() == {'deleted': 'spare'}
     assert client.get('/api/world/cities/spare').status_code == 404
+
+
+def test_the_budget_sees_your_cities_as_they_change_without_opening_the_world_each_time(app, client, monkeypatch):
+    database = app.state.database
+    assert 'my-city' not in custom.known()
+    template = client.get('/api/world/template').json()
+    assert client.post('/api/world/cities', json=template | {'name': 'First name'}).status_code == 200
+    assert custom.known()['my-city']['name'] == 'First name'
+    with monkeypatch.context() as patch:
+        patch.setattr(database, 'connect', None)
+        assert custom.known()['my-city']['name'] == 'First name'
+    changed = client.put('/api/world/cities/my-city', json={'definition': template | {'name': 'Second name'},
+                                                            'expected_revision': 1})
+    assert changed.status_code == 200, changed.text
+    assert custom.known()['my-city']['name'] == 'Second name'
+    assert client.delete('/api/world/cities/my-city').status_code == 200
+    assert 'my-city' not in custom.known()
+
+
+def test_the_budget_sees_your_cities_after_switching_worlds(app, client, companion):
+    template = client.get('/api/world/template').json()
+    made = client.post('/api/worlds', json={'name': 'Another'}).json()
+    assert 'my-city' not in custom.known()
+    assert client.post('/api/world/cities', json=template).status_code == 200
+    assert client.post(f"/api/worlds/{made['id']}/switch").status_code == 200
+    assert 'my-city' in custom.known()  # The user's cities come along to every world.
 
 
 def test_settings_without_money_or_climate_still_generate():
