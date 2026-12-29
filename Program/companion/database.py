@@ -457,6 +457,10 @@ ADDED_COLUMNS = (
     # Second location (companion/life/onward.py): whether and where a meetup moves on to a second place (JSON), and the
     # Moving on slider (Settings > Realism): 0 never, 1 now and then, 2 true to life, 3 often.
     ('outings', 'onward', 'TEXT'),
+    # Moved to another day or time in chat (companion/life/moving_plans.py): the message that moved it, and the day and
+    # time it had before ('2026-12-29 18:30'; NULL when it was asked for but the plan had to stay).
+    ('outings', 'moved_by', 'TEXT'),
+    ('outings', 'moved_from', 'TEXT'),
     ('life_settings', 'onward_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (onward_realism BETWEEN 0 AND 3)'),
     # Weather that settles in (companion/world/skies.py), the Weather step on Settings > Realism, kept in this world
     # only: 0 gentle, 1 true to life (also NULL), 2 stormy.

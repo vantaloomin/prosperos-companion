@@ -1546,6 +1546,13 @@ talks about it:
   the season, their tastes and their budget (cheap places when money is tight). A place the user
   names is kept.
 
+A plan already made moves when the user says so ("Can we do Friday instead?", "not tomorrow but Friday", "let's make
+it 8"), when they say yes to the companion's own "Friday instead?", or when the reply confirms the day they named
+("Friday it is.") ([companion/life/moving_plans.py](../companion/life/moving_plans.py)). It is the same outing with a
+new `local_date`, `at_time` and `asked_date`; `moved_by` is the message and `moved_from` the day and time it had, which
+the companion is told until it happens. An asked day that does not work goes to the nearest free one. A wedding or a big
+day never moves this way.
+
 A plan belongs to the message it came from: another reply in its place takes the plan with it unless
 that reply makes it too. A plan a first text booked (an invitation to dinner at theirs, a storyline's
 invitation) is the app's own, so it holds whichever version of that text is shown (`outings.in_force`).
