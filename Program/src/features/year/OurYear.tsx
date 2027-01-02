@@ -95,6 +95,8 @@ function YearHeader({ book, all, name, periods, chosen, onChoose }: { book?: Scr
   )
 }
 
+const JOKES_SHOWN = 6
+
 /** The height of the page showing, so a long page does not stretch the short ones beside it. */
 function usePageHeight(strip: RefObject<HTMLDivElement | null>, current: number): number | undefined {
   const [height, setHeight] = useState<number>()
@@ -158,7 +160,7 @@ function Pages({ book }: { book: Scrapbook }) {
         style={{ height }} onKeyDown={keys} onPointerDown={byHand} onWheel={byHand} onScroll={(event) => scrolled(event.currentTarget)}>
         {book.pages.map((page, index) => (
           <article key={`${page.kind}-${index}`} className={`year-page year-page-${page.kind}${sparse(page) ? ' year-page-sparse' : ''}`} aria-label={`Page ${index + 1}: ${page.title}`} aria-hidden={index !== current}>
-            <PageBody page={page} name={book.name} />
+            <PageBody page={page} name={book.name} showing={index === current} />
           </article>
         ))}
       </div>
@@ -166,7 +168,7 @@ function Pages({ book }: { book: Scrapbook }) {
   )
 }
 
-function PageBody({ page, name }: { page: ScrapbookPage; name: string }) {
+function PageBody({ page, name, showing }: { page: ScrapbookPage; name: string; showing: boolean }) {
   if (page.kind === 'cover') return <>
     <p className="eyebrow">{page.subtitle}</p>
     <h2>{page.title}</h2>
@@ -191,10 +193,37 @@ function PageBody({ page, name }: { page: ScrapbookPage; name: string }) {
     <h2>{page.title}</h2>
     <p className="year-closing">{page.text}</p>
   </>
+  if (page.kind === 'jokes') return <>
+    <h2>{page.title}</h2>
+    <Jokes items={page.items} showing={showing} />
+    {page.note && <p className="subtle">{page.note}</p>}
+  </>
   return <>
     <h2>{page.title}</h2>
     <Items items={page.items} />
-    {page.kind === 'jokes' && page.note && <p className="subtle">{page.note}</p>}
+  </>
+}
+
+/** Running jokes: the first six at two lines each, and a button for the rest and the full words (Iris, v1.7.5). */
+function Jokes({ items, showing }: { items: ScrapbookItem[]; showing: boolean }) {
+  const list = useRef<HTMLUListElement>(null)
+  const [open, setOpen] = useState(false)
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const node = list.current
+    if (open || !node) return
+    const observer = new ResizeObserver(() => setCut([...node.querySelectorAll('span')].some((text) => text.scrollHeight > text.clientHeight + 1)))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [open])
+  const more = items.length > JOKES_SHOWN
+  return <>
+    <ul ref={list} className={`year-items${open ? '' : ' year-items-short'}`}>
+      {(open ? items : items.slice(0, JOKES_SHOWN)).map((item, index) => <li key={index}><span>{item.text}</span></li>)}
+    </ul>
+    {(open || more || cut) && <button type="button" className="text-button year-more" aria-expanded={open} tabIndex={showing ? undefined : -1} onClick={() => setOpen(!open)}>
+      {open ? 'Show less' : more ? `Show all ${items.length}` : 'Show in full'}
+    </button>}
   </>
 }
 

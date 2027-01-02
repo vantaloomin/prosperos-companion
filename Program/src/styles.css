@@ -2749,6 +2749,8 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .year-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .year-items li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .year-items li:not(:has(time)) { grid-template-columns: 1fr; }
+.year-items-short span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.year-more { align-self: start; }
 .year-items time { color: var(--muted); font-size: 0.8125rem; padding-top: 2px; }
 /* A storyline you were part of ran over days: its dates sit above it, not in the narrow date column. */
 .year-page-with-you .year-items li { grid-template-columns: 1fr; gap: 2px; }
