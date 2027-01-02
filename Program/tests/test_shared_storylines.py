@@ -879,3 +879,10 @@ def test_a_scrapbook_entry_names_them_once():
     assert once("Mira asked. You carried Mira's bags, with Mira's thanks.", 'Mira') == (
         "Mira asked. You carried their bags, with their thanks.")
     assert once('Emma took to you. Mira was glad.', 'Mira') == 'Emma took to you. Mira was glad.'
+
+
+def test_someone_they_are_about_to_meet_already_is_not_asked_along_twice(client, clock, only, monkeypatch):
+    """Dove, 2027-01-02: two dinners at his mother's a week apart, each "meeting you for the first time"."""
+    plan_started(client, clock, only, monkeypatch)
+    monkeypatch.setattr(their_people, 'first_meeting_ahead', lambda *_args: True)
+    assert invited(client, clock) == (None, None)

@@ -361,7 +361,8 @@ class Day:
         """Dinner with the user that day: out, or at their place."""
         from companion.life import outings
         for outing in outings.in_force(self.connection, self.timeline_id, day.isoformat()):
-            if outing['local_date'] == day.isoformat() and outing['activity'] in ('dinner', 'dinner-in', 'dinner-yours'):
+            if outing['local_date'] == day.isoformat() and outing['activity'] in ('dinner', 'dinner-in', 'dinner-yours') \
+                    and outings.meal(outing) == 'dinner':
                 return outing
         return None
 

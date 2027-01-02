@@ -470,11 +470,11 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> dict | N
     definition = version['definition']
     local_now = parse(message['created_at']).astimezone(zone(version['timezone']))
     data = city_data(connection, definition)
-    from companion.life import coming_over, hobbies, joining, moving_plans
+    from companion.life import calling_off, coming_over, hobbies, joining, moving_plans
     # "Can we do Friday instead?": the plan they already have moves (companion/life/moving_plans.py). "Come join me here
-    # when you're done": they come to where the user is.
-    if moving_plans.note(connection, message, companion) or not firm and joining.note(
-            connection, message, companion, timestamp):
+    # when you're done": they come to where the user is. "I'm not sure about the 8th": it comes off.
+    if moving_plans.note(connection, message, companion) or not firm and (
+            calling_off.note(connection, message, companion) or joining.note(connection, message, companion, timestamp)):
         return None
     if firm and coming_over.note(connection, message, companion, timestamp):
         return None  # "I'm on my way to you", "I'll come over after my shift": a visit to the user's place.
@@ -680,6 +680,11 @@ def later_hours(outing: dict) -> list[str]:
     return [f'{hour:02d}:00' for hour in range(int(outing['at_time'][:2]) + 1, last)]
 
 
+def meal(outing: dict) -> str:
+    """'dinner', or 'lunch' for one at someone's home that was moved to midday (companion/life/plan_meals.py)."""
+    return outing['place'].get('meal') or 'dinner'
+
+
 def doing(outing: dict) -> str:
     """'went to dinner at Lupa', 'went for a walk in Patterson Park'."""
     place, activity = outing['place']['name'], outing['activity']
@@ -689,9 +694,9 @@ def doing(outing: dict) -> str:
     if activity in (*MEETUPS, *LONG_DAYS):
         return planned_doing(outing)
     if activity == 'dinner-in':
-        return f"had you over for {menu_text(outing['place'].get('menu') or {})} at home"
+        return f"had you over for {menu_text(outing['place'].get('menu') or {}, meal(outing))} at home"
     if activity in VISIT_DOING:
-        return VISIT_DOING['knock' if place_knock(outing) else activity]
+        return VISIT_DOING['knock' if place_knock(outing) else activity].replace('dinner', meal(outing))
     if activity == 'hobby':
         hobby = outing['place']['hobby']
         if hobby.get('event'):
@@ -754,13 +759,13 @@ def place_knock(outing: dict) -> bool:
     return bool(outing['place'].get('knock'))
 
 
-def menu_text(menu: dict) -> str:
+def menu_text(menu: dict, meal: str = 'dinner') -> str:
     """'dinner (they cooked mushroom risotto, with lemon bars for dessert)'."""
     if menu.get('takeout'):
-        return f"dinner ({menu['takeout']['dish']} from {menu['takeout']['source']})"
+        return f"{meal} ({menu['takeout']['dish']} from {menu['takeout']['source']})"
     if not menu.get('dish'):
-        return 'dinner'
-    return f"dinner, {menu['dish']}" + (f", with {menu['bake']} for dessert" if menu.get('bake') else '')
+        return meal
+    return f"{meal}, {menu['dish']}" + (f", with {menu['bake']} for dessert" if menu.get('bake') else '')
 
 
 def entry(plan: dict, block: dict, definition: dict) -> dict:
@@ -843,11 +848,11 @@ def what(outing: dict) -> str:
         from companion.life import big_days
         return big_days.what(outing)
     if outing['activity'] == 'dinner-in':
-        return f"{menu_text(place.get('menu') or {})} at your place"
+        return f"{menu_text(place.get('menu') or {}, meal(outing))} at your place"
     if outing['activity'] in VISIT_DOING:
         area = f" in {place['neighborhood']}" if place.get('neighborhood') else ''
         return {'visit-in': 'time together at your place', 'visit-yours': f"a visit to the user's place{area}",
-                'dinner-yours': f"dinner at the user's place{area} (they are cooking)",
+                'dinner-yours': f"{meal(outing)} at the user's place{area} (they are cooking)",
                 'visit-work': f"the user dropping by {place['name']} while you work"}[outing['activity']]
     if outing['activity'] == 'hobby':
         hobby = place['hobby']
@@ -953,7 +958,7 @@ def visit_scene(outing: dict, spot: str | None, conditions, others=(), unit: str
         first = (f"Right now you are at the user's place{area}, in person: you dropped by without telling them first, "
                  f"and you can stay until about {outing['until_time']}.")
     else:
-        food = ' for dinner, which they are cooking' if outing['activity'] == 'dinner-yours' else ''
+        food = f' for {meal(outing)}, which they are cooking' if outing['activity'] == 'dinner-yours' else ''
         first = f"Right now you are over at the user's place{area}{food}, in person, until about {outing['until_time']}."
     spot = None if place.get('knock') else spot  # Just in from the door, not settled anywhere yet.
     weather = f'Weather outside: {agenda.weather_text(conditions, unit)}' if conditions else ''
@@ -1019,8 +1024,10 @@ def holding_for(connection, companion: dict, outing: dict) -> dict | None:
 
 def coming_lines(connection, companion: dict, outing: dict, fresh_ids: set[str]) -> list[tuple[str, str]]:
     """A plan still to come, and what the reply says of it when this turn made it or moved it."""
-    from companion.life import moving_plans
+    from companion.life import calling_off, moving_plans
     result = [(f"outing:{outing['id']}", planned_line(outing) + moving_plans.moved_words(outing))]
+    if outing['back_on_by'] in fresh_ids:
+        return [*result, (f"outing:{outing['id']}:back", calling_off.back_line(outing))]
     # The wedding is kept on the latest message (companion/life/wedding.py), not one that asked for it.
     if outing['activity'] in LONG_DAYS or not {outing['message_id'], outing['moved_by']} & fresh_ids:
         return result
@@ -1047,7 +1054,8 @@ def context_lines(connection, companion: dict, now: datetime, fresh_ids: set[str
                            'is over now.'))
         elif now - window(outing, version['timezone'])[1] < RECENT:
             result.append((f"outing:{outing['id']}:done", done_line(connection, companion, outing, now)))
-    from companion.life import heading_home
+    from companion.life import calling_off, heading_home
+    result += calling_off.context_lines(connection, companion, now, today, fresh_ids)
     if on_way := heading_home.context_line(connection, companion, now):
         result.append(on_way)  # On their way home from it (companion/life/heading_home.py).
     return result
@@ -1241,13 +1249,14 @@ def memory_text(outing: dict, name: str) -> dict:
         from companion.life import big_days
         return big_days.memory_text(outing, name)
     if outing['activity'] == 'dinner-in':
-        dinner = menu_text(place.get('menu') or {})
-        return {'subject': f"Dinner at {name}'s place",
+        dinner = menu_text(place.get('menu') or {}, meal(outing))
+        return {'subject': f"{meal(outing).capitalize()} at {name}'s place",
                 'value': f"Had {dinner}{',' if ', ' in dinner else ''} at {name}'s place {on}."}
     if outing['activity'] in VISIT_DOING:
         subject, said = {'visit-in': (f"Over at {name}'s place", f"You came over to {name}'s place"),
                          'visit-yours': (f'{name} came over', f'{name} came over to your place'),
-                         'dinner-yours': (f'{name} came over for dinner', f'{name} came over to your place for dinner'),
+                         'dinner-yours': (f'{name} came over for {meal(outing)}',
+                                          f'{name} came over to your place for {meal(outing)}'),
                          'visit-work': (f"Dropped by {name}'s work", f"You dropped by {place['name']} while {name} was "
                                                                       'working'),
                          }[outing['activity']]
@@ -1512,7 +1521,10 @@ def undo(connection, companion: dict, outing_id: str, now: datetime) -> dict:
         require(undoable_cancel(outing, companion['version']['timezone'], now), 'That can no longer be undone.', 409)
         require(not taken(connection, companion, date.fromisoformat(outing['local_date'])),
                 'Another plan has that day now.', 409)
-        connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL WHERE id=?", (outing_id,))
+        connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, called_off_by=NULL, "
+                           'called_off_how=NULL WHERE id=?', (outing_id,))
+        from companion.life import their_people
+        their_people.back_on(connection, companion, outing, now)
         if outing['activity'] == 'big-day':
             from companion.life import big_days
             big_days.undone(connection, outing_id, stamp(now))

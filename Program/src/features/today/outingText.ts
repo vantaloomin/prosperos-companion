@@ -9,13 +9,14 @@ export interface OutingHobby { id: string; label: string; session: string; toget
 /** Meeting their people (companion/life/their_people.py): who comes, and whether it is the first time you meet them. */
 export interface OutingPerson { id: string; name: string; role: string }
 /** A big day in their circle (companion/life/big_days.py): `title` names it ("Leo's wedding"), `gift` is what they bring, `own` marks their own day (their wedding, graduation or retirement party), and `standing_up` their own wedding, where the user stands up with them. */
-export interface OutingPlace { id: string; name: string; kind: string; neighborhood: string; summary: string; cost: string; cuisine: string; city: string; hobby?: OutingHobby | null; people?: OutingPerson[]; kids?: Pick<OutingPerson, 'name' | 'role'>[]; first?: boolean; label?: string; big_day?: string; title?: string; event?: string; gift?: string | null; standing_up?: boolean; own?: boolean; quiet?: boolean
+export interface OutingPlace { id: string; name: string; kind: string; neighborhood: string; summary: string; cost: string; cuisine: string; city: string; hobby?: OutingHobby | null; people?: OutingPerson[]; kids?: Pick<OutingPerson, 'name' | 'role'>[]; first?: boolean; /** A dinner at someone's home moved to midday in chat (companion/life/plan_meals.py). */ meal?: 'lunch'; label?: string; big_day?: string; title?: string; event?: string; gift?: string | null; standing_up?: boolean; own?: boolean; quiet?: boolean
   /** The storyline the user is part of that this plan came from (companion/life/shared_storylines.py). */
   storyline?: string }
 export interface Outing {
   id: string; local_date: string; at_time: string; until_time: string; activity: string; asked_date: string | null
   place: OutingPlace; named: boolean; cost: number; cost_text: string; state: OutingState; rolls: number
   ended_at: string | null; undo: boolean
+  /** Turned down in chat (companion/life/calling_off.py): can't come, or not sure. */ called_off_how?: 'off' | 'unsure' | null
   /** Go now: later today, and they are free now. Stay longer: under way, and their next hour is free. */
   early?: boolean; longer_ok?: boolean
   /** An evening out with a child of yours at home: who is watching them that night (companion/life/our_child.py). */
@@ -74,14 +75,21 @@ export function timeText(hhmm: string): string {
   return text.replace(/\s/gu, '\u00a0')
 }
 
+/** "Dinner", "Family lunch" once a dinner at someone's home was moved to midday. */
+function whatText({ activity, place }: Pick<Outing, 'activity' | 'place'>): string | undefined {
+  const named: string | undefined = WHAT[activity]
+  return place.meal === 'lunch' ? named?.replace('Dinner', 'Lunch').replace('dinner', 'lunch') : named
+}
+
 /** "Dinner at Ouzo Bay"; once the chat took them somewhere the map doesn't know, where they are, as the chat strip
  * says it: "On the way to the harbor", "On the bus" (companion/life/scene_now.py). */
 export function outingTitle(outing: Pick<Outing, 'activity' | 'place'>): string {
   if (outing.place.label) return outing.place.label.charAt(0).toUpperCase() + outing.place.label.slice(1)
   if (outing.activity === 'hobby' && outing.place.hobby) return `${outing.place.hobby.label} at ${outing.place.name}`
   if (outing.activity === 'big-day' && outing.place.title) return outing.place.title
-  if (outing.place.kind === 'your-home') return `${WHAT[outing.activity] ?? 'A visit'} at your place`
-  return `${WHAT[outing.activity] ?? 'Out'} at ${outing.place.name}`
+  const what = whatText(outing)
+  if (outing.place.kind === 'your-home') return `${what ?? 'A visit'} at your place`
+  return `${what ?? 'Out'} at ${outing.place.name}`
 }
 
 // A cuisine that already names the kind of place ("irish pub") stands alone.
@@ -204,6 +212,7 @@ export function meetLine(outing: Pick<Outing, 'state' | 'until_time' | 'scene'>)
 /** An item the user just changed, shown collapsed with Undo: "Called off." or "Headed home." */
 export function undoText(outing: Outing): string {
   if (!outing.undo) return ''
+  if (outing.state === 'cancelled' && outing.called_off_how === 'unsure') return "Called off, since you weren't sure."
   return outing.state === 'cancelled' ? 'Called off.' : outing.state === 'done' ? 'Headed home.' : ''
 }
 

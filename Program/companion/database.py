@@ -461,6 +461,11 @@ ADDED_COLUMNS = (
     # time it had before ('2026-12-29 18:30'; NULL when it was asked for but the plan had to stay).
     ('outings', 'moved_by', 'TEXT'),
     ('outings', 'moved_from', 'TEXT'),
+    # Turned down in chat (companion/life/calling_off.py): the message that took it off, 'off' (they can't come) or
+    # 'unsure', and the message that put it back on.
+    ('outings', 'called_off_by', 'TEXT'),
+    ('outings', 'called_off_how', 'TEXT'),
+    ('outings', 'back_on_by', 'TEXT'),
     ('life_settings', 'onward_realism', 'INTEGER NOT NULL DEFAULT 2 CHECK (onward_realism BETWEEN 0 AND 3)'),
     # Weather that settles in (companion/world/skies.py), the Weather step on Settings > Realism, kept in this world
     # only: 0 gentle, 1 true to life (also NULL), 2 stormy.

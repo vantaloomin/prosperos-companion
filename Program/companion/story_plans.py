@@ -112,7 +112,7 @@ def what(plan: dict, words: dict) -> str:
     if activity == 'hobby':
         hobby = place.get('hobby') or {}
         return hobby.get('event') or hobby.get('together') or 'a pastime together'
-    return outings.ACTIVITIES[activity][5]
+    return outings.ACTIVITIES[activity][5].replace('dinner', outings.meal(plan))
 
 
 def joined(plan: dict) -> bool:
