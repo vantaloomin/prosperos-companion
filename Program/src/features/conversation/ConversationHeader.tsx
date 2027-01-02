@@ -94,14 +94,16 @@ function WideButtons({ call, searching, searchButton, onSearch }: { call: MenuIt
 /**
  * One line under the name: what they're up to, their time and the neighbourhood ("just vibing · 2:22 PM their time ·
  * Fells Point"). A phone keeps only the status and the time ("just vibing · 9:51 PM"), and the status gives way first so
- * the time always shows; together in one place it keeps only where ("Club Charles"), since their clock is yours, and a
- * wide header leaves out the neighbourhood. A side timeline leads, so it is never mistaken for the main one.
+ * the time always shows. Together in one place it keeps only where ("Club Charles"), since their clock is yours (Iris,
+ * 2027-01-02). A side timeline leads, so it is never mistaken for the main one.
  */
 function StatusLine({ companion, timeline, phone }: { companion: Companion; timeline: string | null; phone: boolean }) {
   const { timezone } = companion.version.definition
   const time = useLocalTime(timezone, phone)
-  const when = phone ? !sameClock(companion.status) && time : time && `${time} their time`
-  const place = phone ? null : neighbourhood(companion)
+  // Together, the status says where they are: their time is yours, and where they live would read as somewhere else.
+  const apart = !sameClock(companion.status)
+  const when = apart && time && (phone ? time : `${time} their time`)
+  const place = apart && !phone && companion.version.definition.location?.split(',')[0]
   useFreshStatus()
   const sky = useRetroWeather()
   const rest = [timeline, when, place, sky].filter(Boolean).join(' · ')
@@ -112,11 +114,6 @@ function StatusLine({ companion, timeline, phone }: { companion: Companion; time
       {rest && <span className="conversation-meta">{rest}</span>}
     </p>
   )
-}
-
-/** Where they live. Together, the status says where they are, and this would read as somewhere else. */
-function neighbourhood({ status, version }: Companion) {
-  return sameClock(status) ? null : version.definition.location?.split(',')[0]
 }
 
 /** The status comes with the companion and the strip above the composer on its own: when the strip's where changes (a
