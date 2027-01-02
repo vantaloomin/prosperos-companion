@@ -2722,8 +2722,10 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .year-header h1, .year-header p { margin: 0; }
 .year-header select { max-width: 240px; }
 .year-book { display: grid; gap: 12px; }
-.year-pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: 14px; }
+.year-pages { display: flex; align-items: flex-start; overflow: auto hidden; transition: height .2s ease; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: 14px; }
 .year-pages::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion='full']) .year-pages { transition: none; } }
+:root[data-motion='reduce'] .year-pages { transition: none; }
 .year-page { flex: 0 0 100%; min-width: 0; min-height: 420px; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; gap: 14px;
   padding: 32px 30px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .year-page h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; }
@@ -2747,6 +2749,8 @@ img.avatar, img.portrait { object-fit: cover; object-position: center top; paddi
 .year-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .year-items li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .year-items li:not(:has(time)) { grid-template-columns: 1fr; }
+.year-items-short span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.year-more { align-self: start; }
 .year-items time { color: var(--muted); font-size: 0.8125rem; padding-top: 2px; }
 /* A storyline you were part of ran over days: its dates sit above it, not in the narrow date column. */
 .year-page-with-you .year-items li { grid-template-columns: 1fr; gap: 2px; }
