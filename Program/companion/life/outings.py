@@ -1521,8 +1521,8 @@ def undo(connection, companion: dict, outing_id: str, now: datetime) -> dict:
         require(undoable_cancel(outing, companion['version']['timezone'], now), 'That can no longer be undone.', 409)
         require(not taken(connection, companion, date.fromisoformat(outing['local_date'])),
                 'Another plan has that day now.', 409)
-        connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, called_off_by=NULL WHERE id=?",
-                           (outing_id,))
+        connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, called_off_by=NULL, "
+                           'called_off_how=NULL WHERE id=?', (outing_id,))
         from companion.life import their_people
         their_people.back_on(connection, companion, outing, now)
         if outing['activity'] == 'big-day':

@@ -45,6 +45,8 @@ test('called-off ones leave Today, and visits read as your place or theirs', () 
   const home = { ...outing, state: 'done' as const, undo: true }
   assert.equal(undoText(home), 'Headed home.')
   assert.equal(undoText(outing), '')
+  assert.equal(undoText({ ...outing, state: 'cancelled', undo: true, called_off_how: 'off' }), 'Called off.')
+  assert.equal(undoText({ ...outing, state: 'cancelled', undo: true, called_off_how: 'unsure' }), "Called off, since you weren't sure.")
   const yours = { ...outing, activity: 'visit-yours', place: { ...outing.place, id: '~yours', name: 'Your place', kind: 'your-home', neighborhood: 'Canton' } }
   assert.equal(outingTitle(yours), 'A visit at your place')
   assert.equal(placeLine(yours.place), 'Your place in Canton')

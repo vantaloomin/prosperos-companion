@@ -107,7 +107,7 @@ def test_a_dinner_out_becomes_a_lunch_out(client, provider, dinner):
 def test_not_sure_takes_an_invitation_off_and_yes_puts_it_back(client, provider, clock, dinner):
     day = date.fromisoformat(dinner['local_date'])
     send(client, f"I'm not sure about {day:%A}", 'client-off-07')
-    assert family(client)[0]['state'] == 'cancelled'
+    assert (family(client)[0]['state'], family(client)[0]['called_off_how']) == ('cancelled', 'unsure')
     assert 'Not settled: dinner at' in notes(provider) and 'no pressing' in notes(provider)
     send(client, 'How was your day?', 'client-off-08')
     assert 'Do not speak of it as set' in notes(provider) and 'no pressing' not in notes(provider)

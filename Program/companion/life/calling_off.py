@@ -114,8 +114,8 @@ def note(connection, message: dict, companion: dict) -> dict | None:
     holidays = own_plans.holiday_dates(connection, companion['version']['definition'], today)
     if back := reopened(connection, message, companion, now, today, holidays):
         from companion.life import their_people
-        connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, called_off_by=NULL, back_on_by=? "
-                           'WHERE id=?', (message['id'], back['id']))
+        connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, called_off_by=NULL, "
+                           'called_off_how=NULL, back_on_by=? WHERE id=?', (message['id'], back['id']))
         their_people.back_on(connection, companion, back, now)
         return outings.get(connection, back['id'])
     plans = moving_plans.coming(connection, companion, now)
