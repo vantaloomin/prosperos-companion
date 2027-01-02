@@ -102,10 +102,8 @@ def test_mentioning_it_or_not_minding_leaves_nothing(client, birthday_today, clo
     assert [item['picked'] for item in listed] == [0] and listed[0]['marks'] == []
 
 
-def test_an_agreed_plan_passing_without_a_word(client, companion, clock, monkeypatch):
-    with_traits(client, companion['id'], ('Feels let down easily', 'moderate'))
-    stinging(monkeypatch)
-    yesterday = (clock.now() - timedelta(days=1)).date().isoformat()
+def agreed_for(client, companion, day):
+    """A movie night the two of them agreed on for that day."""
     database = client.app.state.database
     with database.connect(write=True) as connection:
         now = database.now()
@@ -113,7 +111,13 @@ def test_an_agreed_plan_passing_without_a_word(client, companion, clock, monkeyp
             "INSERT INTO memories (id, companion_id, timeline_id, layer, subject, value, reality, authority, status, "
             "plan_status, stated_at, applies_from, created_at, updated_at) VALUES (?, ?, ?, 'plan', 'movie night', "
             "'movie night together', 'real', 'confirmed', 'active', 'agreed', ?, ?, ?, ?)",
-            (identifier(), companion['id'], companion['active_timeline_id'], now, yesterday, now, now))
+            (identifier(), companion['id'], companion['active_timeline_id'], now, day.isoformat(), now, now))
+
+
+def test_an_agreed_plan_passing_without_a_word(client, companion, clock, monkeypatch):
+    with_traits(client, companion['id'], ('Feels let down easily', 'moderate'))
+    stinging(monkeypatch)
+    agreed_for(client, companion, (clock.now() - timedelta(days=1)).date())
     client.app.state.life.spread_news()  # Its day passed, so it closed on its own: it still counts as missed.
     reconcile(client)
     listed = client.get('/api/life/reactions').json()

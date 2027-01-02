@@ -419,3 +419,50 @@ def test_a_full_context_still_says_they_are_at_your_place(client, nearby, provid
     assert line in roomy['note'] and not roomy['receipt']['omitted']
     assert tight['receipt']['omitted'].get('conversation')  # Too full for the whole talk, let alone what follows it.
     assert line in tight['note']
+
+
+def picked_up(provider):
+    return 'The chat only picks up here' in provider.requests[-1]['prompt']
+
+
+def test_opening_the_app_partway_through_a_plan_is_not_being_late(client, nearby, provider, clock):
+    says(provider)
+    send(client, 'Want to get dinner tonight at 7?', 'client-together-50')
+    clock.instant = clock.now().replace(hour=19, minute=20)
+    says(provider)
+    sent = send(client, 'Hey', 'client-together-51')
+    assert picked_up(provider) and 'The user came on time, at 19:00,' in provider.requests[-1]['prompt']
+    # Another reply to the same message is told the same; a later message follows on from a talk under way.
+    says(provider)
+    assert client.post(f"/api/conversation/messages/{sent['message']['id']}/alternatives").status_code == 200
+    assert picked_up(provider)
+    says(provider)
+    send(client, 'This bread is good', 'client-together-52')
+    assert not picked_up(provider)
+
+
+@pytest.mark.parametrize('spoke_at, opened_at', [
+    (None, (19, 5)),  # Only just begun: they may well be walking in.
+    ((18, 55), (19, 20)),  # A few minutes early, and talking since.
+])
+def test_a_plan_just_begun_or_talked_through_is_not_picked_up(client, nearby, provider, clock, spoke_at, opened_at):
+    says(provider)
+    send(client, 'Want to get dinner tonight at 7?', 'client-together-53')
+    for number, (hour, minute) in enumerate(filter(None, (spoke_at, opened_at))):
+        clock.instant = clock.now().replace(hour=hour, minute=minute)
+        says(provider)
+        send(client, 'Hey', f'client-together-54{number}')
+    assert not picked_up(provider)
+
+
+def test_a_knock_at_the_door_is_someone_arriving(client, nearby, provider, clock, monkeypatch):
+    monkeypatch.setattr(together, 'FIRST_TEXTS', True)
+    monkeypatch.setattr(together, 'KNOCK_CHANCE', {2: 1.0, 3: 1.0})
+    monkeypatch.setattr(together, 'close', lambda *_args: True)
+    clock.advance(timedelta(hours=8, minutes=50))
+    reconcile(client)
+    knock(client, clock)
+    clock.advance(timedelta(minutes=40))
+    says(provider)
+    send(client, 'Hey', 'client-together-56')
+    assert where(client)['state'] == 'together' and not picked_up(provider)
