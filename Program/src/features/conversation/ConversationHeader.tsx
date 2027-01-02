@@ -98,15 +98,10 @@ function WideButtons({ call, searching, searchButton, onSearch }: { call: MenuIt
  * 2027-01-02). A side timeline leads, so it is never mistaken for the main one.
  */
 function StatusLine({ companion, timeline, phone }: { companion: Companion; timeline: string | null; phone: boolean }) {
-  const { timezone } = companion.version.definition
-  const time = useLocalTime(timezone, phone)
-  // Together, the status says where they are: their time is yours, and where they live would read as somewhere else.
-  const apart = !sameClock(companion.status)
-  const when = apart && time && (phone ? time : `${time} their time`)
-  const place = apart && !phone && companion.version.definition.location?.split(',')[0]
+  const time = useLocalTime(companion.version.definition.timezone, phone)
   useFreshStatus()
   const sky = useRetroWeather()
-  const rest = [timeline, when, place, sky].filter(Boolean).join(' · ')
+  const rest = [timeline, ...timeAndPlace(companion, time, phone), sky].filter(Boolean).join(' · ')
   return (
     <p className="conversation-status">
       <StatusText name={companion.version.name} status={companion.status} />
@@ -114,6 +109,13 @@ function StatusLine({ companion, timeline, phone }: { companion: Companion; time
       {rest && <span className="conversation-meta">{rest}</span>}
     </p>
   )
+}
+
+/** Their time and, on a wide screen, where they live. Neither while together: the status says where they are, their time
+ * is yours, and where they live would read as somewhere else. */
+function timeAndPlace({ status, version }: Companion, time: string | null, phone: boolean) {
+  if (sameClock(status)) return []
+  return phone ? [time] : [time && `${time} their time`, version.definition.location?.split(',')[0]]
 }
 
 /** The status comes with the companion and the strip above the composer on its own: when the strip's where changes (a
