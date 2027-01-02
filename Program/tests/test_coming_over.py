@@ -258,3 +258,42 @@ def test_a_no_for_now_can_still_be_a_yes_for_tomorrow(client, nearby, provider, 
     send(client, 'come over?', 'client-coming-no-4')
     [visit] = visits(client)
     assert (visit['local_date'], visit['at_time'], visit['state']) == ('2026-10-06', '22:00', 'planned')
+
+
+LATE_NIGHT = [{'key': 'fight', 'label': 'Fight night', 'kind': 'work', 'start': '16:00', 'end': '00:30', 'days': [5, 6]},
+              {'key': 'night', 'label': 'Asleep', 'kind': 'sleep', 'start': '01:30', 'end': '09:30'}]
+
+
+@pytest.mark.parametrize('reply', [
+    # Three of his versions of one reply, at 00:16 on New Year's Day (Dove, 2027-01-01). The first had him at her place
+    # at once, the last "after his shift" on Saturday night.
+    "but no, not tonight. i'm not starting the year by wrecking your sleep\n\nhere's the better version — i'll be there "
+    "early, before the girls' breakfast even, with bread under my arm.",
+    "But no, not tonight.\n\nHere's what I'll do instead — I'll be at your gate before the girls are even up, bread under "
+    'my arm.',
+    "tonight i'd be arriving at one in the morning, loud.\n\nso here's tomorrow instead. i'll be at your gate before the "
+    'girls are even up, bread under one arm'])
+def test_early_said_past_midnight_is_this_morning(client, monkeypatch, provider, clock, reply):
+    mira(client, monkeypatch, schedule=LATE_NIGHT)
+    clock.instant = clock.now().replace(year=2027, month=1, day=1, hour=0, minute=16)
+    says(provider, reply)
+    send(client, 'If you feel too lonely you can just come over for the night', 'client-coming-early')
+    [visit] = visits(client)
+    assert (visit['local_date'], visit['at_time'], visit['state']) == ('2027-01-01', '09:30', 'planned')
+    assert where(client)['state'] == 'apart'
+
+
+def test_what_says_a_morning():
+    for text in ("i'll be there early", "i'll come over before you're up", "i'll be at your gate first thing",
+                 "i'll come over tomorrow morning", "i'll come over in the morning", "i'll be at your door for breakfast"):
+        assert coming_over.MORNING.search(text), text
+    for text in ("i'll come over early tonight", "i'd be there at one in the morning", "i'll come over after work",
+                 "good morning! i'm coming over", "i'll come over, 2 in the morning be damned"):
+        assert not coming_over.MORNING.search(text), text
+
+
+def test_a_no_with_no_time_books_nothing(client, nearby, provider, clock):
+    clock.advance(timedelta(hours=5))
+    says(provider, "not tonight, love. i'll come over, promise.")
+    send(client, 'come over?', 'client-coming-no-5')
+    assert visits(client) == []

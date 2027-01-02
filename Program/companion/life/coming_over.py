@@ -15,7 +15,7 @@ visit's place), and their day says so while the visit lasts (`spans`, read by co
 """
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from companion.clock import parse, zone
 from companion.database import decode, many, optional
@@ -70,6 +70,15 @@ IN = re.compile(r"\b(?:in|within|give me|gimme)\s+(?:about |around |like |maybe 
                 r"a couple|an|a|\d{1,3}|five|ten|fifteen|twenty|thirty|forty|two|three)\b\s*(?P<unit>min\w*|hours?|hrs?)?",
                 re.IGNORECASE)
 LATE = re.compile(r"\b(?:tonight|this evening|later)\b", re.IGNORECASE)
+# A visit in the morning: "I'll be there early, before the girls' breakfast", "at your gate before they are even up". Not
+# "one in the morning", nor "early tonight".
+MORNING = re.compile(r"\bearly\b(?! (?:evening|tonight|afternoon|night|on)\b)|\bfirst thing\b|\b(?:at|by) (?:dawn|sunrise|"
+                     r"first light|daybreak)\b|\b(?:before|for|with|at) (?:the |your |our )?(?:\w+(?:'s|s') )?breakfast\b|"
+                     r"\bbefore (?:you|(?:the |your )?\w+)(?:'re|'s| are| is)?(?: even| all| both)? (?:up|awake|wakes?|stirs?)\b|"
+                     r"(?<!good )(?<!this )(?<!in the )\bmorning\b|(?<!one )(?<!two )(?<!three )(?<!four )(?<!\d )\bin the "
+                     r"morning\b", re.IGNORECASE)
+MORNING_HOURS = ('08:00', '11:45')  # When a morning visit can start; they come once they are up.
+NIGHT_UNTIL = '05:00'  # Before this it is still the evening before, for someone who has not slept: "tomorrow" is today.
 JOB = r"(?:work|shift|class|school|training|practice|closing|close|fights?|fight night|bouts?|match(?:es)?|rounds?|count|cards|evening|night)"
 DONE = (r"(?:done|off|finished|free|through|out)|(?:finish|close|clock out|lock up|wrap up|get off|knock off|get out|"
         r"get away)")
@@ -243,6 +252,28 @@ def after_work_asked(connection, companion: dict, text: str, now: datetime) -> d
     return shift_end(connection, companion, now)
 
 
+def evening_of(local: datetime) -> date:
+    """The day their evening belongs to: just past midnight "tomorrow" is the day that has begun (Dove, 2027-01-01: "so
+    here's tomorrow instead", at 00:31, booked the night after)."""
+    return local.date() - timedelta(days=local.strftime('%H:%M') < NIGHT_UNTIL)
+
+
+def in_the_morning(connection, companion: dict, day: date, at: str | None) -> datetime | None:
+    """A visit on the morning of `day`: at the time said, else once they are up and free; None when they never are."""
+    from companion.life import outings, routine
+    tz = zone(companion['version']['timezone'])
+    if at:  # "At 8, before the girls are up": a bare hour is read as the evening's (own_plans.clock).
+        hour = int(at[:2])
+        return at_clock(day, f'{hour - 12:02d}{at[2:]}' if 17 <= hour <= 23 else at, tz)
+    schedule, step, last = routine.blocks(companion['version']['definition'])[0], *(
+        at_clock(day, hour, tz) for hour in MORNING_HOURS)
+    while step <= last:
+        if not outings.busy_at(schedule, day, step.strftime('%H:%M')):
+            return step
+        step += timedelta(minutes=15)
+    return None
+
+
 def day_said(said: Said, today) -> tuple | None:
     """The day they named, in the sentence or last before it in the message."""
     for sentence in (said.sentence, *reversed(said.earlier)):
@@ -259,8 +290,13 @@ def start_of(connection, companion: dict, said: Said, invited: bool, now: dateti
         return now + span
     at = own_plans.clock(sentence)[0]
     after = bool(AFTER.search(sentence) or not at and AFTER.search(said.before))
-    named = None if JUST_NOW.search(sentence) and not after else day_said(said, local.date())
-    if named and named[0] > local.date():
+    evening = evening_of(local)
+    named = None if JUST_NOW.search(sentence) and not after else day_said(said, evening)
+    later = named and named[0] > evening
+    if MORNING.search(sentence) and not after and not JUST_NOW.search(sentence):
+        start = in_the_morning(connection, companion, named[0] if later else evening + timedelta(days=1), at)
+        return start if start and start > local else None
+    if later:
         return on_day(connection, companion, named[0], None if after else at, after)
     if after or said.then:
         end = shift_end(connection, companion, now)
@@ -397,8 +433,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
                                         (message['reply_to'],)):
         return True  # The user's own words settled it, and this confirms it.
     start = start_of(connection, companion, said, invited, now)
-    if start is None:
-        return False
+    if start is None or start <= now + LATER and declines(message['text']) and not (
+            timed(said.sentence) or JUST_NOW.search(said.sentence)):
+        return False  # "No, not tonight", and nothing in it that says they are coming after all.
     day = start.astimezone(zone(companion['version']['timezone'])).date()
     if trips.away_on(connection, companion['id'], day) or clash(connection, companion, start, now):
         return False
