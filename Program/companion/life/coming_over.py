@@ -7,6 +7,7 @@ somewhere else, and each of these is read here, by rules:
   that could mean anywhere ("on my way", "I'll be there") count only when the user has just asked them over. Talk
   of visits ("I like coming over", "maybe I'll come by", "when I come over") moves nobody.
 - The user's yes to an offer: "want me to come over?" and "yes please".
+- The companion's no ("but no, not tonight"): a visit the user's message booked is off again (`heed_no`).
 - "After your shift", and "tonight" when they work this evening: from the end of the shift, not a no.
 
 What the companion says holds: on their way in the middle of a shift, they left it for the user (`left_work` on the
@@ -14,10 +15,10 @@ visit's place), and their day says so while the visit lasts (`spans`, read by co
 """
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from companion.clock import parse, zone
-from companion.database import many, optional
+from companion.database import decode, many, optional
 from companion.life import own_plans
 from companion.memory.extraction import HYPOTHETICAL
 
@@ -69,6 +70,15 @@ IN = re.compile(r"\b(?:in|within|give me|gimme)\s+(?:about |around |like |maybe 
                 r"a couple|an|a|\d{1,3}|five|ten|fifteen|twenty|thirty|forty|two|three)\b\s*(?P<unit>min\w*|hours?|hrs?)?",
                 re.IGNORECASE)
 LATE = re.compile(r"\b(?:tonight|this evening|later)\b", re.IGNORECASE)
+# A visit in the morning: "I'll be there early, before the girls' breakfast", "at your gate before they are even up". Not
+# "one in the morning", nor "early tonight".
+MORNING = re.compile(r"\bearly\b(?! (?:evening|tonight|afternoon|night|on)\b)|\bfirst thing\b|\b(?:at|by) (?:dawn|sunrise|"
+                     r"first light|daybreak)\b|\b(?:before|for|with|at) (?:the |your |our )?(?:\w+(?:'s|s') )?breakfast\b|"
+                     r"\bbefore (?:you|(?:the |your )?\w+)(?:'re|'s| are| is)?(?: even| all| both)? (?:up|awake|wakes?|stirs?)\b|"
+                     r"(?<!good )(?<!this )(?<!in the )\bmorning\b|(?<!one )(?<!two )(?<!three )(?<!four )(?<!\d )\bin the "
+                     r"morning\b", re.IGNORECASE)
+MORNING_HOURS = ('08:00', '11:45')  # When a morning visit can start; they come once they are up.
+NIGHT_UNTIL = '05:00'  # Before this it is still the evening before, for someone who has not slept: "tomorrow" is today.
 JOB = r"(?:work|shift|class|school|training|practice|closing|close|fights?|fight night|bouts?|match(?:es)?|rounds?|count|cards|evening|night)"
 DONE = (r"(?:done|off|finished|free|through|out)|(?:finish|close|clock out|lock up|wrap up|get off|knock off|get out|"
         r"get away)")
@@ -93,6 +103,22 @@ YES = re.compile(r"^\W*(?:(?:oh|god|mm+|hell|well|aw+|haha|um|uh)\W+)*(?:yes+|ye
                  r"pls|of course|absolutely|definitely|always|mhm+|do it|come|i'?d (?:love|like) (?:that|it|you)|deal|"
                  r"sounds (?:good|great|perfect|lovely)|perfect|gladly)\b", re.IGNORECASE)
 NO = re.compile(r"\b(?:not|no|don'?t|can'?t|but|another|rather|maybe|busy|tired|instead)\b", re.IGNORECASE)
+
+
+# The companion saying no to what the user just asked ("but no, not tonight", "i can't come over", "rain check?").
+# "I'm not arguing, not tonight" is no such no: a bare "not tonight" has to open its sentence.
+LEAD = r"^\W*(?:(?:but|and|so|oh+|ah+|hey|sorry|honestly|tempting|no+|nah|nope|mm+|aw+|ugh|god)\W+(?:\w+,\s+)?){0,4}"
+WHEN = r"(?:tonight|now|right now|today|tomorrow|this time)"
+DECLINES = re.compile(
+    rf"{LEAD}not {WHEN}\b(?=\s*(?:$|[.,!;:\u2026]|[-\u2013\u2014]|though\b|but\b|\w+\W*$))|"
+    rf"{LEAD}(?:another|some other) (?:night|time|day)\b|\brain ?check\b|"
+    r"\bi(?:'?ll| will|'?m (?:gonna|going to)|'?d better| should|'?ma) (?:just |probably )?"
+    r"(?:pass(?=\W*$|[.,!;]| tonight\b| this time\b)|stay (?:home\b|at (?:mine|my)\b|in\b(?! (?:bed|your|with)\b)))|"
+    r"\bi(?:'?m| am) (?:staying (?:home\b|at (?:mine|my)\b|in\b(?! (?:bed|your|with)\b))|not (?:gonna |going to )?"
+    rf"com(?:e|ing)(?= over\W*$| over {WHEN}| {WHEN}|\W*$|[.,!;]))|"
+    rf"\bi (?:can'?t|cannot|won'?t|shouldn'?t|better not) (?:make it\b|come(?= over\W*$| over[.,!;]| over {WHEN}| {WHEN}|"
+    rf"\W*$|[.,!;])|{WHEN}\b)", re.IGNORECASE)
+ANSWERED = ('visit-yours', 'dinner-yours', 'visit-in', 'meet-up')  # What a no in the chat takes back.
 
 
 @dataclass(frozen=True)
@@ -155,7 +181,7 @@ def recent_from_user(connection, message: dict) -> list[dict]:
 def invites(text: str) -> bool:
     from companion.life import joining, together
     text = plain(text)
-    return bool(joining.asking(text)) or together.asked(text) in together.AT_YOURS or bool(HINT.search(text)) and not own_plans.PAST.search(text)
+    return bool(joining.asking(text)) or any(map(together.left_to_them, SENTENCES.split(text))) or together.asked(text) in together.AT_YOURS or bool(HINT.search(text)) and not own_plans.PAST.search(text)
 
 
 def accepted(connection, message: dict) -> str | None:
@@ -226,6 +252,28 @@ def after_work_asked(connection, companion: dict, text: str, now: datetime) -> d
     return shift_end(connection, companion, now)
 
 
+def evening_of(local: datetime) -> date:
+    """The day their evening belongs to: just past midnight "tomorrow" is the day that has begun (Dove, 2027-01-01: "so
+    here's tomorrow instead", at 00:31, booked the night after)."""
+    return local.date() - timedelta(days=local.strftime('%H:%M') < NIGHT_UNTIL)
+
+
+def in_the_morning(connection, companion: dict, day: date, at: str | None) -> datetime | None:
+    """A visit on the morning of `day`: at the time said, else once they are up and free; None when they never are."""
+    from companion.life import outings, routine
+    tz = zone(companion['version']['timezone'])
+    if at:  # "At 8, before the girls are up": a bare hour is read as the evening's (own_plans.clock).
+        hour = int(at[:2])
+        return at_clock(day, f'{hour - 12:02d}{at[2:]}' if 17 <= hour <= 23 else at, tz)
+    schedule, step, last = routine.blocks(companion['version']['definition'])[0], *(
+        at_clock(day, hour, tz) for hour in MORNING_HOURS)
+    while step <= last:
+        if not outings.busy_at(schedule, day, step.strftime('%H:%M')):
+            return step
+        step += timedelta(minutes=15)
+    return None
+
+
 def day_said(said: Said, today) -> tuple | None:
     """The day they named, in the sentence or last before it in the message."""
     for sentence in (said.sentence, *reversed(said.earlier)):
@@ -242,8 +290,13 @@ def start_of(connection, companion: dict, said: Said, invited: bool, now: dateti
         return now + span
     at = own_plans.clock(sentence)[0]
     after = bool(AFTER.search(sentence) or not at and AFTER.search(said.before))
-    named = None if JUST_NOW.search(sentence) and not after else day_said(said, local.date())
-    if named and named[0] > local.date():
+    evening = evening_of(local)
+    named = None if JUST_NOW.search(sentence) and not after else day_said(said, evening)
+    later = named and named[0] > evening
+    if MORNING.search(sentence) and not after and not JUST_NOW.search(sentence):
+        start = in_the_morning(connection, companion, named[0] if later else evening + timedelta(days=1), at)
+        return start if start and start > local else None
+    if later:
         return on_day(connection, companion, named[0], None if after else at, after)
     if after or said.then:
         end = shift_end(connection, companion, now)
@@ -325,11 +378,47 @@ def clash(connection, companion: dict, start: datetime, now: datetime) -> bool:
                                               (now - timedelta(days=1)).date().isoformat()))
 
 
+def declines(text: str) -> bool:
+    """Whether the companion's message says no to what the user just asked."""
+    return any(DECLINES.search(sentence) and not sentence.rstrip().endswith('?') and not HYPOTHETICAL.search(sentence)
+               for sentence in SENTENCES.split(plain(text)))
+
+
+def asked_for(connection, message: dict) -> list[dict]:
+    """The visits booked by the user's words this message answers: the one it replies to, and any sent just before."""
+    marks = ','.join('?' * len(ANSWERED))
+    return many(connection, f"""SELECT outings.* FROM outings JOIN messages ON messages.id=outings.message_id
+        WHERE messages.timeline_id=? AND messages.role='user' AND outings.activity IN ({marks}) AND messages.seq<=(
+            SELECT seq FROM messages WHERE id=?) AND messages.seq>COALESCE((SELECT MAX(before.seq) FROM messages AS before
+            WHERE before.timeline_id=? AND before.role='companion' AND before.active=1 AND before.status='complete' AND
+            COALESCE(before.reply_to, '')!=? AND before.seq<(SELECT seq FROM messages WHERE id=?)), 0)""",
+                (message['timeline_id'], *ANSWERED, message['reply_to'], message['timeline_id'], message['reply_to'],
+                 message['reply_to']))
+
+
+def heed_no(connection, message: dict, timestamp: str) -> None:
+    """The user's ask books the visit before the reply is written, and the reply may still be a no: the visit is off
+    then, as if it was never booked. Paging back to a version written while it stood brings it back."""
+    if message['role'] != 'companion' or not message['reply_to']:
+        return
+    no = declines(message['text'])
+    for outing in asked_for(connection, message):
+        declined = bool(decode(outing['place']).get('declined'))
+        if no and outing['status'] == 'planned' and not outing['ended_at']:
+            connection.execute("UPDATE outings SET status='cancelled', cancelled_at=?, place=json_set(place, "
+                               "'$.declined', json('true')) WHERE id=?", (timestamp, outing['id']))
+        elif not no and declined and message['completed_at'] and parse(message['completed_at']) < parse(
+                outing['cancelled_at']):
+            connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, place=json_remove(place, "
+                               "'$.declined') WHERE id=?", (outing['id'],))
+
+
 def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
     """A finished companion message that says they are coming over: the visit is booked, now or for when they said."""
     from companion.life import joining, together, trips
     if not together.ACTIVE or message['role'] != 'companion':
         return False
+    heed_no(connection, message, timestamp)
     # A reply held back while they are busy (companion/life/pacing.py) is said when it shows.
     now = parse(max(filter(None, (message['created_at'], message.get('held_until')))))
     asked = recent_from_user(connection, message)
@@ -344,8 +433,9 @@ def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
                                         (message['reply_to'],)):
         return True  # The user's own words settled it, and this confirms it.
     start = start_of(connection, companion, said, invited, now)
-    if start is None:
-        return False
+    if start is None or start <= now + LATER and declines(message['text']) and not (
+            timed(said.sentence) or JUST_NOW.search(said.sentence)):
+        return False  # "No, not tonight", and nothing in it that says they are coming after all.
     day = start.astimezone(zone(companion['version']['timezone'])).date()
     if trips.away_on(connection, companion['id'], day) or clash(connection, companion, start, now):
         return False

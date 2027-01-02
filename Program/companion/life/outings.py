@@ -613,7 +613,9 @@ def in_force(connection, timeline_id: str, since: str = '', include_cancelled: b
                     f'JOIN messages ON messages.version_of=first.id {where}', (timeline_id, since))
     if reworded:
         rows = sorted(rows + reworded, key=lambda row: (row['local_date'], row['at_time']))
-    return [view(row) for row in shown(connection, timeline_id, rows)]
+    found = [view(row) for row in shown(connection, timeline_id, rows)]
+    # One they said no to was never a plan, not one called off (companion/life/coming_over.py `heed_no`).
+    return [outing for outing in found if not outing['place'].get('declined')]
 
 
 def past_midnight(outing: dict) -> bool:

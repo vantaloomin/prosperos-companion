@@ -95,6 +95,11 @@ THEY_WANT = re.compile(r"\s*(?:all |both |really )?want to\b", re.IGNORECASE)  #
 # asks them; without one it is a plain "I'm bored, come over".
 STATED = re.compile(r"(?:\b(?:will|would|could|can|might|may|must|should|to|gonna|did|does|do|not|i|we|always|often|usually|"
                     r"sometimes|never|rarely)|'(?:ll|d|t|m|re)) $", re.IGNORECASE)
+# An offer left to them: "if you feel too lonely you can just come over", "you can always come over" (Dove, 2027-01-01:
+# he said no, and was at her place anyway). "If you want" and "if you're free" still ask.
+YOU_CAN = re.compile(r"\b(?:you|u) (?:can|could|may|might)(?P<always> always)?(?: (?!not\b)\w+){0,2} $", re.IGNORECASE)
+IF_THEY_FEEL = re.compile(r"\bif (?:you|u)\b(?!(?:(?:'| a)?re)? ?(?:want|wanna|like|would like|'?d like|free|up for|around|"
+                          r"done|off|not busy)\b)", re.IGNORECASE)
 CLAUSE_END = re.compile(r"[,;:()\u2026]|\s[-\u2013\u2014]+\s|\u2014")
 # No day at all ("come over sometime next week?"): a wish for another time, so no visit is settled now.
 SOMEDAY = re.compile(r"\b(?:some ?time|next time|when (?:can|could|will|would|do|are) (?:you|u|i|we)|"
@@ -160,11 +165,18 @@ def spoken_of(sentence: str) -> bool:
                                                  or own_plans.clock(sentence)[0])
 
 
+def left_to_them(sentence: str) -> bool:
+    """Whether the sentence leaves coming over up to them. Nothing is settled by it: what they say next is
+    (companion/life/coming_over.py)."""
+    found = YOU_CAN.search(before_coming(sentence) or '') if COME_OVER.search(sentence) else None
+    return bool(found) and bool(found['always'] or IF_THEY_FEEL.search(sentence))
+
+
 def invites_over(sentence: str) -> bool:
     """Whether the sentence asks them over: "wanna come over?", "Come over tonight, I miss you", "you should come by".
     Never a visit talked about, or someone else's ("my parents come over in the morning")."""
     before = before_coming(sentence) if COME_OVER.search(sentence) else None
-    if before is None or not ASKS.search(sentence) or spoken_of(sentence):
+    if before is None or not ASKS.search(sentence) or spoken_of(sentence) or left_to_them(sentence):
         return False
     return put_to_them(before)
 

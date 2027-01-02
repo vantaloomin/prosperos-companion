@@ -1,8 +1,8 @@
-import type { RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BookOpen, ChevronLeft, GitBranch, Lightbulb, Phone, Search, Sparkles, UsersRound } from 'lucide-react'
 import { api } from '../../api'
-import type { View } from '../../companion'
+import { COMPANION_KEY, type View } from '../../companion'
 import type { Companion } from '../../types'
 import type { MenuEntry, MenuItem } from '../../components/Menu'
 import { usePhone } from '../../components/usePhone'
@@ -94,16 +94,14 @@ function WideButtons({ call, searching, searchButton, onSearch }: { call: MenuIt
 /**
  * One line under the name: what they're up to, their time and the neighbourhood ("just vibing · 2:22 PM their time ·
  * Fells Point"). A phone keeps only the status and the time ("just vibing · 9:51 PM"), and the status gives way first so
- * the time always shows; together in one place it keeps only where ("Club Charles"), since their clock is yours. A side
- * timeline leads, so it is never mistaken for the main one.
+ * the time always shows. Together in one place it keeps only where ("Club Charles"), since their clock is yours (Iris,
+ * 2027-01-02). A side timeline leads, so it is never mistaken for the main one.
  */
 function StatusLine({ companion, timeline, phone }: { companion: Companion; timeline: string | null; phone: boolean }) {
-  const { timezone, location } = companion.version.definition
-  const time = useLocalTime(timezone, phone)
-  const when = phone ? !sameClock(companion.status) && time : time && `${time} their time`
-  const place = phone ? null : location?.split(',')[0]
+  const time = useLocalTime(companion.version.definition.timezone, phone)
+  useFreshStatus()
   const sky = useRetroWeather()
-  const rest = [timeline, when, place, sky].filter(Boolean).join(' · ')
+  const rest = [timeline, ...timeAndPlace(companion, time, phone), sky].filter(Boolean).join(' · ')
   return (
     <p className="conversation-status">
       <StatusText name={companion.version.name} status={companion.status} />
@@ -111,6 +109,26 @@ function StatusLine({ companion, timeline, phone }: { companion: Companion; time
       {rest && <span className="conversation-meta">{rest}</span>}
     </p>
   )
+}
+
+/** Their time and, on a wide screen, where they live. Neither while together: the status says where they are, their time
+ * is yours, and where they live would read as somewhere else. */
+function timeAndPlace({ status, version }: Companion, time: string | null, phone: boolean) {
+  if (sameClock(status)) return []
+  return phone ? [time] : [time && `${time} their time`, version.definition.location?.split(',')[0]]
+}
+
+/** The status comes with the companion and the strip above the composer on its own: when the strip's where changes (a
+ * visit begins, ends or is called off), the status is read again, so the two never disagree. */
+function useFreshStatus() {
+  const client = useQueryClient()
+  const where = useWhere().data
+  const now = where && `${where.state}:${where.kind}:${where.text}`
+  const before = useRef(now)
+  useEffect(() => {
+    if (before.current && now && before.current !== now) void client.invalidateQueries({ queryKey: COMPANION_KEY })
+    before.current = now
+  }, [now, client])
 }
 
 /** Retro IM shows the weather as a word in its title bar and nothing else: the window is period chrome (Iris). */
