@@ -7,6 +7,7 @@ somewhere else, and each of these is read here, by rules:
   that could mean anywhere ("on my way", "I'll be there") count only when the user has just asked them over. Talk
   of visits ("I like coming over", "maybe I'll come by", "when I come over") moves nobody.
 - The user's yes to an offer: "want me to come over?" and "yes please".
+- The companion's no ("but no, not tonight"): a visit the user's message booked is off again (`heed_no`).
 - "After your shift", and "tonight" when they work this evening: from the end of the shift, not a no.
 
 What the companion says holds: on their way in the middle of a shift, they left it for the user (`left_work` on the
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from companion.clock import parse, zone
-from companion.database import many, optional
+from companion.database import decode, many, optional
 from companion.life import own_plans
 from companion.memory.extraction import HYPOTHETICAL
 
@@ -95,6 +96,22 @@ YES = re.compile(r"^\W*(?:(?:oh|god|mm+|hell|well|aw+|haha|um|uh)\W+)*(?:yes+|ye
 NO = re.compile(r"\b(?:not|no|don'?t|can'?t|but|another|rather|maybe|busy|tired|instead)\b", re.IGNORECASE)
 
 
+# The companion saying no to what the user just asked ("but no, not tonight", "i can't come over", "rain check?").
+# "I'm not arguing, not tonight" is no such no: a bare "not tonight" has to open its sentence.
+LEAD = r"^\W*(?:(?:but|and|so|oh+|ah+|hey|sorry|honestly|tempting|no+|nah|nope|mm+|aw+|ugh|god)\W+(?:\w+,\s+)?){0,4}"
+WHEN = r"(?:tonight|now|right now|today|tomorrow|this time)"
+DECLINES = re.compile(
+    rf"{LEAD}not {WHEN}\b(?=\s*(?:$|[.,!;:\u2026]|[-\u2013\u2014]|though\b|but\b|\w+\W*$))|"
+    rf"{LEAD}(?:another|some other) (?:night|time|day)\b|\brain ?check\b|"
+    r"\bi(?:'?ll| will|'?m (?:gonna|going to)|'?d better| should|'?ma) (?:just |probably )?"
+    r"(?:pass(?=\W*$|[.,!;]| tonight\b| this time\b)|stay (?:home\b|at (?:mine|my)\b|in\b(?! (?:bed|your|with)\b)))|"
+    r"\bi(?:'?m| am) (?:staying (?:home\b|at (?:mine|my)\b|in\b(?! (?:bed|your|with)\b))|not (?:gonna |going to )?"
+    rf"com(?:e|ing)(?= over\W*$| over {WHEN}| {WHEN}|\W*$|[.,!;]))|"
+    rf"\bi (?:can'?t|cannot|won'?t|shouldn'?t|better not) (?:make it\b|come(?= over\W*$| over[.,!;]| over {WHEN}| {WHEN}|"
+    rf"\W*$|[.,!;])|{WHEN}\b)", re.IGNORECASE)
+ANSWERED = ('visit-yours', 'dinner-yours', 'visit-in', 'meet-up')  # What a no in the chat takes back.
+
+
 @dataclass(frozen=True)
 class Said:
     """What the companion said about coming: the sentence, the one before it ("tomorrow, after close. I'll be on your
@@ -155,7 +172,7 @@ def recent_from_user(connection, message: dict) -> list[dict]:
 def invites(text: str) -> bool:
     from companion.life import joining, together
     text = plain(text)
-    return bool(joining.asking(text)) or together.asked(text) in together.AT_YOURS or bool(HINT.search(text)) and not own_plans.PAST.search(text)
+    return bool(joining.asking(text)) or any(map(together.left_to_them, SENTENCES.split(text))) or together.asked(text) in together.AT_YOURS or bool(HINT.search(text)) and not own_plans.PAST.search(text)
 
 
 def accepted(connection, message: dict) -> str | None:
@@ -325,11 +342,47 @@ def clash(connection, companion: dict, start: datetime, now: datetime) -> bool:
                                               (now - timedelta(days=1)).date().isoformat()))
 
 
+def declines(text: str) -> bool:
+    """Whether the companion's message says no to what the user just asked."""
+    return any(DECLINES.search(sentence) and not sentence.rstrip().endswith('?') and not HYPOTHETICAL.search(sentence)
+               for sentence in SENTENCES.split(plain(text)))
+
+
+def asked_for(connection, message: dict) -> list[dict]:
+    """The visits booked by the user's words this message answers: the one it replies to, and any sent just before."""
+    marks = ','.join('?' * len(ANSWERED))
+    return many(connection, f"""SELECT outings.* FROM outings JOIN messages ON messages.id=outings.message_id
+        WHERE messages.timeline_id=? AND messages.role='user' AND outings.activity IN ({marks}) AND messages.seq<=(
+            SELECT seq FROM messages WHERE id=?) AND messages.seq>COALESCE((SELECT MAX(before.seq) FROM messages AS before
+            WHERE before.timeline_id=? AND before.role='companion' AND before.active=1 AND before.status='complete' AND
+            COALESCE(before.reply_to, '')!=? AND before.seq<(SELECT seq FROM messages WHERE id=?)), 0)""",
+                (message['timeline_id'], *ANSWERED, message['reply_to'], message['timeline_id'], message['reply_to'],
+                 message['reply_to']))
+
+
+def heed_no(connection, message: dict, timestamp: str) -> None:
+    """The user's ask books the visit before the reply is written, and the reply may still be a no: the visit is off
+    then, as if it was never booked. Paging back to a version written while it stood brings it back."""
+    if message['role'] != 'companion' or not message['reply_to']:
+        return
+    no = declines(message['text'])
+    for outing in asked_for(connection, message):
+        declined = bool(decode(outing['place']).get('declined'))
+        if no and outing['status'] == 'planned' and not outing['ended_at']:
+            connection.execute("UPDATE outings SET status='cancelled', cancelled_at=?, place=json_set(place, "
+                               "'$.declined', json('true')) WHERE id=?", (timestamp, outing['id']))
+        elif not no and declined and message['completed_at'] and parse(message['completed_at']) < parse(
+                outing['cancelled_at']):
+            connection.execute("UPDATE outings SET status='planned', cancelled_at=NULL, place=json_remove(place, "
+                               "'$.declined') WHERE id=?", (outing['id'],))
+
+
 def note(connection, message: dict, companion: dict, timestamp: str) -> bool:
     """A finished companion message that says they are coming over: the visit is booked, now or for when they said."""
     from companion.life import joining, together, trips
     if not together.ACTIVE or message['role'] != 'companion':
         return False
+    heed_no(connection, message, timestamp)
     # A reply held back while they are busy (companion/life/pacing.py) is said when it shows.
     now = parse(max(filter(None, (message['created_at'], message.get('held_until')))))
     asked = recent_from_user(connection, message)

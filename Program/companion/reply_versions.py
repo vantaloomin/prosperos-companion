@@ -31,6 +31,8 @@ def choose(database, message_id: str) -> dict:
         require(message['status'] == 'complete' and message['redacted_at'] is None and not message['superseded_at'],
                 'Only a finished reply can be the one the conversation goes on from.', 409)
         activate(connection, message)
+        from companion.life import coming_over
+        coming_over.heed_no(connection, message, database.now())  # A no takes back the visit asked for; a yes has it.
         return {'id': message_id, 'active': True}
 
 
