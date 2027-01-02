@@ -173,6 +173,78 @@ def test_their_own_idea_never_told_quietly_lapses(client, couple, provider, cloc
     assert 'called off' not in notes(provider)
 
 
+def branch(client, message_id, text):
+    """The user edits one of their messages: the chat goes on in a new timeline."""
+    made = client.post('/api/timelines', json={'message_id': message_id, 'text': text})
+    assert made.status_code in (200, 201), made.text
+    assert client.post(f"/api/timelines/{made.json()['id']}/activate").status_code == 200
+
+
+def test_a_trip_they_told_you_about_outlives_an_edited_message(client, couple, provider, clock, monkeypatch):
+    """Tester 2027-01-02: three days away, told of and looked forward to, were gone from Today once the user edited a
+    later message, and never happened."""
+    monkeypatch.setattr(away_together, 'CHANCE', {1: 1.0, 2: 1.0, 3: 1.0})
+    monkeypatch.setattr(away_together.together, 'close', lambda *_args: True)
+    monkeypatch.setattr(long_distance, 'FIRST_TEXTS', True)
+    says(provider)
+    send(client, 'morning you', 'client-away-branch-1')
+    reconcile(client)
+    with client.app.state.database.connect(write=True) as connection:
+        companion = current(connection)
+        [trigger] = long_distance.news_due(connection, companion, clock.now())
+        tell(connection, companion, trigger, clock.now())
+    [trip] = together_trips(client)
+    clock.advance(timedelta(minutes=5))
+    later = send(client, 'I suppose you are asleep', 'client-away-branch-2')
+    monkeypatch.setattr(away_together, 'CHANCE', {1: 0.0, 2: 0.0, 3: 0.0})
+    branch(client, later['message']['id'], 'Are you asleep?')
+    clock.advance(long_distance.NEWS_WITHIN + timedelta(hours=1))
+    reconcile(client)  # Nor is it taken off as one nobody told them of.
+    [kept] = together_trips(client)
+    assert kept['id'] != trip['id'] and kept['state'] == 'planned'
+    assert (kept['city_name'], kept['start_date'], kept['end_date']) == \
+        (trip['city_name'], trip['start_date'], trip['end_date'])
+    clock.advance(timedelta(days=(date.fromisoformat(kept['start_date']) - clock.now().date()).days))
+    reconcile(client)
+    assert where(client)['kind'] == 'away'
+
+
+def test_a_trip_asked_for_in_an_edited_message_stays_behind(client, couple, provider, clock):
+    says(provider)
+    send(client, 'morning you', 'client-away-branch-3')
+    clock.advance(timedelta(minutes=5))
+    says(provider)
+    asked = send(client, 'weekend away in Milwaukee?', 'client-away-branch-4')
+    clock.advance(timedelta(minutes=5))
+    later = send(client, 'cannot wait', 'client-away-branch-5')
+    [trip] = together_trips(client)
+    branch(client, later['message']['id'], 'so excited')
+    [kept] = together_trips(client)
+    assert kept['city_name'] == trip['city_name'] and kept['message_id'] not in (None, trip['message_id'])
+    with client.app.state.database.connect() as connection:
+        copy = connection.execute('SELECT id FROM messages WHERE timeline_id=? AND text=?',
+                                  (kept['timeline_id'], 'weekend away in Milwaukee?')).fetchone()['id']
+    assert asked['message']['id'] != copy
+    branch(client, copy, 'how was your day?')
+    assert not together_trips(client)
+
+
+def test_a_trip_that_happened_and_was_taken_off_comes_back(client, couple, provider):
+    """Branches made before 1.7.5 took a past trip off as one never told of (long_distance.restore_taken)."""
+    says(provider)
+    send(client, 'weekend away in Milwaukee?', 'client-away-restore')
+    [trip] = together_trips(client)
+    with client.app.state.database.connect(write=True) as connection:
+        connection.execute("UPDATE trips SET status='cancelled', removed_at=created_at")
+        long_distance.restore_taken(connection)
+        found = connection.execute('SELECT status FROM trips WHERE id=?', (trip['id'],)).fetchone()['status']
+        assert found == 'cancelled'  # One that never came stays off.
+        connection.execute("UPDATE trips SET memory_id='kept'")
+        long_distance.restore_taken(connection)
+        found = connection.execute('SELECT * FROM trips WHERE id=?', (trip['id'],)).fetchone()
+        assert found['status'] == 'planned' and found['removed_at'] is None
+
+
 def test_a_trip_the_app_got_wrong_is_removed_quietly(client, couple, provider):
     says(provider)
     send(client, 'weekend away in Milwaukee?', 'client-away-remove')
