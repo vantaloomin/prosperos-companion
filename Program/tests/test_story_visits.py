@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from conftest import reconcile, send, set_life
 from test_drop_by import SHIFTS
+from test_reactions import agreed_for, stinging, with_traits
 from test_story import ok, say
 from test_story_cast import at_work, script
 from test_together import mira
@@ -344,3 +345,18 @@ def test_a_long_line_is_told_by_what_was_said_out_loud():
     silent = story_visits.clipped(acts)
     assert silent.endswith('…') and len(silent) <= story_visits.LINE_CHARS
     assert len(story_visits.clipped(f'"{acts}"')) <= story_visits.LINE_CHARS
+
+
+def test_a_plans_day_spent_together_in_the_story_is_not_missed(client, barkeep, provider, clock, monkeypatch):
+    mira_id = ok(client.get('/api/story'))['companions'][0]['id']
+    with_traits(client, mira_id, ('Feels let down easily', 'moderate'))
+    stinging(monkeypatch)
+    at_work(client)
+    talk(client, provider)
+    leave(client)
+    with client.app.state.database.connect() as connection:
+        companion = story_visits.by_id(connection, mira_id)
+    agreed_for(client, companion, clock.now().date())
+    clock.advance(timedelta(days=1))
+    reconcile(client)
+    assert client.get('/api/life/reactions').json() == []

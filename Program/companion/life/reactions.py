@@ -1,9 +1,10 @@
 """How a companion takes what the user did, through the consequence engine (companion/consequences.py).
 
 Only four things count, each one the app can tell happened without guessing: the user telling someone a secret in
-a group chat, an agreed plan with a date passing with no message from the user that day, the user chatting on the
-companion's birthday or a first-talk anniversary without it coming up between them (`talked_about`), and the user
-adding someone to a group with "show everything". Each is a choice in the odds tables (`user:*`): how likely it is to sting comes only from an
+a group chat, an agreed plan with a date passing with no word from the user that day (in the chat or the Story), the
+user chatting on the companion's birthday or a first-talk anniversary without it coming up between them
+(`talked_about`), and the user adding someone to a group with "show everything". Each is a choice in the odds tables
+(`user:*`): how likely it is to sting comes only from an
 emotional trait the user built into the character whose name speaks to it (`MINDS`), so without one she lets it go.
 A sting leaves a mood mark for a few days that the chat context tells her as "you", so she can bring it up once in
 her own words; it never cools closeness. Odds show only in "Why it went this way" and out-of-character answers.
@@ -101,8 +102,11 @@ def daily(connection, companion: dict, now) -> int:
     found = 0
     for day in (today - timedelta(days=offset) for offset in range(1, LOOK_BACK + 1)):
         said = user_messages(connection, companion['active_timeline_id'], day, timezone)
+        # Time together in the Story is a word from them too, for someone who spent the evening there and never texted.
+        heard = said or any(line['role'] == 'user' for lines in story_lines(connection, companion, day, timezone)
+                            for line in lines)
         for plan in agreed_plans(connection, companion, day):
-            if not said:
+            if not heard:
                 # Today shows the plan by its name ("Visit from Jo"): its words can say "tomorrow" (E2E v0.13).
                 react(connection, companion, 'user:missed_plan', f"plan:{plan['id']}",
                       {'plan': plan['value'], 'plan_shown': plan['subject']}, day.isoformat(), now)

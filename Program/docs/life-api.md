@@ -844,7 +844,7 @@ Changing how it went redoes the marks from that day. The note lists what an outc
 
 `companion/life/reactions.py` puts four things the user does through the engine, only ones the app can tell
 happened without guessing: telling someone a secret in a group chat that was kept from them (each companion who
-held it from the start reacts), an agreed plan with a sure date passing with no message from the user that day,
+held it from the start reacts), an agreed plan with a sure date passing with no word from the user that day (in the chat or the Story),
 chatting on the companion's birthday or a first-talk anniversary without it coming up between them, and adding
 someone to a group with "show everything" (members who had spoken there react). The day came up when the user
 said it ("birthday", "anniversary", or for a first-talk milestone how long it has been: "one month", "since we

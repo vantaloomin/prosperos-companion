@@ -71,6 +71,8 @@ ACTIVITIES = {
 HOME = '~home'
 AT_HOMES = ('visit-in', 'visit-yours', 'dinner-yours', 'dinner-in')  # At one of their homes.
 PAST_MIDNIGHT = (*AT_HOMES, 'meet-up')  # These may run past midnight.
+# Plans where someone comes to the other at its start (companion/life/joining.py, drop_by.py).
+ARRIVALS = ('meet-up', 'visit-work')
 LAST_MINUTE = '23:59'  # Where every other outing's day ends.
 FOOD = re.compile(r"\b(?:dinner|supper|eat|a meal|cook\w*|something to eat)\b", re.IGNORECASE)
 # The user asking to come to theirs ("can I come over for dinner?", "dinner at your place Friday?", "cook for me?"),
@@ -1064,6 +1066,7 @@ def now_lines(connection, companion: dict, outing: dict, now: datetime, fresh_id
     result = [(f"outing:{outing['id']}:now", scene_now.on_the_move_line(current, timezone, now) if moving
                else scene(connection, companion, current, now))]
     result += [*([] if moving else since_lines(current, timezone, now)),
+               *first_word_lines(connection, companion, outing, now, fresh_ids),
                *scene_now.wearing_lines(outing, seen, timezone),
                *onward.lines(connection, companion, outing, now, fresh_ids)]
     if ending := ending_line(connection, companion, outing, now):
@@ -1080,6 +1083,38 @@ SINCE_HERE = ("- You met up here at {start}, {ago} ago, and have been at {place}
 SINCE_MOVED = ("- You met up at {start} at {first} and have since come on here to {place}{moved}. {earlier} and what "
                'you had there are behind you.')
 SINCE_TOGETHER = '- You have been together since {start}, {ago} ago: what you have done and eaten so far already happened.'
+
+
+# The app opened partway through a plan: Today promised "you'll be there together" with no need to go anywhere, and a
+# plan that passes with the app closed is told as having happened. Told only when it began, they greeted the user with
+# why they were so late (tester, 2027-01-02). Someone who says they are late is still late.
+PICKED_UP_AFTER = timedelta(minutes=10)
+PICKED_UP = ("- The chat only picks up here, partway through. The user came on time, at {start}, and has been with you ever "
+             'since. A hello or "I\'m here" is only them speaking up now, not walking in: carry on from the middle of '
+             'it, and do not greet them as if they just arrived, mention the time they came, or ask where they were or '
+             'why they are late or quiet. One exception: if the user says they are late, they are, and you take it the '
+             'way you would.')
+
+
+def first_word_lines(connection, companion: dict, outing: dict, now: datetime,
+                     fresh_ids: set[str]) -> list[tuple[str, str]]:
+    """The user's first message of an outing that is already under way, when nothing was said between them since it
+    began or in the last half hour (arriving a few minutes early is a talk under way), in the chat or face to face in
+    the Story. Not one that began with an ask or a knock at the door: there someone did just arrive."""
+    start = window(outing, companion['version']['timezone'])[0]
+    if now - start < PICKED_UP_AFTER or outing['message_id'] in fresh_ids or outing['activity'] in ARRIVALS \
+            or outing['place'].get('knock') or outing['place'].get('surprise'):
+        return []
+    timeline_id, since = companion['active_timeline_id'], stamp(min(start, now - SINCE_AFTER))
+    spoke = many(connection, "SELECT id, reply_to FROM messages WHERE timeline_id=? AND status='complete' AND active=1 "
+                 'AND created_at>=?', (timeline_id, since))
+    # The turn being answered, and the reply it had before another was asked for, are not a talk under way.
+    if any(row['id'] not in fresh_ids and row['reply_to'] not in fresh_ids for row in spoke) or optional(
+            connection, 'SELECT id FROM story_visits WHERE timeline_id=? AND last_at>=? AND said+heard>0 LIMIT 1',
+            (timeline_id, since)):
+        return []
+    at = hhmm(start.astimezone(zone(companion['version']['timezone'])))
+    return [(f"outing:{outing['id']}:picked-up", PICKED_UP.format(start=at))]
 
 
 def span_text(delta: timedelta) -> str:
