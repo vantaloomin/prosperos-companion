@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '../../api'
@@ -95,17 +95,49 @@ function YearHeader({ book, all, name, periods, chosen, onChoose }: { book?: Scr
   )
 }
 
+/** The height of the page showing, so a long page does not stretch the short ones beside it. */
+function usePageHeight(strip: RefObject<HTMLDivElement | null>, current: number): number | undefined {
+  const [height, setHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const page = strip.current?.children[current]
+    if (!page) return
+    const measure = () => setHeight(page.getBoundingClientRect().height)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(page)
+    return () => observer.disconnect()
+  }, [strip, current])
+  return height
+}
+
 function Pages({ book }: { book: Scrapbook }) {
+  const top = useRef<HTMLElement>(null)
   const strip = useRef<HTMLDivElement>(null)
+  // The page a button, dot or key is scrolling to; the pages passed on the way do not count as showing.
+  const target = useRef<number | null>(null)
   const [current, setCurrent] = useState(0)
+  const height = usePageHeight(strip, current)
   const count = book.pages.length
   useEffect(() => { strip.current?.scrollTo({ left: 0 }) }, [book.key])
+  const turn = (next: number) => {
+    if (next === current) return
+    setCurrent(next)
+    // From far down a long page, the next one starts at its top.
+    top.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+  }
+  const scrolled = (node: HTMLDivElement) => {
+    if (target.current === null) return turn(pageAt(node.scrollLeft, node.clientWidth, count))
+    if (Math.abs(node.scrollLeft - target.current * node.clientWidth) < 2) target.current = null
+  }
+  const byHand = () => { target.current = null }
   const show = (index: number) => {
     const node = strip.current
     if (!node) return
     const next = Math.min(count - 1, Math.max(0, index))
+    if (next === current) return
+    target.current = next
+    turn(next)
     node.scrollTo({ left: next * node.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
-    setCurrent(next)
   }
   const keys = (event: KeyboardEvent) => {
     if (event.key === 'ArrowRight') { event.preventDefault(); show(current + 1) }
@@ -113,15 +145,7 @@ function Pages({ book }: { book: Scrapbook }) {
   }
   return (
     <div className="year-book">
-      <div ref={strip} className="year-pages" tabIndex={0} role="group" aria-roledescription="scrapbook" aria-label={`${book.title}, page ${current + 1} of ${count}`}
-        onKeyDown={keys} onScroll={(event) => setCurrent(pageAt(event.currentTarget.scrollLeft, event.currentTarget.clientWidth, count))}>
-        {book.pages.map((page, index) => (
-          <article key={`${page.kind}-${index}`} className={`year-page year-page-${page.kind}${sparse(page) ? ' year-page-sparse' : ''}`} aria-label={`Page ${index + 1}: ${page.title}`} aria-hidden={index !== current}>
-            <PageBody page={page} name={book.name} />
-          </article>
-        ))}
-      </div>
-      <nav className="year-controls" aria-label="Pages">
+      <nav ref={top} className="year-controls" aria-label="Pages">
         <button type="button" className="icon-button" aria-label="Previous page" disabled={current === 0} onClick={() => show(current - 1)}><ChevronLeft aria-hidden="true" /></button>
         <ol className="year-dots">
           {book.pages.map((page, index) => (
@@ -130,6 +154,14 @@ function Pages({ book }: { book: Scrapbook }) {
         </ol>
         <button type="button" className="icon-button" aria-label="Next page" disabled={current >= count - 1} onClick={() => show(current + 1)}><ChevronRight aria-hidden="true" /></button>
       </nav>
+      <div ref={strip} className="year-pages" tabIndex={0} role="group" aria-roledescription="scrapbook" aria-label={`${book.title}, page ${current + 1} of ${count}`}
+        style={{ height }} onKeyDown={keys} onPointerDown={byHand} onWheel={byHand} onScroll={(event) => scrolled(event.currentTarget)}>
+        {book.pages.map((page, index) => (
+          <article key={`${page.kind}-${index}`} className={`year-page year-page-${page.kind}${sparse(page) ? ' year-page-sparse' : ''}`} aria-label={`Page ${index + 1}: ${page.title}`} aria-hidden={index !== current}>
+            <PageBody page={page} name={book.name} />
+          </article>
+        ))}
+      </div>
     </div>
   )
 }
