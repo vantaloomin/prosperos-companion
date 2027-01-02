@@ -510,12 +510,22 @@ def untold(connection, row: dict) -> bool:
 def lapse_untold(connection, companion: dict, now: datetime) -> int:
     """A trip together of their own idea whose news never went out in time (the user was always mid-chat, or first texts are off) quietly
     lapses: taken off like a removed plan, with no Undo (removed_at is when it was planned) and nothing called off."""
+    today = now.astimezone(zone(companion['version']['timezone'])).date()
     rows = many(connection, "SELECT * FROM trips WHERE timeline_id=? AND visit!='' AND status='planned' AND "
-                'message_id IS NULL AND created_at<=?', (companion['active_timeline_id'], stamp(now - NEWS_WITHIN)))
+                'message_id IS NULL AND created_at<=? AND start_date>?',
+                (companion['active_timeline_id'], stamp(now - NEWS_WITHIN), today.isoformat()))
     lapsed = [row['id'] for row in rows if untold(connection, row)]
     for trip_id in lapsed:
         connection.execute("UPDATE trips SET status='cancelled', removed_at=created_at WHERE id=?", (trip_id,))
     return len(lapsed)
+
+
+def restore_taken(connection) -> None:
+    """Trips together that happened, and were then taken off as never told of: until 1.7.5 a branch of the chat
+    (companion/timelines.py) lost track of the first text about them. Only a trip that was over has a memory. Runs at
+    every start (companion/database.py initialize)."""
+    connection.execute("UPDATE trips SET status='planned', removed_at=NULL WHERE visit='together' AND "
+                       "status='cancelled' AND removed_at=created_at AND memory_id IS NOT NULL")
 
 
 def visit_lines(trip: dict, today: date, now: datetime, fresh_ids: set[str]) -> list[tuple[str, str]]:

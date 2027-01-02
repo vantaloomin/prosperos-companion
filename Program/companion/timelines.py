@@ -283,6 +283,7 @@ def copy_history(connection, parent_id, new_id, through_seq, cutoff) -> dict:
     breakups.copy(connection, parent_id, new_id, ids, cutoff)
     custody.copy(connection, parent_id, new_id, ids)  # After the breakups it names.
     copy_impressions(connection, parent_id, new_id, ids, cutoff[:10])
+    copy_trips(connection, parent_id, new_id, ids, cutoff)
     copy_recall(connection, parent_id, new_id, ids, cutoff[:10])
     network.copy(connection, parent_id, new_id, cutoff)
     encounters.copy(connection, parent_id, new_id, cutoff)
@@ -356,19 +357,40 @@ def copy_impressions(connection, parent_id, new_id, ids, cutoff_date):
                                               for row in rows])
 
 
+def copy_trips(connection, parent_id, new_id, ids, cutoff):
+    """Trips begun or booked by the fork carry over (companion/life/trips.py, long_distance.py, away_together.py). One
+    still to come was already agreed in the copied messages, so the branch keeps it: an edited message must not lose
+    the weekend away they were looking forward to (tester 2027-01-02). One asked for in a message the branch does not
+    have is the parent's alone. The first texts about a trip (its news, a postcard) name it by its id, so they follow
+    the copy, or the branch would take a trip the user was told of for one they never heard of
+    (long_distance.untold)."""
+    cutoff_date = cutoff[:10]
+    copies, moved = [], {}
+    for row in many(connection, 'SELECT * FROM trips WHERE timeline_id=? AND (start_date<=? OR created_at<=?)',
+                    (parent_id, cutoff_date, cutoff)):
+        coming = row['start_date'] > cutoff_date
+        if coming and row['message_id'] and row['message_id'] not in ids:
+            continue
+        moved[row['id']] = identifier()
+        copies.append({**row, 'id': moved[row['id']], 'timeline_id': new_id, 'company': remap(row['company'], ids),
+                       'message_id': ids.get(row['message_id']),
+                       'memory_id': None if coming else row['memory_id']})
+    insert(connection, 'trips', copies)
+    for row in many(connection, 'SELECT id, trigger_key, facts FROM openers WHERE timeline_id=? AND kind IN '
+                    "('visit_news', 'postcard')", (new_id,)):
+        connection.execute('UPDATE openers SET trigger_key=?, facts=? WHERE id=?',
+                           (remap(row['trigger_key'], moved), remap(row['facts'], moved), row['id']))
+
+
 def copy_recall(connection, parent_id, new_id, ids, cutoff_date):
     """What "Your history together" (companion/memory/history.py) is built from that lives beside the messages: the
-    day summaries of copied messages, the trips begun by the fork and the user's own words for lines before it (left-out
+    day summaries of copied messages and the user's own words for lines before it (left-out
     lines included), so a branch remembers that time the way the user said it went."""
     insert(connection, 'memory_summaries', [
         {**row, 'id': identifier(), 'timeline_id': new_id, 'basis': '',
          'source_message_ids': encode([ids[source] for source in decode(row['source_message_ids'])])}
         for row in many(connection, 'SELECT * FROM memory_summaries WHERE timeline_id=? AND day<=?', (parent_id, cutoff_date))
         if all(source in ids for source in decode(row['source_message_ids']))])
-    insert(connection, 'trips', [{**row, 'id': identifier(), 'timeline_id': new_id, 'company': remap(row['company'], ids),
-                                  'message_id': ids.get(row['message_id'])}
-                                 for row in many(connection, 'SELECT * FROM trips WHERE timeline_id=? AND start_date<=?',
-                                                 (parent_id, cutoff_date))])
     # Time together in the Story by the fork (companion/story_visits.py): the days still count toward closeness.
     insert(connection, 'story_visits', [
         {**row, 'id': identifier(), 'timeline_id': new_id, 'memory_id': None}
