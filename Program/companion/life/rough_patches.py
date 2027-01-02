@@ -370,7 +370,7 @@ def plan_name(outing: dict) -> str:
     if outing['activity'] in ('visit-in', 'visit-yours'):
         return 'the visit'
     if outing['activity'] in ('dinner-in', 'dinner-yours'):
-        return 'dinner'
+        return outing['place'].get('meal') or 'dinner'
     if outing['activity'] in PLAIN_PLANS:
         from companion.life import outings
         return f"{outings.ACTIVITIES[outing['activity']][5]} at {outing['place']['name']}"

@@ -318,7 +318,7 @@ def meet_due(connection, companion: dict, now: datetime) -> list:
     from companion.life import long_distance
     row = next((item for item in meetups(connection, companion['active_timeline_id'], ('planned',))
                 if item['due_on'] <= local.date().isoformat()), None)
-    if row is None:
+    if row is None or same_evening(connection, companion, row):
         return []
     # Living apart, it is on the user's next stay with them in their city, asked as soon as the stay is agreed.
     far = long_distance.far(connection, companion)
@@ -498,7 +498,10 @@ def follow(connection, companion: dict, now: datetime) -> None:
     today = local_today(companion, now)
     timestamp = stamp(now)
     far = None
+    know_them(connection, companion, today, now)
     for row in meetups(connection, timeline_id, ('planned', 'booked')):
+        if row['status'] == 'planned' and join_story(connection, companion, row):
+            continue  # A storyline has the user meeting the same people: that evening is the one.
         if row['status'] == 'planned':
             far = far if far is not None else bool(long_distance.far(connection, companion))
             if far and row['due_on'] < today.isoformat():
@@ -519,6 +522,61 @@ def follow(connection, companion: dict, now: datetime) -> None:
             connection.execute('DELETE FROM people_impressions WHERE meetup_id=? AND met_on IS NULL', (row['id'],))
 
 
+def same_evening(connection, companion: dict, row: dict) -> dict | None:
+    """A storyline's plan (companion/life/shared_storylines.py) at which the user meets everyone this meet-up is for, to
+    come or over. Each was booked on its own until 1.7.5: two dinners a week apart, both "for the first time"."""
+    _kind, people = guests_for(connection, companion, row['kind'])
+    wanted = {person['id'] for person in people}
+    return next((outing for outing in outings.in_force(connection, companion['active_timeline_id'])
+                 if row['why'] == 'step' and wanted and is_meetup(outing) and outing['place'].get('first')
+                 and not outing['place'].get('meetup')
+                 and wanted <= {person['id'] for person in outing['place'].get('people') or []}), None)
+
+
+def join_story(connection, companion: dict, row: dict) -> bool:
+    """Book the meet-up to that evening instead of planning another."""
+    outing = same_evening(connection, companion, row)
+    if outing:
+        connection.execute("UPDATE people_meetups SET status='booked', outing_id=?, people=? WHERE id=?",
+                           (outing['id'], encode([person['id'] for person in outing['place']['people']]), row['id']))
+    return outing is not None
+
+
+def first_meeting_ahead(connection, companion: dict, person_id: str, now: datetime) -> bool:
+    """Whether the user is already about to meet this person for the first time."""
+    return any(is_meetup(outing) and outing['place'].get('first') and outings.state(
+        outing, companion['version']['timezone'], now) in ('planned', 'now')
+        and person_id in {person['id'] for person in outing['place'].get('people') or []}
+        for outing in outings.in_force(connection, companion['active_timeline_id'],
+                                       local_today(companion, now).isoformat()))
+
+
+def know_them(connection, companion: dict, today: date, now: datetime) -> None:
+    """A meet-up still to come is no first meeting once the user has met everyone it is with."""
+    known = {row['person_id'] for row in many(connection, 'SELECT person_id FROM people_impressions WHERE timeline_id=? '
+                                              'AND met_on IS NOT NULL', (companion['active_timeline_id'],))}
+    for outing in outings.in_force(connection, companion['active_timeline_id'], today.isoformat()) if known else ():
+        people = {person['id'] for person in outing['place'].get('people') or []}
+        if is_meetup(outing) and outing['place'].get('first') and people and people <= known and \
+                outings.state(outing, companion['version']['timezone'], now) == 'planned':
+            connection.execute('UPDATE outings SET place=? WHERE id=?',
+                               (encode(outing['place'] | {'first': False}), outing['id']))
+
+
+def back_on(connection, companion: dict, outing: dict, now: datetime) -> None:
+    """Called off and then on again: the meet-up it was for follows it once more, in place of one planned since."""
+    row = optional(connection, "SELECT * FROM people_meetups WHERE outing_id=? AND status='dropped'", (outing['id'],))
+    if row is None:
+        return
+    connection.execute("DELETE FROM people_meetups WHERE timeline_id=? AND why=? AND status='planned'",
+                       (row['timeline_id'], row['why']))
+    connection.execute("UPDATE people_meetups SET status='booked' WHERE id=?", (row['id'],))
+    wanted = set(decode(row['people']) or [])
+    for person in local_people(connection, companion):
+        if person['id'] in wanted:
+            impress(connection, companion, person, row['id'], now)
+
+
 def met_again(connection, timeline_id: str, row: dict, day: str, now: datetime) -> None:
     """Everyone at it has met the user now; someone who had met them before warms a little more."""
     for person_id in decode(row['people']) or []:
@@ -529,7 +587,7 @@ def met_again(connection, timeline_id: str, row: dict, day: str, now: datetime) 
         if found['met_on'] is None:
             connection.execute('UPDATE people_impressions SET met_on=?, checked_on=?, updated_at=? WHERE id=?',
                                (day, day, stamp(now), found['id']))
-        elif found['meetup_id'] != row['id']:
+        elif found['meetup_id'] != row['id'] and found['met_on'] != day:
             move(connection, found, 1, 'saw you again', day, now)
 
 
@@ -647,7 +705,7 @@ def where_met(connection, row: dict) -> str:
     if not outing:
         return ''
     place = decode(outing['place'])
-    return f"dinner at {place['name']}" if outing['activity'] == AT_FAMILY else f"drinks at {place['name']}"
+    return f"{place.get('meal') or 'dinner'} at {place['name']}" if outing['activity'] == AT_FAMILY else f"drinks at {place['name']}"
 
 
 def context_lines(connection, companion: dict, now: datetime) -> list[tuple[str, str]]:
@@ -686,7 +744,7 @@ def what(outing: dict, past: bool = False) -> str:
     `past`: 'so the user could meet them')."""
     place = outing['place']
     people = people_text(place.get('people') or [])
-    thing = 'dinner' if outing['activity'] == AT_FAMILY else 'drinks'
+    thing = outings.meal(outing) if outing['activity'] == AT_FAMILY else 'drinks'
     if outing['activity'] == OUT_WITH_FRIENDS:
         area = f" in {place['neighborhood']}" if place.get('neighborhood') else ''
         where = f"{place['name']} ({place['kind']}{area})"
@@ -727,7 +785,7 @@ def doing(outing: dict) -> str:
     """'had dinner at Ana and Rui's place with you, Ana and Rui'."""
     people = [first(person['name']) for person in outing['place'].get('people') or []]
     company = ', '.join(['you', *people[:-1]]) + f' and {people[-1]}' if people else 'you'
-    thing = 'had dinner' if outing['activity'] == AT_FAMILY else 'went out for drinks'
+    thing = f'had {outings.meal(outing)}' if outing['activity'] == AT_FAMILY else 'went out for drinks'
     return f"{thing} at {outing['place']['name']} with {company}"
 
 

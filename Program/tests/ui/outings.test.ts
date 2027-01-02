@@ -48,6 +48,11 @@ test('called-off ones leave Today, and visits read as your place or theirs', () 
   const yours = { ...outing, activity: 'visit-yours', place: { ...outing.place, id: '~yours', name: 'Your place', kind: 'your-home', neighborhood: 'Canton' } }
   assert.equal(outingTitle(yours), 'A visit at your place')
   assert.equal(placeLine(yours.place), 'Your place in Canton')
+  // A dinner at someone's home moved to midday in chat.
+  const family = { ...outing, activity: 'meet-family', place: { ...outing.place, id: '~family', name: "Lestara's place", kind: 'family-home' } }
+  assert.equal(outingTitle(family), "Family dinner at Lestara's place")
+  assert.equal(outingTitle({ ...family, place: { ...family.place, meal: 'lunch' } }), "Family lunch at Lestara's place")
+  assert.equal(outingTitle({ ...yours, activity: 'dinner-yours', place: { ...yours.place, meal: 'lunch' } }), 'Lunch at your place')
 })
 
 test('the plan says how meeting up works, with no Go there step', () => {

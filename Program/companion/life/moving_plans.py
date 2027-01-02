@@ -7,7 +7,7 @@ the next reply went back to it (tester, 2026-12-29).
 
 Rules only. A move needs a plan still to come, words that move it, and a day (or a time) that is not the one it has.
 The day asked for is taken when the companion is free then and else the nearest free one, like a new plan; the reply
-says which. Three ways in: the user asks, the user says yes to the companion's own "Friday instead?", or the companion
+says which. "Can we make it lunch?" moves it too (companion/life/plan_meals.py). Three ways in: the user asks, the user says yes to the companion's own "Friday instead?", or the companion
 confirms a day the user just named ("Friday it is."), whatever words the user had for it.
 """
 import re
@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from companion.clock import parse, zone
-from companion.database import many, optional
-from companion.life import outings, own_plans
+from companion.database import encode, many, optional
+from companion.life import outings, own_plans, plan_meals
 from companion.memory import dates
 from companion.memory.extraction import SENTENCE
 
@@ -35,7 +35,7 @@ AGREED = re.compile(r"\bwe(?:'d| had|'ve| have)? (?:just |already )?(?:said|agre
 SUITS = re.compile(r"^(?:\s+(?:evening|night|afternoon|morning))?(?:'s| is| would be| works| suits)(?: \w+)? better\b",
                    re.IGNORECASE)
 # A day said to be the wrong one: "not tomorrow", "instead of Tuesday", "can't do Tuesday", "Tuesday doesn't work".
-NOT_BEFORE = re.compile(r"(?:\bnot|\binstead of|\brather than|\bfrom|"
+NOT_BEFORE = re.compile(r"(?:\bnot(?: really)? sure (?:about|of)|\bnot|\binstead of|\brather than|\bfrom|"
                         r"\b(?:can'?t|cannot|won'?t|couldn'?t) (?:\w+ ){0,3}\w+)(?: (?:on|for|this))?\s*$", re.IGNORECASE)
 NOT_AFTER = re.compile(r"^(?:\s+(?:evening|night|afternoon|morning))?(?:'s| is| was)?(?: \w+)?"
                        r"(?: (?:doesn'?t|does not|won'?t|isn'?t|not) (?:\w+ )?(?:work|good|happen|great)\w*|"
@@ -50,6 +50,8 @@ WITH_THEM = re.compile(r"\b(?:we|us|our|let'?s|it|you|together)\b", re.IGNORECAS
 KEPT = re.compile(rf"(?<!why )\b(?:don'?t|do not|never|didn'?t|not|can'?t(?! we)|won'?t)(?: \w+)? {VERB}\b", re.IGNORECASE)
 UNSURE = re.compile(r"(?<!what )(?<!mind )(?<!ok )(?<!okay )(?<!wondering )\bif\b|\bunless\b|^\W*(?:did|was|were|has|have)\b",
                     re.IGNORECASE)
+# "Can you ask your ma if we can make it lunch?" asks for it.
+ASK_IF = re.compile(r"\b((?:ask|check|see|tell)\b[^,.;?!]*?)\b(?:if|whether)\b(?= (?:we|it|i)\b)", re.IGNORECASE)
 CONFIRMS = re.compile(r"^(?:\s+(?:evening|night|afternoon|morning))?,? (?:it is|it'?s then|then)\b", re.IGNORECASE)
 TIME = re.compile(r"\b(?:to|until|till|it|do|say)\s+(?=\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m)?\b(?!(?:st|nd|rd|th)|"
                   r"\s+(?!(?:instead|then|please|tomorrow|tonight|on|that)\b)[a-z]))", re.IGNORECASE)
@@ -72,11 +74,13 @@ class Named:
 @dataclass(frozen=True)
 class Move:
     """What a message asks for: the day (None keeps it), the time (None keeps it), the days named as the wrong ones,
-    and the sentence."""
+    the sentence, and for another meal which one and the plan it is about."""
     day: date | None
     at: str | None
     old: tuple[date, ...]
     sentence: str
+    meal: str | None = None
+    plan: dict | None = None
 
 
 def plain(text: str) -> str:
@@ -84,7 +88,7 @@ def plain(text: str) -> str:
 
 
 def sentences(text: str) -> list[str]:
-    return [part.strip() for part in SENTENCE.findall(plain(text)) if part.strip()]
+    return [part.strip() for part in SENTENCE.findall(ASK_IF.sub(r'\1', plain(text))) if part.strip()]
 
 
 def days_named(sentence: str, today: date, holidays: dict) -> list[Named]:
@@ -146,6 +150,19 @@ def read(text: str, today: date, holidays: dict, planned: set[date]) -> Move | N
     return None
 
 
+def read_meal(text: str, today: date, holidays: dict, plans: list[dict]) -> Move | None:
+    """Another meal a message asks for, with the day when it names a new one ("lunch on Saturday instead")."""
+    planned = {date.fromisoformat(plan['local_date']) for plan in plans}
+    for sentence in sentences(text):
+        if KEPT.search(sentence) or UNSURE.search(sentence):
+            continue
+        named = days_named(sentence, today, holidays)
+        if found := plan_meals.read(sentence, plans, [item.day for item in named]):
+            day = next((item.day for item in named if not item.wrong and item.day not in planned), None)
+            return Move(day, time_named(sentence), (), sentence, *found)
+    return None
+
+
 def coming(connection, companion: dict, now: datetime) -> list[dict]:
     """The plans with the user that can still move, soonest first."""
     timezone = companion['version']['timezone']
@@ -181,6 +198,8 @@ def the_plan(connection, companion: dict, message: dict, move: Move, plans: list
     """Which plan moves: the one named, else the one on the day said to be wrong, else the one they were talking
     about, else the next one. None when the message is about something else ("let's walk Friday instead" with only a
     dinner planned), or when that plan already is on the day asked for."""
+    if move.plan:
+        return move.plan
     named = spoken_of(connection, companion, move.sentence, plans)
     if named == []:
         return None
@@ -207,8 +226,11 @@ def put(connection, companion: dict, message: dict, plan: dict, move: Move, *, f
               'firm': firm or move.day is None, 'sentence': move.sentence, 'moving': plan['id']}
     if move.day:
         wanted = outings.named_today(wanted, local)
-    found = outings.when_free(connection, companion, wanted, local)
-    if found and move.day is None and found != (current, move.at):
+    if move.meal:
+        found = plan_meals.free(connection, companion, wanted | {'at': move.at}, move.meal, local)
+    else:
+        found = outings.when_free(connection, companion, wanted, local)
+    if found and move.day is None and (found[0] != current or move.at and found[1] != move.at):
         found = None  # Asked for another time that day: no other time or day will do.
     if not found and firm:
         return None
@@ -218,14 +240,15 @@ def put(connection, companion: dict, message: dict, plan: dict, move: Move, *, f
         connection.execute('UPDATE outings SET moved_by=?, moved_from=NULL, asked_date=? WHERE id=?',
                            (message['id'], asked, plan['id']))
         return outings.get(connection, plan['id'])
-    until = together.planned_until(companion, day, at, plan['activity']) if plan['activity'] in outings.PAST_MIDNIGHT \
-        else outings.until(at, plan['activity'])
+    activity, place = plan_meals.changed(plan, at)
+    until = together.planned_until(companion, day, at, activity) if activity in outings.PAST_MIDNIGHT \
+        else outings.until(at, activity)
     stop = outings.onward.stop_of(plan)  # Going on somewhere after: decided again for the new day.
     connection.execute(
         'UPDATE outings SET local_date=?, at_time=?, until_time=?, asked_date=?, moved_by=?, moved_from=?, onward=NULL, '
-        'longer=0, cost=? WHERE id=?',
+        'longer=0, cost=?, activity=?, place=? WHERE id=?',
         (day.isoformat(), at, until, asked, message['id'], f"{plan['local_date']} {plan['at_time']}",
-         round(max(plan['cost'] - (stop['cost'] if stop else 0.0), 0.0), 2), plan['id']))
+         round(max(plan['cost'] - (stop['cost'] if stop else 0.0), 0.0), 2), activity, encode(place), plan['id']))
     admin.make_room(connection, companion, day, at, parse(message['created_at']))
     outings.onward.plan(connection, companion, plan['id'])
     from companion.life import shared_storylines
@@ -252,6 +275,8 @@ def confirmed(connection, message: dict, companion: dict, plans: list[dict], hol
     asked = optional(connection, 'SELECT * FROM messages WHERE id=?', (message['reply_to'] or '',))
     if not asked:
         return None
+    if move := meal_confirmed(asked, message, local_day(asked, companion), holidays, plans):
+        return put(connection, companion, message, move.plan, move, firm=True)
     planned = days_of(connection, companion, asked['text'], plans)
     today = local_day(message, companion)
     said = [(sentence, item) for sentence in sentences(message['text']) if not sentence.endswith('?')
@@ -269,8 +294,32 @@ def confirmed(connection, message: dict, companion: dict, plans: list[dict], hol
     return put(connection, companion, message, plan, move, firm=True) if plan else None
 
 
+def meal_confirmed(asked: dict, message: dict, today: date, holidays: dict, plans: list[dict]) -> Move | None:
+    """The companion settles on the meal the user brought up ("lunch it is. i'll tell ma."), whatever words the user
+    had for it, as long as they spoke of the family the plan is with."""
+    meal = next(filter(None, (plan_meals.agreed(sentence) for sentence in sentences(message['text']))), None)
+    if not meal:
+        return None
+    for sentence in sentences(asked['text']):
+        found = plan_meals.wanted(sentence)
+        if not found or found[0] != meal or own_plans.PAST.search(sentence) or KEPT.search(sentence):
+            continue
+        days = {item.day for item in days_named(sentence, today, holidays) if not item.wrong}
+        plan = next((plan for plan in plans if plan['activity'] in plan_meals.EATING
+                     and plan_meals.meal_at(plan['at_time']) != meal and plan_meals.family_named(asked['text'], plan)
+                     and (not days or date.fromisoformat(plan['local_date']) in days)), None)
+        if plan:
+            return Move(None, None, (), sentence, meal, plan)
+    return None
+
+
 def local_day(message: dict, companion: dict) -> date:
     return parse(message['created_at']).astimezone(zone(companion['version']['timezone'])).date()
+
+
+def asked_for(connection, companion: dict, message: dict, today: date, holidays: dict, plans: list[dict]) -> Move | None:
+    return read_meal(message['text'], today, holidays, plans) or read(
+        message['text'], today, holidays, days_of(connection, companion, message['text'], plans))
 
 
 def note(connection, message: dict, companion: dict) -> dict | None:
@@ -285,10 +334,9 @@ def note(connection, message: dict, companion: dict) -> dict | None:
     holidays = own_plans.holiday_dates(connection, companion['version']['definition'], today)
     if message['role'] == 'companion':
         return confirmed(connection, message, companion, plans, holidays)
-    move = read(message['text'], today, holidays, days_of(connection, companion, message['text'], plans))
+    move = asked_for(connection, companion, message, today, holidays, plans)
     if not move and (before := offered(connection, message)):
-        move = read(before['text'], local_day(before, companion), holidays,
-                    days_of(connection, companion, before['text'], plans))
+        move = asked_for(connection, companion, before, local_day(before, companion), holidays, plans)
     plan = move and the_plan(connection, companion, message, move, plans)
     return put(connection, companion, message, plan, move) if plan else None
 
@@ -301,8 +349,8 @@ def moved_words(outing: dict) -> str:
         return ''
     day, at = outing['moved_from'].split(' ')
     if day == outing['local_date']:
-        return f' You two moved it from {at}, so that time is off.'
-    return f' You two moved it from {outings.day_text(day)}, so that day is off.'
+        return f' You two moved it from {at}, so that time is off.{plan_meals.moved_words(outing, at)}'
+    return f' You two moved it from {outings.day_text(day)}, so that day is off.{plan_meals.moved_words(outing, at)}'
 
 
 def settled_line(outing: dict, holding: dict | None = None) -> str:
@@ -316,7 +364,7 @@ def settled_line(outing: dict, holding: dict | None = None) -> str:
         return f'- {outings.what(outing)}: {reason}. So it stays {now}. Say so in this reply, in your own words.'
     day, at = outing['moved_from'].split(' ')
     old = at if day == outing['local_date'] else outings.day_text(day)
-    line = f'- You agreed to move it: {outings.what(outing)} is now {now}, not {old}. '
+    line = f'- You agreed to move it: {outings.what(outing)} is now {now}, not {old}.{plan_meals.moved_words(outing, at)} '
     if asked:
         return line + f'They asked for {asked}, but {why}. Say so and name the new day in this reply, in your own words.'
     return line + 'Confirm that in this reply, in your own words.'

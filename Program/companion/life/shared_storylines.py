@@ -497,6 +497,8 @@ def proposal(connection, companion: dict, row: dict, index: int, found: dict, st
     person = person_of(connection, companion, row) if plan.get('with') else None
     if plan.get('with') and person is None:
         return None
+    if person and their_people.first_meeting_ahead(connection, companion, person['id'], here):
+        return None  # The user is about to meet them already (their_people.py): one first meeting, not two.
     activity = WITH[person['group']] if person else plan['activity']
     when = outings.when_free(connection, companion, {'activity': activity, 'day': planned, 'at': None, 'firm': False},
                              here)

@@ -9,7 +9,7 @@ export interface OutingHobby { id: string; label: string; session: string; toget
 /** Meeting their people (companion/life/their_people.py): who comes, and whether it is the first time you meet them. */
 export interface OutingPerson { id: string; name: string; role: string }
 /** A big day in their circle (companion/life/big_days.py): `title` names it ("Leo's wedding"), `gift` is what they bring, `own` marks their own day (their wedding, graduation or retirement party), and `standing_up` their own wedding, where the user stands up with them. */
-export interface OutingPlace { id: string; name: string; kind: string; neighborhood: string; summary: string; cost: string; cuisine: string; city: string; hobby?: OutingHobby | null; people?: OutingPerson[]; kids?: Pick<OutingPerson, 'name' | 'role'>[]; first?: boolean; label?: string; big_day?: string; title?: string; event?: string; gift?: string | null; standing_up?: boolean; own?: boolean; quiet?: boolean
+export interface OutingPlace { id: string; name: string; kind: string; neighborhood: string; summary: string; cost: string; cuisine: string; city: string; hobby?: OutingHobby | null; people?: OutingPerson[]; kids?: Pick<OutingPerson, 'name' | 'role'>[]; first?: boolean; /** A dinner at someone's home moved to midday in chat (companion/life/plan_meals.py). */ meal?: 'lunch'; label?: string; big_day?: string; title?: string; event?: string; gift?: string | null; standing_up?: boolean; own?: boolean; quiet?: boolean
   /** The storyline the user is part of that this plan came from (companion/life/shared_storylines.py). */
   storyline?: string }
 export interface Outing {
@@ -80,8 +80,10 @@ export function outingTitle(outing: Pick<Outing, 'activity' | 'place'>): string 
   if (outing.place.label) return outing.place.label.charAt(0).toUpperCase() + outing.place.label.slice(1)
   if (outing.activity === 'hobby' && outing.place.hobby) return `${outing.place.hobby.label} at ${outing.place.name}`
   if (outing.activity === 'big-day' && outing.place.title) return outing.place.title
-  if (outing.place.kind === 'your-home') return `${WHAT[outing.activity] ?? 'A visit'} at your place`
-  return `${WHAT[outing.activity] ?? 'Out'} at ${outing.place.name}`
+  const named = WHAT[outing.activity]
+  const what = outing.place.meal === 'lunch' ? named?.replace('Dinner', 'Lunch').replace('dinner', 'lunch') : named
+  if (outing.place.kind === 'your-home') return `${what ?? 'A visit'} at your place`
+  return `${what ?? 'Out'} at ${outing.place.name}`
 }
 
 // A cuisine that already names the kind of place ("irish pub") stands alone.
